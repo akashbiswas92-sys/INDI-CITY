@@ -750,9 +750,179 @@ LVS.Brain = (function () {
     });
   }
 
+  /* ---------------- 👥 Cast panel: 🤖 AI brains settings and each resident's mind ----------------
+     js/06c-cast.js puts settingsHtml() above the residents and residentHtml() in an open
+     resident's row; every button here has data-c="ai-…" and comes back through onClick(). */
+  var setOpen = false, editFor = null, testMsg = "", busy = {};
+  function h(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var FIELD = "width:100%;box-sizing:border-box;margin:2px 0 6px;padding:5px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:12px system-ui;";
+  function toggleBtn(BTN, c, label, onNow) {
+    return '<button type="button" data-c="' + c + '" style="' + BTN + 'margin:2px 4px 2px 0;' + (onNow ? 'background:rgba(92,225,255,.22);' : '') + '">' + label + (onNow ? ' ✓' : '') + '</button>';
+  }
+  function settingsHtml(BTN) {
+    load();
+    var k = key(), live = on();
+    var s = '<button type="button" data-c="ai-open" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px;' + (live ? 'background:rgba(92,225,255,.16);' : '') + '">🤖 AI brains' +
+      (live ? ' • on' : k ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
+    if (!setOpen) return s;
+    s += '<div style="margin:0 0 8px;padding:8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">';
+    s += '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Your own Gemini API key (Google AI Studio). It stays in this browser and is only sent to Google\'s Gemini API.</div>';
+    s += k ? '<div style="margin-bottom:4px">🔑 Key saved (…' + h(k.slice(-4)) + ') <button type="button" data-c="ai-key-del" style="' + BTN + 'padding:2px 8px">🗑 Remove</button> <button type="button" data-c="ai-test" style="' + BTN + 'padding:2px 8px">🧪 Test</button></div>'
+      : '<input id="ai-key" type="password" autocomplete="off" placeholder="Paste your Gemini API key" style="' + FIELD + '"><button type="button" data-c="ai-key-save" style="' + BTN + '">💾 Save key</button>';
+    if (testMsg) s += '<div style="margin:4px 0;font-size:11px">' + h(testMsg) + '</div>';
+    s += '<div style="margin-top:6px">' + toggleBtn(BTN, "ai-on", "🤖 Brains", cfg.on) + toggleBtn(BTN, "ai-voice", "🔊 AI voices", cfg.voice) +
+      toggleBtn(BTN, "ai-meta", "🪞 Know they're in a game", cfg.meta) +
+      '<button type="button" data-c="ai-filter" style="' + BTN + 'margin:2px 4px 2px 0">🛡 Safety filter: ' + (cfg.filter === "off" ? "off (mature)" : "standard") + '</button></div>';
+    s += '<div style="margin-top:6px;font-weight:700">Models</div>' +
+      '<input id="ai-tm" placeholder="text: ' + h(TEXT_MODELS[0]) + '" value="' + h(cfg.textModel) + '" style="' + FIELD + '">' +
+      '<input id="ai-vm" placeholder="voice: ' + h(TTS_MODELS[0]) + '" value="' + h(cfg.ttsModel) + '" style="' + FIELD + '">' +
+      '<button type="button" data-c="ai-models" style="' + BTN + '">💾 Save models</button>' +
+      (working.text ? ' <span style="opacity:.6;font-size:11px">using ' + h(working.text) + (working.tts ? ", " + h(working.tts) : "") + '</span>' : '');
+    if (lastErr) s += '<div style="margin-top:6px;font-size:11px;color:#ff9a9a">Last error: ' + h(lastErr) + '</div>';
+    var G = LVS.Gestures, moves = G && G.learned ? G.learned() : [];
+    s += '<div style="margin-top:6px;font-weight:700">🎭 Learned moves</div>' + (moves.length ? moves.map(function (m) {
+      return '<span style="display:inline-block;margin:2px 4px 2px 0">' + h(m.replace(/_/g, " ")) + ' <button type="button" data-c="ai-move-del" data-m="' + h(m) + '" style="' + BTN + 'padding:0 6px">✕</button></span>';
+    }).join("") : '<div style="opacity:.6;font-size:11px">None yet: residents learn new moves when they want one nobody has.</div>');
+    return s + '</div>';
+  }
+  function lines(list, f) { return (list || []).map(f || function (x) { return x; }).join("\n"); }
+  function residentHtml(R, BTN) {
+    if (!R) return "";
+    var b = attach(R), live = on(), s = '<div style="margin-top:5px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">';
+    if (!b) {
+      if (!live) return "";
+      if (pending[R.id] || busy[R.id]) return s + '⏳ Writing ' + h(R.first) + '\'s mind…</div>';
+      return s + '<button type="button" data-c="ai-give" data-r="' + h(R.id) + '" style="' + BTN + 'width:100%">🤖 Give ' + h(R.first) + ' a brain</button>' +
+        (busy["err" + R.id] ? '<div style="margin-top:4px;color:#ff9a9a;font-size:11px">' + h(busy["err" + R.id]) + '</div>' : '') + '</div>';
+    }
+    if (editFor === R.id) return s + editHtml(R, b, BTN) + '</div>';
+    var pl = b.plan && P() && b.plan.day === P().clock.day ? b.plan : null, th = (b.thoughts || []).slice(-1)[0];
+    var seen = (b.seen || []).concat(b.heard || []).filter(function (e) { return absMin() - e.at < 1440; }).sort(function (a, c) { return a.at - c.at; }).slice(-3);
+    s += '<div>🤖 <b>' + h((b.traits || []).join(", ")) + '</b></div>' +
+      (b.personality ? '<div style="opacity:.85">' + h(b.personality) + '</div>' : '') +
+      (pl && pl.intention ? '<div>🎯 Today: ' + h(pl.intention) + (pl.mood ? ' <span style="opacity:.7">(' + h(pl.mood) + ')</span>' : '') + '</div>' : '') +
+      (pl && (pl.outfit || pl.evening_outfit) ? '<div>👗 Today: ' + h(pl.outfit || "") + (pl.evening_outfit && pl.evening_outfit !== pl.outfit ? ', evening: ' + h(pl.evening_outfit) : '') + '</div>' : '') +
+      (th ? '<div>💭 <i>' + h(th.t) + '</i></div>' : '') +
+      (seen.length ? '<div style="opacity:.8">👁 Noticed: ' + seen.map(function (e) { return h(e.t) + ' <span style="opacity:.6">(' + h(ago(e.at)) + ')</span>'; }).join("; ") + '</div>' : '') +
+      '<div style="opacity:.7;font-size:11px">🦁 bravery ' + Math.round((b.bravery || 0) * 100) + '% · 💬 chatty ' + Math.round((b.chatty || 0) * 100) + '% · 🧺 undressed ' + h(COMFORT[comfortOf(R)]) + (b.voice ? ' · 🔊 ' + h(b.voice) : '') + '</div>' +
+      '<div style="margin-top:4px"><button type="button" data-c="ai-edit" data-r="' + h(R.id) + '" style="' + BTN + 'margin-right:4px">✏️ Edit mind</button>' +
+      (live ? (pending[R.id] || busy[R.id] ? '<span style="opacity:.7">⏳ Thinking…</span>' : '<button type="button" data-c="ai-new" data-r="' + h(R.id) + '" style="' + BTN + '">↻ New</button>') : '') + '</div>' +
+      (busy["err" + R.id] ? '<div style="margin-top:4px;color:#ff9a9a;font-size:11px">' + h(busy["err" + R.id]) + '</div>' : '');
+    return s + '</div>';
+  }
+  function editHtml(R, b, BTN) {
+    var pl = b.plan && P() && b.plan.day === P().clock.day ? b.plan : null;
+    function area(id, label, val, rows) { return '<div style="font-weight:600">' + label + '</div><textarea id="' + id + '" rows="' + (rows || 2) + '" style="' + FIELD + 'resize:vertical">' + h(val) + '</textarea>'; }
+    function input(id, label, val) { return '<div style="font-weight:600">' + label + '</div><input id="' + id + '" value="' + h(val) + '" style="' + FIELD + '">'; }
+    function slider(id, label, v) { return '<div style="font-weight:600">' + label + '</div><input id="' + id + '" type="range" min="0" max="100" value="' + Math.round((v || 0) * 100) + '" style="width:100%">'; }
+    var cur = comfortOf(R);
+    return '<div style="font-weight:700;margin-bottom:4px">✏️ ' + h(R.first) + '\'s mind <span style="opacity:.6;font-weight:400;font-size:11px">(one per line in the lists)</span></div>' +
+      area("aim-pers", "Personality", b.personality, 3) + input("aim-traits", "Traits (comma separated)", (b.traits || []).join(", ")) +
+      input("aim-speech", "How they speak", b.speech) + input("aim-likes", "Likes (comma separated)", (b.likes || []).join(", ")) +
+      input("aim-dislikes", "Dislikes (comma separated)", (b.dislikes || []).join(", ")) + input("aim-dream", "Dream", b.dream) +
+      (pl ? input("aim-int", "🎯 Today's intention", pl.intention) : '') +
+      area("aim-goals", "🎯 Goals in life", lines(b.goals), 2) + area("aim-mem", "🧠 Memories", lines(b.memory), 3) +
+      area("aim-th", "💬 Thoughts", lines(b.thoughts, function (e) { return e.t; }), 2) +
+      area("aim-seen", "👁 Saw", lines(b.seen, function (e) { return e.t; }), 2) + area("aim-heard", "👂 Heard", lines(b.heard, function (e) { return e.t; }), 2) +
+      slider("aim-brave", "🦁 Bravery (run ↔ fight back)", b.bravery) + slider("aim-chat", "💬 Chattiness", b.chatty) +
+      '<div style="font-weight:600">🧺 At ease undressed</div><select id="aim-comfort" style="' + FIELD + '">' + COMFORT_KEYS.map(function (c) {
+        return '<option value="' + c + '"' + (c === cur ? ' selected' : '') + '>' + h(COMFORT[c]) + '</option>';
+      }).join("") + '</select>' +
+      '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">' +
+      '<button type="button" data-c="ai-save" data-r="' + h(R.id) + '" style="' + BTN + 'background:rgba(92,225,255,.22)">💾 Save</button>' +
+      '<button type="button" data-c="ai-forget" data-r="' + h(R.id) + '" style="' + BTN + '">🧽 Forget talks' + ((b.history || []).length ? ' (' + b.history.length + ')' : '') + '</button>' +
+      (on() ? '<button type="button" data-c="ai-new" data-r="' + h(R.id) + '" style="' + BTN + '">↻ New personality</button>' : '') +
+      '<button type="button" data-c="ai-cancel" style="' + BTN + '">✕ Close</button></div>';
+  }
+  // the edited lines, keeping when (and how) each one that's still there was noticed
+  function relist(text, old) {
+    var prev = old || [];
+    return String(text || "").split("\n").map(function (t) { return t.trim(); }).filter(Boolean).map(function (t) {
+      var e = prev.filter(function (x) { return x.t === t; })[0];
+      return e || { at: absMin(), t: t };
+    });
+  }
+  function csv(t) { return String(t || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); }
+  function readEdit(R, panel) {
+    var b = R.brain; if (!b || !panel) return;
+    function v(id) { var el = panel.querySelector("#" + id); return el ? el.value : null; }
+    if (v("aim-pers") === null) return;
+    b.personality = v("aim-pers").trim(); b.traits = csv(v("aim-traits")).slice(0, 8); b.speech = v("aim-speech").trim();
+    b.likes = csv(v("aim-likes")); b.dislikes = csv(v("aim-dislikes")); b.dream = v("aim-dream").trim();
+    if (v("aim-int") !== null && b.plan) b.plan.intention = v("aim-int").trim();
+    b.goals = v("aim-goals").split("\n").map(function (t) { return t.trim(); }).filter(Boolean);
+    b.memory = v("aim-mem").split("\n").map(function (t) { return t.trim(); }).filter(Boolean).slice(-20);
+    b.thoughts = relist(v("aim-th"), b.thoughts).slice(-6);
+    b.seen = relist(v("aim-seen"), b.seen).slice(-12); b.heard = relist(v("aim-heard"), b.heard).slice(-10);
+    b.bravery = clamp(+v("aim-brave") / 100, 0, 1, 0.5); b.chatty = clamp(+v("aim-chat") / 100, 0, 1, 0.5);
+    if (COMFORT[v("aim-comfort")]) b.comfort = v("aim-comfort");
+    keep(R);
+  }
+  function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 2200); }
+  function onClick(c, R, panel, rerender, btnEl) {
+    load();
+    var redo = rerender || function () {};
+    if (c === "ai-open") { setOpen = !setOpen; redo(); return true; }
+    if (c === "ai-key-save") {
+      var inp = panel && panel.querySelector("#ai-key"), k = inp ? inp.value.trim() : "";
+      if (!k) { toast("Paste your Gemini API key first"); return true; }
+      setKey(k); testMsg = ""; lastErr = ""; toast("🔑 Key saved in this browser"); redo(); return true;
+    }
+    if (c === "ai-key-del") { if (confirm("Remove your Gemini API key from this browser?")) { setKey(""); testMsg = ""; redo(); } return true; }
+    if (c === "ai-test") {
+      testMsg = "🧪 Testing…"; redo();
+      callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }] })
+        .then(function (j) { textOf(j); testMsg = "✅ The key works (" + working.text + ")"; }, function (e) { testMsg = "❌ " + (e.message || e); })
+        .then(redo);
+      return true;
+    }
+    if (c === "ai-on") { cfg.on = !cfg.on; saveCfg(); redo(); return true; }
+    if (c === "ai-voice") { cfg.voice = !cfg.voice; saveCfg(); if (!cfg.voice) stopVoice(); redo(); return true; }
+    if (c === "ai-meta") { cfg.meta = !cfg.meta; saveCfg(); redo(); return true; }
+    if (c === "ai-filter") { cfg.filter = cfg.filter === "off" ? "standard" : "off"; offLevel = "OFF"; saveCfg(); redo(); return true; }
+    if (c === "ai-models") {
+      var tm = panel && panel.querySelector("#ai-tm"), vm = panel && panel.querySelector("#ai-vm");
+      cfg.textModel = tm ? tm.value.trim() : cfg.textModel; cfg.ttsModel = vm ? vm.value.trim() : cfg.ttsModel;
+      working.text = working.tts = null; saveCfg(); toast("Models saved"); redo(); return true;
+    }
+    if (c === "ai-move-del") {
+      var m = btnEl && btnEl.dataset.m;
+      if (m && LVS.Gestures && LVS.Gestures.forget && confirm("Forget the move \"" + m.replace(/_/g, " ") + "\"?")) LVS.Gestures.forget(m);
+      redo(); return true;
+    }
+    if (c === "ai-cancel") { editFor = null; redo(); return true; }
+    if (!R) return false;
+    if (c === "ai-give" || c === "ai-new") {
+      if (!on()) { toast("Add a Gemini key in 🤖 AI brains first"); return true; }
+      if (c === "ai-new" && R.brain) {
+        if (editFor === R.id) readEdit(R, panel);
+        var o = R.brain;      // a new personality, but they keep what they remember, think, want and saw
+        R._keepMind = { memory: o.memory, thoughts: o.thoughts, goals: o.goals, seen: o.seen, heard: o.heard, history: o.history, feel: o.feel };
+        editFor = null;
+      }
+      busy[R.id] = 1; delete busy["err" + R.id]; redo();
+      (c === "ai-new" ? makeProfile(R) : ensure(R)).then(function () { return dayPlan(R).catch(function () { return null; }); })
+        .then(function () { delete busy[R.id]; toast("🤖 " + R.first + " has a mind of their own"); redo(); },
+          function (e) { delete busy[R.id]; R._keepMind = null; busy["err" + R.id] = "❌ " + (e && e.message || e); redo(); });
+      return true;
+    }
+    if (c === "ai-edit") { editFor = editFor === R.id ? null : R.id; redo(); return true; }
+    if (c === "ai-save") { readEdit(R, panel); editFor = null; toast("💾 " + R.first + "'s mind is saved"); redo(); return true; }
+    if (c === "ai-forget") {
+      if (R.brain && confirm("Forget every conversation with " + R.first + "?")) { readEdit(R, panel); R.brain.history = []; keep(R); toast("🧽 Talks forgotten"); }
+      redo(); return true;
+    }
+    return false;
+  }
+  function editing() { return !!editFor; }
+  // the world was changed in 🌍 World Studio: everyone's picture of it is rebuilt on the next talk
+  function worldChanged() { gazCache = null; }
+
   function init(state) { st = state; load(); }
   return { init: init, on: on, load: load, saveCfg: saveCfg, key: key, setKey: setKey, ensure: ensure, meet: meet, leisure: leisure,
     wakeShift: wakeShift, bravery: bravery, note: note, flush: flush, dressFor: dressFor, dressing: dressing,
     mayUndress: mayUndress, comfortOf: comfortOf, mayLove: mayLove, feelOf: setFeel ? feelOf : null, setFeel: setFeel, canKiss: canKiss, chat: chat, react: react, speak: speak, stopVoice: stopVoice,
-    playerTag: playerTag, relation: relation, facts: facts };
+    playerTag: playerTag, relation: relation, facts: facts,
+    settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
+    playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED };
 })();
