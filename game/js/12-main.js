@@ -162,7 +162,7 @@ LVS.Main = (function () {
     LVS.Pedestrians.groundFeet(h);
   }
 
-  /* The title screen shows ▶ ENTER VICE CITY only once the whole game is in: the hero, the
+  /* The title screen shows ▶ ENTER INDI CITY only once the whole game is in: the hero, the
      residents, the islands, the vehicles and every model and texture that was on its way
      (and nothing new asked for over the last 1.5 s). */
   function waitForWorld() {

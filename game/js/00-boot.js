@@ -60,7 +60,7 @@ window.addEventListener("unhandledrejection", function (e) {
 });
 
 /* ⛶ Full screen: hides the browser's address and tool bars (the button sits by 📷 Chase).
-   On a phone or tablet the game goes full screen by itself when you tap ENTER VICE CITY. */
+   On a phone or tablet the game goes full screen by itself when you tap ENTER INDI CITY. */
 window.LVSFull = {
   can: function () { var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); },
   on: function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
@@ -85,7 +85,7 @@ document.addEventListener("webkitfullscreenchange", function () { window.LVSFull
 
 window.enterViceCity = function () {
   try { if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) window.LVSFull.set(true); } catch (e) {}
-  if (!window._engineReady) { window._pendingAction = { type: "game" }; window.showToast("Entering Vice City once 3D engine loads…"); return; }
+  if (!window._engineReady) { window._pendingAction = { type: "game" }; window.showToast("Entering INDI CITY once the 3D engine loads…"); return; }
   LVS.Main.enterGame();
 };
 window.openMoCapTitle = function () {
