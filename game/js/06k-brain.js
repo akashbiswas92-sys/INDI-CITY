@@ -937,5 +937,6 @@ LVS.Brain = (function () {
     mayUndress: mayUndress, comfortOf: comfortOf, mayLove: mayLove, feelOf: setFeel ? feelOf : null, setFeel: setFeel, canKiss: canKiss, chat: chat, react: react, speak: speak, stopVoice: stopVoice,
     playerTag: playerTag, relation: relation, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
     settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
-    playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED };
+    playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED,
+    audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing };
 })();

@@ -871,5 +871,5 @@ LVS.Society = (function () {
 
   function wishes() { load(); return D.wishes.slice(); }
 
-  return { init: init, earn: earn, ageOf: ageOf, wish: function (R, skill) { wish(R, skill); }, wishes: wishes, fulfil: fulfil, order: command, makeButton: makeButton, open: open, update: update, restore: restore, addCitizen: addCitizen, babies: babies, override: override, setInstructor: setInstructor };
+  return { init: init, earn: earn, ageOf: ageOf, wish: function (R, skill) { wish(R, skill); }, wishes: wishes, fulfil: fulfil, order: command, makeButton: makeButton, open: open, update: update, restore: restore, addCitizen: addCitizen, jobs: function () { return D ? D.jobs : []; }, babies: babies, override: override, setInstructor: setInstructor };
 })();
