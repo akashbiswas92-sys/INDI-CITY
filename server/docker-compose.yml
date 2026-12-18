@@ -1,0 +1,48 @@
+# INDI CITY's AI on a server machine (ONLINE.md, "The AI server").
+#   cp .env.example .env   (fill it in)   then:   docker compose up -d
+# Updating after a push to main:            docker compose pull && docker compose up -d
+#
+#   llama  llama-server with Qwen (downloads the model once into ./models)
+#   ai     the INDI CITY AI server: logins, limits, the child-safety check
+#   caddy  HTTPS for your domain (the game on github.io can only call https)
+# Only caddy is reachable from outside; llama and ai talk on the inside.
+
+services:
+  llama:
+    # a graphics card later: image ghcr.io/ggml-org/llama.cpp:server-cuda and the "deploy" lines below
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    environment:
+      LLAMA_CACHE: /models
+    volumes:
+      - ./models:/models
+    command: >
+      -hf ${MODEL_REPO:-prithivMLmods/Qwen3-4B-2507-abliterated-GGUF}
+      -hff ${MODEL_FILE:-Qwen3-4B-Instruct-2507-abliterated-GGUF/Qwen3-4B-Instruct-2507-abliterated.Q4_K_M.gguf}
+      --host 0.0.0.0 --port 8080 -c ${CONTEXT:-8192} -np ${SLOTS:-1} --cache-ram ${CACHE_RAM_MB:-2048}
+      -t ${THREADS:-4} --jinja --no-webui
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
+
+  ai:
+    image: ghcr.io/${GITHUB_OWNER:-akashbiswas92-sys}/indi-city-ai-server:latest
+    build: .
+    restart: unless-stopped
+    depends_on: [llama]
+    env_file: .env
+    environment:
+      UPSTREAM: ${UPSTREAM:-http://llama:8080}
+      SLOTS: ${SLOTS:-1}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [ai]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/data

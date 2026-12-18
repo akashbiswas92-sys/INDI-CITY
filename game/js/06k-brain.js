@@ -51,12 +51,15 @@ LVS.Brain = (function () {
       provider: /^http:\/\/(127\.0\.0\.1|localhost):8080$/.test(location.origin) ? "local" : "gemini",    // opened from llama-server (termux-setup.sh): 📱
       localUrl: "", localModel: "", voiceUrl: "", voiceReady: false }, cfg || {});   // 📱 provider "local": the AI on this phone
     if (!cfg.v2) { cfg.filter = "off"; cfg.v2 = 1; saveCfg(); }      // unrestricted by default (your choice: 🛡 in the settings)
+    if (!cfg.v3 && cfg.provider === "gemini" && !key() && LVS.Online && LVS.Online.configured() && LVS.Online.aiServer()) {
+      cfg.provider = "online"; cfg.v3 = 1; saveCfg();                  // 🌐 this game has its own AI server and you have no Gemini key: use it
+    }
     return cfg;
   }
   function saveCfg() { try { localStorage.setItem("lvs-ai", JSON.stringify(cfg)); } catch (e) {} }
   function key() { try { return localStorage.getItem("lvs-ai-key") || ""; } catch (e) { return ""; } }
   function setKey(k) { try { if (k) localStorage.setItem("lvs-ai-key", k.trim()); else localStorage.removeItem("lvs-ai-key"); } catch (e) {} working.text = working.tts = null; }
-  function on() { load(); return !!(cfg.on && (local() || key())); }
+  function on() { load(); return !!(cfg.on && (local() || (online() ? onlineOk() : key()))); }
 
   /* ---------------- talking to Gemini ---------------- */
   function call(model, body) {
@@ -73,8 +76,8 @@ LVS.Brain = (function () {
   // the first model in the list that answers (a missing one is skipped)
   function callAny(kind, body, prio) {
     load();
-    if (local()) {          // 📱 the AI on this phone (below): text only; its voices are src/local-voice.js
-      if (kind !== "text") return Promise.reject(new Error("the phone's voices don't use this"));
+    if (queued()) {         // 📱 the AI on this phone / 🌐 the online AI (below): text only; their voices are src/local-voice.js
+      if (kind !== "text") return Promise.reject(new Error("these voices don't use this"));
       return localText(body, prio).catch(function (e) { if (!e.busy) lastErr = e.message || String(e); throw e; });
     }
     var mine = kind === "tts" ? cfg.ttsModel : cfg.textModel, base = kind === "tts" ? TTS_MODELS : TEXT_MODELS;
@@ -103,7 +106,19 @@ LVS.Brain = (function () {
   var LOCAL_URL = "http://127.0.0.1:8080", LOW_GAP = 20000, QUIET = 120000;
   var lq = [], lBusy = false, lLast = 0, lNow = null, warmed = "";
   function local() { load(); return cfg.provider === "local"; }
-  function localBase() { return String(cfg.localUrl || LOCAL_URL).trim().replace(/\/+$/, "").replace(/\/v1$/, ""); }
+  /* 🌐 provider "online": the game's own AI server (server/ in this repository, ONLINE.md).
+     The same requests as the phone's, one at a time, sent with the player's
+     ☁️ Account sign-in (src/online.js) instead of a Gemini key. The server
+     limits how much each player asks, checks every answer for children's
+     safety as the game does, and can run any model without the game changing. */
+  function online() { load(); return cfg.provider === "online"; }
+  function onlineOk() { var O = LVS.Online; return !!(O && O.aiServer() && O.user()); }
+  function queued() { return local() || online(); }
+  function who() { return online() ? "The online AI" : "The phone's AI"; }
+  function localBase() {
+    if (online()) return String((LVS.Online && LVS.Online.aiServer()) || "").replace(/\/+$/, "");
+    return String(cfg.localUrl || LOCAL_URL).trim().replace(/\/+$/, "").replace(/\/v1$/, "");
+  }
   function partsText(p) { return (p || []).map(function (x) { return x.text || ""; }).join(""); }
   function toChat(body) {
     var msgs = [];
@@ -136,19 +151,26 @@ LVS.Brain = (function () {
       l = l.trim(); if (!l || l === "data: [DONE]") return;
       var m = /^(data|error):\s*(.*)$/.exec(l); if (!m) return;
       var j; try { j = JSON.parse(m[2]); } catch (e) { return; }
-      if (m[1] === "error" || j.error) { var er = new Error("The phone's AI: " + String((j.error && (j.error.message || j.error)) || j.message || m[2]).slice(0, 200)); er.status = j.error && j.error.code; throw er; }
+      if (m[1] === "error" || j.error) { var er = new Error(who() + ": " + String((j.error && (j.error.message || j.error)) || j.message || m[2]).slice(0, 200)); er.status = j.error && j.error.code; throw er; }
       if (j.prompt_progress) { st.phase = "read"; st.done = j.prompt_progress.processed; st.total = j.prompt_progress.total; st.cache = j.prompt_progress.cache; }
       var ch = j.choices && j.choices[0], d = ch && (ch.delta || ch.message);
       if (d && typeof d.content === "string" && d.content) { text += d.content; st.phase = "write"; st.chars = text.length; }
     }
-    alive();
-    return fetch(localBase() + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(toChat(body)), signal: ctl ? ctl.signal : undefined })
+    var net = online(), W = who();
+    var auth = net ? (LVS.Online ? LVS.Online.token() : Promise.resolve(null)) : Promise.resolve(null);
+    return auth.then(function (tok) {
+      if (net && !tok) throw new Error("Sign in with ☁️ Account to use the online AI");
+      if (net && !localBase()) throw new Error("This game has no online AI server (ONLINE.md)");
+      var hd = { "Content-Type": "application/json" }; if (tok) hd.Authorization = "Bearer " + tok;
+      alive();
+      return fetch(localBase() + "/v1/chat/completions", { method: "POST", headers: hd,
+        body: JSON.stringify(toChat(body)), signal: ctl ? ctl.signal : undefined })
       .then(function (r) {
         alive();
         if (!r.ok) return r.text().then(function (t) {
           var msg = t; try { var j = JSON.parse(t); msg = (j.error && (j.error.message || j.error)) || t; } catch (e) {}
-          var err = new Error("The phone's AI: " + String(msg).slice(0, 200)); err.status = r.status; throw err;
+          if (r.status === 401) msg = "your sign-in has run out: sign in again (☁️ Account)";
+          var err = new Error(W + ": " + String(msg).slice(0, 200)); err.status = r.status; throw err;
         });
         if (!/event-stream/.test(r.headers.get("content-type") || "")) return r.json().then(function (j) { line("data: " + JSON.stringify(j)); });   // a server that doesn't stream
         if (!r.body || !r.body.getReader) return r.text().then(function (t) { t.split("\n").forEach(line); });
@@ -162,25 +184,27 @@ LVS.Brain = (function () {
           });
         })();
       }, function (e) {
-        if (e && e.name === "AbortError") throw new Error("The phone's AI stopped answering (nothing for 2 minutes)");
+        if (e && e.name === "AbortError") throw new Error(W + " stopped answering (nothing for 2 minutes)");
+        if (net) throw new Error("Can't reach the online AI at " + localBase() + ": are you offline, or is the server down?");
         var same = location.origin === localBase();
         throw new Error("Can't reach the AI on this phone at " + localBase() + ". Tap 🩺 Check server: if that page doesn't open, llama-server isn't running in Termux" +
           (same ? "." : "; if it shows {\"status\":\"ok\"}, Chrome is blocking this website from your phone: allow \"local network access\" for the site, or open the game from Termux at " + localBase() + " (LOCAL-AI.md)."));
-      })
+      });
+    })
       .then(function () {
         var t = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();   // a "thinking" model's reasoning isn't the answer
-        if (!t && !st.warm) throw new Error("The phone's AI gave an empty answer");
+        if (!t && !st.warm) throw new Error(who() + " gave an empty answer");
         return { candidates: [{ content: { parts: [{ text: t }] } }] };
       })
       .then(done, function (e) {
         done();
-        if (quiet || e && e.name === "AbortError") throw new Error("The phone's AI stopped answering (nothing for 2 minutes)");
+        if (quiet || e && e.name === "AbortError") throw new Error(who() + " stopped answering (nothing for 2 minutes)");
         throw e;
       });
   }
   function localText(body, prio) {
     if (prio === "low" && (lBusy || lq.length || Date.now() - lLast < LOW_GAP)) {
-      var e = new Error("The phone's AI is busy"); e.busy = true; return Promise.reject(e);
+      var e = new Error(who() + " is busy"); e.busy = true; return Promise.reject(e);
     }
     return new Promise(function (res, rej) {
       var job = { body: body, res: res, rej: rej, high: prio !== "low", st: { phase: "queue", t0: Date.now(), high: prio !== "low" } };
@@ -197,10 +221,11 @@ LVS.Brain = (function () {
   /* what the phone's AI is doing for the person you're talking to (🤖 talk, js/06e-talk.js):
      {phase: "queue" (another resident's request first) | "read" | "write", done, total, chars, secs} */
   function localStatus() {
-    if (!local()) return null;
+    if (!queued()) return null;
     var j = lNow && lNow.high ? lNow : lq.filter(function (x) { return x.high; })[0];
     if (!j) return null;
-    var s = j.st, o = { phase: s.phase, done: s.done || 0, total: s.total || 0, chars: s.chars || 0, secs: Math.round((Date.now() - s.t0) / 1000) };
+    var s = j.st, o = { phase: s.phase, done: s.done || 0, total: s.total || 0, chars: s.chars || 0, secs: Math.round((Date.now() - s.t0) / 1000),
+      icon: online() ? "🌐" : "📱", who: online() ? "the online AI" : "the phone's AI" };
     if (j !== lNow) o.phase = "queue";
     return o;
   }
@@ -239,7 +264,7 @@ LVS.Brain = (function () {
       .map(function (h) { return { category: h, threshold: offLevel }; });
   }
   function askJSON(system, prompt, history, prio) {
-    if (local()) {          // 📱 the world everyone shares goes first, in every request: llama-server keeps what it already read and only reads what's new
+    if (queued()) {         // 📱🌐 the world everyone shares goes first, in every request: llama-server keeps what it already read and only reads what's new
       var W = worldStatic();
       if (W) { if (prompt.indexOf(W) >= 0) prompt = prompt.replace(W, ""); system = worldHead() + system; }
     }
@@ -353,7 +378,7 @@ LVS.Brain = (function () {
   // a resident you meet: profile first, then today's plan (quietly)
   function meet(R) {
     if (!on() || !R) return Promise.resolve(null);
-    return ensure(R).then(function () { return local() ? (R.brain && R.brain.plan) || null : dayPlan(R); }).catch(function () { return null; });   // 📱 no day plans on the phone
+    return ensure(R).then(function () { return queued() ? (R.brain && R.brain.plan) || null : dayPlan(R); }).catch(function () { return null; });   // 📱 no day plans on the phone
   }
   // the routine asks: what does their plan say for this free slot? (js/06d-population.js)
   function leisure(R, slot) {
@@ -973,7 +998,7 @@ LVS.Brain = (function () {
     var vol = LVS.Talk && LVS.Talk.hearVol ? LVS.Talk.hearVol(R) : 1;
     if (vol < 0.04) return Promise.reject(new Error("too far to hear"));
     var b = R.brain, words = String(text).replace(/[*_~`#]/g, "").trim();
-    if (local()) return localSpeak(R, words, ctx);                        // 📱 Supertonic on this phone (src/local-voice.js)
+    if (queued()) return localSpeak(R, words, ctx);                        // 📱 Supertonic on this phone (src/local-voice.js)
     var body = { contents: [{ parts: [{ text: words }] }],
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: b.voice } } } } };
     if (free()) body.safetySettings = safety();
@@ -1037,21 +1062,23 @@ LVS.Brain = (function () {
     load();
     var k = key(), live = on();
     var s = '<button type="button" data-c="ai-open" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px;' + (live ? 'background:rgba(92,225,255,.16);' : '') + '">🤖 AI brains' +
-      (live ? ' • on' + (local() ? ' (📱 this phone)' : '') : k || local() ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
+      (live ? ' • on' + (local() ? ' (📱 this phone)' : online() ? ' (🌐 online)' : '') : online() ? (onlineOk() ? ' • off' : ' • sign in (☁️ Account)') : k || local() ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
     if (!setOpen) return s;
     s += '<div style="margin:0 0 8px;padding:8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">';
     s += '<div style="margin-bottom:6px">Who thinks for them: ' +
-      '<button type="button" data-c="ai-prov" data-p="gemini" style="' + BTN + 'margin:2px 4px 2px 0;' + (!local() ? 'background:rgba(92,225,255,.22);' : '') + '">☁️ Gemini</button>' +
-      '<button type="button" data-c="ai-prov" data-p="local" style="' + BTN + 'margin:2px 4px 2px 0;' + (local() ? 'background:rgba(92,225,255,.22);' : '') + '">📱 This phone</button></div>';
+      '<button type="button" data-c="ai-prov" data-p="gemini" style="' + BTN + 'margin:2px 4px 2px 0;' + (!queued() ? 'background:rgba(92,225,255,.22);' : '') + '">☁️ Gemini</button>' +
+      '<button type="button" data-c="ai-prov" data-p="local" style="' + BTN + 'margin:2px 4px 2px 0;' + (local() ? 'background:rgba(92,225,255,.22);' : '') + '">📱 This phone</button>' +
+      (onlineHere() || online() ? '<button type="button" data-c="ai-prov" data-p="online" style="' + BTN + 'margin:2px 4px 2px 0;' + (online() ? 'background:rgba(92,225,255,.22);' : '') + '">🌐 Online</button>' : '') + '</div>';
     if (local()) s += localHtml(BTN);
+    else if (online()) s += onlineHtml(BTN);
     else s += '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Your own Gemini API key (Google AI Studio). It stays in this browser and is only sent to Google\'s Gemini API.</div>';
-    if (!local()) s += k ? '<div style="margin-bottom:4px">🔑 Key saved (…' + h(k.slice(-4)) + ') <button type="button" data-c="ai-key-del" style="' + BTN + 'padding:2px 8px">🗑 Remove</button> <button type="button" data-c="ai-test" style="' + BTN + 'padding:2px 8px">🧪 Test</button></div>'
+    if (!queued()) s += k ? '<div style="margin-bottom:4px">🔑 Key saved (…' + h(k.slice(-4)) + ') <button type="button" data-c="ai-key-del" style="' + BTN + 'padding:2px 8px">🗑 Remove</button> <button type="button" data-c="ai-test" style="' + BTN + 'padding:2px 8px">🧪 Test</button></div>'
       : '<input id="ai-key" type="password" autocomplete="off" placeholder="Paste your Gemini API key" style="' + FIELD + '"><button type="button" data-c="ai-key-save" style="' + BTN + '">💾 Save key</button>';
     if (testMsg) s += '<div style="margin:4px 0;font-size:11px">' + h(testMsg) + '</div>';
     s += '<div style="margin-top:6px">' + toggleBtn(BTN, "ai-on", "🤖 Brains", cfg.on) + toggleBtn(BTN, "ai-voice", "🔊 AI voices", cfg.voice) +
       toggleBtn(BTN, "ai-meta", "🪞 Know they're in a game", cfg.meta) +
       '<button type="button" data-c="ai-filter" style="' + BTN + 'margin:2px 4px 2px 0">🛡 Safety filter: ' + (cfg.filter === "off" ? "off (mature)" : "standard") + '</button></div>';
-    if (!local()) s += '<div style="margin-top:6px;font-weight:700">Models</div>' +
+    if (!queued()) s += '<div style="margin-top:6px;font-weight:700">Models</div>' +
       '<input id="ai-tm" placeholder="text: ' + h(TEXT_MODELS[0]) + '" value="' + h(cfg.textModel) + '" style="' + FIELD + '">' +
       '<input id="ai-vm" placeholder="voice: ' + h(TTS_MODELS[0]) + '" value="' + h(cfg.ttsModel) + '" style="' + FIELD + '">' +
       '<button type="button" data-c="ai-models" style="' + BTN + '">💾 Save models</button>' +
@@ -1068,7 +1095,6 @@ LVS.Brain = (function () {
   /* 📱 settings for the AI on this phone (LOCAL-AI.md) */
   var vMsg = "", vPct = -1;
   function localHtml(BTN) {
-    var LV = LVS.LocalVoice, vs = LV ? LV.state() : "missing";
     var s = '<div style="opacity:.7;font-size:11px;margin-bottom:4px">The AI runs on this phone: llama-server in Termux (see LOCAL-AI.md in the game\'s code). Nothing is sent to Google. ' +
       'One answer at a time: the person you talk to comes first, and a reply can take a while.</div>' +
       '<input id="ai-lurl" placeholder="AI server: ' + h(LOCAL_URL) + '" value="' + h(cfg.localUrl) + '" style="' + FIELD + '">' +
@@ -1076,7 +1102,21 @@ LVS.Brain = (function () {
       '<button type="button" data-c="ai-test" style="' + BTN + 'margin-right:4px">🧪 Test</button>' +
       '<a href="' + h(localBase()) + '/health" target="_blank" rel="noopener" style="' + BTN + 'display:inline-block;text-decoration:none;color:inherit">🩺 Check server</a>' +
       (location.origin === localBase() ? '' : '<div style="opacity:.7;font-size:11px;margin-top:4px">Most reliable: open the game from Termux at <b>' + h(localBase()) + '</b> (llama-server --path, LOCAL-AI.md): then Chrome has nothing to block.</div>');
-    s += '<div style="margin-top:8px;font-weight:700">🔊 Voices on this phone</div>' +
+    return s + voicesHtml(BTN);
+  }
+  /* 🌐 settings for the online AI (ONLINE.md) */
+  function onlineHere() { var O = LVS.Online; return !!(O && O.configured() && O.aiServer()); }
+  function onlineHtml(BTN) {
+    var O = LVS.Online, s = '<div style="opacity:.7;font-size:11px;margin-bottom:4px">The game\'s own AI server thinks for them: no Gemini key needed. ' +
+      'It answers one question of yours at a time, with a daily limit for each player, and checks every answer for children\'s safety too.</div>';
+    if (!O || !O.aiServer()) s += '<div style="color:#ff9a9a">This copy of the game has no online AI server (ONLINE.md).</div>';
+    else if (!O.user()) s += '<div style="margin-bottom:4px">🔐 Sign in with <b>☁️ Account</b> (above) to use it.</div>';
+    else s += '<div style="margin-bottom:4px">✅ Signed in as ' + h(O.user().email || "you") + ' <button type="button" data-c="ai-test" style="' + BTN + 'padding:2px 8px">🧪 Test</button></div>';
+    return s + voicesHtml(BTN);
+  }
+  function voicesHtml(BTN) {
+    var LV = LVS.LocalVoice, vs = LV ? LV.state() : "missing";
+    var s = '<div style="margin-top:8px;font-weight:700">🔊 Voices on this device</div>' +
       '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Supertonic 3 (31 languages, Hindi too): about 145 MB, downloaded once and kept for offline use. ' +
       'Until then the browser\'s own voices speak.</div>' +
       '<input id="ai-vurl" placeholder="voices from: Hugging Face (or a folder on the phone)" value="' + h(cfg.voiceUrl) + '" style="' + FIELD + '">' +
@@ -1174,12 +1214,12 @@ LVS.Brain = (function () {
       callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }] }, "high")
         .then(function (j) {
           var said = textOf(j);
-          testMsg = local() ? "✅ The phone's AI answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s: " + said.slice(0, 40) : "✅ The key works (" + working.text + ")";
+          testMsg = queued() ? "✅ " + who() + " answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s: " + said.slice(0, 40) : "✅ The key works (" + working.text + ")";
         }, function (e) { testMsg = "❌ " + (e.message || e); })
         .then(redo);
       return true;
     }
-    if (c === "ai-prov") { cfg.provider = btnEl && btnEl.dataset.p === "local" ? "local" : "gemini"; saveCfg(); testMsg = ""; lastErr = ""; stopVoice(); redo(); return true; }
+    if (c === "ai-prov") { var pv = btnEl && btnEl.dataset.p; cfg.provider = pv === "local" || pv === "online" ? pv : "gemini"; saveCfg(); testMsg = ""; lastErr = ""; stopVoice(); redo(); return true; }
     if (c === "ai-local-save") {
       var lu = panel && panel.querySelector("#ai-lurl"), vu0 = panel && panel.querySelector("#ai-vurl");
       cfg.localUrl = lu ? lu.value.trim() : cfg.localUrl;
@@ -1231,7 +1271,7 @@ LVS.Brain = (function () {
     if (c === "ai-cancel") { editFor = null; redo(); return true; }
     if (!R) return false;
     if (c === "ai-give" || c === "ai-new") {
-      if (!on()) { toast("Add a Gemini key in 🤖 AI brains first"); return true; }
+      if (!on()) { toast(online() ? "Sign in with ☁️ Account first" : "Add a Gemini key in 🤖 AI brains first"); return true; }
       if (c === "ai-new" && R.brain) {
         if (editFor === R.id) readEdit(R, panel);
         var o = R.brain;      // a new personality, but they keep what they remember, think, want and saw
@@ -1263,5 +1303,5 @@ LVS.Brain = (function () {
     playerTag: playerTag, relation: relation, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
     settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
     playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED,
-    audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing, local: local, localStatus: localStatus };
+    audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing, local: local, online: online, localStatus: localStatus };
 })();

@@ -38,6 +38,11 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+        env:
+          # ☁️ accounts and the online AI (ONLINE.md): repository variables, all public values (no secrets)
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          VITE_AI_SERVER: ${{ vars.AI_SERVER_URL }}
       - name: Install a headless browser
         # the runner's Microsoft apt mirror sometimes refuses requests: drop it, it isn't needed here
         run: |

@@ -25,6 +25,12 @@ npm run preview      # play the built game: http://localhost:4173/
   visit: 57.6 MB → 41.2 MB. Every GLTF loader in the game decodes them (`src/three-global.js`).
   `LVS_NO_COMPRESS=1 npm run build` skips it. `npm run dev` serves the originals.
 - MediaPipe (MoCap), the AI (Gemini) and the sample soldier model still come from the internet.
+- ☁️ **Online** (optional, [`../ONLINE.md`](../ONLINE.md)): player accounts, cloud saves of everything the
+  studios make, and the 🌐 online AI (no Gemini key needed), through Supabase and the AI server in
+  `../server/`. The build turns it on when the GitHub variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+  and `AI_SERVER_URL` are set (`VITE_SUPABASE_URL` … for a local build); without them nothing changes.
+  The client is `src/online.js` (☁️ Account in the 👥 Cast panel); the Supabase library loads only
+  for players who use it.
 - The built game needs a web server; it doesn't open from `file://`.
 
 ### Moving from three.js r128 to r187 (`src/three-global.js`)

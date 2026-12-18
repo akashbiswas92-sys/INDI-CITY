@@ -1,0 +1,15 @@
+{
+  "name": "indi-city-ai-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "INDI CITY's AI server: players' Supabase logins, limits per player, the child-safety check, then llama-server (Qwen) or any OpenAI-style AI",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "jose": "^6.0.0"
+  }
+}

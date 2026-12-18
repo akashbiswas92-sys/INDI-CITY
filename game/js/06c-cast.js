@@ -1040,7 +1040,8 @@ LVS.Cast = (function () {
     if (!panelTimer) panelTimer = setInterval(function () {
       if (!panel || panel.style.display === "none") { clearInterval(panelTimer); panelTimer = 0; return; }
       var typing = document.activeElement && panel.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) ||
-        (LVS.Brain && LVS.Brain.editing && LVS.Brain.editing());        // ✏️ a mind open for editing keeps what you typed
+        (LVS.Brain && LVS.Brain.editing && LVS.Brain.editing()) ||      // ✏️ a mind open for editing keeps what you typed
+        (LVS.Online && LVS.Online.editing && LVS.Online.editing());     // ☁️ saving or loading
       if (!loadState && !animFor && !moveFor && !asAll && !asOpen && !typing && Date.now() - touchedAt > 3000) renderPanel(false, true);      // distances, what people are doing
     }, 1000);
   }
@@ -1082,6 +1083,7 @@ LVS.Cast = (function () {
     if (c === "rel" && LVS.Relations) { LVS.Relations.openIn(panel); return; }
     if (c === "voices" && LVS.Talk) { LVS.Talk.cycleVoices(); renderPanel(); return; }
     var R = b.dataset.r ? residentById(b.dataset.r) : null;
+    if (/^ol-/.test(c) && LVS.Online && LVS.Online.onClick(c, panel, function () { renderPanel(); }, b)) return;     // ☁️ (src/online.js)
     if (/^ai-/.test(c) && LVS.Brain && LVS.Brain.onClick(c, R, panel, function () { renderPanel(); }, b)) return;   // 🤖 (js/06k-brain.js)
     if (c === "res") {
       openRes = openRes === b.dataset.r ? null : b.dataset.r; swapPick = false; renderPanel();
@@ -1163,6 +1165,7 @@ LVS.Cast = (function () {
       h += '<div style="opacity:.65;font-size:11px;margin-bottom:4px">They live by a daily routine. Tap someone to see what they\'re doing, then Watch, Play their day, or Swap their body for a 3D character\'s.</div>' +
         (LVS.Relations ? '<button type="button" data-c="rel" style="' + BTN + 'width:100%;margin:2px 0 6px;padding:8px;border:none;background:linear-gradient(90deg,#ff6fa8,#9b8cff)">💞 Relations — how two people feel about each other</button>' : '') +
         (LVS.AnimSet ? '<button type="button" data-c="as-all" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px">🎞 Everyone\'s animations' + (LVS.AnimSet.count("all") ? " • " + LVS.AnimSet.count("all") + " set" : "") + '</button>' : '') +
+        (LVS.Online ? LVS.Online.settingsHtml(BTN) : '') +      // ☁️ account and cloud saves (src/online.js)
         (LVS.Brain ? LVS.Brain.settingsHtml(BTN) : '') +
         '<div style="margin-bottom:5px;font-size:12px">🕰 ' + P.clockText() + ' · Day ' + P.clock.day + ' ' + [1, 5, 20, 60].map(function (v) {
           return '<button type="button" data-c="speed" data-v="' + v + '" style="margin-left:2px;border-radius:9px;border:1px solid rgba(255,255,255,.3);cursor:pointer;padding:1px 6px;color:#fff;font:11px system-ui;background:' + (P.clock.speed === v ? '#c0567a' : 'rgba(255,255,255,.08)') + '">×' + v + '</button>';

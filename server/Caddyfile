@@ -1,0 +1,7 @@
+# HTTPS for the AI server: Caddy gets and renews the certificate for DOMAIN by itself.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy ai:8787 {
+		flush_interval -1
+	}
+}

@@ -869,9 +869,10 @@ LVS.Talk = (function () {
   function waitText() {
     var s = LVS.Brain && LVS.Brain.localStatus ? LVS.Brain.localStatus() : null; if (!s) return "";
     var n = function (x) { return Number(x).toLocaleString("en-IN"); };
-    var what = s.phase === "queue" ? "📱 the phone's AI is finishing something else first" :
-      s.phase === "write" ? "📱 writing… " + n(Math.round(s.chars / 5)) + " words" :
-      s.total ? "📱 reading " + n(s.done) + " / " + n(s.total) : "📱 reading…";
+    var i = s.icon || "📱";
+    var what = s.phase === "queue" ? i + " " + (s.who || "the phone's AI") + " is finishing something else first" :
+      s.phase === "write" ? i + " writing… " + n(Math.round(s.chars / 5)) + " words" :
+      s.total ? i + " reading " + n(s.done) + " / " + n(s.total) : i + " thinking…";
     return "· " + what + " · " + s.secs + " s";
   }
   var waitTimer = 0;

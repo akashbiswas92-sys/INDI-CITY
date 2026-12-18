@@ -1,0 +1,43 @@
+name: Deploy the database to Supabase
+
+# The tables, storage buckets and access rules in supabase/migrations are applied
+# to the Supabase project whenever they change on main (ONLINE.md, "GitHub → Supabase").
+# Needs, in the repository's Settings → Secrets and variables → Actions:
+#   variable SUPABASE_PROJECT_REF   the project's id (Project Settings → General)
+#   secret   SUPABASE_ACCESS_TOKEN  a personal access token (supabase.com → Account → Access Tokens)
+#   secret   SUPABASE_DB_PASSWORD   the project's database password
+# Until the variable is set, this does nothing.
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/**", ".github/workflows/supabase.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false      # never stop a database change half way
+
+jobs:
+  migrate:
+    if: ${{ vars.SUPABASE_PROJECT_REF != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Link the project
+        run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
+      - name: What will change
+        run: supabase db push --dry-run
+      - name: Apply the migrations
+        run: supabase db push

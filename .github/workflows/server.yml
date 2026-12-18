@@ -1,0 +1,58 @@
+name: Test and build the AI server
+
+# server/: tested on every change; on main it is also built as a container image,
+# ghcr.io/<owner>/indi-city-ai-server:latest, which the server machine pulls
+# (ONLINE.md: docker compose pull && docker compose up -d).
+
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", "game/js/06k-brain.js", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", "game/js/06k-brain.js"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Tests (logins, limits, the child-safety check, its words = the game's)
+        run: npm test
+
+  image:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name (lower case)
+        id: n
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/indi-city-ai-server" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: server
+          push: true
+          tags: |
+            ${{ steps.n.outputs.name }}:latest
+            ${{ steps.n.outputs.name }}:${{ github.sha }}
