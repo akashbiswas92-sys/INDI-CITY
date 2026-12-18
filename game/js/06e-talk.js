@@ -740,7 +740,8 @@ LVS.Talk = (function () {
       c.wait = false; c.text = o.say; c.sugg = o.replies; c.mood = o.mood; c.thought = o.thought;
       heard(R, o.say, [R, { first: "{you}" }]);
       aiVoice(R, o.say); render(); aiAction(c, o.action, o);
-      if (o.move && LVS.Gestures) LVS.Gestures.play(R, o.move, { with: "player" });         // 🎭 (js/06m-gestures.js)
+      if (o.move && LVS.Gestures) LVS.Gestures.play(R, o.move, { with: "player", asked: true });   // 🎭 (js/06m-gestures.js, 🎭 actions: js/06w-animset.js)
+      if (o.wish && LVS.Society && LVS.Society.wish) LVS.Society.wish(R, o.wish);   // asked for something they can't do yet (🧩 Missing; add it as a 🎭 action)
     }).catch(function (e) {
       if (convo !== c) return;
       c.wait = false; c.ai = false; c.err = (e && e.message) || String(e);

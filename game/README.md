@@ -1454,6 +1454,31 @@ couple.
       save as soon as you pick them (`localStorage` "lvs-anims").
     - 🛡 Children, toddlers and babies have no 🎞 Animations and always keep
       the game's own animations.
+    - **🎭 Actions** (below the slots, in the same three places): as many
+      named actions as you like — dance, salsa, kiss, salute, yoga … Type a
+      name, ➕ Add, then choose its clip (the same choices as a slot). 👫
+      makes it an action **with someone**: they walk up to the other and
+      both play it (the other uses their own clip of that name if they
+      have one). ▶ tries it now (a resident's: them; everyone's: the
+      nearest grown-up; a character's: you, while you play them). ✕
+      removes it. A resident's own actions come on top of everyone's.
+    - **Residents use them:** order one in 🏛 Society's instructor mode
+      ("do the salsa", "kiss Rakesh": a name in the order picks who it's
+      with, else the nearest grown-up), or ask in an AI talk; AI minds
+      also pick them on their own. An action of yours wins over a gesture
+      of the same name.
+    - **Wishes:** asked for something they can't do (an order, or in an AI
+      talk), a resident thinks "I wish I knew how to …" and it goes on 🏛
+      Society → 🧩 Missing, and on their 🎭 Actions as a 💭 one-tap
+      suggestion. Add an action of that name and choose its clip, and the
+      wish comes true: they think "Now I know how to …!", remember it,
+      and do it the next time they're asked. (In a talk, a move asked of
+      them that they don't know becomes a wish instead of being learned
+      by the AI; on their own, an AI mind still learns new gestures.)
+    - 🛡 Grown-ups only, on both sides: a child has no actions, is never
+      the one an action with someone is done with, and is never asked for
+      or offered a kiss; love, attraction and kisses are between grown-ups
+      only (`js/06k-brain.js` adult / mayLove / canKiss).
   - **Their faces live:** they blink, smile now and then, glance about and
     breathe, and their lips go through the speech shapes when they talk.
     The 🙂 Face moods and the Face Studio work on them. The face tracks in

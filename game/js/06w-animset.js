@@ -17,6 +17,18 @@
      • one of the 👋 gestures (js/06m-gestures.js)
    A body without the chosen own clip keeps the default.
 
+   🎭 Actions: as many named actions as you like (dance, salsa, kiss, salute,
+   yoga …) on top of the slots: for every grown-up resident, for one resident,
+   or for a character you play. Each plays one of the clips above; "👫 with
+   someone" makes it a two-person action (they walk up to the other, and both
+   play it). Residents do them when asked (instructor mode, js/06p-society.js;
+   an AI talk, js/06e-talk.js) and AI minds pick them on their own
+   (js/06k-brain.js). Asked for something they can't do, a resident wishes
+   they knew how (🧩 Missing in 🏛 Society); add an action of that name and the
+   wish comes true: they remember learning it and do it when asked next time.
+   ▶ tries one now. Kept in lvs-anims as "x:<name>" (the clip) and "w:<name>"
+   (with someone) beside the slots.
+
    🛡 Children, toddlers and babies are not in the list and always keep the
    game's own animations: no choice made here ever reaches a child (forResident
    and forPlayer both refuse a child). See CHILD-SAFETY-RULES.md. */
@@ -97,6 +109,7 @@ LVS.AnimSet = (function () {
      {native, t, hipsY, flat} / {frames, t} */
   function forResident(R, draw, o) {
     if (isChild(R) || !draw) return null;
+    if (R.gest && R.gest.xact) return actionFrame(R, draw);          // 🎭 an action under way
     var s = slotOf(R, o); if (!s) return null;
     var v = choice(R, s.slot); if (!v) return null;
     var r = resolve(v, draw); if (!r) return null;
@@ -114,6 +127,98 @@ LVS.AnimSet = (function () {
     return out;
   }
 
+  /* ---------------- 🎭 named actions ---------------- */
+  // "Salsa Dance!" -> "salsa dance": what the name is matched by (words, any order of case)
+  function actName(n) { return String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 40); }
+  function words(t) { return (" " + actName(t) + " ").replace(/_/g, " "); }
+  function actsIn(t) {       // {name: {v, pair}} of one table
+    var out = {};
+    Object.keys(t || {}).forEach(function (k) { if (k.indexOf("x:") === 0 && typeof t[k] === "string") out[k.slice(2)] = { name: k.slice(2), v: t[k], pair: !!t["w:" + k.slice(2)] }; });
+    return out;
+  }
+  // what R can do: everyone's actions, with R's own on top (never a child's)
+  function actionsOf(R) {
+    if (isChild(R)) return {};
+    var d = data(), all = actsIn(d.all), mine = actsIn(d.res[R.id]);
+    for (var k in mine) all[k] = mine[k];
+    return all;
+  }
+  function playerActions() { var k = playerKey(), p = st && st.player; if (!k || (p && p.resident && isChild(p.resident))) return {}; return actsIn(data().pl[k]); }
+  // an action R can do (one with a clip chosen), by name ("salsa", "salsa_dance", "Salsa dance")
+  function actionOf(R, name) { var n = actName(String(name || "").replace(/_/g, " ")), A = n ? actionsOf(R)[n] : null; return A && A.v ? A : null; }
+  // the action named in what someone was told ("go and dance the salsa" -> "salsa"): the longest name found
+  function match(R, text) {
+    var t = words(text), acts = actionsOf(R), best = null;
+    Object.keys(acts).forEach(function (n) { if (acts[n].v && t.indexOf(" " + n + " ") >= 0 && (!best || n.length > best.name.length)) best = acts[n]; });
+    return best;
+  }
+  function grownTarget(T) {
+    if (T === "player") { var p = st && st.player; return !!p && !(p.resident && isChild(p.resident)); }
+    return !!T && !isChild(T);
+  }
+  function bodyOf(R) { return R.rig || null; }
+  function idle(R) { return !!R && !!R.root && !R.played && !R.ctl && !R.bathing && !(R.lie && R.state === "stay") && !R.ride; }
+  // R does the action now; with someone (opts.with: a resident or "player") for a two-person one.
+  // false when they can't: a child, busy, no such clip on their body, or nobody (grown-up) to do it with
+  function perform(R, name, opts) {
+    opts = opts || {};
+    var A = actionOf(R, name); if (!A || !idle(R)) return false;
+    var r = resolve(A.v, bodyOf(R)); if (!r || r.game) return false;
+    var T = A.pair ? opts.with || null : null;
+    if (A.pair && (!T || T === R || !grownTarget(T) || (T !== "player" && !idle(T)))) return false;
+    var dur = Math.max(1.2, r.dur < 2 ? r.dur * 2 : r.dur);
+    R.gest = { name: "x:" + A.name, xact: A.v, xname: A.name, clip: null, t: 0, dur: dur, keepTalk: !!R.talk, face: null };
+    if (T) { R.gest.approach = true; R.gest.target = T; R.gest.pair = { me: A.name, them: A.name, reach: 0.55, custom: true }; R.gest.dur = 9; R.gest.xdur = dur; }
+    if (R.state === "walk") { R.gestResume = true; R.vx = R.vz = 0; }
+    return true;
+  }
+  // the one being hugged, kissed …: their own clip of that action if they have it, else the same one
+  function partner(T, A, R) {
+    if (T === "player" || !idle(T)) return;
+    var mine = actionOf(T, A.me), v = (mine && mine.v) || R.gest.xact, r = resolve(v, bodyOf(T));
+    T.gest = { name: "x:" + A.me, xact: r && !r.game ? v : null, xname: A.me, clip: null, t: 0, dur: R.gest.dur, face: { x: R.x, z: R.z }, keepTalk: !!T.talk };
+    if (T.state === "walk") { T.gestResume = true; T.vx = T.vz = 0; }
+  }
+  // the clip of an action under way (population asks each frame, via forResident)
+  function actionFrame(R, draw) {
+    var G = R.gest; if (!G || !G.xact || G.approach) return null;
+    var r = resolve(G.xact, draw); if (!r || r.game) return null;
+    var t = G.t % Math.max(0.2, r.dur);
+    if (r.frames) return { frames: r.frames, t: t, slot: "action" };
+    return { native: r.native, name: r.native, t: t, slot: "action", user: true };
+  }
+  // ▶ for the one you play
+  var pAct = null;
+  function performPlayer(name) {
+    var p = st && st.player; if (!p || !p.rig || p.inVehicle) return false;
+    if (p.resident && isChild(p.resident)) return false;
+    var A = playerActions()[actName(name)]; if (!A) return false;
+    var r = resolve(A.v, p.rig); if (!r || r.game) return false;
+    pAct = { v: A.v, start: st.elapsed, dur: Math.max(1.2, r.dur < 2 ? r.dur * 2 : r.dur) };
+    if (A.pair && LVS.Population && LVS.Population.all) {      // a grown-up right beside you joins in
+      var near = LVS.Population.all().filter(function (O) { return O !== p.resident && idle(O) && !isChild(O) && Math.hypot(O.x - p.x, O.z - p.z) < 2.5; })
+        .sort(function (a, b) { return Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z); })[0];
+      if (near) { var mine = actionOf(near, A.name), v = (mine && mine.v) || A.v, rr = resolve(v, bodyOf(near));
+        near.gest = { name: "x:" + A.name, xact: rr && !rr.game ? v : null, xname: A.name, clip: null, t: 0, dur: pAct.dur, face: { x: p.x, z: p.z }, keepTalk: !!near.talk }; }
+    }
+    return true;
+  }
+  function playerFrame(mode) {
+    if (!pAct) return null;
+    var p = st.player;
+    if (mode !== "idle" || st.elapsed - pAct.start > pAct.dur || !p.rig) { pAct = null; return null; }
+    var r = resolve(pAct.v, p.rig); if (!r || r.game) { pAct = null; return null; }
+    r.t = (st.elapsed - pAct.start) % Math.max(0.2, r.dur);
+    return r;
+  }
+  // a new action: wishes for it come true (js/06p-society.js)
+  function learnt(w, name) {
+    if (!LVS.Society || !LVS.Society.fulfil) return;
+    var who = w.indexOf("res:") === 0 ? w.slice(4) : w === "all" ? null : undefined;
+    if (who === undefined) return;
+    try { LVS.Society.fulfil(name, who); } catch (e) {}
+  }
+
   /* the player: who they are (a cast character or a resident they play) */
   function playerKey() {
     var p = st && st.player; if (!p) return null;
@@ -123,6 +228,7 @@ LVS.AnimSet = (function () {
   function forPlayer(mode, t) {
     var p = st && st.player; if (!p || !p.rig) return null;
     if (p.resident && isChild(p.resident)) return null;                 // 🛡 a played child keeps the game's moves
+    var pa = playerFrame(mode); if (pa) return pa;                       // 🎭 ▶ an action of yours
     var slot = mode === "sprint" ? "run" : mode === "walk" ? "walk" : mode === "jump" ? "jump" : mode === "idle" ? "idle" : null;
     if (!slot) return null;
     var m = data().pl[playerKey()], v = m && m[slot]; if (!v || v === "game") return null;
@@ -160,9 +266,10 @@ LVS.AnimSet = (function () {
     else { add(rigFor(w)); if (w.indexOf("res:") === 0) { var R = resById(w.slice(4)); if (R) add(R.bare); } }
     return out.sort();
   }
-  function options(w, val, clips) {
-    var h = '<option value=""' + (val ? "" : " selected") + '>' + (w.indexOf("res:") === 0 ? "✨ As for everyone" : "✨ Default") + '</option>';
-    h += '<option value="game"' + (val === "game" ? " selected" : "") + '>🎮 Game\'s shared pose</option>';
+  function options(w, val, clips, forAction) {
+    var h = forAction ? '<option value=""' + (val ? "" : " selected") + '>— choose a clip —</option>' :
+      '<option value=""' + (val ? "" : " selected") + '>' + (w.indexOf("res:") === 0 ? "✨ As for everyone" : "✨ Default") + '</option>' +
+      '<option value="game"' + (val === "game" ? " selected" : "") + '>🎮 Game\'s shared pose</option>';
     if (clips.length) { h += '<optgroup label="🦴 Body\'s own clips">'; clips.forEach(function (n) { h += '<option value="own:' + esc(n) + '"' + (val === "own:" + n ? " selected" : "") + '>' + esc(n.replace(/_/g, " ")) + '</option>'; }); h += '</optgroup>'; }
     var acts = LVS.ActionStudio && LVS.ActionStudio.list ? LVS.ActionStudio.list() : [];
     if (acts.length) { h += '<optgroup label="🤝 Your actions">'; acts.forEach(function (a) { h += '<option value="act:' + esc(a.id) + '"' + (val === "act:" + a.id ? " selected" : "") + '>' + esc(a.name || a.id) + '</option>'; }); h += '</optgroup>'; }
@@ -182,14 +289,85 @@ LVS.AnimSet = (function () {
       h += '<label style="display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center;margin:3px 0;font-size:12px"><span>' + s[1] + (cur[s[0]] ? ' <b style="color:#5ce1ff">•</b>' : "") + '</span>' +
         '<select data-aslot="' + s[0] + '" data-aw="' + esc(w) + '" style="' + SEL + '">' + options(w, cur[s[0]] || "", clips) + '</select></label>';
     });
+    h += actionsView(w, BTN, cur, clips);
     h += '<button type="button" data-c="as-reset" data-aw="' + esc(w) + '" style="' + (BTN || "") + 'margin-top:5px">↺ Back to ' + (w.indexOf("res:") === 0 ? "everyone's" : "the game's") + '</button>';
     return h;
   }
-  function count(w) { var d = data(), t = w === "all" ? d.all : w.indexOf("res:") === 0 ? d.res[w.slice(4)] : d.pl[w]; return t ? Object.keys(t).length : 0; }
+  /* 🎭 the actions of w: a row each (clip, with someone, ▶, ✕), and a box for a new one */
+  var newName = {};
+  function wishesFor(w) {
+    var S = LVS.Society, list = S && S.wishes ? S.wishes() : [];
+    if (w.indexOf("res:") === 0) { var R = resById(w.slice(4)); list = list.filter(function (x) { return R && (x.id ? String(x.id) === String(R.id) : x.who === R.first); }); }
+    else if (w !== "all") return [];
+    var have = w === "all" ? actsIn(data().all) : (function () { var R = resById(w.slice(4)); return R ? actionsOf(R) : {}; })();
+    return list.filter(function (x) { return !Object.keys(have).some(function (n) { return words(x.skill).indexOf(" " + n + " ") >= 0; }); });
+  }
+  function actionsView(w, BTN, cur, clips) {
+    var acts = actsIn(cur), names = Object.keys(acts).sort(), pl = isPl(w), B = BTN || "";
+    var h = '<div style="font-weight:700;margin:10px 0 2px">🎭 Actions' + (names.length ? " • " + names.length : "") + '</div>' +
+      '<div style="opacity:.7;font-size:11px;margin-bottom:4px">' + (pl ? "Yours while you play them: ▶ does it." :
+        "Anything they can do when asked (instructor mode, or ask in a talk) — and an AI mind does them on its own. " + (w === "all" ? "Every grown-up gets these." : "On top of everyone's.")) + '</div>';
+    names.forEach(function (n) {
+      var A = acts[n];
+      h += '<div style="margin:3px 0;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.04)">' +
+        '<div style="display:flex;align-items:center;gap:4px;font-size:12px"><b style="flex:1">' + esc(n) + '</b>' +
+        '<button type="button" data-c="as-xpair" data-aw="' + esc(w) + '" data-an="' + esc(n) + '" title="Done with someone else" style="' + B + 'padding:2px 7px;' + (A.pair ? 'background:rgba(255,111,168,.3);' : '') + '">👫' + (A.pair ? " with someone" : "") + '</button>' +
+        '<button type="button" data-c="as-xplay" data-aw="' + esc(w) + '" data-an="' + esc(n) + '" title="Do it now" style="' + B + 'padding:2px 8px">▶</button>' +
+        '<button type="button" data-c="as-xdel" data-aw="' + esc(w) + '" data-an="' + esc(n) + '" title="Remove" style="' + B + 'padding:2px 7px">✕</button></div>' +
+        '<select data-aslot="x:' + esc(n) + '" data-aw="' + esc(w) + '" style="' + SEL + 'margin-top:3px">' + options(w, A.v, clips, true) + '</select></div>';
+    });
+    var wl = wishesFor(w);
+    h += '<div style="display:flex;gap:4px;margin-top:5px"><input id="as-xnew-' + esc(w.replace(/[^a-z0-9]/gi, "_")) + '" maxlength="40" placeholder="New action: dance, salsa, kiss…" value="' + esc(newName[w] || "") + '" style="flex:1;min-width:0;' + SEL + '">' +
+      '<button type="button" data-c="as-xadd" data-aw="' + esc(w) + '" style="' + B + '">➕ Add</button></div>';
+    if (wl.length) h += '<div style="font-size:11px;margin-top:4px;opacity:.85">💭 Wished for: ' + wl.slice(0, 8).map(function (x) {
+      return '<button type="button" data-c="as-xwish" data-aw="' + esc(w) + '" data-an="' + esc(x.skill) + '" style="' + B + 'padding:1px 7px;margin:2px 3px 0 0;font-weight:400">' + esc(x.skill) + (w === "all" && x.who ? " (" + esc(x.who) + ")" : "") + '</button>';
+    }).join("") + '</div>';
+    return h;
+  }
+  // a click in the actions (js/06c-cast.js hands on data-c="as-x…"); true when it was one
+  function onClick(c, b, panel) {
+    var w = b.getAttribute("data-aw"), n = b.getAttribute("data-an");
+    if (!w || !allowed(w)) return false;
+    var t = table(w);
+    if (c === "as-xwish") { newName[w] = actName(n); return true; }
+    if (c === "as-xadd") {
+      var inp = panel && panel.querySelector("#as-xnew-" + w.replace(/[^a-z0-9]/gi, "_")), nm = actName(inp ? inp.value : newName[w]);
+      if (!nm) { toast("Give the action a name: dance, salsa, kiss…"); return true; }
+      if (t["x:" + nm] !== undefined) { toast("There's already an action called " + nm); return true; }
+      t["x:" + nm] = ""; newName[w] = ""; save();
+      toast("🎭 " + nm + ": now choose its clip");
+      return true;
+    }
+    if (!n) return false;
+    if (c === "as-xdel") { delete t["x:" + n]; delete t["w:" + n]; save(); return true; }
+    if (c === "as-xpair") { if (t["w:" + n]) delete t["w:" + n]; else t["w:" + n] = 1; save(); return true; }
+    if (c === "as-xplay") {
+      if (!t["x:" + n]) { toast("Choose a clip for " + n + " first"); return true; }
+      var ok = false;
+      if (isPl(w)) ok = playerKey() === w ? performPlayer(n) : (toast("Play them to do it"), true);
+      else {
+        var R = w.indexOf("res:") === 0 ? resById(w.slice(4)) : null;
+        if (!R && w === "all" && st) R = people().filter(function (O) { return idle(O); }).sort(function (a, b2) { return Math.hypot(a.x - st.player.x, a.z - st.player.z) - Math.hypot(b2.x - st.player.x, b2.z - st.player.z); })[0];
+        var T = null;
+        if (R && t["w:" + n]) T = people().filter(function (O) { return O !== R && idle(O); }).sort(function (a, b2) { return Math.hypot(a.x - R.x, a.z - R.z) - Math.hypot(b2.x - R.x, b2.z - R.z); })[0] || null;
+        ok = !!R && perform(R, n, { with: T });
+        if (ok) toast("🎭 " + R.first + ": " + n + (T ? " with " + T.first : ""));
+      }
+      if (!ok) toast("They can't do that right now" + (t["w:" + n] ? " (nobody grown-up nearby to do it with)" : ""));
+      return true;
+    }
+    return false;
+  }
+  function count(w) { var d = data(), t = w === "all" ? d.all : w.indexOf("res:") === 0 ? d.res[w.slice(4)] : d.pl[w]; return t ? Object.keys(t).filter(function (k) { return k.indexOf("w:") !== 0; }).length : 0; }
   function onChange(sel) {
     var w = sel.getAttribute("data-aw"), slot = sel.getAttribute("data-aslot");
     if (!w || !slot || !allowed(w)) return false;
     var t = table(w);
+    if (slot.indexOf("x:") === 0) {                 // 🎭 an action keeps its row while it has no clip
+      var had = !!t[slot]; t[slot] = sel.value || ""; save();
+      if (sel.value && !had) learnt(w, slot.slice(2));
+      return true;
+    }
     if (sel.value) t[slot] = sel.value; else delete t[slot];
     save(); return true;
   }
@@ -205,6 +383,10 @@ LVS.AnimSet = (function () {
     forResident: forResident, forPlayer: forPlayer, slotOf: slotOf, isChild: isChild, playerKey: playerKey,
     set: function (w, slot, val) { if (!allowed(w)) return false; var t = table(w); if (val) t[slot] = val; else delete t[slot]; save(); return true; },
     get: function (w, slot) { return allowed(w) ? table(w)[slot] || "" : ""; },
-    RES: RES, PLAYER: PLAYER
+    RES: RES, PLAYER: PLAYER,
+    // 🎭 actions
+    onClick: onClick, actionOf: actionOf, actionsOf: actionsOf, match: match, perform: perform, partner: partner, performPlayer: performPlayer, actName: actName,
+    names: function (R) { return Object.keys(actionsOf(R)).filter(function (n) { return !!actionsOf(R)[n].v; }); },
+    pairs: function (R) { var a = actionsOf(R); return Object.keys(a).filter(function (n) { return a[n].v && a[n].pair; }); }
   };
 })();

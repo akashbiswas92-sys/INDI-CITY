@@ -1070,6 +1070,7 @@ LVS.Cast = (function () {
     if (c === "as-all") { asAll = true; renderPanel(); return; }
     if (c === "as-close") { asAll = false; renderPanel(); return; }
     if (c === "as-reset" && LVS.AnimSet) { LVS.AnimSet.reset(b.dataset.aw); renderPanel(); return; }
+    if (/^as-x/.test(c) && LVS.AnimSet && LVS.AnimSet.onClick(c, b, panel)) { lastHtml = ""; renderPanel(true); return; }   // 🎭 actions (js/06w-animset.js)
     if (c === "movein") { moveFor = b.dataset.id; renderPanel(); return; }
     if (c === "mv-close") { moveFor = null; renderPanel(); return; }
     if (c === "mv-go") { moveIn(); return; }

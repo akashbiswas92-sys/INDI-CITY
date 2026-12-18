@@ -405,7 +405,8 @@ LVS.Society = (function () {
     wash: { act: "wash", words: /\b(wash|brush)\b/, say: "wash up" },
     temple: { act: "temple", words: /\b(temple|pray|mandir)\b/, say: "go to the temple", grownOnly: true }
   };
-  var NEVER_KID = /[]/i;
+  // 🛡 never asked of a child: anything romantic or undressing
+  var NEVER_KID = /\b(kiss\w*|snog\w*|make out|flirt\w*|romance|romantic|date|dating|marry|marriage|undress\w*|strip\w*|naked|nude)\b/i;
   var NEVER = /[]/i;
   function gestureFor(text) {
     var G = LVS.Gestures; if (!G || !G.names) return null;
@@ -433,14 +434,49 @@ LVS.Society = (function () {
     if (LVS.Talk && LVS.Talk.shout) try { LVS.Talk.shout(R, "💭 " + text); } catch (e) {}
   }
   function wish(R, skill) {
-    skill = String(skill || "").trim().slice(0, 60); if (!skill) return;
+    load();
+    skill = String(skill || "").trim().slice(0, 60); if (!skill || !R) return;
     thought(R, "I wish I knew how to " + skill + ".");
-    if (!D.wishes.some(function (w) { return w.skill.toLowerCase() === skill.toLowerCase(); })) D.wishes.push({ skill: skill, who: R.first, day: D.day });
+    var same = function (w) { return w.skill.toLowerCase() === skill.toLowerCase() && (w.id ? w.id === R.id : w.who === R.first); };
+    if (!D.wishes.some(same)) D.wishes.push({ skill: skill, who: R.first, id: R.id, day: D.day });
     D.wishes = D.wishes.slice(-40); save();
+  }
+  /* 🎭 an action called name was added (js/06w-animset.js) for one resident (id) or for every
+     grown-up (id null): each wish for it comes true. They remember learning it, and say so. */
+  function fulfil(name, id) {
+    load();
+    var A = LVS.AnimSet, n = A ? A.actName(name) : String(name || "").toLowerCase(); if (!n) return [];
+    var done = [];
+    D.wishes = D.wishes.filter(function (w) {
+      var words = " " + (A ? A.actName(w.skill) : w.skill.toLowerCase()) + " ";
+      if (words.indexOf(" " + n + " ") < 0 && n.indexOf(words.trim()) < 0) return true;
+      var R = w.id ? residentById(w.id) : (Pany() && Pany().all ? Pany().all().filter(function (O) { return O.first === w.who; })[0] : null);
+      if (id && (!R || String(R.id) !== String(id))) return true;
+      if (R && !kid(R) && !(A && !A.actionOf(R, n))) { thought(R, "Now I know how to " + n + "!"); done.push(R.first); return false; }
+      return true;
+    });
+    if (done.length) { save(); toast("💡 " + done.join(", ") + (done.length > 1 ? " wished" : " wished") + " they could " + n + " — now they can", 3200); if (panel && panel.style.display !== "none") render(); }
+    return done;
+  }
+  // the person an action with someone is meant for: named in the order, else the nearest grown-up near them
+  function whoIn(R, text) {
+    var pp = P(); if (!pp) return null;
+    var t = " " + text.toLowerCase().replace(/[^a-z]+/g, " ") + " ", all = pp.all().filter(function (O) { return O !== R && O.root && !O.played && !kid(O); });
+    var by = function (a, b) { return Math.hypot(a.x - R.x, a.z - R.z) - Math.hypot(b.x - R.x, b.z - R.z); };
+    var named = all.filter(function (O) { return t.indexOf(" " + O.first.toLowerCase() + " ") >= 0 && Math.hypot(O.x - R.x, O.z - R.z) < 40; }).sort(by)[0];
+    if (named) return named;
+    if (!ins.on && st.player && !st.player.inVehicle && Math.hypot(st.player.x - R.x, st.player.z - R.z) < 6 && /\b(me|us)\b/.test(t)) return "player";
+    return all.filter(function (O) { return Math.hypot(O.x - R.x, O.z - R.z) < 10; }).sort(by)[0] || null;
   }
   function doOrder(R, o) {
     var pp = P(); if (!pp || !R || R.played) return false;
     if (ins.on) ins.last = R;
+    if (o.xact) {                    // 🎭 an action you gave them (js/06w-animset.js)
+      var A = LVS.AnimSet && LVS.AnimSet.actionOf(R, o.xact); if (!A) { wish(R, o.xact); return false; }
+      if (LVS.AnimSet.perform(R, A.name, { with: o.with })) { thought(R, o.say || "I feel like I should " + A.name + (o.with && o.with.first ? " with " + o.with.first : "") + "."); return true; }
+      thought(R, A.pair && !o.with ? "There's nobody here to " + A.name + " with." : "Not now — I can't " + A.name + " right now.");
+      return false;
+    }
     if (o.gesture) { if (LVS.Gestures) LVS.Gestures.play(R, o.gesture); thought(R, o.say || "I feel like I should " + o.gesture.replace(/_/g, " ") + "."); return true; }
     var a = ACTS[o.key]; if (!a) return false;
     var act = a.act;
@@ -458,6 +494,8 @@ LVS.Society = (function () {
   function ruleOrder(R, text) {
     var t = " " + text.toLowerCase() + " ";
     if (NEVER.test(t) || (kid(R) && NEVER_KID.test(t))) return { refuse: true };
+    var X = LVS.AnimSet && LVS.AnimSet.match ? LVS.AnimSet.match(R, t) : null;        // 🎭 one of their actions
+    if (X) return { xact: X.name, with: X.pair ? whoIn(R, text) : null };
     var g = gestureFor(t); if (g) return { gesture: g };
     var pl = /\b(go to|walk to|head to|visit)\b/.test(t) ? placeFor(t) : null;
     if (pl) return { key: "shop", place: pl };
@@ -472,10 +510,12 @@ LVS.Society = (function () {
     // with an AI mind: they take it as their own thought, and decide
     var keys = Object.keys(ACTS).filter(function (k) { var a = ACTS[k]; return kid(R) ? !a.grownOnly || a.kidAlt : !a.kidOnly; });
     var gest = LVS.Gestures && LVS.Gestures.names ? LVS.Gestures.names().filter(function (k) { return !(LVS.Gestures.PAIRS && LVS.Gestures.PAIRS[k]); }) : [];
+    var mine = LVS.AnimSet && LVS.AnimSet.names ? LVS.AnimSet.names(R) : [];        // 🎭 actions you gave them
+    mine.forEach(function (n) { if (gest.indexOf(n) < 0) gest.unshift(n); });
     var places = LVS.City.places().filter(function (p) { return p.building && p.kind !== "house" && p.kind !== "flat"; }).map(function (p) { return p.label; });
     var sys = "You are the inner voice of " + R.name + " (" + (kid(R) ? "a child, " + Math.floor(R.age || 9) : Math.floor(R.age || 35)) + ") in a life-simulation game. " +
       "A thought just came into their head. Decide what they do, in character. They can only do things from the lists. " +
-      (kid(R) ? "" : "") +
+      (kid(R) ? "They are a child: nothing romantic or grown-up, ever. " : "") +
       "If they can't do it with what's listed, choose action \"wish\" and name the skill they wish they had.";
     var prompt = "The thought: \"" + text + "\"\nActions: " + keys.join(", ") + "\nGestures: " + gest.join(", ") + "\nPlaces they can go: " + places.join(", ") +
       '\nAnswer JSON: {"action": one action or "gesture" or "place" or "wish" or "refuse", "gesture": name if gesture, "place": exact place name if place, "skill": "if wish", "thought": "their own first-person thought, 1 short sentence"}';
@@ -485,6 +525,7 @@ LVS.Society = (function () {
       var say = String(o.thought || "").slice(0, 140);
       if (o.action === "refuse") { thought(R, say || "No, I don't think so."); }
       else if (o.action === "wish") wish(R, o.skill || rule.wish || text);
+      else if (o.action === "gesture" && mine.indexOf(o.gesture) >= 0) doOrder(R, { xact: o.gesture, with: LVS.AnimSet.actionOf(R, o.gesture).pair ? whoIn(R, text) : null, say: say });
       else if (o.action === "gesture" && gest.indexOf(o.gesture) >= 0) doOrder(R, { gesture: o.gesture, say: say });
       else if (o.action === "place") { var pl = LVS.City.places().filter(function (p) { return p.label === o.place; })[0]; if (pl && pl.building) doOrder(R, { key: "shop", place: pl, say: say }); else doOrder(R, rule.wish ? { key: "home", say: say } : rule); }
       else if (ACTS[o.action] && keys.indexOf(o.action) >= 0) doOrder(R, { key: o.action, say: say });
@@ -828,5 +869,7 @@ LVS.Society = (function () {
 
   function init(state) { st = state; load(); makeButton(); hookTaps(); }
 
-  return { init: init, earn: earn, ageOf: ageOf, makeButton: makeButton, open: open, update: update, restore: restore, addCitizen: addCitizen, babies: babies, override: override, setInstructor: setInstructor };
+  function wishes() { load(); return D.wishes.slice(); }
+
+  return { init: init, earn: earn, ageOf: ageOf, wish: function (R, skill) { wish(R, skill); }, wishes: wishes, fulfil: fulfil, order: command, makeButton: makeButton, open: open, update: update, restore: restore, addCitizen: addCitizen, babies: babies, override: override, setInstructor: setInstructor };
 })();

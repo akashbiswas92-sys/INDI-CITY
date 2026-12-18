@@ -138,8 +138,16 @@ LVS.Gestures = (function () {
     opts = opts || {};
     var key = norm(name);
     if (!key || busy(R)) return Promise.resolve(false);
+    // 🎭 an action you gave them (js/06w-animset.js) comes before a gesture of the same name
+    if (LVS.AnimSet && LVS.AnimSet.actionOf && LVS.AnimSet.actionOf(R, key)) return Promise.resolve(LVS.AnimSet.perform(R, key, opts));
     if (PAIRS[key] && opts.with) return interact(R, opts.with, key);
-    if (!LIB[key]) return learn(key, opts.about).then(function () { return play(R, key, opts); }, function () { return false; });
+    if (key === "kiss") return Promise.resolve(false);                 // a kiss is always with someone
+    if (!LIB[key]) {
+      // asked for a move they don't know (a talk, an order): they wish they knew how, and you can add it
+      // as an action (🎞 Animations → 🎭 Actions); on their own, an AI mind may still learn it
+      if (opts.asked) { if (LVS.Society && LVS.Society.wish) LVS.Society.wish(R, key.replace(/_/g, " ")); return Promise.resolve(false); }
+      return learn(key, opts.about).then(function () { return play(R, key, opts); }, function () { return false; });
+    }
     var g = LIB[key];
     R.gest = { name: key, clip: clipOf(key), t: 0, dur: g.dur * (opts.times || 1), face: opts.face || null, keepTalk: !!R.talk };
     if (R.state === "walk") { R.gestResume = true; R.vx = R.vz = 0; }
@@ -149,11 +157,20 @@ LVS.Gestures = (function () {
   function interact(R, T, kind) {
     var P = PAIRS[norm(kind)];
     if (!P || busy(R) || !T || (T !== "player" && busy(T))) return Promise.resolve(false);
+    // 🛡 a kiss is for two grown-ups only, never a child (js/06k-brain.js canKiss)
+    if (norm(kind) === "kiss" && !(LVS.Brain && LVS.Brain.canKiss && LVS.Brain.canKiss(R, T))) return Promise.resolve(false);
     R.gest = { name: P.me, pair: P, target: T, approach: true, t: 0, dur: 9, clip: null };
     return Promise.resolve(true);
   }
   function startPair(R) {
     var G = R.gest, P = G.pair, T = G.target, me = posOf(T);
+    if (P.custom) {                // 🎭 a two-person action of yours (js/06w-animset.js): both play its clip
+      G.approach = false; G.t = 0; G.clip = null; G.dur = G.xdur; G.face = me;
+      if (LVS.AnimSet && LVS.AnimSet.partner) LVS.AnimSet.partner(T, P, R);
+      if (LVS.Relations) LVS.Relations.after(R, T, P.me);
+      if (LVS.Brain && LVS.Brain.note) LVS.Brain.note("move", R.name + " did \"" + P.me + "\" with " + (T === "player" ? "{you}" : T.name), R.x, R.z, { r: 15, by: R });
+      return;
+    }
     G.approach = false; G.t = 0; G.clip = clipOf(P.me); G.dur = LIB[P.me].dur; G.face = me;
     if (T !== "player" && !busy(T)) {
       T.gest = { name: P.them, clip: clipOf(P.them), t: 0, dur: LIB[P.them].dur, face: { x: R.x, z: R.z }, keepTalk: !!T.talk };

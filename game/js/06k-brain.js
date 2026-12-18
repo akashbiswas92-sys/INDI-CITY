@@ -531,7 +531,12 @@ LVS.Brain = (function () {
   }
 
   /* ---------------- feelings: who they like, and who they're drawn to ---------------- */
-  function adult(X) { return !!X; }
+  // 🛡 a grown-up: never a child, toddler or baby (any age under 18). "player": the resident you play
+  // must be grown up; a 3D character you play counts as a grown-up
+  function adult(X) {
+    if (X === "player") { var me = st && st.player && st.player.resident; return !me || adult(me); }
+    return !!X && X.role !== "kid" && X.kind !== "boy" && X.kind !== "girl" && !X.baby && !X.toddler && !(X.age !== undefined && X.age < 18);
+  }
   function spouse(A, B) { var r = A && B && A.family === B.family ? relation(A, B) : null; return r === "husband" || r === "wife"; }
   function keyOfRes(O) { return "res:" + O.id; }
 
@@ -570,7 +575,7 @@ LVS.Brain = (function () {
       (R.undressed ? " You chose to be undressed at home right now; you'll cover up if anyone else comes in." : "");
   }
   function mayLove(A, O) {
-    return !!O;
+    return !!A && !!O && adult(A) && adult(O);                          // 🛡 love and attraction: grown-ups only
   }
   function feelOf(R, key, O) {
     var b = R.brain; if (!b) return null;
@@ -590,7 +595,7 @@ LVS.Brain = (function () {
     b.feel[key] = f; dirty[R.id] = R;
   }
   function canKiss(R, T) {
-    return !!(R && T);
+    return !!(R && T) && R !== T && adult(R) && adult(T);              // 🛡 grown-ups only, never a child
   }
   function feelText(f) {
     if (!f) return "";
@@ -598,10 +603,16 @@ LVS.Brain = (function () {
     return (a > 0.6 ? "you love them dearly" : a > 0.25 ? "you like them" : a > -0.25 ? "you feel neutral about them" : a > -0.6 ? "you dislike them" : "you can't stand them") +
       (l > 0.7 ? ", and you're in love with them" : l > 0.4 ? ", and you're attracted to them" : l > 0.15 ? ", and you find them a little attractive" : "");
   }
+  // the moves R can make: the gestures, the 🎭 actions you gave them (js/06w-animset.js), and with
+  // T: the pair moves (a kiss only between grown-ups)
   function movesFor(R, T) {
-    var G = LVS.Gestures; if (!G) return [];
-    var pairs = ["hug", "handshake", "high_five", "pat_back", "push", "kiss"];
-    return { solo: G.names(), pairs: pairs };
+    var G = LVS.Gestures; if (!G) return { solo: [], pairs: [] };
+    var A = LVS.AnimSet, mine = A && A.names ? A.names(R) : [], two = A && A.pairs ? A.pairs(R) : [];
+    var okT = T == null ? adult(R) : adult(R) && adult(T);              // (T null: whoever it turns out to be; checked when it's played)
+    var pairs = ["hug", "handshake", "high_five", "pat_back", "push"].concat(okT ? ["kiss"] : []);
+    two.forEach(function (n) { if (pairs.indexOf(n) < 0 && okT) pairs.push(n); });
+    var solo = mine.filter(function (n) { return two.indexOf(n) < 0; }).concat(G.names().filter(function (n) { return mine.indexOf(n) < 0; }));
+    return { solo: solo, pairs: pairs };
   }
 
   /* ---------------- conversation ---------------- */
@@ -643,7 +654,7 @@ LVS.Brain = (function () {
       "\nRules: " + selfRule() + " " + tone() + " Bravery " + b.bravery.toFixed(1) + "/1." +
       "\nYou have an open mind: react to whatever you notice however you genuinely would — greet, tease, ask, worry, gossip, scold, flirt, joke, ignore. One short line you say or call out loud (Indian English, a little Hindi is fine), or nothing if you'd just carry on." +
       "\nAnswer as JSON: {\"say\": \"your words, or empty\", \"action\": one of " + JSON.stringify(REACTS) + ", \"thought\": \"what you privately think, 1 sentence\"" +
-      (LVS.Gestures ? ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(LVS.Gestures.names()) + ", or with someone: hug, handshake, high_five, pat_back, push, kiss, or any other short move name (it will be learned)\"" +
+      (LVS.Gestures ? ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(movesFor(R, null).solo) + ", or with someone: " + movesFor(R, null).pairs.join(", ") + ", or any other short move name (it will be learned)\"" +
         ", \"with\": \"the name of the person (from the people around you) for a move done with someone, 'them' for the person you noticed, or empty\"" : "") +
       ", \"feel\": {\"who\": \"a name from the people around you, or 'them'\", \"affection\": -1 to 1, \"attraction\": 0 to 1} or null}";
     var prompt = situation(R) + "\n" + selfNow(R) + "\n" + senses(R) + "\nWhat you notice right now: " + what;
@@ -682,7 +693,8 @@ LVS.Brain = (function () {
       (mayUndress(R) ? ", undress = you take your clothes off here, because you're at ease with them" : "") + (R.undressed ? ", get_dressed = you put your clothes back on" : "") + "), \"outfit\": \"with change_clothes only: one of " + JSON.stringify(wardrobeNames(R)) + "\"," +
       "\"thought\": \"what you privately think right now and don't say, 1 honest sentence\", " +
       (LVS.Gestures ? "\"move\": \"a body movement you make now, or empty: one of " + JSON.stringify(movesFor(R, "player").solo) + ", or with them: one of " + JSON.stringify(movesFor(R, "player").pairs) +
-        ", or any other short move name you want to do (it will be learned)\"," : "") +
+        ". Only these: if they ask you to do something that isn't one of your moves, you can't do it yet — say so your own way and name it in \"wish\"\", " +
+        "\"wish\": \"a move or skill they asked of you that you don't know how to do, in a few words (e.g. salsa, play the guitar), or empty\"," : "") +
       "\"feelings\": {\"affection\": -1 to 1, \"attraction\": 0 to 1}, \"remember\": \"one short fact worth remembering about them, or empty\", " +
       "\"replies\": [\"3 short things the other person might say next\"]}";
     var now = situation(R) + "\n" + selfNow(R) + "\n" + senses(R) + "\nThe person talking to you: " + whoIsTalking(R) + ". " + talkerSeen(R) + "\n" +
@@ -694,6 +706,7 @@ LVS.Brain = (function () {
         thought: String(o.thought || "").slice(0, 240), outfit: wardrobeNames(R).indexOf(o.outfit) >= 0 ? o.outfit : null };
       if (out.action === "change_clothes" && !out.outfit) out.action = "none";
       out.move = LVS.Gestures && o.move ? LVS.Gestures.norm(o.move) : "";
+      out.wish = o.wish ? String(o.wish).trim().slice(0, 60) : "";
       if (o.feelings) setFeel(R, talkerKey(), st.player.resident || "player", o.feelings.affection, o.feelings.attraction, st.player.resident ? st.player.resident.name : LVS.Brain.playerTag());
       if (out.thought) { (b.thoughts = b.thoughts || []).push({ at: absMin(), t: out.thought }); b.thoughts = b.thoughts.slice(-6); }
       if (said) b.history.push({ r: "you", t: said });
@@ -922,7 +935,7 @@ LVS.Brain = (function () {
   return { init: init, on: on, load: load, saveCfg: saveCfg, key: key, setKey: setKey, ensure: ensure, meet: meet, leisure: leisure,
     wakeShift: wakeShift, bravery: bravery, note: note, flush: flush, dressFor: dressFor, dressing: dressing,
     mayUndress: mayUndress, comfortOf: comfortOf, mayLove: mayLove, feelOf: setFeel ? feelOf : null, setFeel: setFeel, canKiss: canKiss, chat: chat, react: react, speak: speak, stopVoice: stopVoice,
-    playerTag: playerTag, relation: relation, facts: facts,
+    playerTag: playerTag, relation: relation, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
     settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
     playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED };
 })();
