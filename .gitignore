@@ -1,0 +1,39 @@
+# local Claude app settings
+.claude/settings.local.json
+
+# editor/OS noise
+.vscode/
+Thumbs.db
+.DS_Store
+
+# dependencies (none today, but just in case)
+node_modules/
+
+# 3D model assets (large binaries; kept in OneDrive, not in git)
+*.glb
+*.gltf
+*.obj
+
+# the bundled hero character is part of the game
+!game/assets/hero.glb
+
+# the cast (Zia, Ria) are playable characters, so they ship too
+!game/assets/zia.glb
+!game/assets/ria.glb
+!game/assets/anya.glb
+
+# scanned world props are part of the game too
+!game/assets/world/*.glb
+
+# city furniture and props (CC0, Poly Haven)
+!game/assets/city/props/*.glb
+
+# the population base bodies (MakeHuman CC0)
+!game/assets/people/base/*.glb
+dist/
+
+# island plants (supplied models, prepared by tools/prepare-veg.mjs)
+!game/assets/veg/*.glb
+
+# the two women's bodies and their hair (supplied models, prepared by tools/prepare-women.mjs)
+!game/assets/people/women/*.glb
