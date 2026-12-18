@@ -2427,6 +2427,36 @@ browser (`lvs-ai-key`) and only ever sent to Google's Gemini API
 (`generativelanguage.googleapis.com`); 🗑 removes it. Without a key the
 game works as before (scripted talk, the browser's voices).
 
+**📱 Or on your phone, free and offline:** 🤖 AI brains → **📱 This phone**
+sends every request to a language model running in Termux (`llama-server`,
+`http://127.0.0.1:8080`), and the voices come from Supertonic 3 running in a
+Web Worker in Chrome (`src/tts-worker.js`, `src/local-voice.js`). Setup,
+models and the fully offline copy: **[LOCAL-AI.md](LOCAL-AI.md)**. A phone
+answers one request at a time: the person you're talking to comes first,
+background reactions only when it has been idle for 20 s, and no day plans.
+
+#### 🛡 Children: the hard check (`js/06k-brain.js`, *CHILD-SAFETY HARD CHECK*)
+
+The code, not the model, has the last word where children are concerned. It
+runs on every answer whichever model wrote it (Gemini, or a model on the
+phone, including "abliterated" ones that never refuse), and no setting turns
+it off (🛡 Safety filter, 🪞, 📱):
+
+1. A child never says, thinks, remembers, wishes for or moves anything
+   romantic, sexual or about nudity: such an answer is replaced as a whole.
+2. A grown-up's sexual or romantic answer that concerns a child (said to a
+   child, naming one, "little girl", "12 years old" …) is replaced too.
+3. Sexual or romantic words typed to a child, or while you play a child,
+   never reach the model: a fixed answer instead.
+4. A child's mind is checked when it is made; a child is never "at ease
+   undressed".
+5. Attraction to or from a child is always 0.
+6. A child never undresses, and grown-ups are never at ease undressed where
+   a child can see them.
+7. A child's prompt always asks for age-appropriate words, and every
+   grown-up's prompt says children are never part of anything romantic or
+   sexual, whatever the 🛡 setting.
+
 - **A profile per resident**, made when you first talk to them, watch or
   play them, or tap **🤖 Give … a brain** in their Cast row: personality,
   traits, how they speak, likes, dislikes, a dream, bravery, chattiness,

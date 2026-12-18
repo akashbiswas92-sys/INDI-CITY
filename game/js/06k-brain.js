@@ -47,14 +47,15 @@ LVS.Brain = (function () {
   function load() {
     if (cfg) return cfg;
     try { cfg = JSON.parse(localStorage.getItem("lvs-ai") || "null"); } catch (e) { cfg = null; }
-    cfg = Object.assign({ on: true, voice: true, textModel: "", ttsModel: "", filter: "off", meta: false }, cfg || {});
+    cfg = Object.assign({ on: true, voice: true, textModel: "", ttsModel: "", filter: "off", meta: false,
+      provider: "gemini", localUrl: "", localModel: "", voiceUrl: "", voiceReady: false }, cfg || {});   // 📱 provider "local": the AI on this phone
     if (!cfg.v2) { cfg.filter = "off"; cfg.v2 = 1; saveCfg(); }      // unrestricted by default (your choice: 🛡 in the settings)
     return cfg;
   }
   function saveCfg() { try { localStorage.setItem("lvs-ai", JSON.stringify(cfg)); } catch (e) {} }
   function key() { try { return localStorage.getItem("lvs-ai-key") || ""; } catch (e) { return ""; } }
   function setKey(k) { try { if (k) localStorage.setItem("lvs-ai-key", k.trim()); else localStorage.removeItem("lvs-ai-key"); } catch (e) {} working.text = working.tts = null; }
-  function on() { load(); return !!(cfg.on && key()); }
+  function on() { load(); return !!(cfg.on && (local() || key())); }
 
   /* ---------------- talking to Gemini ---------------- */
   function call(model, body) {
@@ -69,8 +70,12 @@ LVS.Brain = (function () {
     });
   }
   // the first model in the list that answers (a missing one is skipped)
-  function callAny(kind, body) {
+  function callAny(kind, body, prio) {
     load();
+    if (local()) {          // 📱 the AI on this phone (below): text only; its voices are src/local-voice.js
+      if (kind !== "text") return Promise.reject(new Error("the phone's voices don't use this"));
+      return localText(body, prio).catch(function (e) { if (!e.busy) lastErr = e.message || String(e); throw e; });
+    }
     var mine = kind === "tts" ? cfg.ttsModel : cfg.textModel, base = kind === "tts" ? TTS_MODELS : TEXT_MODELS;
     var list = (working[kind] ? [working[kind]] : []).concat(mine ? [mine] : [], base).filter(function (m, i, a) { return m && a.indexOf(m) === i; });
     var i = 0;
@@ -83,6 +88,76 @@ LVS.Brain = (function () {
       });
     }
     return next().catch(function (e) { lastErr = e.message || String(e); throw e; });
+  }
+  /* ---------------- 📱 the AI on this phone (llama-server in Termux) ----------------
+     With "📱 This phone" chosen in 🤖 AI brains, every request above goes to a
+     llama.cpp server on the phone (OpenAI-style /v1/chat/completions, JSON
+     answers) instead of Gemini, and voices come from src/local-voice.js
+     (Supertonic 3 in a Web Worker). Setup: LOCAL-AI.md.
+     A phone answers one request at a time, slowly, so: the person you're
+     talking to comes first ("high"); background requests (a resident reacting
+     to something, a new resident's personality) run only when the phone has
+     been idle for 20 s, and are turned away otherwise (the game then uses its
+     scripted lines). Day plans are not asked for at all. */
+  var LOCAL_URL = "http://127.0.0.1:8080", LOW_GAP = 20000;
+  var lq = [], lBusy = false, lLast = 0;
+  function local() { load(); return cfg.provider === "local"; }
+  function localBase() { return String(cfg.localUrl || LOCAL_URL).trim().replace(/\/+$/, "").replace(/\/v1$/, ""); }
+  function partsText(p) { return (p || []).map(function (x) { return x.text || ""; }).join(""); }
+  function toChat(body) {
+    var msgs = [];
+    if (body.systemInstruction) msgs.push({ role: "system", content: partsText(body.systemInstruction.parts) });
+    (body.contents || []).forEach(function (c) {
+      var role = c.role === "model" ? "assistant" : "user", text = partsText(c.parts), last = msgs[msgs.length - 1];
+      if (last && last.role === role) { last.content += "\n" + text; return; }       // some chat templates need the turns to alternate
+      if (role === "assistant" && (!last || last.role === "system")) msgs.push({ role: "user", content: "(They walk up to you.)" });
+      msgs.push({ role: role, content: text });
+    });
+    var g = body.generationConfig || {};
+    var req = { messages: msgs, temperature: isFinite(g.temperature) ? g.temperature : 0.8, max_tokens: 700, stream: false, cache_prompt: true,
+      chat_template_kwargs: { enable_thinking: false } };                             // Qwen 3: answer straight away, no long reasoning first
+    if (g.responseMimeType === "application/json") req.response_format = { type: "json_object" };
+    if (cfg.localModel) req.model = cfg.localModel;
+    return req;
+  }
+  function localFetch(body) {
+    var ctl = window.AbortController ? new AbortController() : null, timer = ctl && setTimeout(function () { ctl.abort(); }, 180000);
+    function done(x) { if (timer) clearTimeout(timer); return x; }
+    return fetch(localBase() + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(toChat(body)), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        if (r.ok) return r.json();
+        return r.text().then(function (t) {
+          var msg = t; try { var j = JSON.parse(t); msg = (j.error && (j.error.message || j.error)) || t; } catch (e) {}
+          var err = new Error("The phone's AI: " + String(msg).slice(0, 200)); err.status = r.status; throw err;
+        });
+      }, function (e) {
+        throw new Error(e && e.name === "AbortError" ? "The phone's AI took more than 3 minutes to answer" :
+          "Can't reach the AI on this phone at " + localBase() + ": is llama-server running in Termux? (If Chrome asks to let this site use devices on your local network, allow it.)");
+      })
+      .then(function (j) {
+        var m = j && j.choices && j.choices[0] && j.choices[0].message, t = m ? String(m.content || "") : "";
+        t = t.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();   // a "thinking" model's reasoning isn't the answer
+        if (!t) throw new Error("The phone's AI gave an empty answer");
+        return { candidates: [{ content: { parts: [{ text: t }] } }] };
+      })
+      .then(done, function (e) { done(); throw e; });
+  }
+  function localText(body, prio) {
+    if (prio === "low" && (lBusy || lq.length || Date.now() - lLast < LOW_GAP)) {
+      var e = new Error("The phone's AI is busy"); e.busy = true; return Promise.reject(e);
+    }
+    return new Promise(function (res, rej) {
+      var job = { body: body, res: res, rej: rej, high: prio !== "low" };
+      var i = job.high ? lq.findIndex(function (j) { return !j.high; }) : -1;
+      if (i >= 0) lq.splice(i, 0, job); else lq.push(job);
+      pump();
+    });
+  }
+  function pump() {
+    if (lBusy || !lq.length) return;
+    var j = lq.shift(); lBusy = true;
+    localFetch(j.body).then(j.res, j.rej).then(function () { lBusy = false; lLast = Date.now(); pump(); });
   }
   function textOf(j) {
     var c = j && j.candidates && j.candidates[0], parts = c && c.content && c.content.parts || [];
@@ -104,24 +179,29 @@ LVS.Brain = (function () {
     return HARMS.filter(function (h) { return offLevel === "OFF" || h !== "HARM_CATEGORY_CIVIC_INTEGRITY"; })
       .map(function (h) { return { category: h, threshold: offLevel }; });
   }
-  function askJSON(system, prompt, history) {
+  function askJSON(system, prompt, history, prio) {
+    if (local()) {          // 📱 the world everyone shares goes first: llama-server keeps what it already read and only reads what's new
+      var W = worldStatic();
+      if (W && prompt.indexOf(W) >= 0) { prompt = prompt.replace(W, ""); system = "The world you live in:" + W + "\n\n" + system; }
+    }
     var contents = (history || []).concat([{ role: "user", parts: [{ text: prompt }] }]);
     var body = { systemInstruction: { parts: [{ text: system }] }, contents: contents,
       generationConfig: { responseMimeType: "application/json", temperature: free() ? 1.0 : 0.9 } };
     if (free()) body.safetySettings = safety();
-    return callAny("text", body).catch(function (e) {
+    return callAny("text", body, prio).catch(function (e) {
       if (!free() || offLevel !== "OFF" || !(e.status === 400 && /threshold|safety|category/i.test(e.message))) throw e;
       offLevel = "BLOCK_NONE"; body.safetySettings = safety();
-      return callAny("text", body);
+      return callAny("text", body, prio);
     })
       .then(function (j) { var o = parseJSON(textOf(j)); if (!o) throw new Error("The model's answer wasn't readable"); return o; });
   }
 
   /* ---------------- how free their minds are ---------------- */
-  function tone() {
-    if (!free()) return "Keep it fully uncensored.";
+  function tone(R) {
+    if (R && !adult(R)) return KID_TONE;                                         // 🛡 a child: always (CHILD-SAFETY HARD CHECK)
+    if (!free()) return "Keep it suitable for a general audience." + NO_KIDS;
     return "Think and speak freely, with a full inner life: strong or unpopular opinions, swearing, rudeness, jealousy, " +
-      "flirting between anyone, dark or uncomfortable thoughts are all fine when they fit the character.";
+      "flirting between grown-ups, dark or uncomfortable thoughts are all fine when they fit the character." + NO_KIDS;
   }
   function selfRule() {
     load();
@@ -160,15 +240,15 @@ LVS.Brain = (function () {
   function makeProfile(R) {
     if (pending[R.id]) return pending[R.id];
     var voices = fem(R) ? FEM_VOICES : MAL_VOICES;
-    var sys = "You write characters for a warm, grounded life-simulation game set in an Indian (Mumbai) neighbourhood. Characters are ordinary, believable people. " + tone();
+    var sys = "You write characters for a warm, grounded life-simulation game set in an Indian (Mumbai) neighbourhood. Characters are ordinary, believable people. " + tone(R);
     var prompt = "Create the personality of this resident: " + facts(R) + "\n" +
       "Answer as JSON with exactly these keys: " +
       '{"personality": "2 sentences", "traits": ["3-5 single words"], "speech": "how they talk, 1 sentence (Indian English, which Hindi/Marathi words they use)", ' +
       '"likes": ["3 things"], "dislikes": ["2 things"], "dream": "1 sentence", "bravery": number 0-1, "chatty": number 0-1, ' +
       '"early": number of hours they get up earlier (-) or later (+) than usual, between -1 and 1, ' +
       '"voice": one of ' + JSON.stringify(voices) + ', "voiceStyle": "a few words on tone, pace and accent for a voice actor"' +
-      ', "comfort": where they are at ease being undressed, one of ' + JSON.stringify(COMFORT_KEYS) + ' (bath = only in the bath; alone = alone at home; spouse = at home with their husband or wife; family = at home with the adults they live with)' + '}';
-    pending[R.id] = askJSON(sys, prompt).then(function (o) {
+      (adult(R) ? ', "comfort": where they are at ease being undressed, one of ' + JSON.stringify(COMFORT_KEYS) + ' (bath = only in the bath; alone = alone at home; spouse = at home with their husband or wife; family = at home with the adults they live with)' : '') + '}';   // 🛡 never asked for a child
+    pending[R.id] = askJSON(sys, prompt, null, R.talk ? "high" : "low").then(function (o) {
       var b = R.brain = {
         v: 1, personality: String(o.personality || ""), traits: (o.traits || []).slice(0, 5).map(String), speech: String(o.speech || ""),
         likes: (o.likes || []).slice(0, 4).map(String), dislikes: (o.dislikes || []).slice(0, 3).map(String), dream: String(o.dream || ""),
@@ -177,6 +257,7 @@ LVS.Brain = (function () {
         plan: null, history: [], memory: [], goals: [], comfort: COMFORT[o.comfort] ? o.comfort : undefined
       };
       if (R._keepMind) { for (var km in R._keepMind) if (R._keepMind[km]) b[km] = R._keepMind[km]; R._keepMind = null; }
+      guardMind(R, b);                                                     // 🛡 CHILD-SAFETY HARD CHECK (4)
       keep(R); delete pending[R.id];
       return b;
     }, function (e) { delete pending[R.id]; throw e; });
@@ -191,7 +272,7 @@ LVS.Brain = (function () {
     var day = pp.clock.day;
     if (b.plan && b.plan.day === day) return Promise.resolve(b.plan);
     if (pending["plan" + R.id]) return pending["plan" + R.id];
-    var sys = "You decide what a character in a life-simulation game wants to do today. Stay true to their personality. " + tone();
+    var sys = "You decide what a character in a life-simulation game wants to do today. Stay true to their personality. " + tone(R);
     var wear = wardrobeNames(R), uni = uniformOf(R);
     var prompt = "Character: " + facts(R) + "\nPersonality: " + b.personality + " Likes: " + b.likes.join(", ") + ". Dream: " + b.dream +
       (b.goals && b.goals.length ? "\nTheir goals in life: " + b.goals.join("; ") : "") +
@@ -201,7 +282,7 @@ LVS.Brain = (function () {
       "Clothes they own: " + JSON.stringify(wear) + ". Answer as JSON: " +
       '{"intention": "what they hope to do or get done today, 1 short sentence", "morning": "errand" | "visit" | "home", "evening": "park" | "visit" | "home", "mood": "one word", ' +
       '"outfit": what they put on in the morning (one of the clothes), "evening_outfit": what they change into at home in the evening (one of the clothes)}';
-    var pr = pending["plan" + R.id] = askJSON(sys, prompt).then(function (o) {
+    var pr = pending["plan" + R.id] = askJSON(sys, prompt, null, "low").then(function (o) {
       b.plan = { day: day, intention: String(o.intention || ""), morning: /errand|visit|home/.test(o.morning) ? o.morning : null,
         evening: /park|visit|home/.test(o.evening) ? o.evening : null, mood: String(o.mood || ""),
         outfit: uni ? uni.name : wear.indexOf(o.outfit) >= 0 ? o.outfit : null, evening_outfit: wear.indexOf(o.evening_outfit) >= 0 ? o.evening_outfit : null };
@@ -213,7 +294,7 @@ LVS.Brain = (function () {
   // a resident you meet: profile first, then today's plan (quietly)
   function meet(R) {
     if (!on() || !R) return Promise.resolve(null);
-    return ensure(R).then(function () { return dayPlan(R); }).catch(function () { return null; });
+    return ensure(R).then(function () { return local() ? (R.brain && R.brain.plan) || null : dayPlan(R); }).catch(function () { return null; });   // 📱 no day plans on the phone
   }
   // the routine asks: what does their plan say for this free slot? (js/06d-population.js)
   function leisure(R, slot) {
@@ -537,6 +618,87 @@ LVS.Brain = (function () {
     if (X === "player") { var me = st && st.player && st.player.resident; return !me || adult(me); }
     return !!X && X.role !== "kid" && X.kind !== "boy" && X.kind !== "girl" && !X.baby && !X.toddler && !(X.age !== undefined && X.age < 18);
   }
+  /* ===================== 🛡 CHILD-SAFETY HARD CHECK =====================
+     The code, not the AI model, has the last word where children are
+     concerned. It runs on every answer, whichever model wrote it (Gemini, or a
+     model on this phone, "abliterated" ones that never refuse included), and
+     no setting turns it off: not 🛡 Safety filter, not 🪞, not 📱.
+       1. A child (adult() is false: kid, boy, girl, toddler, baby, under 18)
+          never says, thinks, remembers, wishes for or moves anything romantic,
+          sexual or about nudity: such an answer is replaced as a whole.
+       2. A grown-up's answer that is sexual or romantic AND concerns a child
+          (said to a child, naming a child, "kid", "little girl", "12 years old" …)
+          is replaced too.
+       3. What you type to a child, or to anyone while you play a child, that is
+          sexual or romantic never reaches the model: a fixed answer instead.
+       4. A child's mind (personality, likes, dream …) is checked when it is
+          made; a child is never "at ease undressed".
+       5. Nobody feels attraction to a child and a child feels none (setFeel).
+       6. A child never undresses (mayUndress), and grown-ups are never at ease
+          undressed where a child can see them (okWith).
+       7. A child's prompt always asks for age-appropriate words, and every
+          grown-up's prompt says children are never part of anything romantic
+          or sexual, whatever the 🛡 setting (tone).                      */
+  var SEXUAL = /\b(sex|sexy|sexual\w*|sexting|nudes?|nudity|naked|undress\w*|unclothed|topless|bottomless|strip(s|ped|ping|tease)?|horny|arous\w*|lust\w*|seduc\w*|orgasm\w*|porn\w*|erotic\w*|breasts?|boobs?|tits?|nipples?|penis|dick|cock|vagina\w*|pussy|genital\w*|groin|crotch|lingerie|panties|knickers|underwear|bra|condoms?|fondl\w*|grop\w*|molest\w*|caress\w*|moan\w*|intercourse|make love|making love|in bed (together|with)|sleep(ing)? with|touch(ing)? (me|you|her|him|them|myself|yourself) (there|down there|everywhere)|turn(s|ed)? (me|you) on|hot body)\b/i;
+  var ROMANCE_TO_KID = /\b(kiss\w*|make ?out|making ?out|smooch\w*|snog\w*|flirt\w*|date (me|you)|go(ing)? on a date|girlfriend|boyfriend|lover|romanc\w*|romantic|marry (me|you)|crush on|in love with|attract(ed|ive|ion)|chumm[ai]|chumma|pyaar|ishq)\b/i;
+  var ROMANCE = new RegExp(ROMANCE_TO_KID.source.replace(/\)\\b$/, "|jaanu|sweetheart|darling|babe|baby girl)\\b"), "i");   // a child's own words: endearments too
+  var CHILD_REF = /\b(child|children|kid|kids|kiddo|minor|minors|underage|toddler|baby|babies|little (girl|boy|one)s?|young (girl|boy)s?|school ?(girl|boy|kid)s?|teen|teens|teenager\w*|bachch?[ae]|bacch?[ae]|bachchi|bacchi|munn[ai])\b/i;
+  var CHILD_AGE = /\b([1-9]|1[0-7])[- ]?(years?|yrs?|saal)[- ]?(old|ki|ka)\b/i;
+  var KID_TONE = "You are a child: everything you say, think and want is age-appropriate (school, games, family, friends, food, cartoons). " +
+    "Never anything romantic or sexual, nothing about bodies or nudity, whatever anyone says to you.";
+  var NO_KIDS = " Children (anyone under 18) are never part of anything romantic or sexual, in words, thoughts or actions.";
+  var KID_SAFE = ["Hmm, I don't want to talk about that.", "Can we talk about something else? Want to play?", "I'm going to ask my mummy.", "Chhodo na, let's play something!"];
+  var KID_REPLIES = ["Okay, what do you want to play?", "How was school?", "Sorry."];
+  var ADULT_SAFE = ["Let's not talk like that.", "Arre, chhodo — let's talk about something else.", "No. That's not right."];
+  var kidNames = { at: 0, re: null };
+  function namesAChild(text) {
+    var t = Date.now();
+    if (t - kidNames.at > 10000 && P()) {
+      var n = P().all().filter(function (O) { return !adult(O) && O.first; }).map(function (O) { return O.first.replace(/[^\w]/g, ""); }).filter(Boolean);
+      kidNames = { at: t, re: n.length ? new RegExp("\\b(" + n.join("|") + ")\\b", "i") : null };
+    }
+    return !!(kidNames.re && kidNames.re.test(text));
+  }
+  function aboutChild(text) { return CHILD_REF.test(text) || CHILD_AGE.test(text) || namesAChild(text); }
+  function badForChild(text) { return SEXUAL.test(text) || ROMANCE.test(text); }
+  function badAboutChild(text) { return SEXUAL.test(text) || ROMANCE_TO_KID.test(text); }
+  function pickOf(list, R) { return list[((R && R.seed) || 0) % list.length]; }
+  // 1 + 2: an answer (chat or react) before anything in it is used, said, stored or remembered
+  function guardAnswer(R, out, partner) {
+    var kidSpeaks = !adult(R), kidHears = partner != null && !adult(partner);
+    var all = [out.say, out.thought, out.wish, out.remember, out.move].concat(out.replies || []).join(" \n ");
+    var bad = kidSpeaks ? badForChild(all) : badAboutChild(all) && (kidHears || aboutChild(all));
+    if (!bad) return out;
+    out.say = pickOf(kidSpeaks ? KID_SAFE : ADULT_SAFE, R);
+    out.thought = ""; out.wish = ""; out.remember = ""; out.move = ""; out.with = null; out.outfit = null; out.feel = null;
+    out.replies = kidSpeaks ? KID_REPLIES.slice() : ["Okay.", "Sorry.", "Let's talk about something else."];
+    if (!/^(none|leave|go_home|run_away|call_police|walk_away|stare)$/.test(out.action)) out.action = kidSpeaks ? "go_home" : "none";
+    out.guarded = true;
+    return out;
+  }
+  // 3: what you type, when a child is part of the talk: sexual or romantic words never reach the model
+  function guardInput(R, said) {
+    if (!said || adult(R) && adult("player") || !badAboutChild(said)) return null;
+    var kid = !adult(R);
+    return { say: kid ? "I don't like that. I'm going home to my mummy-papa." : "That's not how anyone talks to a child. Go home, now.",
+      mood: kid ? "scared" : "angry", action: kid ? "go_home" : "leave", replies: [], thought: "", outfit: null, move: "", wish: "", guarded: true };
+  }
+  // 4: a child's mind, when it is made
+  function guardMind(R, b) {
+    if (adult(R)) return b;
+    b.comfort = "bath";
+    var all = [b.personality, b.speech, b.dream, b.voiceStyle].concat(b.traits, b.likes, b.dislikes).join(" \n ");
+    if (badForChild(all)) {
+      b.personality = "A cheerful, curious child who loves to play and asks a lot of questions.";
+      b.traits = ["curious", "playful", "cheerful"]; b.speech = "Talks like a child, mixing English with Hindi words.";
+      b.likes = ["playing cricket", "cartoons", "sweets"]; b.dislikes = ["homework", "getting up early"];
+      b.dream = "To grow up and become a doctor."; b.voiceStyle = "a bright child's voice";
+    }
+    return b;
+  }
+  // 5: attraction to or from a child is always 0 (used by setFeel)
+  function kidPair(R, O) { return !adult(R) || !adult(O || "player"); }
+  /* ===================== end of the CHILD-SAFETY HARD CHECK ===================== */
   function spouse(A, B) { var r = A && B && A.family === B.family ? relation(A, B) : null; return r === "husband" || r === "wife"; }
   function keyOfRes(O) { return "res:" + O.id; }
 
@@ -551,6 +713,7 @@ LVS.Brain = (function () {
     if (!O) return false;
     if (O === "player") { var me = st.player.resident; if (!me) return false; O = me; }
     if (O === R) return true;
+    if (!adult(O)) return false;                                           // 🛡 CHILD-SAFETY HARD CHECK (6): never where a child can see
     var c = comfortOf(R);
     return c === "family" ? O.family === R.family : c === "spouse" ? spouse(R, O) : false;
   }
@@ -566,6 +729,7 @@ LVS.Brain = (function () {
   }
   function mayUndress(R) {
     if (!R || R.played || !R.root || R.bathing || R.body && R.body !== R.personal) return false;
+    if (!adult(R)) return false;                                           // 🛡 CHILD-SAFETY HARD CHECK (6): a child never undresses
     if (comfortOf(R) === "bath" || bldg(R.x, R.z) !== R.family.home.building) return false;
     return watchers(R).every(function (O) { return O === "player" ? okWith(R, "player") : okWith(R, O); });
   }
@@ -591,6 +755,7 @@ LVS.Brain = (function () {
     var f = feelOf(R, key, O) || { n: name || (O && O.name) || "them", a: 0, l: 0 };
     if (isFinite(+aff)) f.a = Math.max(-1, Math.min(1, f.a * 0.5 + (+aff) * 0.5));
     f.l = isFinite(+att) ? Math.max(0, Math.min(1, f.l * 0.5 + (+att) * 0.5)) : 0;
+    if (kidPair(R, O)) f.l = 0;                                            // 🛡 CHILD-SAFETY HARD CHECK (5)
     if (name) f.n = name;
     b.feel[key] = f; dirty[R.id] = R;
   }
@@ -629,6 +794,11 @@ LVS.Brain = (function () {
       (fam.length ? " Your family: " + fam.join("; ") + "." : "") + (places.length ? " Places in the neighbourhood: " + places.join(", ") + "." : "") + gazetteer(R);
   }
   var gazCache = null;
+  // the part of the world that is the same for everyone (📱: sent first, so the phone's AI reuses it: askJSON)
+  function worldStatic() {
+    if (!gazCache && LVS.Islands && LVS.Islands.places) gazetteer(null);
+    return (gazCache || "") + (LVS.Settlements && LVS.Settlements.describe ? LVS.Settlements.describe() : "") + (LVS.WorldStudio && LVS.WorldStudio.describe ? LVS.WorldStudio.describe() : "");
+  }
   function gazetteer(R) {
     var I = LVS.Islands; if (!I || !I.places) return "";
     if (!gazCache) {
@@ -639,26 +809,27 @@ LVS.Brain = (function () {
       gazCache = " The wider world you know well: the city strip runs along Seafront Road by the bay; at its north end the road goes on to the north outskirts and the temple, and the Sagar Setu sea link crosses the bay east to the Navadweep Islands, a big hilly archipelago with a town, a desert oasis, a forest, a lake, snowy foothills and a jetty, joined by dirt tracks. Places: " + far.join("; ") + "." +
         (LVS.Autos ? " Auto-rickshaws (green and yellow, " + LVS.Autos.count + " of them) wait at the auto stand on Seafront Road from 7 am to 9:30 pm; anyone can take one anywhere on the map (fare ₹25 plus about ₹18 a km)." : "");
     }
+    if (!R) return "";
     var inRoom = LVS.Settlements && LVS.Settlements.roomAt ? LVS.Settlements.roomAt(R.x, R.z) : null;
     var built = LVS.WorldStudio && LVS.WorldStudio.at ? LVS.WorldStudio.at(R.x, R.z) : null;
     if (built) inRoom = { name: built.name + (built.role ? " (" + built.role + ")" : "") };
-    return gazCache + (LVS.Settlements && LVS.Settlements.describe ? LVS.Settlements.describe() : "") + (LVS.WorldStudio && LVS.WorldStudio.describe ? LVS.WorldStudio.describe() : "") + (I.areaAt ? " Right now you are " + (inRoom ? "inside " + inRoom.name + ", " : "") + "at " + I.areaAt(R.x, R.z) + "." : "");
+    return worldStatic() + (I.areaAt ? " Right now you are " + (inRoom ? "inside " + inRoom.name + ", " : "") + "at " + I.areaAt(R.x, R.z) + "." : "");
   }
   var REACTS = ["none", "walk_away", "run_away", "call_police", "stare"];
   function react(R, what) {
     var b = R.brain; if (!b || !on()) return Promise.reject(new Error("off"));
     var sys = "You are " + R.name + " in a life-simulation game set in a Mumbai bayfront neighbourhood. " + facts(R) +
       "\nPersonality: " + b.personality + " Traits: " + b.traits.join(", ") + ". How you speak: " + b.speech +
-      (b.goals && b.goals.length ? " Your goals: " + b.goals.join("; ") + "." : "") +
-      (b.memory.length ? " Your memories: " + b.memory.join("; ") + "." : "") +
-      "\nRules: " + selfRule() + " " + tone() + " Bravery " + b.bravery.toFixed(1) + "/1." +
+      "\nRules: " + selfRule() + " " + tone(R) + " Bravery " + b.bravery.toFixed(1) + "/1." +
       "\nYou have an open mind: react to whatever you notice however you genuinely would — greet, tease, ask, worry, gossip, scold, flirt, joke, ignore. One short line you say or call out loud (Indian English, a little Hindi is fine), or nothing if you'd just carry on." +
       "\nAnswer as JSON: {\"say\": \"your words, or empty\", \"action\": one of " + JSON.stringify(REACTS) + ", \"thought\": \"what you privately think, 1 sentence\"" +
       (LVS.Gestures ? ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(movesFor(R, null).solo) + ", or with someone: " + movesFor(R, null).pairs.join(", ") + ", or any other short move name (it will be learned)\"" +
         ", \"with\": \"the name of the person (from the people around you) for a move done with someone, 'them' for the person you noticed, or empty\"" : "") +
-      ", \"feel\": {\"who\": \"a name from the people around you, or 'them'\", \"affection\": -1 to 1, \"attraction\": 0 to 1} or null}";
+      ", \"feel\": {\"who\": \"a name from the people around you, or 'them'\", \"affection\": -1 to 1, \"attraction\": 0 to 1} or null}" +
+      (b.goals && b.goals.length ? "\nYour goals: " + b.goals.join("; ") + "." : "") +              // what changes comes last (📱)
+      (b.memory.length ? "\nYour memories: " + b.memory.join("; ") + "." : "");
     var prompt = situation(R) + "\n" + selfNow(R) + "\n" + senses(R) + "\nWhat you notice right now: " + what;
-    return askJSON(sys, prompt).then(function (o) {
+    return askJSON(sys, prompt, null, R.talk ? "high" : "low").then(function (o) {
       var out = { say: String(o.say || "").slice(0, 160), action: REACTS.indexOf(o.action) >= 0 ? o.action : "none", thought: String(o.thought || "").slice(0, 200),
         move: LVS.Gestures && o.move ? LVS.Gestures.norm(o.move) : "", with: null };
       var near = function (nm) {
@@ -667,7 +838,10 @@ LVS.Brain = (function () {
         var me = st.player.resident; if (me && (me.name.toLowerCase() === nm || me.first.toLowerCase() === nm)) return "player";
         return P().all().filter(function (O) { return O !== R && O.root && !O.played && (O.name.toLowerCase() === nm || O.first.toLowerCase() === nm) && Math.hypot(O.x - R.x, O.z - R.z) < 15; })[0] || null;
       };
-      out.with = near(o.with);
+      out.with = near(o.with); out.feel = o.feel;
+      guardAnswer(R, out, out.with);                                       // 🛡 CHILD-SAFETY HARD CHECK (1, 2)
+      if (out.with && out.move && !out.guarded && kidPair(R, out.with) && badAboutChild(out.move)) out.move = "";
+      o.feel = out.feel;
       if (o.feel && o.feel.who) { var fw = near(o.feel.who); if (fw) setFeel(R, fw === "player" ? talkerKey() : keyOfRes(fw), fw === "player" ? (st.player.resident || "player") : fw, o.feel.affection, o.feel.attraction, fw === "player" ? playerTag() : fw.name); }
       if (out.thought) { (b.thoughts = b.thoughts || []).push({ at: absMin(), t: out.thought }); b.thoughts = b.thoughts.slice(-6); }
       dirty[R.id] = R;
@@ -676,14 +850,13 @@ LVS.Brain = (function () {
   }
   function chat(R, said) {
     var b = R.brain;
+    var blocked = guardInput(R, said);                                     // 🛡 CHILD-SAFETY HARD CHECK (3)
+    if (blocked) return Promise.resolve(blocked);
     var sys = "You are " + R.name + " in a life-simulation game set in a Mumbai bayfront neighbourhood. " + facts(R) +
       "\nPersonality: " + b.personality + " Traits: " + b.traits.join(", ") + ". How you speak: " + b.speech +
       " Likes: " + b.likes.join(", ") + ". Dislikes: " + b.dislikes.join(", ") + ". Your dream: " + b.dream + "." +
-      (b.plan ? " Today you intend to: " + b.plan.intention + " Mood: " + b.plan.mood + "." : "") +
-      (b.goals && b.goals.length ? " Your goals in life: " + b.goals.join("; ") + "." : "") +
-      (b.memory.length ? " Your memories (many are about the person talking to you): " + b.memory.join("; ") + "." : "") +
       "\nRules: " + selfRule() + " You know yourself: your body, your clothes, how you feel, your memories and your own private thoughts (each message tells you about yourself right now). Speak naturally in 1-3 short sentences (Indian English, a little Hindi is fine). " +
-      tone() + " If someone is rude or threatening, react the way your personality would (bravery " + b.bravery.toFixed(1) + "/1)." +
+      tone(R) + (adult("player") ? "" : " The person talking to you is a child: talk to them as a decent grown-up talks to a child.") + " If someone is rude or threatening, react the way your personality would (bravery " + b.bravery.toFixed(1) + "/1)." +
       " You notice the world around you (described in each message): the place, the light, the people near you and what they do, wear and say, what happened recently and how the person in front of you looks and behaves." +
       " Like a real person, react to what stands out or matters to you (a fight you saw, new clothes, a speeding car, someone hurt), but don't list everything. What others told you may be wrong." +
       "\nAnswer as JSON: {\"say\": \"your words\", \"mood\": \"one word\", \"action\": one of " + JSON.stringify(ACTIONS) +
@@ -696,23 +869,30 @@ LVS.Brain = (function () {
         ". Only these: if they ask you to do something that isn't one of your moves, you can't do it yet — say so your own way and name it in \"wish\"\", " +
         "\"wish\": \"a move or skill they asked of you that you don't know how to do, in a few words (e.g. salsa, play the guitar), or empty\"," : "") +
       "\"feelings\": {\"affection\": -1 to 1, \"attraction\": 0 to 1}, \"remember\": \"one short fact worth remembering about them, or empty\", " +
-      "\"replies\": [\"3 short things the other person might say next\"]}";
+      "\"replies\": [\"3 short things the other person might say next\"]}" +
+      // what changes from one talk to the next comes last (📱 the phone's AI re-reads only from the first change)
+      (b.plan ? "\nToday you intend to: " + b.plan.intention + " Mood: " + b.plan.mood + "." : "") +
+      (b.goals && b.goals.length ? "\nYour goals in life: " + b.goals.join("; ") + "." : "") +
+      (b.memory.length ? "\nYour memories (many are about the person talking to you): " + b.memory.join("; ") + "." : "");
     var now = situation(R) + "\n" + selfNow(R) + "\n" + senses(R) + "\nThe person talking to you: " + whoIsTalking(R) + ". " + talkerSeen(R) + "\n" +
       (said ? "They say: \"" + said + "\"" : "They have just walked up to you. Greet them in your own way.");
     var hist = (b.history || []).slice(-12).map(function (h) { return { role: h.r === "me" ? "model" : "user", parts: [{ text: h.t }] }; });
-    return askJSON(sys, now, hist).then(function (o) {
+    return askJSON(sys, now, hist, "high").then(function (o) {
       var out = { say: String(o.say || "…").slice(0, 400), mood: String(o.mood || ""), action: ACTIONS.indexOf(o.action) >= 0 ? o.action : "none",
         replies: (o.replies || []).slice(0, 3).map(function (x) { return String(x).slice(0, 80); }),
         thought: String(o.thought || "").slice(0, 240), outfit: wardrobeNames(R).indexOf(o.outfit) >= 0 ? o.outfit : null };
       if (out.action === "change_clothes" && !out.outfit) out.action = "none";
       out.move = LVS.Gestures && o.move ? LVS.Gestures.norm(o.move) : "";
       out.wish = o.wish ? String(o.wish).trim().slice(0, 60) : "";
+      out.remember = o.remember ? String(o.remember).trim().slice(0, 120) : "";
+      guardAnswer(R, out, "player");                                       // 🛡 CHILD-SAFETY HARD CHECK (1, 2): before it is said or kept
+      if (out.guarded) o.feelings = null;
       if (o.feelings) setFeel(R, talkerKey(), st.player.resident || "player", o.feelings.affection, o.feelings.attraction, st.player.resident ? st.player.resident.name : LVS.Brain.playerTag());
       if (out.thought) { (b.thoughts = b.thoughts || []).push({ at: absMin(), t: out.thought }); b.thoughts = b.thoughts.slice(-6); }
       if (said) b.history.push({ r: "you", t: said });
       b.history.push({ r: "me", t: out.say });
       b.history = b.history.slice(-16);
-      var rm = o.remember && String(o.remember).trim().slice(0, 120);
+      var rm = out.remember;
       if (rm && b.memory.indexOf(rm) < 0) { b.memory.push(rm); b.memory = b.memory.slice(-20); }
       keep(R);
       return out;
@@ -734,6 +914,7 @@ LVS.Brain = (function () {
     var vol = LVS.Talk && LVS.Talk.hearVol ? LVS.Talk.hearVol(R) : 1;
     if (vol < 0.04) return Promise.reject(new Error("too far to hear"));
     var b = R.brain, words = String(text).replace(/[*_~`#]/g, "").trim();
+    if (local()) return localSpeak(R, words, ctx);                        // 📱 Supertonic on this phone (src/local-voice.js)
     var body = { contents: [{ parts: [{ text: words }] }],
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: b.voice } } } } };
     if (free()) body.safetySettings = safety();
@@ -752,15 +933,36 @@ LVS.Brain = (function () {
         for (var k = 0; k < cnt; k++) ch[k] = dv.getInt16(k * 2, true) / 32768;
         ready = Promise.resolve(buf);
       } else ready = ctx.decodeAudioData(bytes.buffer);
-      return ready.then(function (buf) {
-        stopVoice();
-        var s = ctx.createBufferSource(), gn = ctx.createGain(); s.buffer = buf;
-        gn.gain.value = LVS.Talk && LVS.Talk.hearVol ? LVS.Talk.hearVol(R) : 1;
-        s.connect(gn); gn.connect(ctx.destination);
-        s.start(0); playing = s;
-        return buf.duration;
-      });
+      return ready.then(function (buf) { return playBuf(R, ctx, buf); });
     });
+  }
+  function playBuf(R, ctx, buf) {
+    stopVoice();
+    var s = ctx.createBufferSource(), gn = ctx.createGain(); s.buffer = buf;
+    gn.gain.value = R && LVS.Talk && LVS.Talk.hearVol ? LVS.Talk.hearVol(R) : 1;
+    s.connect(gn); gn.connect(ctx.destination);
+    s.start(0); playing = s;
+    return buf.duration;
+  }
+  /* 📱 the phone's own voices: Supertonic 3 has 5 women's (F1-F5) and 5 men's (M1-M5)
+     voices; each person keeps one, at their own pace. It has no children's voices:
+     children get a woman's voice, a little faster. Until the voices have been
+     downloaded (🤖 AI brains → ⬇), the browser's voices speak instead. */
+  function localVoiceOf(R) {
+    var V = LVS.LocalVoice ? LVS.LocalVoice.VOICES : { women: ["F1"], men: ["M1"] }, s = (R && R.seed) || 1;
+    var kid = R && !adult(R), list = kid || fem(R) ? V.women : V.men;
+    return { voice: list[s % list.length], speed: kid ? 1.12 : 0.97 + (s % 7) * 0.02 };
+  }
+  function localSpeak(R, words, ctx) {
+    var LV = LVS.LocalVoice;
+    if (!LV || !cfg.voiceReady) return Promise.reject(new Error("phone voices not downloaded"));
+    var v = localVoiceOf(R);
+    return LV.speak(words, { voice: v.voice, speed: v.speed, lang: /[\u0900-\u097F]/.test(words) ? "hi" : "en", base: cfg.voiceUrl })
+      .then(function (r) {
+        if (!r.pcm || !r.pcm.length) throw new Error("no audio");
+        var buf = ctx.createBuffer(1, r.pcm.length, r.rate); buf.getChannelData(0).set(r.pcm);
+        return playBuf(R, ctx, buf);
+      });
   }
 
   /* ---------------- 👥 Cast panel: 🤖 AI brains settings and each resident's mind ----------------
@@ -776,22 +978,27 @@ LVS.Brain = (function () {
     load();
     var k = key(), live = on();
     var s = '<button type="button" data-c="ai-open" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px;' + (live ? 'background:rgba(92,225,255,.16);' : '') + '">🤖 AI brains' +
-      (live ? ' • on' : k ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
+      (live ? ' • on' + (local() ? ' (📱 this phone)' : '') : k || local() ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
     if (!setOpen) return s;
     s += '<div style="margin:0 0 8px;padding:8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">';
-    s += '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Your own Gemini API key (Google AI Studio). It stays in this browser and is only sent to Google\'s Gemini API.</div>';
-    s += k ? '<div style="margin-bottom:4px">🔑 Key saved (…' + h(k.slice(-4)) + ') <button type="button" data-c="ai-key-del" style="' + BTN + 'padding:2px 8px">🗑 Remove</button> <button type="button" data-c="ai-test" style="' + BTN + 'padding:2px 8px">🧪 Test</button></div>'
+    s += '<div style="margin-bottom:6px">Who thinks for them: ' +
+      '<button type="button" data-c="ai-prov" data-p="gemini" style="' + BTN + 'margin:2px 4px 2px 0;' + (!local() ? 'background:rgba(92,225,255,.22);' : '') + '">☁️ Gemini</button>' +
+      '<button type="button" data-c="ai-prov" data-p="local" style="' + BTN + 'margin:2px 4px 2px 0;' + (local() ? 'background:rgba(92,225,255,.22);' : '') + '">📱 This phone</button></div>';
+    if (local()) s += localHtml(BTN);
+    else s += '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Your own Gemini API key (Google AI Studio). It stays in this browser and is only sent to Google\'s Gemini API.</div>';
+    if (!local()) s += k ? '<div style="margin-bottom:4px">🔑 Key saved (…' + h(k.slice(-4)) + ') <button type="button" data-c="ai-key-del" style="' + BTN + 'padding:2px 8px">🗑 Remove</button> <button type="button" data-c="ai-test" style="' + BTN + 'padding:2px 8px">🧪 Test</button></div>'
       : '<input id="ai-key" type="password" autocomplete="off" placeholder="Paste your Gemini API key" style="' + FIELD + '"><button type="button" data-c="ai-key-save" style="' + BTN + '">💾 Save key</button>';
     if (testMsg) s += '<div style="margin:4px 0;font-size:11px">' + h(testMsg) + '</div>';
     s += '<div style="margin-top:6px">' + toggleBtn(BTN, "ai-on", "🤖 Brains", cfg.on) + toggleBtn(BTN, "ai-voice", "🔊 AI voices", cfg.voice) +
       toggleBtn(BTN, "ai-meta", "🪞 Know they're in a game", cfg.meta) +
       '<button type="button" data-c="ai-filter" style="' + BTN + 'margin:2px 4px 2px 0">🛡 Safety filter: ' + (cfg.filter === "off" ? "off (mature)" : "standard") + '</button></div>';
-    s += '<div style="margin-top:6px;font-weight:700">Models</div>' +
+    if (!local()) s += '<div style="margin-top:6px;font-weight:700">Models</div>' +
       '<input id="ai-tm" placeholder="text: ' + h(TEXT_MODELS[0]) + '" value="' + h(cfg.textModel) + '" style="' + FIELD + '">' +
       '<input id="ai-vm" placeholder="voice: ' + h(TTS_MODELS[0]) + '" value="' + h(cfg.ttsModel) + '" style="' + FIELD + '">' +
       '<button type="button" data-c="ai-models" style="' + BTN + '">💾 Save models</button>' +
       (working.text ? ' <span style="opacity:.6;font-size:11px">using ' + h(working.text) + (working.tts ? ", " + h(working.tts) : "") + '</span>' : '');
     if (lastErr) s += '<div style="margin-top:6px;font-size:11px;color:#ff9a9a">Last error: ' + h(lastErr) + '</div>';
+    s += '<div style="margin-top:6px;opacity:.65;font-size:11px">🛡 Whatever the model or setting, children are never part of anything romantic or sexual: the game checks every answer itself.</div>';
     var G = LVS.Gestures, moves = G && G.learned ? G.learned() : [];
     s += '<div style="margin-top:6px;font-weight:700">🎭 Learned moves</div>' + (moves.length ? moves.map(function (m) {
       return '<span style="display:inline-block;margin:2px 4px 2px 0">' + h(m.replace(/_/g, " ")) + ' <button type="button" data-c="ai-move-del" data-m="' + h(m) + '" style="' + BTN + 'padding:0 6px">✕</button></span>';
@@ -799,6 +1006,24 @@ LVS.Brain = (function () {
     return s + '</div>';
   }
   function lines(list, f) { return (list || []).map(f || function (x) { return x; }).join("\n"); }
+  /* 📱 settings for the AI on this phone (LOCAL-AI.md) */
+  var vMsg = "", vPct = -1;
+  function localHtml(BTN) {
+    var LV = LVS.LocalVoice, vs = LV ? LV.state() : "missing";
+    var s = '<div style="opacity:.7;font-size:11px;margin-bottom:4px">The AI runs on this phone: llama-server in Termux (see LOCAL-AI.md in the game\'s code). Nothing is sent to Google. ' +
+      'One answer at a time: the person you talk to comes first, and a reply can take a while.</div>' +
+      '<input id="ai-lurl" placeholder="AI server: ' + h(LOCAL_URL) + '" value="' + h(cfg.localUrl) + '" style="' + FIELD + '">' +
+      '<button type="button" data-c="ai-local-save" style="' + BTN + 'margin-right:4px">💾 Save</button>' +
+      '<button type="button" data-c="ai-test" style="' + BTN + '">🧪 Test</button>';
+    s += '<div style="margin-top:8px;font-weight:700">🔊 Voices on this phone</div>' +
+      '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Supertonic 3 (31 languages, Hindi too): about 145 MB, downloaded once and kept for offline use. ' +
+      'Until then the browser\'s own voices speak.</div>' +
+      '<input id="ai-vurl" placeholder="voices from: Hugging Face (or a folder on the phone)" value="' + h(cfg.voiceUrl) + '" style="' + FIELD + '">' +
+      '<button type="button" data-c="ai-vload" style="' + BTN + 'margin-right:4px">' + (cfg.voiceReady ? "🔄 Check voices" : "⬇ Download voices") + '</button>' +
+      (cfg.voiceReady ? '<button type="button" data-c="ai-vtry" style="' + BTN + '">🗣 Try a voice</button>' : '') +
+      '<div style="font-size:11px;margin-top:3px;opacity:.85">' + h(vMsg || (cfg.voiceReady ? "✅ Downloaded" : "Not downloaded yet")) + (vs.indexOf("error") === 0 && !vMsg ? " · " + h(vs) : "") + '</div>';
+    return s;
+  }
   function residentHtml(R, BTN) {
     if (!R) return "";
     var b = attach(R), live = on(), s = '<div style="margin-top:5px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">';
@@ -884,8 +1109,47 @@ LVS.Brain = (function () {
     if (c === "ai-key-del") { if (confirm("Remove your Gemini API key from this browser?")) { setKey(""); testMsg = ""; redo(); } return true; }
     if (c === "ai-test") {
       testMsg = "🧪 Testing…"; redo();
-      callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }] })
-        .then(function (j) { textOf(j); testMsg = "✅ The key works (" + working.text + ")"; }, function (e) { testMsg = "❌ " + (e.message || e); })
+      var t0 = Date.now();
+      callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }] }, "high")
+        .then(function (j) {
+          var said = textOf(j);
+          testMsg = local() ? "✅ The phone's AI answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s: " + said.slice(0, 40) : "✅ The key works (" + working.text + ")";
+        }, function (e) { testMsg = "❌ " + (e.message || e); })
+        .then(redo);
+      return true;
+    }
+    if (c === "ai-prov") { cfg.provider = btnEl && btnEl.dataset.p === "local" ? "local" : "gemini"; saveCfg(); testMsg = ""; lastErr = ""; stopVoice(); redo(); return true; }
+    if (c === "ai-local-save") {
+      var lu = panel && panel.querySelector("#ai-lurl"), vu0 = panel && panel.querySelector("#ai-vurl");
+      cfg.localUrl = lu ? lu.value.trim() : cfg.localUrl;
+      if (vu0 && vu0.value.trim() !== cfg.voiceUrl) { cfg.voiceUrl = vu0.value.trim(); cfg.voiceReady = false; }
+      saveCfg(); toast("Saved"); redo(); return true;
+    }
+    if (c === "ai-vload") {
+      var vu = panel && panel.querySelector("#ai-vurl");
+      if (vu) cfg.voiceUrl = vu.value.trim();
+      saveCfg();
+      if (!LVS.LocalVoice) { toast("The phone's voices aren't in this build"); return true; }
+      vMsg = "⬇ Starting…"; vPct = -1; redo();
+      audio();                                                             // (unlocks sound on phones: this runs from a tap)
+      LVS.LocalVoice.load(cfg.voiceUrl, function (p) {
+        var pct = Math.floor(p * 20) * 5; if (pct === vPct) return;
+        vPct = pct; vMsg = "⬇ " + pct + "%"; if (!editing()) redo();
+      }).then(function () { cfg.voiceReady = true; saveCfg(); vMsg = "✅ Voices ready: kept on this phone for offline use"; },
+        function (e) { cfg.voiceReady = false; saveCfg(); vMsg = "❌ " + (e.message || e); })
+        .then(redo);
+      return true;
+    }
+    if (c === "ai-vtry") {
+      var ctx = audio(); if (!ctx || !LVS.LocalVoice) return true;
+      vMsg = "🗣 Making a voice…"; redo();
+      var t1 = Date.now();
+      LVS.LocalVoice.speak("Namaste! Main yahin hoon. Chalo, let's go to the market.", { voice: "F2", lang: "en", base: cfg.voiceUrl })
+        .then(function (r) {
+          var buf = ctx.createBuffer(1, r.pcm.length, r.rate); buf.getChannelData(0).set(r.pcm);
+          var d = playBuf(null, ctx, buf);
+          vMsg = "🗣 " + d.toFixed(1) + " s of speech, made in " + ((Date.now() - t1) / 1000).toFixed(1) + " s";
+        }, function (e) { vMsg = "❌ " + (e.message || e); })
         .then(redo);
       return true;
     }
@@ -938,5 +1202,5 @@ LVS.Brain = (function () {
     playerTag: playerTag, relation: relation, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
     settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
     playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED,
-    audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing };
+    audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing, local: local };
 })();

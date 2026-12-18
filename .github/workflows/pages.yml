@@ -49,6 +49,12 @@ jobs:
           npx vite preview --port 4173 --strictPort &
           npx --yes wait-on@8 http://localhost:4173/ --timeout 60000
           npm run smoke
+      - name: Offline copy for Termux (LOCAL-AI.md)
+        if: github.event_name != 'pull_request'
+        run: |
+          (cd dist && zip -qr ../indi-city-offline.zip .)
+          mv indi-city-offline.zip dist/
+          ls -la dist/indi-city-offline.zip
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

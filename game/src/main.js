@@ -70,6 +70,7 @@ import "../js/11d-worldstudio.js";
 import "../js/11e-climb.js";
 import "../js/11b-editor.js";
 import "../js/12-main.js";
+import "./local-voice.js";   // 🔊 on-device voices (Supertonic 3 in a worker) for the AI on this phone
 
 // loaders the boot code used to fetch from a CDN are part of the bundle now
 LVS.ensureGLTFLoader = function () { return Promise.resolve(); };
