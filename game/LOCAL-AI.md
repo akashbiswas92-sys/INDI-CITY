@@ -75,33 +75,54 @@ curl -L -o chat.gguf "PASTE-THE-DOWNLOAD-LINK-HERE"
 > **🛡 child-safety hard check** (`js/06k-brain.js`), whichever model wrote it,
 > and no setting turns it off. See the README, *🤖 AI brains → 🛡 Children*.
 
-## 3. Start the AI
+## 3. The game on the phone (once, and again after an update)
+
+The most reliable way is to let `llama-server` serve the game too: the game
+and the AI then share one address (`http://127.0.0.1:8080`), so Chrome has
+nothing to block. Every deploy publishes the built game as one zip. In Termux:
+
+```sh
+pkg install -y unzip
+cd ~ && curl -LO https://akashbiswas92-sys.github.io/INDI-CITY/indi-city-offline.zip
+unzip -o indi-city-offline.zip -d ~/indi-city
+```
+
+Run the same three lines again whenever the game is updated.
+
+## 4. Start (each time you play)
 
 ```sh
 termux-wake-lock
-llama-server -m ~/models/chat.gguf --host 127.0.0.1 --port 8080 -c 6144 -t 4 --jinja
+llama-server -m ~/models/chat.gguf --host 127.0.0.1 --port 8080 -c 6144 -t 4 --jinja --path ~/indi-city
 ```
 
+- Wait until it prints `server is listening on http://127.0.0.1:8080`.
+  While the model is still loading, every page answers *503 Loading model*.
 - `-c 6144`: room for the city, the person's mind and the conversation. If
   the phone runs short of memory, use `-c 4096`.
 - `-t 4`: four CPU threads leave the rest for the 3D world.
-- Wait for `server is listening on http://127.0.0.1:8080`. Leave Termux
-  running and switch to Chrome.
+- `--path ~/indi-city`: llama-server also serves the game.
 
-## 4. In the game
+Then switch to Chrome and open **http://127.0.0.1:8080**. Leave Termux
+running.
 
-1. Open the game in Chrome: https://akashbiswas92-sys.github.io/INDI-CITY/
-2. **👥 Cast → 🤖 AI brains → 📱 This phone**, then **🧪 Test**. It should say
-   *✅ The phone's AI answered in … s*.
-   - If Chrome asks whether the site may use **devices on your local
-     network**, choose **Allow**: that's llama-server on your phone.
-   - If it says *Can't reach the AI on this phone*, check that Termux is still
-     running, or use the offline copy (step 6), which avoids that question.
-3. **⬇ Download voices** (about 145 MB, use Wi-Fi), then **🗣 Try a voice**.
+## 5. In the game
+
+1. **👥 Cast → 🤖 AI brains → 📱 This phone**, then **🧪 Test**. It should say
+   *✅ The phone's AI answered in … s*. **🩺 Check server** opens
+   `http://127.0.0.1:8080/health`: `{"status":"ok"}` means llama-server is
+   running.
+2. **⬇ Download voices** (about 145 MB, use Wi-Fi), then **🗣 Try a voice**.
    Until they are downloaded the browser's own voices speak.
-4. Talk to anyone (T). The first answer of a session takes longest (the
+3. Talk to anyone (T). The first answer of a session takes longest (the
    phone reads the whole city once); after that, roughly 10 to 30 seconds
    a line.
+
+`http://127.0.0.1:8080` is a different address from the website, and Chrome
+keeps each address's saved things apart: the first time there, choose 📱 This
+phone again, and characters, outfits and worlds you saved on the website
+aren't there (🏗 World Studio can export a world from one and import it in
+the other).
 
 How it shares the phone:
 - The person you're talking to always comes first.
@@ -112,24 +133,10 @@ How it shares the phone:
   keeps one, at their own pace. It has no children's voices: children get a
   woman's voice, a little faster.
 
-## 5. Offline
+## 6. Voices without the internet (optional)
 
-Once the game has been opened online, Chrome keeps it, and the voices are
-kept after their download. With Termux running, it then plays without a
-connection.
-
-## 6. Fully offline copy (also avoids Chrome's local-network question)
-
-Every deploy also publishes the built game as one zip. In Termux:
-
-```sh
-pkg install -y python unzip
-cd ~ && curl -LO https://akashbiswas92-sys.github.io/INDI-CITY/indi-city-offline.zip
-unzip -o indi-city-offline.zip -d ~/indi-city
-```
-
-The voices, into the same folder (optional: otherwise the game downloads them
-from Hugging Face the first time):
+The voices come from Hugging Face the first time and are then kept by Chrome.
+To have them on the phone instead:
 
 ```sh
 cd ~/indi-city && mkdir -p supertonic-3 && cd supertonic-3
@@ -142,28 +149,26 @@ for f in onnx/tts.json onnx/unicode_indexer.json onnx/duration_predictor.onnx on
 done
 ```
 
-Then, each time you play, in two Termux sessions (swipe from the left edge →
-*New session*):
+In 🤖 AI brains → 📱 This phone, set *voices from* to
+`http://127.0.0.1:8080/supertonic-3/` and tap ⬇. (Re-unzipping the game with
+`unzip -o` keeps this folder.)
 
-```sh
-# session 1: the AI
-termux-wake-lock
-llama-server -m ~/models/chat.gguf --host 127.0.0.1 --port 8080 -c 6144 -t 4 --jinja
-```
+## Or: play on the website
 
-```sh
-# session 2: the game
-cd ~/indi-city && python -m http.server 8000 --bind 127.0.0.1
-```
-
-Open **http://127.0.0.1:8000** in Chrome. In 🤖 AI brains → 📱 This phone, set
-*voices from* to `http://127.0.0.1:8000/supertonic-3/` and tap ⬇.
+You can also keep playing at https://akashbiswas92-sys.github.io/INDI-CITY/
+with llama-server running (without `--path`). Chrome then has to let a website
+reach your phone itself: if it asks whether the site may use **devices on your
+local network**, choose **Allow**. If it never asks and 🧪 Test can't reach the
+AI while 🩺 Check server shows `{"status":"ok"}`, Chrome is blocking it: use
+step 3.
 
 ## Troubleshooting
 
 | What you see | What to do |
 |---|---|
-| *Can't reach the AI on this phone* | Termux stopped (step 1.3), or Chrome blocked the local network (allow it, or use step 6). |
+| 🩺 Check server: *This site can't be reached* | llama-server isn't running: start it (step 4); keep Termux from being stopped (step 1.3). |
+| 🩺 shows `{"status":"ok"}` but 🧪 Test can't reach it | You're on the website and Chrome blocks it: open http://127.0.0.1:8080 instead (steps 3 and 4). |
+| *503 Loading model* | The model is still loading: wait for `server is listening`. |
 | *The phone's AI took more than 3 minutes* | A smaller model, or `-c 4096`; close other apps. |
 | *The model's answer wasn't readable* | Use the Instruct (non-thinking) model and keep `--jinja`. |
 | The game stutters while someone talks | `-t 3`, or the E2B model. The phone's CPU is shared. |

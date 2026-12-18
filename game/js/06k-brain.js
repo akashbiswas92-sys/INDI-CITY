@@ -132,8 +132,10 @@ LVS.Brain = (function () {
           var err = new Error("The phone's AI: " + String(msg).slice(0, 200)); err.status = r.status; throw err;
         });
       }, function (e) {
-        throw new Error(e && e.name === "AbortError" ? "The phone's AI took more than 3 minutes to answer" :
-          "Can't reach the AI on this phone at " + localBase() + ": is llama-server running in Termux? (If Chrome asks to let this site use devices on your local network, allow it.)");
+        if (e && e.name === "AbortError") throw new Error("The phone's AI took more than 3 minutes to answer");
+        var same = location.origin === localBase();
+        throw new Error("Can't reach the AI on this phone at " + localBase() + ". Tap 🩺 Check server: if that page doesn't open, llama-server isn't running in Termux" +
+          (same ? "." : "; if it shows {\"status\":\"ok\"}, Chrome is blocking this website from your phone: allow \"local network access\" for the site, or open the game from Termux at " + localBase() + " (LOCAL-AI.md)."));
       })
       .then(function (j) {
         var m = j && j.choices && j.choices[0] && j.choices[0].message, t = m ? String(m.content || "") : "";
@@ -1014,7 +1016,9 @@ LVS.Brain = (function () {
       'One answer at a time: the person you talk to comes first, and a reply can take a while.</div>' +
       '<input id="ai-lurl" placeholder="AI server: ' + h(LOCAL_URL) + '" value="' + h(cfg.localUrl) + '" style="' + FIELD + '">' +
       '<button type="button" data-c="ai-local-save" style="' + BTN + 'margin-right:4px">💾 Save</button>' +
-      '<button type="button" data-c="ai-test" style="' + BTN + '">🧪 Test</button>';
+      '<button type="button" data-c="ai-test" style="' + BTN + 'margin-right:4px">🧪 Test</button>' +
+      '<a href="' + h(localBase()) + '/health" target="_blank" rel="noopener" style="' + BTN + 'display:inline-block;text-decoration:none;color:inherit">🩺 Check server</a>' +
+      (location.origin === localBase() ? '' : '<div style="opacity:.7;font-size:11px;margin-top:4px">Most reliable: open the game from Termux at <b>' + h(localBase()) + '</b> (llama-server --path, LOCAL-AI.md): then Chrome has nothing to block.</div>');
     s += '<div style="margin-top:8px;font-weight:700">🔊 Voices on this phone</div>' +
       '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Supertonic 3 (31 languages, Hindi too): about 145 MB, downloaded once and kept for offline use. ' +
       'Until then the browser\'s own voices speak.</div>' +
