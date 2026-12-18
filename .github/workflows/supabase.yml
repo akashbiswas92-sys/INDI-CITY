@@ -40,4 +40,4 @@ jobs:
       - name: What will change
         run: supabase db push --remote --dry-run     # --remote: the linked project (the CLI's default is a local database)
       - name: Apply the migrations
-        run: supabase db push --remote
+        run: supabase db push --remote --yes     # (a GitHub run can't answer the confirmation question)
