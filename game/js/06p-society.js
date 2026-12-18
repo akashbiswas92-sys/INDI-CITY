@@ -826,5 +826,7 @@ LVS.Society = (function () {
     }
   }
 
-  return { makeButton: makeButton, open: open, update: update, restore: restore, addCitizen: addCitizen, babies: babies, override: override, setInstructor: setInstructor };
+  function init(state) { st = state; load(); makeButton(); hookTaps(); }
+
+  return { init: init, earn: earn, ageOf: ageOf, makeButton: makeButton, open: open, update: update, restore: restore, addCitizen: addCitizen, babies: babies, override: override, setInstructor: setInstructor };
 })();

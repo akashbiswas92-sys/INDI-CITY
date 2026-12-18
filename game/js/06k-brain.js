@@ -235,7 +235,7 @@ LVS.Brain = (function () {
      you. Family members pass on what they saw. No extra AI calls: it all goes
      into the next answer. */
   var COLORS = [["black", 0x161616], ["charcoal", 0x3c3c3e], ["grey", 0x8c8c8c], ["white", 0xf3f3f1], ["cream", 0xebe1c9], ["beige", 0xc9b48e],
-    ["brown", 0x6b4423], ["tan", 0xb27c4c], ["maroon", 0x6e1622], ["red", 0xc62828], ["pink", 0xee90b2], ["orange", 0 e8791e], ["saffron", 0xf4a226],
+    ["brown", 0x6b4423], ["tan", 0xb27c4c], ["maroon", 0x6e1622], ["red", 0xc62828], ["pink", 0xee90b2], ["orange", 0xe8791e], ["saffron", 0xf4a226],
     ["yellow", 0xf0d02e], ["mustard", 0xc4a028], ["olive", 0x6b6b2c], ["green", 0x2e8b40], ["teal", 0x1f7f80], ["sky blue", 0x80b8e6], ["blue", 0x2b5cd6],
     ["navy", 0x1c2a56], ["purple", 0x6a3d9a], ["lavender", 0xb9a2de]];
   function colorName(hex) {
