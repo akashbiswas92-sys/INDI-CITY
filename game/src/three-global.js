@@ -54,7 +54,35 @@ let busyLoads = 0;
 }
 window.LVSLoading = () => busyLoads;
 
+/* r128 drew a mesh whose geometry has shape keys (morph targets) but which has no
+   morphTargetInfluences as if every key were 0; r187 throws "Cannot read properties of
+   undefined (reading 'length')". That happens when shape keys are added to a geometry
+   other meshes also draw (the face's shapes on a body shared by everyone of a kind,
+   js/06g-face.js addMorphs) or a mesh is given a geometry with keys: only the mesh it
+   was done for gets its influences. Every draw (and shadow) passes through
+   renderBufferDirect, so such a mesh gets its influences there, all 0, as in r128. */
+function ensureInfluences(object, geometry) {
+  const ma = geometry.morphAttributes, mp = ma && (ma.position || ma.normal || ma.color);
+  if (!mp || !mp.length) return;
+  if (typeof object.updateMorphTargets === "function" && object.geometry === geometry) object.updateMorphTargets();
+  if (object.morphTargetInfluences === undefined) {
+    object.morphTargetInfluences = new Array(mp.length).fill(0);
+    object.morphTargetDictionary = object.morphTargetDictionary || {};
+  }
+}
+class LVSWebGLRenderer extends THREE_MODULE.WebGLRenderer {
+  constructor(parameters) {
+    super(parameters);
+    const direct = this.renderBufferDirect;
+    this.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+      if (object && geometry && object.morphTargetInfluences === undefined) ensureInfluences(object, geometry);
+      return direct.call(this, camera, scene, geometry, material, object, group);
+    };
+  }
+}
+
 const THREE = Object.assign({}, THREE_MODULE);
+THREE.WebGLRenderer = LVSWebGLRenderer;
 THREE.GLTFLoader = LVSGLTFLoader;
 THREE.SkeletonUtils = SkeletonUtils;
 THREE.BufferGeometryUtils = BufferGeometryUtils;
