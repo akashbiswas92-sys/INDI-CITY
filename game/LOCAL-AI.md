@@ -19,6 +19,33 @@ Written for a Samsung Galaxy S23 Ultra (12 GB). Any recent Android phone with
 
 ---
 
+## ⚡ Quick setup: one command
+
+1. Install **Termux** from F-Droid or its GitHub releases (not the Play Store
+   version, it's outdated). Open it.
+2. Paste this and press Enter:
+
+   ```sh
+   bash -c "$(curl -fsSL https://akashbiswas92-sys.github.io/INDI-CITY/termux-setup.sh)"
+   ```
+
+   It installs llama-server, asks which model to use (Enter takes the one that
+   fits your phone's memory), downloads it and the game, and makes the
+   command `indi-city`. If the internet drops, run it again: it carries on.
+3. Once, on the phone: **Developer options → "Disable child process
+   restrictions" ON**, and **Apps → Termux → Battery → Unrestricted**
+   (why: see 1 below).
+4. To play, type `indi-city` in Termux. Chrome opens
+   `http://127.0.0.1:8080` when the AI is ready, and the game is already on
+   📱 **This phone**. In 🎭 Cast → AI brains tap **Test**, then **Download
+   voices** once.
+
+`indi-city update` gets the newest game. The script is
+[`tools/termux-setup.sh`](tools/termux-setup.sh). The sections below are the
+same steps by hand.
+
+---
+
 ## 1. Termux
 
 1. Install **Termux** from F-Droid or from its GitHub releases. The Play Store

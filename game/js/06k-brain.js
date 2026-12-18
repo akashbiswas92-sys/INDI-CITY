@@ -48,7 +48,8 @@ LVS.Brain = (function () {
     if (cfg) return cfg;
     try { cfg = JSON.parse(localStorage.getItem("lvs-ai") || "null"); } catch (e) { cfg = null; }
     cfg = Object.assign({ on: true, voice: true, textModel: "", ttsModel: "", filter: "off", meta: false,
-      provider: "gemini", localUrl: "", localModel: "", voiceUrl: "", voiceReady: false }, cfg || {});   // 📱 provider "local": the AI on this phone
+      provider: /^http:\/\/(127\.0\.0\.1|localhost):8080$/.test(location.origin) ? "local" : "gemini",    // opened from llama-server (termux-setup.sh): 📱
+      localUrl: "", localModel: "", voiceUrl: "", voiceReady: false }, cfg || {});   // 📱 provider "local": the AI on this phone
     if (!cfg.v2) { cfg.filter = "off"; cfg.v2 = 1; saveCfg(); }      // unrestricted by default (your choice: 🛡 in the settings)
     return cfg;
   }

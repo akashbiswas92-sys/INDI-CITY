@@ -2430,8 +2430,9 @@ game works as before (scripted talk, the browser's voices).
 **📱 Or on your phone, free and offline:** 🤖 AI brains → **📱 This phone**
 sends every request to a language model running in Termux (`llama-server`,
 `http://127.0.0.1:8080`), and the voices come from Supertonic 3 running in a
-Web Worker in Chrome (`src/tts-worker.js`, `src/local-voice.js`). Setup,
-models and the fully offline copy: **[LOCAL-AI.md](LOCAL-AI.md)**. A phone
+Web Worker in Chrome (`src/tts-worker.js`, `src/local-voice.js`). Setup is one
+command in Termux (`bash -c "$(curl -fsSL https://akashbiswas92-sys.github.io/INDI-CITY/termux-setup.sh)"`,
+then `indi-city` to play); models and the details: **[LOCAL-AI.md](LOCAL-AI.md)**. A phone
 answers one request at a time: the person you're talking to comes first,
 background reactions only when it has been idle for 20 s, and no day plans.
 

@@ -14,6 +14,7 @@ function copyStatic() {
       const out = path.resolve("dist");
       fs.cpSync(path.resolve("assets"), path.join(out, "assets"), { recursive: true });
       fs.copyFileSync(path.resolve("sw.js"), path.join(out, "sw.js"));
+      fs.copyFileSync(path.resolve("tools/termux-setup.sh"), path.join(out, "termux-setup.sh"));   // 📱 LOCAL-AI.md
       if (!process.env.LVS_NO_COMPRESS) await compressAssets(path.join(out, "assets"));   // smaller models (tools/compress-assets.mjs)
     },
   };
