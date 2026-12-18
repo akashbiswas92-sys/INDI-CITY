@@ -100,8 +100,8 @@ LVS.Brain = (function () {
      to something, a new resident's personality) run only when the phone has
      been idle for 20 s, and are turned away otherwise (the game then uses its
      scripted lines). Day plans are not asked for at all. */
-  var LOCAL_URL = "http://127.0.0.1:8080", LOW_GAP = 20000;
-  var lq = [], lBusy = false, lLast = 0;
+  var LOCAL_URL = "http://127.0.0.1:8080", LOW_GAP = 20000, QUIET = 120000;
+  var lq = [], lBusy = false, lLast = 0, lNow = null, warmed = "";
   function local() { load(); return cfg.provider === "local"; }
   function localBase() { return String(cfg.localUrl || LOCAL_URL).trim().replace(/\/+$/, "").replace(/\/v1$/, ""); }
   function partsText(p) { return (p || []).map(function (x) { return x.text || ""; }).join(""); }
@@ -115,43 +115,75 @@ LVS.Brain = (function () {
       msgs.push({ role: role, content: text });
     });
     var g = body.generationConfig || {};
-    var req = { messages: msgs, temperature: isFinite(g.temperature) ? g.temperature : 0.8, max_tokens: 700, stream: false, cache_prompt: true,
+    var req = { messages: msgs, temperature: isFinite(g.temperature) ? g.temperature : 0.8, max_tokens: isFinite(g.maxOutputTokens) ? g.maxOutputTokens : 700,
+      stream: true, return_progress: true, cache_prompt: true,                        // streamed: how far it has read and written (🤖 talk: "reading 1,200 / 2,700")
       chat_template_kwargs: { enable_thinking: false } };                             // Qwen 3: answer straight away, no long reasoning first
     if (g.responseMimeType === "application/json") req.response_format = { type: "json_object" };
     if (cfg.localModel) req.model = cfg.localModel;
     return req;
   }
-  function localFetch(body) {
-    var ctl = window.AbortController ? new AbortController() : null, timer = ctl && setTimeout(function () { ctl.abort(); }, 180000);
-    function done(x) { if (timer) clearTimeout(timer); return x; }
+  /* A streamed answer (Server-Sent Events): while it reads the prompt llama-server
+     sends prompt_progress {processed, total}, then the answer piece by piece.
+     st (the job's status, localStatus()) follows it. It gives up only when the
+     phone has said nothing for 2 minutes, however long the whole answer takes. */
+  function localFetch(body, st) {
+    st = st || {};
+    var ctl = window.AbortController ? new AbortController() : null, timer = null, quiet = false;
+    function alive() { if (!ctl) return; clearTimeout(timer); timer = setTimeout(function () { quiet = true; ctl.abort(); }, QUIET); }
+    function done(x) { clearTimeout(timer); return x; }
+    var text = "", buf = "";
+    function line(l) {
+      l = l.trim(); if (!l || l === "data: [DONE]") return;
+      var m = /^(data|error):\s*(.*)$/.exec(l); if (!m) return;
+      var j; try { j = JSON.parse(m[2]); } catch (e) { return; }
+      if (m[1] === "error" || j.error) { var er = new Error("The phone's AI: " + String((j.error && (j.error.message || j.error)) || j.message || m[2]).slice(0, 200)); er.status = j.error && j.error.code; throw er; }
+      if (j.prompt_progress) { st.phase = "read"; st.done = j.prompt_progress.processed; st.total = j.prompt_progress.total; st.cache = j.prompt_progress.cache; }
+      var ch = j.choices && j.choices[0], d = ch && (ch.delta || ch.message);
+      if (d && typeof d.content === "string" && d.content) { text += d.content; st.phase = "write"; st.chars = text.length; }
+    }
+    alive();
     return fetch(localBase() + "/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(toChat(body)), signal: ctl ? ctl.signal : undefined })
       .then(function (r) {
-        if (r.ok) return r.json();
-        return r.text().then(function (t) {
+        alive();
+        if (!r.ok) return r.text().then(function (t) {
           var msg = t; try { var j = JSON.parse(t); msg = (j.error && (j.error.message || j.error)) || t; } catch (e) {}
           var err = new Error("The phone's AI: " + String(msg).slice(0, 200)); err.status = r.status; throw err;
         });
+        if (!/event-stream/.test(r.headers.get("content-type") || "")) return r.json().then(function (j) { line("data: " + JSON.stringify(j)); });   // a server that doesn't stream
+        if (!r.body || !r.body.getReader) return r.text().then(function (t) { t.split("\n").forEach(line); });
+        var rd = r.body.getReader(), dec = new TextDecoder();
+        return (function more() {
+          return rd.read().then(function (x) {
+            if (x.done) { line(buf); return; }
+            alive(); buf += dec.decode(x.value, { stream: true });
+            var ls = buf.split("\n"); buf = ls.pop(); ls.forEach(line);
+            return more();
+          });
+        })();
       }, function (e) {
-        if (e && e.name === "AbortError") throw new Error("The phone's AI took more than 3 minutes to answer");
+        if (e && e.name === "AbortError") throw new Error("The phone's AI stopped answering (nothing for 2 minutes)");
         var same = location.origin === localBase();
         throw new Error("Can't reach the AI on this phone at " + localBase() + ". Tap 🩺 Check server: if that page doesn't open, llama-server isn't running in Termux" +
           (same ? "." : "; if it shows {\"status\":\"ok\"}, Chrome is blocking this website from your phone: allow \"local network access\" for the site, or open the game from Termux at " + localBase() + " (LOCAL-AI.md)."));
       })
-      .then(function (j) {
-        var m = j && j.choices && j.choices[0] && j.choices[0].message, t = m ? String(m.content || "") : "";
-        t = t.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();   // a "thinking" model's reasoning isn't the answer
-        if (!t) throw new Error("The phone's AI gave an empty answer");
+      .then(function () {
+        var t = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();   // a "thinking" model's reasoning isn't the answer
+        if (!t && !st.warm) throw new Error("The phone's AI gave an empty answer");
         return { candidates: [{ content: { parts: [{ text: t }] } }] };
       })
-      .then(done, function (e) { done(); throw e; });
+      .then(done, function (e) {
+        done();
+        if (quiet || e && e.name === "AbortError") throw new Error("The phone's AI stopped answering (nothing for 2 minutes)");
+        throw e;
+      });
   }
   function localText(body, prio) {
     if (prio === "low" && (lBusy || lq.length || Date.now() - lLast < LOW_GAP)) {
       var e = new Error("The phone's AI is busy"); e.busy = true; return Promise.reject(e);
     }
     return new Promise(function (res, rej) {
-      var job = { body: body, res: res, rej: rej, high: prio !== "low" };
+      var job = { body: body, res: res, rej: rej, high: prio !== "low", st: { phase: "queue", t0: Date.now(), high: prio !== "low" } };
       var i = job.high ? lq.findIndex(function (j) { return !j.high; }) : -1;
       if (i >= 0) lq.splice(i, 0, job); else lq.push(job);
       pump();
@@ -159,9 +191,33 @@ LVS.Brain = (function () {
   }
   function pump() {
     if (lBusy || !lq.length) return;
-    var j = lq.shift(); lBusy = true;
-    localFetch(j.body).then(j.res, j.rej).then(function () { lBusy = false; lLast = Date.now(); pump(); });
+    var j = lq.shift(); lBusy = true; lNow = j; j.st.phase = "read"; j.st.t1 = Date.now();
+    localFetch(j.body, j.st).then(j.res, j.rej).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
   }
+  /* what the phone's AI is doing for the person you're talking to (🤖 talk, js/06e-talk.js):
+     {phase: "queue" (another resident's request first) | "read" | "write", done, total, chars, secs} */
+  function localStatus() {
+    if (!local()) return null;
+    var j = lNow && lNow.high ? lNow : lq.filter(function (x) { return x.high; })[0];
+    if (!j) return null;
+    var s = j.st, o = { phase: s.phase, done: s.done || 0, total: s.total || 0, chars: s.chars || 0, secs: Math.round((Date.now() - s.t0) / 1000) };
+    if (j !== lNow) o.phase = "queue";
+    return o;
+  }
+  /* 📱 the world everyone shares, read once ahead of time: every request starts with it
+     (askJSON), llama-server keeps what it has read, so your first talk doesn't wait for it */
+  function worldHead() { var W = worldStatic(); return W ? "The world you live in:" + W + "\n\n" : ""; }
+  function warm() {
+    if (!local() || !on() || lBusy || lq.length) return;
+    var pop = LVS.Population; if (!pop || !pop.ready || !pop.ready()) return;
+    var head = worldHead(); if (!head || head === warmed) return;
+    warmed = head;
+    var body = { systemInstruction: { parts: [{ text: head + "Answer OK." }] }, contents: [{ role: "user", parts: [{ text: "OK?" }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 1 } };
+    lBusy = true; var j = lNow = { high: false, st: { phase: "read", t0: Date.now(), warm: true } };
+    localFetch(body, j.st).catch(function () { warmed = ""; }).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
+  }
+  setInterval(warm, 5000);
   function textOf(j) {
     var c = j && j.candidates && j.candidates[0], parts = c && c.content && c.content.parts || [];
     var why = (j && j.promptFeedback && j.promptFeedback.blockReason) || (c && !parts.length && c.finishReason);
@@ -183,9 +239,9 @@ LVS.Brain = (function () {
       .map(function (h) { return { category: h, threshold: offLevel }; });
   }
   function askJSON(system, prompt, history, prio) {
-    if (local()) {          // 📱 the world everyone shares goes first: llama-server keeps what it already read and only reads what's new
+    if (local()) {          // 📱 the world everyone shares goes first, in every request: llama-server keeps what it already read and only reads what's new
       var W = worldStatic();
-      if (W && prompt.indexOf(W) >= 0) { prompt = prompt.replace(W, ""); system = "The world you live in:" + W + "\n\n" + system; }
+      if (W) { if (prompt.indexOf(W) >= 0) prompt = prompt.replace(W, ""); system = worldHead() + system; }
     }
     var contents = (history || []).concat([{ role: "user", parts: [{ text: prompt }] }]);
     var body = { systemInstruction: { parts: [{ text: system }] }, contents: contents,
@@ -1207,5 +1263,5 @@ LVS.Brain = (function () {
     playerTag: playerTag, relation: relation, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
     settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
     playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED,
-    audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing, local: local };
+    audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing, local: local, localStatus: localStatus };
 })();

@@ -730,7 +730,7 @@ LVS.Talk = (function () {
   function aiTurn(said) {
     var c = convo; if (!c) return;
     var R = c.R, B = LVS.Brain;
-    c.wait = true; c.you = said || ""; c.sugg = []; c.thought = ""; c.leaving = null; render();
+    c.wait = true; c.you = said || ""; c.sugg = []; c.thought = ""; c.leaving = null; render(); showWait();
     B.audio();                                   // (unlocks sound on phones: this runs from a tap)
     B.meet(R).then(function () {
       if (!R.brain) throw new Error(B.lastError() || "no personality");
@@ -742,9 +742,10 @@ LVS.Talk = (function () {
       aiVoice(R, o.say); render(); aiAction(c, o.action, o);
       if (o.move && LVS.Gestures) LVS.Gestures.play(R, o.move, { with: "player", asked: true });   // 🎭 (js/06m-gestures.js, 🎭 actions: js/06w-animset.js)
       if (o.wish && LVS.Society && LVS.Society.wish) LVS.Society.wish(R, o.wish);   // asked for something they can't do yet (🧩 Missing; add it as a 🎭 action)
+      if (c.next && !c.closing) { var nx = c.next; c.next = null; aiSend(nx); }   // what you typed while they were thinking
     }).catch(function (e) {
       if (convo !== c) return;
-      c.wait = false; c.ai = false; c.err = (e && e.message) || String(e);
+      c.wait = false; c.ai = false; c.next = null; c.err = (e && e.message) || String(e);
       reply(said ? howAreYou(R) : greeting(R));
     });
   }
@@ -791,7 +792,9 @@ LVS.Talk = (function () {
   }
   function aiSend(text) {
     text = String(text || "").trim().slice(0, 300);
-    if (!text || !convo || convo.wait || convo.closing) return;
+    if (!text || !convo || convo.closing) return;
+    var inp = box && box.querySelector("#talk-in"); if (inp) inp.value = "";       // said: the box is empty for the next line
+    if (convo.wait) { convo.next = convo.next ? convo.next + " " + text : text; render(); return; }   // 📱 a phone thinks slowly: said once they've answered
     if (LVS.Face && LVS.Face.speak && st.player && st.player.rig) LVS.Face.speak(st.player.rig, Math.max(0.9, text.length * 0.065));
     if (LVS.Brain.note) LVS.Brain.note("say", "{you} said to " + convo.R.name + ': "' + text + '"', st.player.x, st.player.z, { r: 9, skip: [convo.R] });
     aiTurn(text);
@@ -819,7 +822,7 @@ LVS.Talk = (function () {
         var k = a.dataset.ai;
         if (k === "send") { var inp = box.querySelector("#talk-in"); aiSend(inp && inp.value); }
         else if (k === "mic") listen();
-        else if (k === "bye") { LVS.Audio.click(); aiSend("Goodbye!"); convo.closing = now() + 0.8; convo.closeBy = now() + 40; }
+        else if (k === "bye") { LVS.Audio.click(); if (convo.wait) { close(); return; } aiSend("Goodbye!"); convo.closing = now() + 0.8; convo.closeBy = now() + 40; }   // still thinking: just go
         else if (k === "s") aiSend(a.dataset.t);
       });
       box.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "talk-in") { e.preventDefault(); aiSend(e.target.value); } });
@@ -845,11 +848,13 @@ LVS.Talk = (function () {
     var h = '<div style="font:700 13px system-ui;color:#ffb3cf">🤖 ' + esc(R.name) + ' <span style="font-weight:400;opacity:.65">· ' + esc(R.doing || "") +
       (b && b.traits.length ? ' · ' + esc(b.traits.slice(0, 3).join(", ")) : '') + (c.mood ? ' · ' + esc(c.mood) : '') + '</span></div>' +
       (c.you ? '<div style="opacity:.6;font-size:12px;margin-top:4px">You: “' + esc(c.you) + '”</div>' : '') +
-      '<div style="margin:6px 0 8px;font-size:14px">' + (c.wait ? '<span style="opacity:.7">' + (b ? "…" : "🤖 getting to know " + esc(R.first) + "…") + '</span>' : '“' + esc(c.text) + '”') + '</div>' +
+      '<div style="margin:6px 0 8px;font-size:14px">' + (c.wait ? (c.text ? '<div style="opacity:.55">“' + esc(c.text) + '”</div>' : '') + '<span id="talk-wl" style="opacity:.7">' + (b ? "…" : "🤖 getting to know " + esc(R.first) + "…") + '</span>' +
+        ' <span id="talk-wait" style="opacity:.6;font-size:12px">' + esc(waitText()) + '</span>' : '“' + esc(c.text) + '”') + '</div>' +
+      (c.next ? '<div style="opacity:.6;font-size:12px;margin:-4px 0 6px">✓ You\'ll say “' + esc(c.next) + '” once ' + esc(R.first) + ' has answered.</div>' : '') +
       (!c.wait && c.thought ? '<div style="margin:-4px 0 8px;font-size:12px;font-style:italic;opacity:.6">💭 ' + esc(c.thought) + '</div>' : '') +
       (c.leaving && !c.wait ? '<div style="margin:-2px 0 8px;font-size:12px;color:#ffcf7a">🚶 ' + esc(R.first) + ' is ' + ({ run_away: "about to run off", go_home: "about to head home", change_clothes: "about to go and change" }[c.leaving.a] || "about to walk off") + ' — say something to stop ' + (R.kind === "man" ? "him" : "her") + '.</div>' : '');
     if (!c.closing) {
-      h += '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="talk-in" maxlength="300" autocomplete="off" placeholder="Say something to ' + esc(R.first) + '…" value="' + esc(typed) + '" style="flex:1;min-width:0;padding:7px 9px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#24202f;color:#fff;font:13px system-ui"' + (c.wait ? " disabled" : "") + '>' +
+      h += '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="talk-in" maxlength="300" autocomplete="off" placeholder="Say something to ' + esc(R.first) + '…" value="' + esc(typed) + '" style="flex:1;min-width:0;padding:7px 9px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#24202f;color:#fff;font:13px system-ui">' +
         ((window.SpeechRecognition || window.webkitSpeechRecognition) ? '<button type="button" data-ai="mic" style="' + bt + (recog ? ';background:#c0567a' : '') + '">🎤</button>' : '') +
         '<button type="button" data-ai="send" style="' + bt + ';background:#5ce1ff;color:#111;border:none;font-weight:700">Send</button></div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (c.sugg || []).map(function (t) { return '<button type="button" data-ai="s" data-t="' + esc(t) + '" style="' + bt + '">' + esc(t) + '</button>'; }).join("") +
@@ -859,6 +864,24 @@ LVS.Talk = (function () {
     box.style.display = "block";
     var inp = box.querySelector("#talk-in");
     if (inp && typed) { inp.focus(); inp.setSelectionRange(typed.length, typed.length); }
+  }
+  /* 📱 what the phone's AI is doing while they think (LVS.Brain.localStatus, js/06k-brain.js) */
+  function waitText() {
+    var s = LVS.Brain && LVS.Brain.localStatus ? LVS.Brain.localStatus() : null; if (!s) return "";
+    var n = function (x) { return Number(x).toLocaleString("en-IN"); };
+    var what = s.phase === "queue" ? "📱 the phone's AI is finishing something else first" :
+      s.phase === "write" ? "📱 writing… " + n(Math.round(s.chars / 5)) + " words" :
+      s.total ? "📱 reading " + n(s.done) + " / " + n(s.total) : "📱 reading…";
+    return "· " + what + " · " + s.secs + " s";
+  }
+  var waitTimer = 0;
+  function showWait() {        // twice a second while they think, whatever the frame rate
+    if (waitTimer) return;
+    waitTimer = setInterval(function () {
+      if (!convo || !convo.wait || !box) { clearInterval(waitTimer); waitTimer = 0; return; }
+      var el = box.querySelector("#talk-wait"); if (el) el.textContent = waitText();   // only these lines: the box you're typing in stays as it is
+      var wl = box.querySelector("#talk-wl"); if (wl && convo.R.brain) wl.textContent = "…";
+    }, 500);
   }
   function pickOpt(i) {
     if (convo && convo.opts && convo.opts[i] && !convo.closing) {

@@ -120,7 +120,7 @@ Run the same three lines again whenever the game is updated.
 
 ```sh
 termux-wake-lock
-llama-server -m ~/models/chat.gguf --host 127.0.0.1 --port 8080 -c 6144 -t 4 --jinja --path ~/indi-city
+llama-server -m ~/models/chat.gguf --host 127.0.0.1 --port 8080 -c 6144 -np 1 --cache-ram 1024 -b 512 -t 4 --jinja --path ~/indi-city
 ```
 
 - Wait until it prints `server is listening on http://127.0.0.1:8080`.
@@ -128,6 +128,15 @@ llama-server -m ~/models/chat.gguf --host 127.0.0.1 --port 8080 -c 6144 -t 4 --j
 - `-c 6144`: room for the city, the person's mind and the conversation. If
   the phone runs short of memory, use `-c 4096`.
 - `-t 4`: four CPU threads leave the rest for the 3D world.
+- `-np 1`: one conversation slot. The game asks one thing at a time, and every
+  request starts with the same city text, so it is read once and kept.
+- `--cache-ram 1024`: saved prompts may use at most 1 GB of memory (the default
+  is 8 GB, enough for Android to close Termux).
+- `-b 512`: reports how far it has read every 512 tokens (the game shows it).
+- `termux-wake-lock` (Termux shows *wake lock held*) keeps the phone's
+  processor running with the screen off or Chrome in front. It stays on after
+  you stop: tap **Release wakelock** on Termux's notification, or
+  `termux-wake-unlock`.
 - `--path ~/indi-city`: llama-server also serves the game.
 
 Then switch to Chrome and open **http://127.0.0.1:8080**. Leave Termux
@@ -141,9 +150,13 @@ running.
    running.
 2. **⬇ Download voices** (about 145 MB, use Wi-Fi), then **🗣 Try a voice**.
    Until they are downloaded the browser's own voices speak.
-3. Talk to anyone (T). The first answer of a session takes longest (the
-   phone reads the whole city once); after that, roughly 10 to 30 seconds
-   a line.
+3. Talk to anyone (T). As soon as the game starts, the phone reads the city
+   (about 1,500 tokens) in the background, so give it a minute before your
+   first talk. Meeting someone new, they first get a personality, then
+   answer: about a minute, a line under their name shows what the phone is
+   doing (*📱 reading 1,308 / 2,615*, then *📱 writing… 40 words*). After
+   that, roughly 10 to 30 seconds a line. You can type while they think:
+   it's said once they've answered. *Goodbye.* always works.
 
 `http://127.0.0.1:8080` is a different address from the website, and Chrome
 keeps each address's saved things apart: the first time there, choose 📱 This
@@ -196,7 +209,8 @@ step 3.
 | 🩺 Check server: *This site can't be reached* | llama-server isn't running: start it (step 4); keep Termux from being stopped (step 1.3). |
 | 🩺 shows `{"status":"ok"}` but 🧪 Test can't reach it | You're on the website and Chrome blocks it: open http://127.0.0.1:8080 instead (steps 3 and 4). |
 | *503 Loading model* | The model is still loading: wait for `server is listening`. |
-| *The phone's AI took more than 3 minutes* | A smaller model, or `-c 4096`; close other apps. |
+| *The phone's AI stopped answering (nothing for 2 minutes)* | Termux was paused or closed: check step 1.3, then `indi-city` again. Or a smaller model, `-c 4096`, fewer other apps. |
+| *getting to know …* for a long time | Look at the line next to it: *reading* and *writing* mean it's working. In Termux, llama-server prints its progress too. |
 | *The model's answer wasn't readable* | Use the Instruct (non-thinking) model and keep `--jinja`. |
 | The game stutters while someone talks | `-t 3`, or the E2B model. The phone's CPU is shared. |
 | Voices fail to download | Use Wi-Fi; or the folder in step 6. |

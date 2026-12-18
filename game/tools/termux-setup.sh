@@ -23,6 +23,44 @@ ask()  {   # the answer comes from the keyboard even though the script itself ca
 
 case "$PREFIX" in *com.termux*) ;; *) [ -n "${INDI_TEST:-}" ] || die "Run this inside Termux on your phone." ;; esac
 
+# ---------------------------------------------------------------- the command `indi-city`
+write_launcher() {
+cat > "$PREFIX/bin/indi-city.new" <<EOF
+#!$PREFIX/bin/bash
+# INDI CITY on this phone: \`indi-city\` starts the AI and the game; \`indi-city update\` gets the newest game.
+SITE="$SITE"; GAME="\$HOME/indi-city"; MODEL="\$HOME/models/chat.gguf"
+update() {
+  echo "Downloading the game..."
+  curl -#fL -o "\$HOME/indi-city-offline.zip" "\$SITE/indi-city-offline.zip" || { echo "Download failed."; return 1; }
+  unzip -o -q "\$HOME/indi-city-offline.zip" -d "\$GAME" && rm -f "\$HOME/indi-city-offline.zip" || return 1
+  [ -f "\$GAME/termux-setup.sh" ] && INDI_LAUNCHER_ONLY=1 INDI_SITE="\$SITE" bash "\$GAME/termux-setup.sh"   # this command, as the new game wants it
+  echo "Game ready in \$GAME"
+}
+case "\${1:-start}" in
+  update) update; exit \$? ;;
+  start) ;;
+  *) echo "indi-city          start the AI and the game"; echo "indi-city update   get the newest game"; exit 0 ;;
+esac
+[ -s "\$MODEL" ] || { echo "No model at \$MODEL: run the setup again."; exit 1; }
+[ -f "\$GAME/index.html" ] || update || exit 1
+RAM=\$(awk '/MemTotal/ { printf "%d", \$2 / 1048576 + 0.5 }' /proc/meminfo)
+CTX=\${INDI_CTX:-6144}; [ "\$RAM" -lt 10 ] && CTX=\${INDI_CTX:-4096}
+command -v termux-wake-lock >/dev/null && termux-wake-lock
+echo "Starting the AI (\$(basename "\$(readlink "\$MODEL" || echo "\$MODEL")"), context \$CTX)."
+echo "Chrome opens http://127.0.0.1:8080 by itself once it's ready. Leave Termux running; Ctrl+C stops it."
+( for i in \$(seq 1 300); do
+    kill -0 \$\$ 2>/dev/null || exit 0   # the AI stopped
+    curl -fs http://127.0.0.1:8080/health 2>/dev/null | grep -q ok && { command -v termux-open-url >/dev/null && termux-open-url http://127.0.0.1:8080/; exit 0; }
+    sleep 2
+  done ) &
+# one slot (the game asks one thing at a time; every request starts with the same world text, read once),
+# saved prompts capped at 1 GB of memory, progress reported every 512 tokens
+exec llama-server -m "\$MODEL" --host 127.0.0.1 --port 8080 -c "\$CTX" -np 1 --cache-ram 1024 -b 512 -t \${INDI_THREADS:-4} --jinja --path "\$GAME"
+EOF
+chmod +x "$PREFIX/bin/indi-city.new" && mv -f "$PREFIX/bin/indi-city.new" "$PREFIX/bin/indi-city"   # a new file: an indi-city that is running keeps reading its own copy
+}
+if [ -n "${INDI_LAUNCHER_ONLY:-}" ]; then write_launcher; exit 0; fi
+
 # ---------------------------------------------------------------- 1. packages
 say "1/4  Termux packages"
 pkg update -y || warn "pkg update had a problem; going on"
@@ -87,35 +125,7 @@ fi
 
 # ---------------------------------------------------------------- 3. the game
 say "3/4  The game"
-cat > "$PREFIX/bin/indi-city" <<EOF
-#!$PREFIX/bin/bash
-# INDI CITY on this phone: \`indi-city\` starts the AI and the game; \`indi-city update\` gets the newest game.
-SITE="$SITE"; GAME="\$HOME/indi-city"; MODEL="\$HOME/models/chat.gguf"
-update() {
-  echo "Downloading the game..."
-  curl -#fL -o "\$HOME/indi-city-offline.zip" "\$SITE/indi-city-offline.zip" || { echo "Download failed."; return 1; }
-  unzip -o -q "\$HOME/indi-city-offline.zip" -d "\$GAME" && rm -f "\$HOME/indi-city-offline.zip" && echo "Game ready in \$GAME"
-}
-case "\${1:-start}" in
-  update) update; exit \$? ;;
-  start) ;;
-  *) echo "indi-city          start the AI and the game"; echo "indi-city update   get the newest game"; exit 0 ;;
-esac
-[ -s "\$MODEL" ] || { echo "No model at \$MODEL: run the setup again."; exit 1; }
-[ -f "\$GAME/index.html" ] || update || exit 1
-RAM=\$(awk '/MemTotal/ { printf "%d", \$2 / 1048576 + 0.5 }' /proc/meminfo)
-CTX=\${INDI_CTX:-6144}; [ "\$RAM" -lt 10 ] && CTX=\${INDI_CTX:-4096}
-command -v termux-wake-lock >/dev/null && termux-wake-lock
-echo "Starting the AI (\$(basename "\$(readlink "\$MODEL" || echo "\$MODEL")"), context \$CTX)."
-echo "Chrome opens http://127.0.0.1:8080 by itself once it's ready. Leave Termux running; Ctrl+C stops it."
-( for i in \$(seq 1 300); do
-    kill -0 \$\$ 2>/dev/null || exit 0   # the AI stopped
-    curl -fs http://127.0.0.1:8080/health 2>/dev/null | grep -q ok && { command -v termux-open-url >/dev/null && termux-open-url http://127.0.0.1:8080/; exit 0; }
-    sleep 2
-  done ) &
-exec llama-server -m "\$MODEL" --host 127.0.0.1 --port 8080 -c "\$CTX" -t \${INDI_THREADS:-4} --jinja --path "\$GAME"
-EOF
-chmod +x "$PREFIX/bin/indi-city"
+write_launcher
 "$PREFIX/bin/indi-city" update || die "Couldn't download the game. Check the internet connection and run this again."
 
 # ---------------------------------------------------------------- 4. done
