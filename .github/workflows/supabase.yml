@@ -34,10 +34,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0          # pinned: a new CLI can change what a command does
       - name: Link the project
         run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
       - name: What will change
-        run: supabase db push --dry-run
+        run: supabase db push --remote --dry-run     # --remote: the linked project (the CLI's default is a local database)
       - name: Apply the migrations
-        run: supabase db push
+        run: supabase db push --remote

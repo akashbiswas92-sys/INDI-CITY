@@ -68,7 +68,7 @@ In the repository: **Settings → Secrets and variables → Actions**.
 
 Then open **Actions → "Deploy the database to Supabase" → Run workflow**.
 
-- It links the project, shows what will change (`db push --dry-run`) and
+- It links the project, shows what will change (`db push --remote --dry-run`) and
   applies `supabase/migrations/`.
 - After that it runs by itself whenever `supabase/` changes on main.
 - Until `SUPABASE_PROJECT_REF` is set it does nothing.
