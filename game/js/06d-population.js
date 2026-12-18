@@ -1,7 +1,9 @@
 /* MODULE 6d: THE PEOPLE OF THE DISTRICT — families living in the city's
    homes (js/03b-city.js).
 
-   Four base bodies (assets/people/base: man, woman, boy, girl), built from
+   Which body each person wears, by sex and age, is set in js/06a-bodies.js
+   (LVS.Bodies: change a base model there). The four default bodies
+   (assets/people/base: man, woman, boy, girl), built from
    MakeHuman's CC0 base mesh, are auto-rigged once each like "Load 3D".
    Each is then dressed by the wardrobe in a few everyday outfits (shirt &
    trousers, kurta, saree, salwar kameez, school uniform, frock …), and every
@@ -19,50 +21,53 @@
    people off screen, far away, or indoors where you can't see them are
    not drawn at all (they keep living, though). */
 LVS.Population = (function () {
-  var BASE = "assets/people/base/";
-  var KINDS = {
-    man:   { file: "man.glb",   h: 1.70 },
-    woman: { file: "woman.glb", h: 1.56 },
-    boy:   { file: "boy.glb",   h: 1.30 },
-    girl:  { file: "girl.glb",  h: 1.24 },
-    // two grown women's bodies with their own full rig, face keys and clips
-    // (js/06t-women.js): for some adult women only, never a child
-    naina: { file: "../women/naina.glb", parts: ["../women/naina_hair_bun.glb"], h: 1.60, adultWoman: true },
-    zara:  { file: "../women/zara.glb",  parts: ["../women/zara_hair_ponytail.glb"], h: 1.57, adultWoman: true }
-  };
-  /* which body a resident wears: their kind's, or for some grown women one
-     of the women's bodies (Zara up to 35, Naina 36-59), once it has loaded */
+  var BASE = "assets/people/";
+  /* the bodies, from js/06a-bodies.js: the four defaults (man, woman, boy, girl)
+     and every line there (Zara, Naina, Carol, Beta, Alpha, Gramps, Rey, Pala …) */
+  var KINDS = {};
+  function addKind(id, b, kind) {
+    KINDS[id] = { file: b.file, parts: b.parts && b.parts.length ? b.parts : null, h: b.h || 1.7, kind: kind,
+      adultWoman: !!(b.own && kind === "woman"), child: kind === "boy" || kind === "girl" };
+  }
+  Object.keys(LVS.Bodies.DEFAULTS).forEach(function (k) { addKind(k, LVS.Bodies.DEFAULTS[k], k); });
+  LVS.Bodies.slots().forEach(function (b) { addKind(b.id, b, b.child ? (b.sex === "f" ? "girl" : "boy") : (b.sex === "f" ? "woman" : "man")); });
+  /* 🛡 a body fits a person only if it's for their kind: a child's body for a
+     child of that sex, a grown-up's for a grown-up */
+  function fits(R, f) { var K = KINDS[f]; return !!K && K.kind === R.kind && !LVS.Bodies.refused(f); }
+  /* which body a resident wears: the line in js/06a-bodies.js for their sex
+     and age (once it has loaded), else their kind's default */
   function wantForm(R) {
-    if (!R || R.kind !== "woman" || R.role !== "adult") return R ? R.kind : null;
-    var age = LVS.Society && LVS.Society.ageOf ? LVS.Society.ageOf(R) : 30;
-    if (!(age >= 18) || age >= 60 || rngF((R.seed || 1) * 2.917) > 0.45) return R.kind;
-    var f = age <= 35 ? "zara" : "naina";
-    return kinds[f] ? f : R.kind;
+    if (!R) return null;
+    var age = LVS.Society && LVS.Society.ageOf ? LVS.Society.ageOf(R) : NaN;
+    var f = LVS.Bodies.pick(R.kind, age, R.seed);
+    return kinds[f] && fits(R, f) ? f : R.kind;
   }
   function formOf(R) {
     if (!R) return null;
-    if (R.form && kinds[R.form]) return R.form;
+    if (R.form && kinds[R.form] && fits(R, R.form)) return R.form;
+    if (R.form) R.form = null;
     if (R.root || R.played) return R.kind;      // already in a body: changed only by rebody
     var f = wantForm(R);
     if (f !== R.kind) R.form = f;
     return f;
   }
-  /* once the women's bodies have loaded, the women who should wear one and
-     are free (not played, bathing or riding) change into it */
-  function loadWomen() {
-    return ["naina", "zara"].reduce(function (chain, k) {
-      return chain.then(function () { return new Promise(function (res) { setTimeout(res, 60); }); }).then(function () { return loadKind(k); })
-        .catch(function (e) { if (window.console) console.warn("Population: " + k + " failed:", e && e.message ? e.message : e); });
-    }, Promise.resolve()).then(function () {
-      residents.forEach(function (R) {
-        if (R.form || R.played || R.bathing || R.undressed || R.state === "ride" || R.gone) return;
-        var f = wantForm(R);
-        if (f === R.kind || !KINDS[f] || !KINDS[f].adultWoman) return;
-        if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
-        R.form = f;
-        if (R.root) rebody(R);
-      });
-    });
+  // a resident free to change body now (not played, bathing, undressed, riding, gone, in a borrowed or their own body)
+  function freeToRefit(R) { return !(R.played || R.bathing || R.undressed || R.state === "ride" || R.gone || R.body || R.bodyOf || (R.personal && R.personal.customSrc)); }
+  function refit(R) {
+    if (!freeToRefit(R)) return false;
+    var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
+    if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
+    R.form = f === R.kind ? null : f;
+    if (R.root) rebody(R, true);
+    return true;
+  }
+  /* once the bodies of js/06a-bodies.js have loaded (one at a time, after the
+     defaults), everyone who should wear one and is free changes into it */
+  function loadSlots() {
+    return LVS.Bodies.slots().reduce(function (chain, b) {
+      return chain.then(function () { return new Promise(function (res) { setTimeout(res, 60); }); }).then(function () { return loadKind(b.id); })
+        .catch(function (e) { if (window.console) console.warn("Population: " + b.id + " failed:", e && e.message ? e.message : e); });
+    }, Promise.resolve()).then(function () { residents.forEach(refit); });
   }
   /* ---------------- clothes ---------------- */
   // palettes: each entry is a set of colours a piece picks from (ci = indices)
@@ -162,7 +167,7 @@ LVS.Population = (function () {
   };
   OUT.man.forEach(function (o, i) { o.idx = i; }); OUT.woman.forEach(function (o, i) { o.idx = i; });
   OUT.boy.forEach(function (o, i) { o.idx = i; }); OUT.girl.forEach(function (o, i) { o.idx = i; });
-  OUT.naina = OUT.woman; OUT.zara = OUT.woman;          // the women's bodies wear the women's clothes
+  Object.keys(KINDS).forEach(function (k) { if (!OUT[k]) OUT[k] = OUT[KINDS[k].kind]; });   // every body wears its kind's clothes
 
   /* ---------------- names ---------------- */
   var SURNAMES = ["Sharma", "Patil", "Iyer", "Khan", "D'Souza", "Nair", "Kulkarni", "Desai", "Shaikh", "Joshi", "Reddy", "Menon",
@@ -179,7 +184,7 @@ LVS.Population = (function () {
   /* ---------------- state ---------------- */
   var st = null, PH = null, started = false, ready = false;
   var kinds = {}, templates = {}, residents = [], families = [], queue = [];
-  var frame = 0;
+  var frame = 0, refitAt = 0;
   var frustum = null, projM = null, sph = null;
 
   function rngF(seed) { var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -188,18 +193,27 @@ LVS.Population = (function () {
 
   /* ---------------- bodies: load + rig once per kind ---------------- */
   function base() { return location.origin + location.pathname.replace(/[^\/]*$/, ""); }
+  // bodies made from the same files are loaded once and shared (Carol and Naina, Alpha and the default man …)
+  var bySrc = {};
+  function srcOf(k) { return KINDS[k].file + "|" + (KINDS[k].parts || []).join("|"); }
   function loadKind(k) {
     if (kinds[k]) return Promise.resolve(kinds[k]);
-    var load = KINDS[k].parts
+    var key = srcOf(k);
+    if (!bySrc[key]) bySrc[key] = (KINDS[k].parts
       ? LVS.Character.loadParts(base() + BASE + KINDS[k].file, KINDS[k].parts.map(function (u) { return base() + BASE + u; }))
-      : LVS.Character.loadFromUrl(base() + BASE + KINDS[k].file);
-    return load.then(function (src) {
-      src.userData.charId = "pop-" + k;
-      var d = LVS.Main.buildSavedRig(src);
-      LVS.Main.fixLegWeights(d.rig, d.joints);
-      d.rig.root.scale.setScalar(KINDS[k].h / 1.75);
-      kinds[k] = { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d };
-      return kinds[k];
+      : LVS.Character.loadFromUrl(base() + BASE + KINDS[k].file)).then(function (src) {
+        src.userData.charId = "pop-" + k;
+        var d = LVS.Main.buildSavedRig(src);
+        LVS.Main.fixLegWeights(d.rig, d.joints);
+        d.rig.root.scale.setScalar(KINDS[k].h / 1.75);
+        return { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d };
+      });
+    var p = bySrc[key];
+    p.catch(function () { delete bySrc[key]; });
+    return p.then(function (K) {
+      if (!LVS.Bodies.checkChild(k, K.src)) throw new Error(k + ": not a child's body");   // 🛡 js/06a-bodies.js
+      kinds[k] = K;
+      return K;
     });
   }
 
@@ -227,8 +241,9 @@ LVS.Population = (function () {
     return r;
   }
 
+  function tkey(k, oi) { return srcOf(k) + ":" + KINDS[k].kind + ":" + oi; }      // bodies that share files share their dressed copies too
   function template(k, oi) {
-    var key = k + ":" + oi;
+    var key = tkey(k, oi);
     if (templates[key]) return templates[key];
     var K = kinds[k], t = cloneRig(K.rig, true);
     LVS.Wardrobe.dress(t, K.joints, OUT[k][oi]);
@@ -682,9 +697,10 @@ LVS.Population = (function () {
     if (ready && R.state !== "ride" && !R.played) try { begin(R, wanted(R, hourNow()), false); } catch (e) {}
     return true;
   }
-  // a new body of R's kind (a child grown up): the old one goes, the new one comes in the queue
-  function rebody(R) {
+  // a new body of R's kind (a child grown up, or into another age's body): the old one goes, the new one comes in the queue
+  function rebody(R, keepForm) {
     if (R.played) return false;
+    if (!keepForm) R.form = null;               // chosen again for who they are now (js/06a-bodies.js)
     if (R.root && R.root.parent) R.root.parent.remove(R.root);
     R.root = null; R.rig = null; R.body = null; R.meshes = null;
     if (ready && kinds[formOf(R)]) { try { template(formOf(R), R.outfit); } catch (e) {} queue.push(R); }
@@ -1301,6 +1317,7 @@ LVS.Population = (function () {
     // join in once they have loaded
     if (LVS.Fight) { LVS.Fight.init(st, LVS.Population); if (!ready) LVS.Fight.update(dt); }
     if (!ready) return;
+    if (!(frame % 90) && residents.length) { refitAt = (refitAt + 1) % residents.length; refit(residents[refitAt]); }   // aged into another body (js/06a-bodies.js)
     var gdt = dt * clock.speed, h = hourNow();
     var p = st.player, inCar = !!p.inVehicle;
     var px = inCar ? p.inVehicle.mesh.position.x : p.x, pz = inCar ? p.inVehicle.mesh.position.z : p.z;
@@ -1581,6 +1598,10 @@ LVS.Population = (function () {
         return chain.then(function () { return new Promise(function (res) { setTimeout(res, 30); }); }).then(function () { return loadKind(k); })
           .catch(function (e) { if (window.console) console.warn("Population: " + k + " failed:", e && e.message ? e.message : e); });
       }, Promise.resolve()).then(function () {
+        // bodies of js/06a-bodies.js made from these same files are ready at once: people start in them
+        return Promise.all(LVS.Bodies.slots().filter(function (b) { return bySrc[srcOf(b.id)]; })
+          .map(function (b) { return loadKind(b.id).catch(function () {}); }));
+      }).then(function () {
         // dress the outfits people actually wear, one per tick
         var need = {};
         residents.forEach(function (R) { if (kinds[formOf(R)]) need[formOf(R) + ":" + R.outfit] = [formOf(R), R.outfit]; });
@@ -1590,11 +1611,11 @@ LVS.Population = (function () {
             .catch(function (e) { if (window.console) console.warn("Population: outfit " + key + " failed:", e && e.message ? e.message : e); });
         }, Promise.resolve());
       }).then(function () {
-        residents.forEach(function (R) { if (kinds[formOf(R)] && templates[formOf(R) + ":" + R.outfit]) queue.push(R); });
+        residents.forEach(function (R) { if (kinds[formOf(R)] && templates[tkey(formOf(R), R.outfit)]) queue.push(R); });
         // closest people first
         queue.sort(function (a, b) { return Math.hypot(a.x - st.player.x, a.z - st.player.z) - Math.hypot(b.x - st.player.x, b.z - st.player.z); });
         ready = true;
-        setTimeout(loadWomen, 3000);
+        setTimeout(loadSlots, 3000);
         if (LVS.Talk) LVS.Talk.init(st, LVS.Population);
         if (LVS.Fight) LVS.Fight.init(st, LVS.Population);
       });
@@ -1617,5 +1638,8 @@ LVS.Population = (function () {
     KINDS: KINDS, hourNow: hourNow, clockText: clockText, wanted: wanted, begin: begin, arrive: arrive, release: release, doingText: doingText,
     setBody: setBody, restoreBody: restoreBody, poseFor: poseFor, personalize: personalize, residentOutfits: residentOutfits,
     wardrobeOf: wardrobeOf, changeOutfit: changeOutfit, redress: redress, undress: undress, dress: dress,
+    // the base body someone wears (js/06a-bodies.js): "Alpha", or "default man"
+    refit: refit,           // into the body for their age now, if free (js/06a-bodies.js)
+    bodyName: function (R) { var f = R && (R.form || R.kind); var b = f && LVS.Bodies.get(f); return b ? b.name : f ? "default " + f : ""; },
     approachPath: approachPath, clock: clock, addPerson: addPerson, removePerson: removePerson, addFamily: addFamily, movePerson: movePerson, rebody: rebody, freeHomes: freeHomes, visitSpot: visitSpot, gameNow: gameNow, _begin: begin, _release: release, _wanted: wanted, _streetPath: streetPath, _kinds: kinds, _templates: templates, OUTFITS: OUT };
 })();

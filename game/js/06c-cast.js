@@ -1182,7 +1182,8 @@ LVS.Cast = (function () {
           if (!open) return;
           var d = Math.round(Math.hypot(R.x - p.x, R.z - p.z));
           h += '<div style="margin:2px 0 6px 22px;font-size:12px"><div style="opacity:.8;margin-bottom:4px">' + esc(R.name) + ' · ' + (R.role === "kid" ? "child" : R.role) +
-            (R.job ? ' · ' + R.job.kind : '') + ' · ' + d + ' m away</div>';
+            (R.job ? ' · ' + R.job.kind : '') + (R.age ? ' · ' + Math.floor(R.age) : '') + ' · ' + d + ' m away' +
+            (P.bodyName ? ' · 🧍 ' + esc(P.bodyName(R)) : '') + '</div>';      // which base body (js/06a-bodies.js)
           if (R.played) h += '<div style="color:#5ce1ff;margin-bottom:4px">You are living ' + esc(R.first) + '\'s day.</div>';
           {
             h += '<div style="display:flex;gap:5px;flex-wrap:wrap">' +

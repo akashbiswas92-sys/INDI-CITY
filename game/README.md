@@ -1393,8 +1393,42 @@ home and a surname. A family is either a couple with one or two
 children (sometimes with a grandparent), a young couple, or an elderly
 couple.
 
-**Bodies:** everyone is made from four base bodies in
-`assets/people/base` (man, woman, boy, girl).
+**Bodies:** which body each person wears, by sex and age, is one list:
+**`js/06a-bodies.js`** (`LVS.Bodies`).
+
+| Body | Who | Model now |
+|---|---|---|
+| Zara | women 18–30 | `women/zara.glb` (ponytail) |
+| Naina | women 31–45 | `women/naina.glb` (bun) |
+| Carol | women 46–55 | a copy of Naina |
+| Beta | men 18–30 | a copy of the default man |
+| Alpha | men 31–45 | a copy of the default man |
+| Gramps | men 46–55 | a copy of the default man |
+| Rey | boys 10–17 | a copy of the default boy |
+| Pala | girls 10–17 | a copy of the default girl |
+| default man / woman / boy / girl | everyone else (younger children, over 55, elders) | `base/*.glb` |
+
+- **To change a base model:** put the new `.glb` in `assets/people/`
+  (children's in `assets/people/kids/`) and change that body's `file` in
+  `js/06a-bodies.js`. Its age range is `from`/`to` on the same line; `share`
+  is the part of those people who wear it (1 = all). Nothing else changes:
+  clothes are fitted to whatever body it is, and the rest of the game only
+  knows man, woman, boy and girl.
+- **Copies cost nothing:** bodies that use the same file are loaded once and
+  share their dressed copies.
+- **Ageing:** people move into the next body as they age (a few a second,
+  when they're free: not played, bathing, undressed or riding); a child who
+  turns 18 loses their child's body.
+- **🛡 Children:** a child's body must have its clothes painted on, like the
+  base boy and girl. A child's line is only given to children (and a
+  grown-up's line never is), it's only used if its file is the base boy or
+  girl or in `assets/people/kids/`, and a model with adult anatomy
+  (materials named Genital, Groin, Nipple or Breast) is refused when it
+  loads. The cast's 3D characters (Zia, Ria, Anya, Naina, Zara) are grown
+  women and are never children's bodies.
+- **In the game:** 👥 Cast → a resident shows their age and 🧍 body.
+
+The four default bodies in `assets/people/base` (man, woman, boy, girl):
 - **Source:** the bodies are built from MakeHuman's CC0 base mesh, like
   the hero, with mixed South Asian features.
 - **Rigging:** each body is auto-rigged once, like "Load 3D".
@@ -1404,9 +1438,8 @@ couple.
   genital detail.
 - **Naina and Zara** (`assets/people/women`, `js/06t-women.js`): two
   supplied women's bodies, Naina in her 40s and Zara in her 20s. Once the
-  town is running, they load in the background. Then a little under half
-  of the grown women change into one of them: Zara if they are 35 or
-  younger, Naina if they are 36 to 59.
+  town is running, they load in the background. Then the grown women change
+  into theirs by age (the table above: Zara 18–30, Naina 31–45, Carol 46–55).
   - **Who wears them:** only adult women. Children, girls and babies never
     do.
   - **Hair:** as residents, Zara wears a ponytail and Naina a bun. In

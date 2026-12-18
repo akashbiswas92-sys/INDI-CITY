@@ -37,6 +37,7 @@ import "../js/05c-outfitphoto.js";
 import "../js/06-pedestrians.js";
 import "../js/06b-minds.js";
 import "../js/06c-cast.js";
+import "../js/06a-bodies.js";
 import "../js/06d-population.js";
 import "../js/06e-talk.js";
 import "../js/06f-fight.js";
