@@ -244,6 +244,7 @@ LVS.Animator = (function () {
     // the spine chain of a model with its own skeleton: the game bends the
     // spine as one; the chest follows at rest (a native clip turns it itself)
     if (rig.natSpine) rig.natSpine.forEach(function (sp) { applyRestAndDelta(rig, sp.idx, 0, 0, 0, restPose); });
+    if (rig.natOther) rig.natOther.forEach(function (o) { applyRestAndDelta(rig, o.idx, 0, 0, 0, restPose); });   // 🦴 the model's other bones: at rest unless its clip moves them
     // the other fingers' own joints (models with their own skeleton)
     if (rig.natFingers) rig.natFingers.forEach(function (fj) {
       var L = fj.S === "L", d = L ? dL : dR, amt = L ? fingL : fingR;

@@ -44,15 +44,18 @@ LVS.Women = (function () {
     var list = [], body = null;
     root.traverse(function (o) {
       var d = o.morphTargetDictionary;
-      if (!d || !o.morphTargetInfluences || !o.morphTargetInfluences.length) return;
+      if (!d || !o.morphTargetInfluences || !o.morphTargetInfluences.length || o.userData.faceMorph) return;   // (the game's own made-up face: js/06g-face.js)
       list.push(o);
       if (d.Breath !== undefined && d.Blink === undefined) body = o;
     });
-    var face = list.some(function (o) { return o.morphTargetDictionary.Blink !== undefined && o.morphTargetDictionary.Happy !== undefined; });
-    u._wk = face ? { list: list, body: body, base: baseOf(u.keySeed || 0), t: rf((u.keySeed || 1) * 1.7) * 9 } : null;
+    // 🎭 any model's own shape keys, whatever they are called, for the Key Studio; its face moves by
+    // them (blinks, smiles, speech) when they are face keys, else the game's own face does
+    var FACEY = /blink|jaw|mouth|smile|brow|eye|lip|viseme|^v_/i;
+    var face = list.some(function (o) { return Object.keys(o.morphTargetDictionary).some(function (k) { return FACEY.test(k); }); });
+    u._wk = list.length ? { list: list, body: body, face: face, base: baseOf(u.keySeed || 0), t: rf((u.keySeed || 1) * 1.7) * 9 } : null;
     return u._wk;
   }
-  function keyed(root) { return !!keysOf(root); }
+  function keyed(root) { var K = keysOf(root); return !!(K && K.face); }
   function baseOf(seed) {
     var b = {};
     if (!seed) return b;

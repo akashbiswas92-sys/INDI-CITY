@@ -916,6 +916,15 @@ LVS.AutoRigger = (function () {
       });
     }
     var bc = {}; list.forEach(function (f) { bc[f.idx] = f.kind === "spine" ? f.core : (f.S === "L" ? 5 : 8); });
+    // 🦴 the model's other bones (a second pair of arms, a tail, wings …: LVS.NativeAnim.others),
+    // with the model's own names, each under the game bone its parent became
+    var gm = LVS.NativeAnim.boneMap(NA, map), giOf = {};
+    LVS.NativeAnim.others(NA).forEach(function (o) {
+      var pt = LVS.NativeAnim.pointOf(NA, o.name, flipped); if (!pt) return;
+      var gi = base + list.length, par = giOf[o.parent] !== undefined ? giOf[o.parent] : (o.parent >= 0 ? gm[o.parent] : 0);
+      list.push({ idx: gi, kind: "other", name: o.name, raw: o.raw, pt: pt, par: par }); map[o.name] = gi; giOf[o.i] = gi;
+      bc[gi] = par < EXTRA0 ? coreOf(par) : (bc[par] !== undefined ? bc[par] : 1);
+    });
     return { list: list, map: map, bc: bc };
   }
   function slotCore(b, bc) { return b < EXTRA0 ? coreOf(b) : (bc && bc[b] !== undefined ? bc[b] : -1); }
@@ -1062,17 +1071,24 @@ LVS.AutoRigger = (function () {
     // a model with its own skeleton: the index, ring and little fingers get
     // their own joints too (after the extras), so each finger bends where it
     // really bends; the middle finger uses the fixed finger bones
-    var natFingers = [], natMap = {};
+    var natFingers = [], natOther = [], natMap = {};
     if (fmap) {
       if (bones.length !== EXTRA0 + ebList.length) throw new Error("bone numbering");
       var fpar = {};
       fmap.list.forEach(function (f) {
-        if (f.kind === "spine") return;
+        if (f.kind === "spine" || f.kind === "other") return;
         var par = f.seg === 1 ? bones[f.S === "L" ? 13 : 14] : fpar[f.S + f.fg];
         fpar[f.S + f.fg] = mkBone("fing_" + f.S + f.fg + f.seg, f.pt, par);
         natFingers.push(f);
       });
       natSpine.forEach(function (sp) { bones.push(sp.bone); });
+      // the model's other bones, after the spine (parents first), named as in the model
+      fmap.list.forEach(function (f) {
+        if (f.kind !== "other") return;
+        if (bones.length !== f.idx) throw new Error("bone numbering");
+        mkBone(f.raw || f.name, f.pt, bones[f.par] || bones[0]);
+        natOther.push(f);
+      });
       natMap = fmap.map;
     }
 
@@ -1309,6 +1325,7 @@ LVS.AutoRigger = (function () {
       armRestPitchL: armRestPitchL, armRestPitchR: armRestPitchR,
       extraBones: ebList, isProcedural: false, detail: dj, nFixed: EXTRA0, nativeWeights: usedNative,
       natFingers: usedNative ? natFingers : null,
+      natOther: usedNative && natOther.length ? natOther.map(function (f) { return { idx: f.idx, name: f.name, raw: f.raw, par: f.par }; }) : null,
       natSpine: natSpine.length ? natSpine.map(function (sp) { return { idx: sp.idx, name: sp.name, core: sp.core }; }) : null
     };
     // a model that came with its own skeleton and clips plays them on this rig

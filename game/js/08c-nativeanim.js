@@ -98,9 +98,6 @@ LVS.NativeAnim = (function () {
       });
       return rec;
     }).filter(function (c) { return c.q.length > 8; });
-    // a skeleton the game can't read (no hips, arms and legs) is left alone
-    var nms = {}; bones.forEach(function (r) { nms[r.name] = 1; });
-    if (!(nms.Hips && nms.LeftArm && nms.RightArm && nms.LeftUpLeg && nms.RightUpLeg)) return null;
     // the skin weights of each mesh, in the order normalizeModel bakes them
     var meshW = [];
     gltfScene.traverse(function (o) {
@@ -114,8 +111,168 @@ LVS.NativeAnim = (function () {
       }
       meshW.push({ n: n, i: I, w: W });
     });
+    // how much skin each bone moves
+    var boneW = new Float32Array(bones.length);
+    meshW.forEach(function (m) { if (m) for (var q = 0; q < m.w.length; q++) if (m.w[q] > 0 && m.i[q] < boneW.length) boneW[m.i[q]] += m.w[q]; });
+    // names the game doesn't know (Bone_013 …): find the body's parts by the skeleton's shape
+    var readable = function () { var nms = {}; bones.forEach(function (r) { nms[r.name] = 1; }); return nms.Hips && nms.LeftArm && nms.RightArm && nms.LeftUpLeg && nms.RightUpLeg; };
+    var shape = false;
+    if (!readable()) shape = byShape(bones, boneW);
+    // a skeleton the game can't read (no hips, arms and legs) is left alone
+    if (!readable()) return null;
     var hb = bones.filter(function (r) { return r.parent < 0; })[0];
-    return { bones: bones, clips: cl, norm: norm, restHipsY: hb ? hb.bindP[1] : undefined, meshW: meshW };
+    return { bones: bones, clips: cl, norm: norm, restHipsY: hb ? hb.bindP[1] : undefined, meshW: meshW, boneW: boneW, shape: shape };
+  }
+
+  /* 🦴 A skeleton whose bones have names the game doesn't know (Bone_000,
+     joint12 …): its parts are found from how the bones connect and where
+     they sit. The hips are where two chains go down to the floor and one
+     goes up; the spine climbs to where two arms branch off sideways (the
+     highest such pair: a second pair of arms lower down stays the model's
+     own); the neck and head go on up; each arm runs out to a hand with
+     three or more fingers, the thumb being the finger that leaves the hand
+     most sideways. Found bones take the game's names (the model's own name
+     stays in .raw); the rest keep theirs. Returns true when it found a body. */
+  function byShape(bones, boneW) {
+    var n = bones.length, kids = [], live = new Array(n), i, k;
+    for (i = 0; i < n; i++) kids.push([]);
+    for (i = 0; i < n; i++) if (bones[i].parent >= 0) kids[bones[i].parent].push(i);
+    var depth = bones.map(function (b) { var d = 0, p = b.parent; while (p >= 0 && d < 999) { d++; p = bones[p].parent; } return d; });
+    var order = bones.map(function (b, i2) { return i2; }).sort(function (a, b) { return depth[b] - depth[a]; });   // children first
+    var sub = [];
+    order.forEach(function (i2) {
+      var p = bones[i2].bindP, lv = boneW[i2] > 1e-3, s2 = { lo: p[1], hi: p[1], xl: p[0], xh: p[0], fz: p[2] };
+      kids[i2].forEach(function (c) { if (!live[c]) return; lv = true; var t = sub[c]; s2.lo = Math.min(s2.lo, t.lo); s2.hi = Math.max(s2.hi, t.hi); s2.xl = Math.min(s2.xl, t.xl); s2.xh = Math.max(s2.xh, t.xh); });
+      live[i2] = lv; sub[i2] = s2;
+    });
+    var lk = function (i2) { return kids[i2].filter(function (c) { return live[c]; }); };
+    var lo = Infinity, hi = -Infinity;
+    for (i = 0; i < n; i++) if (live[i]) { lo = Math.min(lo, bones[i].bindP[1]); hi = Math.max(hi, bones[i].bindP[1]); }
+    var H = hi - lo; if (!(H > 0)) return false;
+    var P = function (i2) { return bones[i2].bindP; };
+    var mid = function (i2) { return (sub[i2].xl + sub[i2].xh) / 2 - P(i2)[0]; };
+    // the hips
+    var hips = -1, legs = null, up = -1;
+    var cand = []; for (i = 0; i < n; i++) if (live[i]) cand.push(i);
+    cand.sort(function (a, b) { return depth[a] - depth[b]; });
+    for (k = 0; k < cand.length && hips < 0; k++) {
+      var h = cand[k], y = P(h)[1], ks = lk(h);
+      var down = ks.filter(function (c) { return sub[c].lo < lo + 0.2 * H && sub[c].lo < y - 0.2 * H; });
+      var ups = ks.filter(function (c) { return sub[c].hi > y + 0.25 * H; });
+      var l = down.filter(function (c) { return mid(c) + P(c)[0] - P(h)[0] > 0; }), r = down.filter(function (c) { return mid(c) + P(c)[0] - P(h)[0] < 0; });
+      if (l.length && r.length && ups.length) {
+        var lowest = function (a, b) { return sub[a].lo - sub[b].lo; };
+        hips = h; legs = { p: l.sort(lowest)[0], m: r.sort(lowest)[0] };
+        up = ups.sort(function (a, b) { return sub[b].hi - sub[a].hi; })[0];
+      }
+    }
+    if (hips < 0) return false;
+    // follow a chain: at each joint, the child that best continues it
+    var chain = function (from, better, stop) {
+      var c = [from], cur = from, guard = 0;
+      while (guard++ < 64 && !(stop && stop(cur))) { var ks2 = lk(cur); if (!ks2.length) break; cur = ks2.sort(better)[0]; c.push(cur); }
+      return c;
+    };
+    var dist = function (a, b) { var p = P(a), q = P(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+    var nearest = function (list, a, b) {   // the joint of list (strictly between a and b) closest to their middle
+      var pa = P(a), pb = P(b), m = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2], best = -1, bd = Infinity;
+      list.forEach(function (x) { if (x === a || x === b) return; var p = P(x), d = Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]); if (d < bd) { bd = d; best = x; } });
+      return best;
+    };
+    var names = {};
+    var name = function (i2, nm) { if (i2 >= 0 && nm) names[i2] = nm; };
+    // the legs (and which way the body faces: toes point forward)
+    var face = 1, legOf = {};
+    ["p", "m"].forEach(function (s) {
+      var c = chain(legs[s], function (a, b) { return sub[a].lo - sub[b].lo; });
+      var f = c.length - 1, toe = -1;
+      if (c.length >= 3) {
+        var a = P(c[c.length - 2]), b = P(c[c.length - 1]);
+        if (Math.abs(b[1] - a[1]) < Math.hypot(b[0] - a[0], b[2] - a[2])) { toe = c[c.length - 1]; f = c.length - 2; if (b[2] - a[2] < 0) face = -1; }
+      }
+      legOf[s] = { up: c[0], knee: nearest(c.slice(1, f), c[0], c[f]), foot: c[f], toe: toe };
+    });
+    // the spine, up to where the arms branch off
+    var sp = chain(up, function (a, b) { return sub[b].hi - sub[a].hi; });
+    var armAt = -1, arms = null;
+    for (k = sp.length - 1; k >= 0 && armAt < 0; k--) {
+      var at2 = sp[k], x0 = P(at2)[0], side = lk(at2).filter(function (c) { return c !== sp[k + 1]; });
+      var pl = side.filter(function (c) { return sub[c].xh > x0 + 0.12 * H; }).sort(function (a, b) { return sub[b].xh - sub[a].xh; });
+      var mi = side.filter(function (c) { return sub[c].xl < x0 - 0.12 * H; }).sort(function (a, b) { return sub[a].xl - sub[b].xl; });
+      if (pl.length && mi.length) { armAt = k; arms = { p: pl[0], m: mi[0] }; }
+    }
+    if (armAt < 0 || armAt === 0 && sp.length < 2) return false;
+    var spine = sp.slice(0, armAt + 1);
+    name(spine[0], "Spine");
+    if (spine.length >= 3) name(spine[1], "Spine1");
+    if (spine.length >= 2) name(spine[spine.length - 1], "Spine2");
+    var above = sp.slice(armAt + 1);
+    if (above.length === 1) name(above[0], "Head");
+    else if (above.length >= 2) { name(above[0], "Neck"); name(above[1], "Head"); }
+    // the arms and hands
+    var handOf = {};
+    ["p", "m"].forEach(function (s) {
+      var c = chain(arms[s], function (a, b) { return s === "p" ? sub[b].xh - sub[a].xh : sub[a].xl - sub[b].xl; }, function (x) { return lk(x).length >= 3; });   // out to the hand
+      if (c.length < 3) return;
+      var hd = c[c.length - 1], first = c.length >= 4 ? 1 : 0;
+      handOf[s] = { sh: first ? c[0] : -1, arm: c[first], fore: nearest(c.slice(first + 1, c.length - 1), c[first], hd), hand: hd };
+    });
+    if (!handOf.p || !handOf.m) return false;
+    // facing +z, the body's left is +x
+    var LR = face > 0 ? { p: "Left", m: "Right" } : { p: "Right", m: "Left" };
+    ["p", "m"].forEach(function (s) {
+      var S = LR[s], g = legOf[s], a = handOf[s];
+      name(g.up, S + "UpLeg"); name(g.knee, S + "Leg"); name(g.foot, S + "Foot"); name(g.toe, S + "ToeBase");
+      name(a.sh, S + "Shoulder"); name(a.arm, S + "Arm"); name(a.fore, S + "ForeArm"); name(a.hand, S + "Hand");
+      // fingers: the thumb leaves the hand most sideways; the others in order away from it
+      var hp = P(a.hand), fp = P(a.fore >= 0 ? a.fore : a.arm), d = [hp[0] - fp[0], hp[1] - fp[1], hp[2] - fp[2]], dl = Math.hypot(d[0], d[1], d[2]) || 1;
+      d = [d[0] / dl, d[1] / dl, d[2] / dl];
+      var fs = lk(a.hand).map(function (c) {
+        var q = P(c), v = [q[0] - hp[0], q[1] - hp[1], q[2] - hp[2]], vl = Math.hypot(v[0], v[1], v[2]) || 1;
+        return { c: c, v: v, ang: Math.acos(Math.max(-1, Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / vl))) };
+      });
+      if (fs.length < 3) return;
+      fs.sort(function (x, y) { return y.ang - x.ang; });
+      var th = fs.shift(), tv = th.v, tp = tv[0] * d[0] + tv[1] * d[1] + tv[2] * d[2];
+      var across = [tv[0] - d[0] * tp, tv[1] - d[1] * tp, tv[2] - d[2] * tp];
+      fs.sort(function (x, y) { return (y.v[0] * across[0] + y.v[1] * across[1] + y.v[2] * across[2]) - (x.v[0] * across[0] + x.v[1] * across[1] + x.v[2] * across[2]); });
+      var seg = function (base, fg) { var c2 = chain(base, function (p2, q2) { return dist(q2, a.hand) - dist(p2, a.hand); }); c2.slice(0, 4).forEach(function (x, si) { name(x, S + "Hand" + fg + (si + 1)); }); };
+      seg(th.c, "Thumb");
+      ["Index", "Middle", "Ring", "Pinky"].slice(0, fs.length).forEach(function (fg, fi) { seg(fs[fi].c, fg); });
+    });
+    name(hips, "Hips");
+    Object.keys(names).forEach(function (i2) { bones[i2].name = names[i2]; });
+    return true;
+  }
+
+  /* 🦴 the model's other bones (a second pair of arms, a tail, wings, ears, hair):
+     a branch of bones the game has no part for, that moves skin, gets bones of its
+     own in the game's rig, named as in the model, played by the model's clips.
+     A single such bone counts on a skeleton found by its shape; on a named one
+     it still follows its parent, as before (the built-in bodies' Pelvis). */
+  var KNOWN = /^(Hips|Spine|Spine1|Spine2|Neck|Head|HeadTop_End|HeadTopEnd|(Left|Right)(Eye|Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase|Toe_End|ToeEnd|Hand(Thumb|Index|Middle|Ring|Pinky)[1-4]))$/;
+  function others(na) {
+    if (na._others) return na._others;
+    var B = na.bones, n = B.length, w = na.boneW || [], i, kids = [], depth = [];
+    for (i = 0; i < n; i++) kids.push([]);
+    for (i = 0; i < n; i++) { if (B[i].parent >= 0) kids[B[i].parent].push(i); var d = 0, p = B[i].parent; while (p >= 0 && d < 999) { d++; p = B[p].parent; } depth[i] = d; }
+    var byDeep = B.map(function (b, i2) { return i2; }).sort(function (a, b) { return depth[b] - depth[a]; });
+    var known = B.map(function (b) { return KNOWN.test(b.name); }), chainIn = [], live = [];
+    byDeep.forEach(function (i2) {
+      chainIn[i2] = kids[i2].some(function (c) { return known[c] || chainIn[c]; });
+      live[i2] = (w[i2] || 0) > 1e-3 || kids[i2].some(function (c) { return live[c]; });
+    });
+    var out = [];
+    for (i = 0; i < n; i++) {
+      var par = B[i].parent;
+      if (known[i] || chainIn[i] || !live[i] || (par >= 0 && !(known[par] || chainIn[par]))) continue;   // the top of a branch
+      var members = [], stack = [i];
+      while (stack.length) { var x = stack.pop(); if (!live[x]) continue; members.push(x); kids[x].forEach(function (c) { stack.push(c); }); }
+      var weighted = members.filter(function (x) { return (w[x] || 0) > 1e-3; }).length;
+      if (weighted >= 2 || (na.shape && weighted >= 1)) out = out.concat(members);
+    }
+    out.sort(function (a, b) { return depth[a] - depth[b] || a - b; });           // parents first
+    return (na._others = out.map(function (x) { return { i: x, name: B[x].name, raw: B[x].raw, parent: B[x].parent }; }));
   }
 
   /* per frame: world orientation of every original bone at time t (and the
@@ -169,6 +326,7 @@ LVS.NativeAnim = (function () {
       if (oi === 1) natSp.forEach(function (s) { var ns = byName[s.name]; if (ns !== undefined) map[s.idx] = ns; order.push(s.idx); });
     }
     (rig.natFingers || []).forEach(function (f) { var ni2 = byName[f.name]; if (ni2 !== undefined) { map[f.idx] = ni2; order.push(f.idx); } });
+    (rig.natOther || []).forEach(function (f) { var ni3 = byName[f.name]; if (ni3 !== undefined) { map[f.idx] = ni3; order.push(f.idx); } });   // the model's other bones
     var parentIdx = rig.bones.map(function (b) { return rig.bones.indexOf(b.parent); });
     // the rig's bind orientation of each bone, in rig space
     // (parents first: the extra spine joints come after the head and
@@ -435,5 +593,5 @@ LVS.NativeAnim = (function () {
     return { i: I, w: W };
   }
 
-  return { SLOTS: SLOTS, guess: guess, remap: remap, extras: extras, plain: plain, sideNames: sides, pointOf: at, capture: capture, bind: bind, apply: apply, MAP: MAP, joints: joints, detailFrom: detailFrom, weightsFor: weightsFor };
+  return { SLOTS: SLOTS, guess: guess, remap: remap, extras: extras, plain: plain, sideNames: sides, pointOf: at, capture: capture, bind: bind, apply: apply, MAP: MAP, joints: joints, detailFrom: detailFrom, weightsFor: weightsFor, others: others, boneMap: boneMap, byShape: byShape };
 })();

@@ -39,7 +39,7 @@ LVS.KeyStudio = (function () {
     ["🔑 Brows & eyes", /^(Brow|Eye)/],
     ["🔑 Mouth, jaw & cheeks", /^(Jaw|Mouth|UpperLip|LowerLip|Cheek|Nose|Tongue)/],
     ["🔑 Speech shapes", /^V_/],
-    ["🔑 Body", /./]
+    ["🔑 Other keys", /./]
   ];
   function keyGroups() {
     var p = st && st.player, root = p && p.rig && p.rig.root;
@@ -49,7 +49,7 @@ LVS.KeyStudio = (function () {
     return KGROUPS.map(function (G) {
       var mine = left.filter(function (n) { return G[1].test(n); });
       left = left.filter(function (n) { return mine.indexOf(n) < 0; });
-      return [G[0], mine.map(function (n) { return ["k:" + n, n.replace(/_/g, " "), 0, 1]; })];
+      return [G[0], mine.map(function (n) { return ["k:" + n, n, 0, 1]; })];   // the model's own name for each key, as it is
     }).filter(function (g) { return g[1].length; });
   }
   function allGroups() { return GROUPS.concat(keyGroups()); }
