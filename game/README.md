@@ -2039,6 +2039,46 @@ The model's own skeleton also sets up the game rig:
 - **Fists:** the curl axes come from the skeleton (knuckle line and palm
   side), and the thumb turns across the fingers, so a fist closes properly.
 
+### 🦴 Any skeleton, whatever its bones are called
+
+A model's bones don't have to use Mixamo names. If the names aren't
+recognised (`Bone_000`, `Bone_017` …), the game reads the skeleton by its
+shape (js/08c-nativeanim.js `byShape`): the hips are the bone with two
+chains reaching the floor and one going up, the legs and toes follow down
+from there, the spine goes up to where the arms branch off, and each arm
+runs out to the bone with three or more fingers. The thumb is the finger at
+the widest angle; the others are ordered from it.
+
+- **Its other bones are kept** (a second pair of arms, a tail, wings …):
+  each one becomes a game bone **under the model's own name** (for example
+  `Arm2_L_Root`), under the game bone its parent became, with its own
+  weights, and the model's clips move it.
+- **Rig Studio, step 1:** the **🦴 All bones** list holds every bone,
+  grouped (Body, Hands & feet, The model's own bones), named as in the
+  model (`L Arm · Bone_019`). Tapping the body picks the model's own bone
+  there. Each bone shows **its own weights** (not folded into the 13 body
+  parts) and Paint, Erase, Flood, Grow, Shrink, Clear, Copy to other side
+  and Paint both sides work on that one bone. The other side is the bone at
+  the mirrored place. These edits are kept by bone name
+  (`coreEdits["n:<bone>"]`), so adding an extra bone doesn't move them.
+- **Rest Pose (step 2):** every bone is in the list (with Mirror finding
+  the bone opposite), and **🔑 Shape keys in the rest pose** has a slider
+  for every shape key of every mesh of the model (face, eyes, teeth,
+  tongue …), under its own name, with a search box. They are kept with the
+  rest pose (`restPose.keys`) and lie under everything else on the face.
+- **🎥 MoCap:** a video shows two arms and two legs. The body's own bones
+  follow it as always; each **other limb** of the model follows the arm or
+  leg it is most like (same side, pointing the same way), joint for joint,
+  its hand's bones curling with the fingers. A tail or wings (on neither
+  side) stay still. **🦴 This model's other limbs** in the MoCap panel lets
+  you pick for each one: Auto, Stays still, or the left/right arm or leg.
+  The same goes for 🎞 Key Studio clips and the game's own moves.
+- **🎞 Key Studio and 🎭 Face Studio:** every shape key the model has, under
+  its own name (Key Studio's groups, Face Studio's **🔑 This model's own
+  shape keys**, with a search box). An expression saved in the Face Studio
+  keeps its keys.
+- **🎞 in the Cast panel** lists all the model's clips.
+
 Anything else (sitting, sleeping, fighting, jumping) uses the game's own
 poses. The hips keep the clip's bounce and sway but not its forward travel,
 so the character stays where the game moves it. The Rig Studio and MoCap

@@ -244,11 +244,70 @@ LVS.Animator = (function () {
     // the spine chain of a model with its own skeleton: the game bends the
     // spine as one; the chest follows at rest (a native clip turns it itself)
     if (rig.natSpine) rig.natSpine.forEach(function (sp) { applyRestAndDelta(rig, sp.idx, 0, 0, 0, restPose); });
-    if (rig.natOther) rig.natOther.forEach(function (o) { applyRestAndDelta(rig, o.idx, 0, 0, 0, restPose); });   // 🦴 the model's other bones: at rest unless its clip moves them
+    if (rig.natOther) followLimbs(rig, restPose);   // 🦴 the model's other bones: at rest, or following the limb they are like
     // the other fingers' own joints (models with their own skeleton)
     if (rig.natFingers) rig.natFingers.forEach(function (fj) {
       var L = fj.S === "L", d = L ? dL : dR, amt = L ? fingL : fingR;
       applyRestAxis(rig, fj.idx, d && d.curl, amt * (fj.seg === 1 ? kg : fj.seg === 2 ? kg2 : kg3), restPose);
+    });
+  }
+
+  /* 🦴 A model's other limbs (rig.natOther: a second pair of arms, extra legs …)
+     in a clip made for a body with two arms and two legs (🎥 MoCap, 🎞 Key
+     Studio, the game's own moves): each limb follows the game limb it is most
+     like (same side, pointing the same way), joint for joint, its hand's
+     bones curling with the fingers; or what was picked in 🎥 MoCap
+     (restPose.follow[the limb's first bone] = "armL" … or "none"). A tail or
+     wings (no side) stay at rest. */
+  var LIMBS = { armL: [3, 4, 5, 13], armR: [6, 7, 8, 14], legL: [9, 10, 19, 21], legR: [11, 12, 20, 22] };
+  var CURL = { armL: [15, 23, 24], armR: [17, 26, 27] };
+  function limbs(rig) {
+    if (rig._limbs) return rig._limbs;
+    var no = rig.natOther || [], own = {}, kids = {}, size = {}, out = [];
+    if (no.length) boneFrame(rig, 0);   // the bind places (rig._bindP)
+    var bp = rig._bindP;
+    no.forEach(function (o) { own[o.idx] = o; (kids[o.par] = kids[o.par] || []).push(o.idx); });
+    var sz = function (i) { if (size[i] !== undefined) return size[i]; var n = 1; (kids[i] || []).forEach(function (c) { n += sz(c); }); return (size[i] = n); };
+    no.forEach(function (o) {
+      if (own[o.par]) return;
+      var chain = [o.idx], all = [];
+      while ((kids[chain[chain.length - 1]] || []).length) chain.push(kids[chain[chain.length - 1]].slice().sort(function (a, b) { return sz(b) - sz(a); })[0]);
+      var walk = function (i) { all.push(i); (kids[i] || []).forEach(walk); }; walk(o.idx);
+      // an arm hangs off the chest (spine, collarbones), a leg off the hips; it
+      // takes the side it is on. A tail or wings in the middle stay still.
+      var x0 = bp[o.idx].x, best = null, P = o.par, chest = P === 1 || P === 3 || P === 6 || (rig.natSpine || []).some(function (sp) { return sp.idx === P; });
+      if (Math.abs(x0) > 0.03 && (chest || P === 0)) best = (chest ? "arm" : "leg") + (x0 > 0 ? "L" : "R");
+      // the hand: the first joint with three or more fingers
+      var hand = -1;
+      for (var hi = 0; hi < chain.length && hand < 0; hi++) if ((kids[chain[hi]] || []).length >= 3) hand = hi;
+      out.push({ top: o.idx, name: o.raw || o.name, chain: chain, all: all, auto: best, hand: hand });
+    });
+    return (rig._limbs = out);
+  }
+  var _fq = null;
+  function followLimbs(rig, restPose) {
+    rig.natOther.forEach(function (o) { applyRestAndDelta(rig, o.idx, 0, 0, 0, restPose); });
+    var pick = (restPose && restPose.follow) || {};
+    _fq = _fq || new THREE.Quaternion();
+    limbs(rig).forEach(function (lb) {
+      var k = pick[lb.name] !== undefined ? pick[lb.name] : lb.auto;
+      if (!k || !LIMBS[k]) return;
+      // joint for joint, from the hand back (an arm), or from the toes back (a leg)
+      var L = LIMBS[k], C = lb.chain, lead = {}, end = lb.hand >= 0 ? lb.hand : C.length - 1, hand = CURL[k] ? end : -1;
+      for (var j = 0; j < 4 && end - j >= 0; j++) lead[C[end - j]] = L[3 - j];
+      if (hand >= 0) hand = C[hand];
+      if (hand >= 0 && CURL[k]) lb.all.forEach(function (b) {
+        if (lead[b] !== undefined) return;
+        var d = 0, p = rig.bones[b];
+        while (p && p !== rig.bones[hand] && d < 8) { d++; p = p.parent; }
+        if (p && d >= 1 && d <= 3) lead[b] = CURL[k][d - 1];
+      });
+      Object.keys(lead).forEach(function (b) {
+        var l = lead[b], lb2 = rig.bones[l], rq = rig.restQuats[l];
+        if (!lb2 || !rq) return;
+        _fq.copy(rq).invert().multiply(lb2.quaternion);   // how the leader turned from its bind
+        rig.bones[b].quaternion.multiply(_fq);
+      });
     });
   }
 
@@ -367,9 +426,28 @@ LVS.Animator = (function () {
     }
   }
 
+  /* 🔑 Shape keys set in the rest pose (restPose.keys, 🦴 Rig Studio step 2):
+     under everything else on the face (js/06t-women.js adds them to its base);
+     set here when they change, for bodies whose face the game doesn't drive. */
+  function restKeys(rig, restPose) {
+    var u = rig.root && rig.root.userData;
+    if (!u) return;
+    var rk = (restPose && restPose.keys) || null;
+    if (u._rkObj === rk) return;
+    var prev = u._rkObj || {};
+    u._rkObj = rk; u.restKeys = rk;
+    (rig.skinnedMeshes || []).forEach(function (m) {
+      var d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
+      if (!d || !inf) return;
+      Object.keys(prev).forEach(function (n) { if (d[n] !== undefined) inf[d[n]] = 0; });
+      if (rk) Object.keys(rk).forEach(function (n) { if (d[n] !== undefined) inf[d[n]] = rk[n]; });
+    });
+  }
+
   /* One of the model's own clips by name (its extra actions, js/06i-actions.js). */
   function playNative(rig, name, t, restPose) {
     if (!rig || !rig.native || !LVS.NativeAnim.apply(rig, null, t, name)) return false;
+    restKeys(rig, restPose);
     var exN = rig.extraBones || [];
     for (var en = 0; en < exN.length; en++) applyRestAndDelta(rig, (rig.nFixed || 23) + en, 0, 0, 0, restPose);
     if (rig.skeleton) rig.skeleton.update();
@@ -391,6 +469,7 @@ LVS.Animator = (function () {
       return;
     }
 
+    restKeys(rig, restPose);
     var clip = mocapClips && mocapClips[mode];
     // the model's own clips (js/08c-nativeanim.js) for walk, sprint, emote, idle
     // (they win over the default player clips; 'pose' clips from fights and
@@ -490,7 +569,7 @@ LVS.Animator = (function () {
     return { pose: { frames: [f, f], duration: 1, loop: true } };
   }
 
-  var api = { playNative: playNative, update: update, sample: sampleClip, withLegs: withLegs, applyRestPose: applyRestPose, applyClipFrame: applyClipFrame, legPoints: legPoints, noLegGuard: false,
+  var api = { limbs: limbs, playNative: playNative, update: update, sample: sampleClip, withLegs: withLegs, applyRestPose: applyRestPose, applyClipFrame: applyClipFrame, legPoints: legPoints, noLegGuard: false,
     carryPose: { uX: -0.6, uZ: 0, fX: -0.3, fZ: -1.2 } };   // forearms meet in front (measured on the district bodies)
   return api;
 })();

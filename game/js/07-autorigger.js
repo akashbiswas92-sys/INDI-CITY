@@ -579,6 +579,12 @@ LVS.AutoRigger = (function () {
   }
 
   function getBoneEditSet(boneIdx, extraBones, coreEdits) {
+    if (isNat(boneIdx, extraBones)) {
+      var fk = fineKey(boneIdx, _natFM);
+      if (!coreEdits[fk]) coreEdits[fk] = newEdit();
+      if (!coreEdits[fk].amt) coreEdits[fk].amt = new Map();
+      return coreEdits[fk];
+    }
     if (boneIdx >= EXTRA0 && extraBones[boneIdx - EXTRA0]) {
       var eb = extraBones[boneIdx - EXTRA0];
       if (!eb.paintedKeys) eb.paintedKeys = new Set();
@@ -599,13 +605,15 @@ LVS.AutoRigger = (function () {
     var topo = buildAdjacency(o.geometry, o.matrixWorld);
     var nb = nativeBase(o.geometry);
     var stored = boneIdx < NCORE && !nb ? storedWeights(o.geometry, o.matrixWorld) : null;
-    var keyW = new Map();
+    var keyW = new Map(), own = nb && isNat(boneIdx, extraBones);
+    _fineNow = fineList(coreEdits, _natFM);
     for (var i = 0; i < pos.count; i++) {
       var k = topo.vKeys[i];
       if (keyW.has(k)) continue;
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
       var wVal;
-      if (boneIdx >= EXTRA0) wVal = extraBoneWeight(v.x, v.y, v.z, extraBones[boneIdx - EXTRA0]);
+      if (own) { nativeSlots(nb, i, v.x, v.y, v.z, coreEdits, null); wVal = slotOf(boneIdx); }
+      else if (boneIdx >= EXTRA0) wVal = extraBoneWeight(v.x, v.y, v.z, extraBones[boneIdx - EXTRA0]);
       else if (nb) { nativeSlots(nb, i, v.x, v.y, v.z, coreEdits, null); wVal = slotsToCore(nb.bc, _wScratch)[boneIdx]; }
       else {
         if (stored) for (var b = 0; b < 13; b++) _wScratch[b] = stored.w[i * 13 + b];
@@ -664,6 +672,7 @@ LVS.AutoRigger = (function () {
   }
 
   function clearBone(boneIdx, extraBones, coreEdits) {
+    if (isNat(boneIdx, extraBones)) { delete coreEdits[fineKey(boneIdx, _natFM)]; if (boneIdx < NCORE) delete coreEdits[boneIdx]; return; }
     if (boneIdx >= EXTRA0 && extraBones[boneIdx - EXTRA0]) {
       var eb = extraBones[boneIdx - EXTRA0];
       eb.paintedKeys = new Set(); eb.erasedKeys = new Set(); eb.amt = new Map();
@@ -683,6 +692,11 @@ LVS.AutoRigger = (function () {
   }
 
   function mirrorBone(boneIdx, extraBones, coreImpact, coreEdits) {
+    if (isNat(boneIdx, extraBones)) {
+      var mi = mirrorIdx(boneIdx, _natFM), fa = fineKey(boneIdx, _natFM), fb = fineKey(mi, _natFM);
+      if (mi !== boneIdx && fb) { if (coreEdits[fa]) coreEdits[fb] = mirrorEdit(coreEdits[fa]); else delete coreEdits[fb]; }
+      return boneIdx;
+    }
     if (boneIdx >= EXTRA0 && extraBones[boneIdx - EXTRA0]) {
       var s = extraBones[boneIdx - EXTRA0], me = mirrorEdit(s);
       extraBones.push({
@@ -718,6 +732,8 @@ LVS.AutoRigger = (function () {
     var ebList = extraBones || [];
     for (var e = 0; e < ebList.length; e++) if (extraBoneWeight(v.x, v.y, v.z, ebList[e]) > 0.5) return EXTRA0 + e;
     var nb = nativeBase(geo), stored = nb ? null : storedWeights(geo, o.matrixWorld);
+    _fineNow = fineList(coreEdits, _natFM);
+    if (nb && _natFM) { nativeSlots(nb, best, v.x, v.y, v.z, coreEdits, null); return slotTop(); }   // the model's own bone there
     if (nb) { nativeSlots(nb, best, v.x, v.y, v.z, coreEdits, null); slotsToCore(nb.bc, _wScratch); }
     else {
       if (stored) for (var b = 0; b < 13; b++) _wScratch[b] = stored.w[best * 13 + b];
@@ -925,12 +941,113 @@ LVS.AutoRigger = (function () {
       list.push({ idx: gi, kind: "other", name: o.name, raw: o.raw, pt: pt, par: par }); map[o.name] = gi; giOf[o.i] = gi;
       bc[gi] = par < EXTRA0 ? coreOf(par) : (bc[par] !== undefined ? bc[par] : 1);
     });
-    return { list: list, map: map, bc: bc };
+    // each game bone's parent (where weight taken off it goes) and the
+    // model's own name for it (the shallowest of the model's bones it gets)
+    var par = {}, byIdx = {}, raw = {}, best = {};
+    list.forEach(function (f, k) {
+      byIdx[f.idx] = f;
+      if (f.kind === "spine") par[f.idx] = k > 0 && list[k - 1].kind === "spine" ? list[k - 1].idx : 1;
+      else if (f.kind === "other") par[f.idx] = f.par;
+      else par[f.idx] = f.seg === 1 ? (f.S === "L" ? 13 : 14) : list[k - 1].idx;
+    });
+    var gm2 = LVS.NativeAnim.boneMap(NA, map);
+    gm2.forEach(function (g, i) {
+      var r = NA.bones[i], d = 0, p = r.parent;
+      while (p >= 0 && d < 999) { d++; p = NA.bones[p].parent; }
+      var sc = (LVS.NativeAnim.known(r.name) || r.name === (byIdx[g] && byIdx[g].name) ? 0 : 1000) + d;
+      if (best[g] === undefined || sc < best[g]) { best[g] = sc; raw[g] = r.raw || r.name; }
+    });
+    return { list: list, map: map, bc: bc, par: par, byIdx: byIdx, raw: raw };
+  }
+  /* 🦴 Per-bone weight edits on a model with its own skeleton: coreEdits["n:<bone>"]
+     (<bone> = the game bone number up to 28, else the model's bone name, so adding
+     an extra bone doesn't shift them). They work on that one bone's own share. */
+  var DETAIL_PARENT = { 13: 5, 14: 8, 15: 13, 16: 13, 17: 14, 18: 14, 19: 10, 20: 12, 21: 19, 22: 20, 23: 15, 24: 23, 25: 16, 26: 17, 27: 26, 28: 18 };
+  function parentOf(gi, fm) {
+    if (gi < NCORE) return BONE_PARENT[gi] < 0 ? 1 : BONE_PARENT[gi];
+    if (gi < EXTRA0) return DETAIL_PARENT[gi];
+    return fm && fm.par[gi] !== undefined ? fm.par[gi] : 0;
+  }
+  function fineKey(b, fm) {
+    if (!fm || b < 0) return null;
+    if (b < EXTRA0) return "n:" + b;
+    return fm.byIdx[b] ? "n:" + fm.byIdx[b].name : null;
+  }
+  function fineList(coreEdits, fm) {
+    var out = [];
+    if (!coreEdits || !fm) return out;
+    Object.keys(coreEdits).forEach(function (k) {
+      if (k.charAt(0) !== "n" || k.charAt(1) !== ":") return;
+      var ed = coreEdits[k];
+      if (!hasEdits(ed)) return;
+      var s = k.slice(2), gi = /^[0-9]+$/.test(s) ? +s : fm.map[s];
+      if (gi === undefined) return;
+      out.push({ gi: gi, ed: ed, par: parentOf(gi, fm) });
+    });
+    return out;
+  }
+  function minSlot(W, o4, skip) {
+    var mn = -1;
+    for (var s = 0; s < 4; s++) if (s !== skip && (mn < 0 || W[o4 + s] < W[o4 + mn])) mn = s;
+    return mn;
+  }
+  function applyFine(I, W, o4, px, py, pz, fine) {
+    if (!fine || !fine.length) return;
+    var k = weldKey(px, py, pz), s, t;
+    for (var f = 0; f < fine.length; f++) {
+      var a = editAmt(fine[f].ed, k);
+      if (!a) continue;
+      var gi = fine[f].gi, at = -1;
+      t = 0; for (s = 0; s < 4; s++) t += W[o4 + s];
+      if (t < 1e-6) continue;
+      for (s = 0; s < 4; s++) { W[o4 + s] /= t; if (at < 0 && Math.round(I[o4 + s]) === gi) at = s; }
+      if (a > 0) {
+        if (at < 0) { at = minSlot(W, o4, -1); I[o4 + at] = gi; W[o4 + at] = 0; }
+        var wb = W[o4 + at], nb = wb + (1 - wb) * a, rest = 0;
+        for (s = 0; s < 4; s++) if (s !== at) rest += W[o4 + s];
+        if (rest > 1e-6) { var sc = (1 - nb) / rest; for (s = 0; s < 4; s++) if (s !== at) W[o4 + s] *= sc; }
+        else nb = 1;
+        W[o4 + at] = nb;
+      } else {
+        if (at < 0) continue;
+        var cut = W[o4 + at] * -a, rest2 = 0;
+        if (cut < 1e-6) continue;
+        W[o4 + at] -= cut;
+        for (s = 0; s < 4; s++) if (s !== at) rest2 += W[o4 + s];
+        if (rest2 > 0.02) { for (s = 0; s < 4; s++) if (s !== at) W[o4 + s] += cut * W[o4 + s] / rest2; }
+        else {
+          // nothing else shares the spot: the bone's parent takes it
+          var ps = -1;
+          for (s = 0; s < 4; s++) if (s !== at && Math.round(I[o4 + s]) === fine[f].par) ps = s;
+          if (ps < 0) { ps = minSlot(W, o4, at); I[o4 + ps] = fine[f].par; W[o4 + ps] = 0; }
+          W[o4 + ps] += cut;
+        }
+      }
+      t = 0; for (s = 0; s < 4; s++) t += W[o4 + s];
+      if (t > 1e-6) for (s = 0; s < 4; s++) W[o4 + s] /= t;
+    }
+  }
+  // the bone on the other side (the model's own bones: the one at the mirrored place)
+  function mirrorIdx(b, fm) {
+    if (b < EXTRA0) return ALL_MIRROR[b] !== undefined ? ALL_MIRROR[b] : b;
+    var me = fm && fm.byIdx[b];
+    if (!me || Math.abs(me.pt[0]) < 0.01) return b;
+    var bestI = b, bd = 0.05 * 0.05;
+    fm.list.forEach(function (f) {
+      if (f.idx === b || f.kind !== me.kind) return;
+      var d = Math.pow(f.pt[0] + me.pt[0], 2) + Math.pow(f.pt[1] - me.pt[1], 2) + Math.pow(f.pt[2] - me.pt[2], 2);
+      if (d < bd) { bd = d; bestI = f.idx; }
+    });
+    return bestI;
   }
   function slotCore(b, bc) { return b < EXTRA0 ? coreOf(b) : (bc && bc[b] !== undefined ? bc[b] : -1); }
   var _neOld = new Float32Array(13), _neNew = new Float32Array(13);
   // painted core-bone edits on one vertex's four native slots (in place)
-  function nativeEdit(I, W, o4, px, py, pz, coreEdits, bc) {
+  function nativeEdit(I, W, o4, px, py, pz, coreEdits, bc, fine) {
+    coreSlotEdit(I, W, o4, px, py, pz, coreEdits, bc);
+    applyFine(I, W, o4, px, py, pz, fine);
+  }
+  function coreSlotEdit(I, W, o4, px, py, pz, coreEdits, bc) {
     if (!coreEdits) return;
     _neOld.fill(0);
     for (var s = 0; s < 4; s++) { var c = slotCore(Math.round(I[o4 + s]), bc); if (c >= 0) _neOld[c] += W[o4 + s]; }
@@ -972,7 +1089,7 @@ LVS.AutoRigger = (function () {
     if (nsum > 1e-6) for (var xs4 = 0; xs4 < 4; xs4++) W[o4 + xs4] /= nsum;
   }
   // geometry -> the model's own weights on the game's bones, before edits
-  var _natGeo = new WeakMap();
+  var _natGeo = new WeakMap(), _natFM = null;
   function registerNative(grp, joints, extraBones, flipped, srcGrp) {
     var ud = (srcGrp || grp).userData;
     var NA = ud.nativeAnim && LVS.NativeAnim ? ud.nativeAnim : null;
@@ -980,6 +1097,7 @@ LVS.AutoRigger = (function () {
     var fm = use ? nativeFingerMap(NA, flipped, EXTRA0 + (extraBones || []).length) : null;
     var key = use ? (EXTRA0 + (extraBones || []).length) + "|" + !!flipped : "";
     var meshNo = -1;
+    _natFM = fm;
     grp.traverse(function (o) {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.isWeightOverlay) return;
       meshNo++;
@@ -992,13 +1110,18 @@ LVS.AutoRigger = (function () {
     });
   }
   function nativeBase(geo) { return _natGeo.get(geo) || null; }
-  var _nsI = new Float32Array(4), _nsW = new Float32Array(4);
+  var _nsI = new Float32Array(4), _nsW = new Float32Array(4), _fineNow = null;
   // one vertex's slots as the rig gets them (edits, then extras), into _nsI/_nsW
   function nativeSlots(nb, i, px, py, pz, coreEdits, ebList) {
     for (var s = 0; s < 4; s++) { _nsI[s] = nb.i[i * 4 + s]; _nsW[s] = nb.w[i * 4 + s]; }
-    nativeEdit(_nsI, _nsW, 0, px, py, pz, coreEdits, nb.bc);
+    nativeEdit(_nsI, _nsW, 0, px, py, pz, coreEdits, nb.bc, _fineNow);
     if (ebList) nativeExtras(_nsI, _nsW, 0, px, py, pz, ebList);
   }
+  // one bone's own share of the slots in _nsI/_nsW, and the bone with the most
+  function slotOf(b) { var w = 0; for (var s = 0; s < 4; s++) if (Math.round(_nsI[s]) === b) w += _nsW[s]; return w; }
+  function slotTop() { var t = 0; for (var s = 1; s < 4; s++) if (_nsW[s] > _nsW[t]) t = s; return Math.round(_nsI[t]); }
+  // is b one of the model's own bones (or a game bone it fills), not an extra added in the studio?
+  function isNat(b, extraBones) { return !!_natFM && b >= 0 && !(b >= EXTRA0 && extraBones && extraBones[b - EXTRA0]) && (b < EXTRA0 || !!_natFM.byIdx[b]); }
   // core-bone weights (13) of the slots in _nsI/_nsW
   function slotsToCore(bc, out) {
     out.fill(0);
@@ -1118,10 +1241,10 @@ LVS.AutoRigger = (function () {
       var nw = NA && j.native ? LVS.NativeAnim.weightsFor(NA, meshNo, nV, natMap) : null;
       if (nw) {
         usedNative = true;
-        var nbc = fmap.bc;
+        var nbc = fmap.bc, fineB = fineList(coreEdits, fmap);
         for (var xi = 0; xi < nV; xi++) {
           v.fromBufferAttribute(pos, xi);
-          nativeEdit(nw.i, nw.w, xi * 4, v.x, v.y, v.z, coreEdits, nbc);
+          nativeEdit(nw.i, nw.w, xi * 4, v.x, v.y, v.z, coreEdits, nbc, fineB);
           nativeExtras(nw.i, nw.w, xi * 4, v.x, v.y, v.z, ebList);
         }
       }
@@ -1385,10 +1508,35 @@ LVS.AutoRigger = (function () {
     out[off + 3] = Math.min(230, Math.round(105 + t * 125));
   }
 
+  var _hue = {};
+  function hueOf(b) {
+    if (_hue[b]) return _hue[b];
+    var c = new THREE.Color().setHSL((b * 0.618034) % 1, 0.85, 0.6);
+    return (_hue[b] = [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)]);
+  }
+  /* 🦴 The bones of a model with its own skeleton, for the Rig Studio lists:
+     [{idx, name, raw, group}] (null for a model the game rigged itself). */
+  function natBones(nBones) {
+    var fm = _natFM;
+    if (!fm) return null;
+    var out = [];
+    for (var b = 0; b < EXTRA0; b++) if (fm.raw[b] !== undefined || b < NCORE) out.push({ idx: b, name: boneName(b), raw: fm.raw[b] || "", group: b < NCORE ? "body" : "hands" });
+    fm.list.forEach(function (f) { if (!nBones || f.idx < nBones) out.push({ idx: f.idx, name: f.raw || fm.raw[f.idx] || f.name, raw: f.raw || fm.raw[f.idx] || f.name, group: f.kind === "other" ? "own" : f.kind === "spine" ? "body" : "hands" }); });
+    return out;
+  }
+  function natLabel(b, long) {
+    var fm = _natFM;
+    if (!fm || b < 0) return boneName(b);
+    if (b < EXTRA0) return long && fm.raw[b] && fm.raw[b] !== boneName(b) ? boneName(b) + " · " + fm.raw[b] : boneName(b);
+    var f = fm.byIdx[b];
+    return f ? (f.raw || fm.raw[b] || f.name) : boneName(b);
+  }
+
   function updateWeightOverlays(cloneGrp, joints, extraBones, coreImpact, coreEdits, selBone, showAll, dj) {
     var detCore = (dj && selBone >= NCORE && selBone < EXTRA0) ? DETAIL_CORE[selBone] : -1, dPairs = [];
     var j = joints || defaultJoints(), ebList = extraBones || [], v = new THREE.Vector3(), count = 0;
-    var active = (selBone >= 0 || showAll);
+    var active = (selBone >= 0 || showAll), own = isNat(selBone, ebList);
+    _fineNow = fineList(coreEdits, _natFM);
     cloneGrp.updateMatrixWorld(true);
     cloneGrp.traverse(function (o) {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.isWeightOverlay) return;
@@ -1432,7 +1580,15 @@ LVS.AutoRigger = (function () {
         if (!nb) applyCoreEdits(v.x, v.y, v.z, cw.w, coreEdits);
         if (stored) { var ob2 = 0; for (var bq = 1; bq < 13; bq++) if (cw.w[bq] > cw.w[ob2]) ob2 = bq; cw.owner = ob2; }
 
-        if (selBone >= EXTRA0 && ebList[selBone - EXTRA0]) {
+        if (nb && own) {
+          // 🦴 the model's own bone: its own weight, as the rig gets it
+          var ow = slotOf(selBone);
+          if (ow > 0.04) { count++; coreHeatRGBA(ow, arr, off); }
+          else { arr[off + 3] = 0; }
+        } else if (nb && showAll && _natFM && selBone < 0) {
+          var tb = slotTop(), pc0 = tb < EXTRA0 ? PART_COLORS[coreOf(tb)] : hueOf(tb);
+          arr[off] = pc0[0]; arr[off + 1] = pc0[1]; arr[off + 2] = pc0[2]; arr[off + 3] = 155;
+        } else if (selBone >= EXTRA0 && ebList[selBone - EXTRA0]) {
           // what this bone really gets, after chained neighbours take their share
           var ew = 0, esh = extraShares(v.x, v.y, v.z, ebList).list;
           for (var esi = 0; esi < esh.length; esi++) if (esh[esi][0] === selBone) ew = esh[esi][1];
@@ -1540,7 +1696,9 @@ LVS.AutoRigger = (function () {
     applySkinnedHighlight: applySkinnedHighlight, pickSkinnedBone: pickSkinnedBone,
     floodBone: floodBone, growBone: growBone, shrinkBone: shrinkBone, clearBone: clearBone, mirrorBone: mirrorBone,
     weldKey: weldKey, editAmt: editAmt, setAmt: setAmt, copyEdit: copyEdit, newEdit: newEdit,
-    pickBoneAtHit: pickBoneAtHit, CORE_MIRROR: CORE_MIRROR
+    pickBoneAtHit: pickBoneAtHit, CORE_MIRROR: CORE_MIRROR,
+    natBones: natBones, natLabel: natLabel, isNat: isNat, editSet: getBoneEditSet,
+    mirrorOf: function (b) { return _natFM ? mirrorIdx(b, _natFM) : (ALL_MIRROR[b] !== undefined ? ALL_MIRROR[b] : b); }
   };
 })();
   

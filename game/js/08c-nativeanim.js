@@ -593,5 +593,5 @@ LVS.NativeAnim = (function () {
     return { i: I, w: W };
   }
 
-  return { SLOTS: SLOTS, guess: guess, remap: remap, extras: extras, plain: plain, sideNames: sides, pointOf: at, capture: capture, bind: bind, apply: apply, MAP: MAP, joints: joints, detailFrom: detailFrom, weightsFor: weightsFor, others: others, boneMap: boneMap, byShape: byShape };
+  return { SLOTS: SLOTS, guess: guess, remap: remap, extras: extras, plain: plain, sideNames: sides, pointOf: at, capture: capture, bind: bind, apply: apply, MAP: MAP, joints: joints, detailFrom: detailFrom, weightsFor: weightsFor, others: others, boneMap: boneMap, byShape: byShape, known: function (n) { return KNOWN.test(n); } };
 })();

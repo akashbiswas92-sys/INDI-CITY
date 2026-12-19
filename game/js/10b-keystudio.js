@@ -105,7 +105,7 @@ LVS.KeyStudio = (function () {
     var K = sorted(), sc = panel.scrollTop;
     var h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">🎞 Keyframe Studio</b><button data-a="close" style="' + BTN + '">✕</button></div>' +
       '<div style="opacity:.7;font-size:11px;margin-bottom:6px">Pose with the sliders, ◆ set a key, move along the timeline, pose again, ◆ again. ▶ plays it. 🫳 Stretch makes a limb elastic.' +
-      (keyGroups().length ? ' 🔑 Her shape keys (face, speech, breath) are sliders too, keyed with the pose.' : '') + '</div>';
+      (keyGroups().length ? ' 🔑 This model\'s own shape keys (all of them, by their own names) are sliders too, keyed with the pose.' : '') + '</div>';
     // timeline
     h += '<div style="padding:7px 8px;border-radius:12px;background:rgba(255,255,255,0.06)">' +
       '<div style="display:flex;align-items:center;gap:6px;font-size:12px">Length <input data-a2="dur" type="number" min="0.3" max="12" step="0.1" value="' + S.dur + '" style="width:60px;padding:3px;border-radius:6px"> s' +

@@ -1420,7 +1420,7 @@ LVS.Face = (function () {
     Object.keys(C).forEach(function (n) { var key = "my:" + n; MOOD_SET[key] = C[n]; MOOD_LBL[key] = "😶 " + n; if (MOODS.indexOf(key) < 0) MOODS.push(key); });
   }
   function saveCustom(name, w) {
-    var C = customs(), o = {}; Object.keys(w).forEach(function (k) { if (typeof w[k] === "number" && Math.abs(w[k]) > 0.005) o[k] = Math.round(w[k] * 100) / 100; else if (k === "tAnim" && w[k]) o[k] = w[k]; });
+    var C = customs(), o = {}; Object.keys(w).forEach(function (k) { if (typeof w[k] === "number" && Math.abs(w[k]) > 0.005) o[k] = Math.round(w[k] * 100) / 100; else if (k === "tAnim" && w[k]) o[k] = w[k]; else if (k === "keys" && w[k] && Object.keys(w[k]).length) o[k] = w[k]; });   // 🔑 the model's own keys too
     C[name] = o; try { localStorage.setItem("lvs-expr-custom", JSON.stringify(C)); } catch (e) {}
     loadCustoms(); return "my:" + name;
   }

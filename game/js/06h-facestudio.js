@@ -95,6 +95,7 @@ LVS.FaceStudio = (function () {
         cr.appendChild(button("✕", false, function () { if (confirm("Delete the expression “" + n + "”?")) { LVS.Face.deleteCustom(n); render(); } }));
       });
       body.appendChild(cr);
+      if (F.keyed) body.appendChild(ownKeys());   // 🔑 every shape key of the model, by its own name
       GROUPS.forEach(function (g) {
         body.appendChild(el("div", "font-weight:600;margin:6px 0 1px;opacity:.85", g[0]));
         g[1].forEach(function (c) { if (LVS.Face.CH.indexOf(c) >= 0) body.appendChild(slider(CH_LBL[c] || c, P[c] || 0, BOTH[c] ? -1 : 0, 1, 0.01, function (v) { P[c] = v; LVS.Face.preview(P); })); });
@@ -214,6 +215,34 @@ LVS.FaceStudio = (function () {
     foot.appendChild(button("Undo changes", false, function () { T = clone(saved); var r = rig(); if (r) LVS.Face.rebuild(r, T); render(); }));
     foot.appendChild(button("Automatic", false, function () { T = {}; var r = rig(); if (r) { LVS.Face.saveTune(r, null); LVS.Face.rebuild(r, T); } saved = {}; render(); toast("Back to the automatic face"); }));
     panel.appendChild(foot);
+  }
+  /* 🔑 every shape key the model came with (all its meshes: face, eyes,
+     teeth, tongue …), under its own name, on top of the sliders above */
+  var keyFind = "", keysOpen = false;
+  function ownKeys() {
+    var r = rig(), names = r ? LVS.Women.names(r.root) : [];
+    var box = el("details", "margin:8px 0 4px;"); box.open = keysOpen; box.ontoggle = function () { keysOpen = box.open; if (box.open) fill(); };
+    var on = Object.keys(P.keys || {}).length;
+    box.appendChild(el("summary", "cursor:pointer;font-weight:600", "🔑 This model's own shape keys (" + names.length + ")" + (on ? " · " + on + " set" : "")));
+    var f = el("input", "width:100%;box-sizing:border-box;margin:4px 0;padding:5px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;");
+    f.type = "search"; f.placeholder = "Find a shape key…"; f.value = keyFind;
+    var list = el("div", "max-height:30vh;overflow:auto;");
+    f.oninput = function () { keyFind = f.value; fill(); };
+    function fill() {
+      list.innerHTML = "";
+      var q = keyFind.toLowerCase();
+      names.forEach(function (n) {
+        if (q && n.toLowerCase().indexOf(q) < 0) return;
+        list.appendChild(slider(n, (P.keys && P.keys[n]) || 0, 0, 1, 0.01, function (v) {
+          var k = Object.assign({}, P.keys || {});
+          if (v > 0.001) k[n] = v; else delete k[n];
+          P.keys = k; LVS.Face.preview(P);
+        }));
+      });
+    }
+    box.appendChild(f); box.appendChild(list);
+    if (keysOpen) fill();
+    return box;
   }
   var pick = null, PICK_STEPS = ["Tap the middle of the character's RIGHT eye (on the screen's left)", "Now tap the middle of the LEFT eye (on the screen's right)",
     "Now tap the middle of the mouth, where the lips meet"];

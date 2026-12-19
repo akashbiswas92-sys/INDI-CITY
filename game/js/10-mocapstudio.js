@@ -74,6 +74,38 @@ LVS.MoCapStudio = (function () {
       return { w: hh * camera.aspect, h: hh };
     }
 
+    /* 🦴 a model with more limbs than a person (a second pair of arms …): a
+       video only shows two arms and two legs, so each extra limb follows one
+       of them (picked automatically, or here); js/08-animator.js followLimbs */
+    var LIMB_LBL = { armL: "Left arm", armR: "Right arm", legL: "Left leg", legR: "Right leg" };
+    function renderLimbs() {
+      var box = $("mc-limbs");
+      if (!box) { box = document.createElement("div"); box.id = "mc-limbs"; box.style.cssText = "font-size:11px;color:#d8cff0;"; var after = $("mc-actions"); after.parentNode.insertBefore(box, after.nextSibling); }
+      var L = previewRig && !previewRig.isProcedural ? LVS.Animator.limbs(previewRig) : [];
+      box.style.display = L.length ? "" : "none";
+      if (!L.length) return;
+      var P = LVS.State.state.player, fo = (P.restPose && P.restPose.follow) || {};
+      var h = '<b style="font-size:12px">🦴 This model\'s other limbs</b> <span style="opacity:.7">— a video shows two arms and two legs; each of these moves with the one picked:</span>';
+      L.forEach(function (lb, i) {
+        var cur = fo[lb.name] !== undefined ? fo[lb.name] : "auto";
+        h += '<div class="sl-row" style="margin-top:4px"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + escH(lb.name) + '">' + escH(lb.name) + " <small style=\"opacity:.6\">(" + lb.all.length + " bones)</small></span>" +
+          '<select data-limb="' + i + '" class="bone-all">' +
+          [["auto", "Auto: " + (lb.auto ? LIMB_LBL[lb.auto] : "stays still")], ["none", "Stays still"]].concat(Object.keys(LIMB_LBL).map(function (k) { return [k, LIMB_LBL[k]]; }))
+            .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
+      });
+      box.innerHTML = h;
+      box.onchange = function (e) {
+        var i = e.target.dataset.limb; if (i === undefined) return;
+        var lb = L[+i], P2 = LVS.State.state.player;
+        P2.restPose = P2.restPose || {};
+        var f2 = Object.assign({}, P2.restPose.follow || {});
+        if (e.target.value === "auto") delete f2[lb.name]; else f2[lb.name] = e.target.value;
+        if (Object.keys(f2).length) P2.restPose.follow = f2; else delete P2.restPose.follow;
+        if (P2.customSrc && LVS.Main.saveRig) LVS.Main.saveRig(P2.customSrc, P2);
+        window.showToast(lb.name + ": " + (e.target.value === "auto" ? "automatic" : e.target.value === "none" ? "stays still" : "follows the " + LIMB_LBL[e.target.value].toLowerCase()));
+      };
+    }
+
     function release() {
       if (previewRig) { scene.remove(previewRig.root); LVS.Character.disposeObject(previewRig.root); previewRig = null; }
     }
@@ -89,6 +121,7 @@ LVS.MoCapStudio = (function () {
       }
       scene.add(previewRig.root);
       previewRig.root.updateMatrixWorld(true);
+      renderLimbs();
       var box = new THREE.Box3().setFromObject(previewRig.root);
       var sz = new THREE.Vector3(); box.getSize(sz);
       charH = Math.max(0.8, sz.y);

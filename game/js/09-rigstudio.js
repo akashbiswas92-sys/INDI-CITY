@@ -308,10 +308,12 @@ LVS.RigStudio = (function () {
       var tabs = $("bone-tabs"); tabs.innerHTML = "";
       // painting works on the 13 core bones and extras; hands and feet are
       // split off the forearm and shin automatically when the rig is built
-      var paintable = [];
+      var paintable = [], natL = LVS.AutoRigger.natBones();
       for (var pi = 0; pi < 13; pi++) paintable.push(pi);
       for (var pe = 0; pe < extraBones.length; pe++) paintable.push(EX0 + pe);
-      if (selBone >= 13 && selBone < EX0) paintable.push(selBone);   // a hand/foot marker was tapped
+      if (selBone >= 13 && paintable.indexOf(selBone) < 0) paintable.push(selBone);   // a hand/foot marker or one of the model's own bones
+      // 🦴 a model with its own skeleton: every one of its bones, by its own name
+      boneSelect("bone-all", $("bone-drawer-head"), selBone, function (b) { selBone = b; syncDrawerUI(); updateVisuals(); }, 0);
       paintable.forEach(function (i) {
         var btn = document.createElement("button");
         btn.type = "button"; btn.className = "tbtn" + (i === selBone ? " on" : "");
@@ -330,7 +332,7 @@ LVS.RigStudio = (function () {
       var tb = $("bone-tool-badge");
       if (tb) {
         tb.style.display = paintMode ? "inline-block" : "none";
-        if (paintMode) tb.textContent = (selBone >= 13 && selBone < EX0) ? "auto: " + boneName(selBone) + " follows " + boneName(LVS.AutoRigger.coreOf(selBone))
+        if (paintMode) tb.textContent = (selBone >= 13 && selBone < EX0 && !natL) ? "auto: " + boneName(selBone) + " follows " + boneName(LVS.AutoRigger.coreOf(selBone))
           : (paintMode === "paint" ? "🖌 " : "🧹 ") + boneName(activeIdx0());
       }
       var activeIdx = selBone >= 0 ? selBone : 0;
@@ -342,6 +344,8 @@ LVS.RigStudio = (function () {
       $("be-del").style.display = isEx ? "inline-block" : "none";
       $("be-sway-wrap").style.display = isEx ? "flex" : "none";
       var sl = $("be-imp");
+      // the model's own weights have no impact area (they are painted as they are)
+      sl.parentNode.style.display = !isEx && natL ? "none" : "";
       if (isEx) {
         var eb = extraBones[activeIdx - EX0];
         sl.min = 0.02; sl.max = 0.24; sl.step = 0.005; sl.value = eb.impactRadius;
@@ -359,8 +363,13 @@ LVS.RigStudio = (function () {
     function syncRestPoseUI() {
       var bar = $("rp-parts-bar"); if (!bar) return;
       bar.innerHTML = "";
-      var total = EX0 + extraBones.length;
-      for (var i = 0; i < total; i++) {
+      var total = EX0 + extraBones.length, nTot = poseRig ? poseRig.bones.length : total;
+      boneSelect("rp-all", $("rp-panel"), rpSel, function (b) { rpSel = b; syncRestPoseUI(); updateVisuals(); }, nTot);
+      var tabs = [];
+      for (var i0 = 0; i0 < total; i0++) tabs.push(i0);
+      if (rpSel >= total && rpSel < nTot) tabs.push(rpSel);
+      for (var ti = 0; ti < tabs.length; ti++) {
+        var i = tabs[ti];
         var btn = document.createElement("button");
         btn.type = "button"; btn.className = "tbtn" + (i === rpSel ? " on" : "");
         btn.textContent = boneName(i);
@@ -375,6 +384,77 @@ LVS.RigStudio = (function () {
       $("rp-rx").value = rp.rx; $("rp-rx-val").textContent = rp.rx + "°";
       $("rp-ry").value = rp.ry; $("rp-ry-val").textContent = rp.ry + "°";
       $("rp-rz").value = rp.rz; $("rp-rz-val").textContent = rp.rz + "°";
+      syncRestKeys();
+    }
+
+    /* 🦴 A dropdown of every bone of a model with its own skeleton, grouped,
+       by the model's own names (hidden for a model the game rigged itself). */
+    function boneSelect(id, host, cur, pick, nTot) {
+      var sel = $(id), list = LVS.AutoRigger.natBones(nTot || 0);
+      if (!list) { if (sel) sel.style.display = "none"; return; }
+      if (!sel) {
+        sel = document.createElement("select"); sel.id = id; sel.className = "bone-all";
+        sel.onchange = function () { if (sel._pick && sel.value !== "") sel._pick(+sel.value); };
+        host.insertBefore(sel, host.firstChild);
+      }
+      sel._pick = pick; sel.style.display = "";
+      var groups = { body: "Body", hands: "Hands & feet", own: "The model's own bones", ex: "Extra bones" }, html = '<option value="">🦴 All ' + list.length + " bones…</option>";
+      extraBones.forEach(function (eb, k) { list.push({ idx: EX0 + k, name: "Extra " + (k + 1), group: "ex" }); });
+      Object.keys(groups).forEach(function (g) {
+        var its = list.filter(function (x) { return x.group === g; });
+        if (!its.length) return;
+        html += '<optgroup label="' + groups[g] + " (" + its.length + ')">';
+        its.forEach(function (x) {
+          var lb = g === "own" || g === "ex" ? x.name : LVS.AutoRigger.natLabel(x.idx, true);
+          html += '<option value="' + x.idx + '"' + (x.idx === cur ? " selected" : "") + ">" + lb.replace(/[<>&"]/g, "") + "</option>";
+        });
+        html += "</optgroup>";
+      });
+      sel.innerHTML = html;
+    }
+
+    /* 🔑 the model's shape keys in the rest pose (restPose.keys: name -> 0..1),
+       on every one of its meshes, under the model's own names */
+    function keyNames() {
+      var seen = {}, out = [];
+      if (srcGrp) srcGrp.traverse(function (o) {
+        if (!o.isMesh || !o.morphTargetDictionary || o.userData.faceMorph) return;
+        Object.keys(o.morphTargetDictionary).forEach(function (n) { if (!seen[n]) { seen[n] = 1; out.push(n); } });
+      });
+      return out;
+    }
+    function syncRestKeys() {
+      var box = $("rp-keys"), names = keyNames();
+      if (!box) {
+        box = document.createElement("details"); box.id = "rp-keys"; box.className = "rp-keys";
+        box.innerHTML = '<summary></summary><input id="rp-key-find" type="search" placeholder="Find a shape key…"><div id="rp-key-list"></div>';
+        $("rp-panel").appendChild(box);
+        $("rp-key-find").addEventListener("input", function () { syncRestKeys(); });
+        $("rp-key-list").addEventListener("input", function (e) {
+          var n = keyNames()[+e.target.dataset.i]; if (n === undefined) return;
+          var ks = Object.assign({}, restPose.keys || {}), v = +e.target.value;
+          if (v > 0.001) ks[n] = v; else delete ks[n];
+          restPose.keys = Object.keys(ks).length ? ks : undefined;   // a new object: the rig sees the change
+          if (!restPose.keys) delete restPose.keys;
+          var lb = e.target.parentNode.querySelector("b"); if (lb) lb.textContent = Math.round(v * 100) + "%";
+          box.querySelector("summary").textContent = sumText(names);
+          updateVisuals();
+        });
+      }
+      box.style.display = names.length ? "" : "none";
+      if (!names.length) return;
+      box.querySelector("summary").textContent = sumText(names);
+      var q = ($("rp-key-find").value || "").toLowerCase(), ks = restPose.keys || {}, html = "";
+      names.forEach(function (n, ni) {
+        if (q && n.toLowerCase().indexOf(q) < 0) return;
+        var v = ks[n] || 0, nm = n.replace(/[<>&"]/g, "");
+        html += '<div class="sl-row"><span title="' + nm + '">' + nm + '</span><input type="range" min="0" max="1" step="0.01" value="' + v + '" data-i="' + ni + '"><b>' + Math.round(v * 100) + "%</b></div>";
+      });
+      $("rp-key-list").innerHTML = html;
+    }
+    function sumText(names) {
+      var on = Object.keys(restPose.keys || {}).length;
+      return "🔑 Shape keys in the rest pose (" + names.length + ")" + (on ? " · " + on + " set" : "");
     }
 
     function setStep(s) {
@@ -603,6 +683,7 @@ LVS.RigStudio = (function () {
     }
 
     function editTarget(b) {
+      if (LVS.AutoRigger.isNat(b, extraBones)) return LVS.AutoRigger.editSet(b, extraBones, coreEdits);   // 🦴 the model's own bone
       if (b >= 13 && b < EX0) return null;   // hands/feet are not painted
       if (b >= EX0) {
         var eb = extraBones[b - EX0];
@@ -689,7 +770,8 @@ LVS.RigStudio = (function () {
       var p = hit.point;
       dab(p.x, p.y, p.z, selBone);
       if (xMirror) {
-        var mb = selBone < EX0 && LVS.AutoRigger.ALL_MIRROR[selBone] !== undefined ? LVS.AutoRigger.ALL_MIRROR[selBone] : selBone;
+        var mb = LVS.AutoRigger.isNat(selBone, extraBones) ? LVS.AutoRigger.mirrorOf(selBone)
+          : selBone < EX0 && LVS.AutoRigger.ALL_MIRROR[selBone] !== undefined ? LVS.AutoRigger.ALL_MIRROR[selBone] : selBone;
         if (posing()) {
           var mp = mirrorPosed(p);
           if (mp && Math.abs(mp.bindX) > brushR * 0.5) dab(mp.x, mp.y, mp.z, mb);
@@ -845,7 +927,7 @@ LVS.RigStudio = (function () {
       syncDrawerUI(); updateVisuals();
       if (paintMode) window.showToast && window.showToast((paintMode === "paint" ? "Painting " : "Erasing ") + boneName(selBone) + " · drag on the body, two fingers to move the view");
     }
-    function boneName(b) { return LVS.AutoRigger.boneName(b); }
+    function boneName(b) { return LVS.AutoRigger.natLabel(b); }   // the model's own names for its own bones
     function boneOp(fn) {
       if (selBone < 0) selBone = 0;
       if (!cloneGrp) return;
@@ -875,6 +957,7 @@ LVS.RigStudio = (function () {
     on("be-del", "click", function () {
       if (selBone >= EX0) {
         var gone = selBone, gp = extraBones[selBone - EX0].parentBone;
+        delete restPose[gone]; shiftRest(gone + 1, -1);
         extraBones.splice(selBone - EX0, 1);
         // links of a chain move up to the deleted bone's parent
         extraBones.forEach(function (c) {
@@ -925,6 +1008,7 @@ LVS.RigStudio = (function () {
         r = par.tip.slice(); t = [r[0] + dx * k, r[1] + dy * k, r[2] + dz * k];
         pBone = selBone;
       }
+      shiftRest(EX0 + extraBones.length, 1);
       extraBones.push({
         root: r, tip: t, parentBone: pBone,
         impactRadius: par ? par.impactRadius : 0.085, brushRadius: 0.036, sway: par ? par.sway : 0.35,
@@ -946,10 +1030,11 @@ LVS.RigStudio = (function () {
     function setRP(axis, val) {
       rpEntry(rpSel)[axis] = val;
       RP_MIRROR = RP_MIRROR || LVS.AutoRigger.ALL_MIRROR;
-      if (rpMirror && RP_MIRROR[rpSel] !== undefined) {
+      var mo = rpSel >= EX0 + extraBones.length ? LVS.AutoRigger.mirrorOf(rpSel) : RP_MIRROR[rpSel];   // 🦴 the model's own bones: the one opposite
+      if (rpMirror && mo !== undefined && mo !== rpSel) {
         // bend and side are measured outwards/forwards on both sides, so they
         // copy across; a twist turns the other way on the other side
-        rpEntry(RP_MIRROR[rpSel])[axis] = axis === "ry" ? -val : val;
+        rpEntry(mo)[axis] = axis === "ry" ? -val : val;
       }
       syncRestPoseUI(); updateVisuals();
     }
@@ -959,6 +1044,17 @@ LVS.RigStudio = (function () {
     on("rp-mirror", "click", function () { rpMirror = !rpMirror; $("rp-mirror").className = "tbtn" + (rpMirror ? " on" : ""); $("rp-mirror").textContent = "🪞 Mirror L↔R: " + (rpMirror ? "ON" : "OFF"); });
     on("rp-reset-part", "click", function () { delete restPose[rpSel]; syncRestPoseUI(); updateVisuals(); });
     on("rp-reset-all", "click", function () { restPose = {}; syncRestPoseUI(); updateVisuals(); });
+    /* the model's own bones are numbered after the extras: adding or deleting
+       an extra moves their rest pose along with them */
+    function shiftRest(from, by) {
+      var out = {};
+      Object.keys(restPose).forEach(function (k) {
+        var n = +k;
+        if (k === "keys" || isNaN(n) || n < from) out[k] = restPose[k];
+        else out[n + by] = restPose[k];
+      });
+      restPose = out;
+    }
 
     function saveAndPlay() {
       var rig = LVS.AutoRigger.buildRiggedCharacter(srcGrp, joints, extraBones, coreImpact, flipped, coreEdits);

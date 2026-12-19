@@ -78,11 +78,11 @@ LVS.Women = (function () {
   function apply(root, w, noBase) {
     var K = keysOf(root);
     if (!K) return false;
-    var base = noBase ? {} : K.base;
+    var base = noBase ? {} : K.base, rk = (root.userData && root.userData.restKeys) || {};   // 🔑 the rest pose's keys (js/08-animator.js)
     for (var i = 0; i < K.list.length; i++) {
       var m = K.list[i], d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
       for (var n in d) {
-        var v = (w[n] || 0) + (base[n] || 0);
+        var v = (w[n] || 0) + (base[n] || 0) + (rk[n] || 0);
         inf[d[n]] = v > 1 ? 1 : v < 0 ? 0 : v;
       }
     }
