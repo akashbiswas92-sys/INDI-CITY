@@ -4,7 +4,7 @@
      background so a new deploy is picked up on the next visit.
    - Pages and scripts (html/js/css): network first, cache as fallback, so
      code updates are never stuck behind an old copy. */
-var CACHE = "lvs-cache-v112";
+var CACHE = "lvs-cache-v113";
 // models and textures keep their own cache across updates (refreshed in the background), so a
 // new version doesn't make a phone download every model again
 var ASSETS = "lvs-assets-v1";
@@ -73,6 +73,8 @@ self.addEventListener("fetch", function (e) {
     var fresh = req.mode === "navigate" ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req, { cache: "no-cache" });
     var page = fresh.then(function (res) { return put(req, res); })
       .catch(function () { return caches.match(req); });
-    e.respondWith(req.mode !== "navigate" ? page : page.then(function (res) { return coiOn().then(function (on) { return on ? isolate(res) : res; }); }));
+    // the page and the game's own workers (the voices' worker): Chrome won't start a worker without the same headers
+    var top = req.mode === "navigate" || req.destination === "worker" || req.destination === "sharedworker";
+    e.respondWith(!top ? page : page.then(function (res) { return coiOn().then(function (on) { return on ? isolate(res) : res; }); }));
   }
 });

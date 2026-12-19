@@ -233,6 +233,13 @@ function fast(on) {
   }));
   return Promise.race([told, new Promise((res) => setTimeout(() => res(false), 3000))]).catch(() => false);
 }
+/* 📴 switching to another app: Android closes apps that hold a lot of memory in the background,
+   and a loaded model is 1–3 GB. So it is let go when the game is hidden, and loads again
+   (a few seconds, from the phone's storage) with the next answer. */
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  if (wl && (loadedId || loading)) { unload(); if (loading) loading.p.then(() => { if (document.hidden) unload(); }, () => {}); }
+});
 // every start: remind the service worker (a message can be missed while it updates)
 try {
   const want = !!localStorage.getItem(FLAG);

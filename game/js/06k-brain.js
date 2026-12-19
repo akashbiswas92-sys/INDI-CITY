@@ -209,7 +209,9 @@ LVS.Brain = (function () {
       });
   }
   function localText(body, prio) {
-    if (prio === "low" && (lBusy || lq.length || Date.now() - lLast < LOW_GAP)) {
+    // 🧩 your model runs inside the game: background thinking (reactions, new residents' minds) would slow the city,
+    // so it only thinks for the person you're talking to (the others use their scripted lines)
+    if (prio === "low" && (own() || lBusy || lq.length || Date.now() - lLast < LOW_GAP)) {
       var e = new Error(who() + " is busy"); e.busy = true; return Promise.reject(e);
     }
     return new Promise(function (res, rej) {
