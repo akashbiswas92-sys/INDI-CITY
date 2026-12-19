@@ -1093,8 +1093,9 @@ LVS.Brain = (function () {
     });
   }
   /* 🧒 no voice model has children's voices. A child under 14 (a boy too: his voice hasn't broken)
-     gets the phone's two highest women's voices as they are (F2, F4: about 250 Hz, a child's pitch;
-     played faster they sound like cartoons). A teenage boy gets the two highest men's voices, a
+     gets one of two voices that sound like a child (chosen by ear): F2, the highest woman's voice
+     (about 250 Hz), a little higher, or "F3~1", a woman's voice moved away from the men's
+     (src/tts-worker.js). Played much faster they sound like cartoons. A teenage boy gets the two highest men's voices, a
      touch higher (local: 1.04). Gemini's voices are lower, so they are played a little higher (gemini). */
   function kidVoice(R) {
     if (!R || adult(R)) return null;
@@ -1117,8 +1118,9 @@ LVS.Brain = (function () {
      downloaded (🤖 AI brains → ⬇), the browser's voices speak instead. */
   function localVoiceOf(R) {
     var V = LVS.LocalVoice ? LVS.LocalVoice.VOICES : { women: ["F1"], men: ["M1"] }, s = (R && R.seed) || 1;
-    var kv = kidVoice(R), list = kv ? (kv.women ? ["F2", "F4"] : ["M1", "M4"]) : fem(R) ? V.women : V.men;
-    if (kv && !kv.young && fem(R)) list = V.women;                           // a teenage girl: any woman's voice
+    var kv = kidVoice(R);
+    if (kv && kv.young) { var c = s % 2 ? { voice: "F2", rate: 1.08 } : { voice: "F3~1", rate: 1 }; c.speed = 1.06 / c.rate; return c; }
+    var list = kv && !fem(R) ? ["M1", "M4"] : fem(R) ? V.women : V.men;      // a teenage boy: the two highest men's voices
     return { voice: list[s % list.length], speed: kv ? 1.06 / kv.local : 0.97 + (s % 7) * 0.02, rate: kv ? kv.local : 1 };
   }
   function localSpeak(R, words, ctx) {

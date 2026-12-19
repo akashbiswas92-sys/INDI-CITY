@@ -66,6 +66,8 @@ function load(b, progress) {
       done[f] = SIZES[f]; tell();
       sess.push(await ort.InferenceSession.create(new Uint8Array(buf), opt));
     }
+    // every voice's style, kept for offline use: a child's voice ("F3~1") is made from the men's too
+    await Promise.all(["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"].map((v) => getFile("voice_styles/" + v + ".json").catch(() => null)));
     model = { cfgs, indexer, dp: sess[0], enc: sess[1], est: sess[2], voc: sess[3],
       sr: cfgs.ae.sample_rate, chunk: cfgs.ae.base_chunk_size * cfgs.ttl.chunk_compress_factor, ldim: cfgs.ttl.latent_dim * cfgs.ttl.chunk_compress_factor };
     return model;
