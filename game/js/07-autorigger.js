@@ -1257,6 +1257,7 @@ LVS.AutoRigger = (function () {
           ? o.material.map(function (m) { var c = m.clone(); c.skinning = true; c.needsUpdate = true; return c; })
           : (function () { var c = o.material.clone(); c.skinning = true; c.needsUpdate = true; return c; })();
         var smN = new THREE.SkinnedMesh(geo, matsN);
+        smN.userData.meshName = o.userData.meshName || "";
         if (o.visible === false) smN.visible = false;     // a hair style not worn (js/05g-hairstudio.js)
         smN.frustumCulled = false; smN.bind(skeleton); root.add(smN); skinnedMeshes.push(smN);
         return;
@@ -1338,6 +1339,7 @@ LVS.AutoRigger = (function () {
         ? o.material.map(function (m) { var c = m.clone(); c.skinning = true; c.needsUpdate = true; return c; })
         : (function () { var c = o.material.clone(); c.skinning = true; c.needsUpdate = true; return c; })();
       var sm = new THREE.SkinnedMesh(geo, mats);
+      sm.userData.meshName = o.userData.meshName || "";
       if (o.visible === false) sm.visible = false;
       sm.frustumCulled = false;
       sm.bind(skeleton);

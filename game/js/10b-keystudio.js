@@ -49,7 +49,8 @@ LVS.KeyStudio = (function () {
     return KGROUPS.map(function (G) {
       var mine = left.filter(function (n) { return G[1].test(n); });
       left = left.filter(function (n) { return mine.indexOf(n) < 0; });
-      return [G[0], mine.map(function (n) { return ["k:" + n, n, 0, 1]; })];   // the model's own name for each key, as it is
+      // the model's own name for each key, as it is (or as renamed: ✎ in 🎭 Face Studio / Rest Pose)
+      return [G[0], mine.map(function (n) { return ["k:" + n, LVS.Women.label(root, n).replace(/[<>&"]/g, ""), 0, 1]; })];
     }).filter(function (g) { return g[1].length; });
   }
   function allGroups() { return GROUPS.concat(keyGroups()); }

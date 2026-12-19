@@ -2077,6 +2077,18 @@ the widest angle; the others are ordered from it.
   its own name (Key Studio's groups, Face Studio's **🔑 This model's own
   shape keys**, with a search box). An expression saved in the Face Studio
   keeps its keys.
+- **👁 Where a shape key works:** the 👁 button by a shape key (Rest Pose
+  and Face Studio) makes its area glow on the body: blue where it moves the
+  skin a little, through yellow, to red where it moves it most. It follows
+  the slider. A line under the search box says how many points it moves,
+  on which meshes (body, teeth, tongue …), and how far at most (in mm).
+  Tap 👁 again to hide it.
+- **✎ Rename a shape key:** ✎ by a shape key gives it a name of your own
+  (empty = its own name again; two keys can't share a name). The new name
+  shows everywhere: Rest Pose, Face Studio, Key Studio, and every model with
+  the same shape keys. It is only a label: the model, your rest pose, clips
+  and expressions keep using the key's own name, so nothing saved breaks.
+  A renamed key is marked ✎, and its own name shows when you hover on it.
 - **🎞 in the Cast panel** lists all the model's clips.
 - **🗺 Map bones (Rig Studio, step 1)** shows the game which of the model's
   own bones is each body part, for a skeleton it can't read by itself (the

@@ -275,7 +275,8 @@ LVS.RigStudio = (function () {
       } else if (step === 2 && poseRig) {
         gizmo.visible = false;
         LVS.Animator.update(poseRig, "idle", 0, restPose, null);
-        LVS.AutoRigger.applySkinnedHighlight(poseRig, rpSel);
+        LVS.AutoRigger.applySkinnedHighlight(poseRig, areaKey ? -1 : rpSel);   // 👁 a shape key's area instead of the part
+        LVS.Women.showArea(poseRig, areaKey);
       }
     }
 
@@ -429,8 +430,22 @@ LVS.RigStudio = (function () {
       var box = $("rp-keys"), names = keyNames();
       if (!box) {
         box = document.createElement("details"); box.id = "rp-keys"; box.className = "rp-keys";
-        box.innerHTML = '<summary></summary><input id="rp-key-find" type="search" placeholder="Find a shape key…"><div id="rp-key-list"></div>';
+        box.innerHTML = '<summary></summary><input id="rp-key-find" type="search" placeholder="Find a shape key…"><div id="rp-key-area" style="display:none"></div><div id="rp-key-list"></div>';
         $("rp-panel").appendChild(box);
+        // 👁 where a key works, ✎ its name
+        $("rp-key-list").addEventListener("click", function (e) {
+          var b = e.target.closest("button"); if (!b) return;
+          var n = keyNames()[+b.dataset.i]; if (n === undefined) return;
+          if (b.dataset.a === "eye") { areaKey = areaKey === n ? null : n; syncRestKeys(); updateVisuals(); return; }
+          if (b.dataset.a === "ren" && poseRig) {
+            var cur = LVS.Women.label(poseRig.root, n);
+            var nn = prompt("New name for the shape key “" + cur + "” (its own name: " + n + "). Empty = its own name again:", cur);
+            if (nn === null) return;
+            var err = LVS.Women.rename(poseRig.root, n, nn);
+            if (err) { if (window.showToast) window.showToast(err, 2400); return; }
+            syncRestKeys();
+          }
+        });
         $("rp-key-find").addEventListener("input", function () { syncRestKeys(); });
         $("rp-key-list").addEventListener("input", function (e) {
           var n = keyNames()[+e.target.dataset.i]; if (n === undefined) return;
@@ -446,21 +461,31 @@ LVS.RigStudio = (function () {
       box.style.display = names.length ? "" : "none";
       if (!names.length) return;
       box.querySelector("summary").textContent = sumText(names);
-      var q = ($("rp-key-find").value || "").toLowerCase(), ks = restPose.keys || {}, html = "";
+      var q = ($("rp-key-find").value || "").toLowerCase(), ks = restPose.keys || {}, html = "", R = poseRig && poseRig.root;
       names.forEach(function (n, ni) {
-        if (q && n.toLowerCase().indexOf(q) < 0) return;
-        var v = ks[n] || 0, nm = n.replace(/[<>&"]/g, "");
-        html += '<div class="sl-row"><span title="' + nm + '">' + nm + '</span><input type="range" min="0" max="1" step="0.01" value="' + v + '" data-i="' + ni + '"><b>' + Math.round(v * 100) + "%</b></div>";
+        var lb = R ? LVS.Women.label(R, n) : n;
+        if (q && n.toLowerCase().indexOf(q) < 0 && lb.toLowerCase().indexOf(q) < 0) return;
+        var v = ks[n] || 0, nm = lb.replace(/[<>&"]/g, ""), own = n.replace(/[<>&"]/g, "");
+        html += '<div class="sl-row"><span title="' + (lb !== n ? "its own name: " + own : own) + '">' + nm + (lb !== n ? " ✎" : "") + '</span><input type="range" min="0" max="1" step="0.01" value="' + v + '" data-i="' + ni + '"><b>' + Math.round(v * 100) + "%</b>" +
+          '<button type="button" class="mini-sq' + (areaKey === n ? " on" : "") + '" data-a="eye" data-i="' + ni + '" title="Show where it works">👁</button><button type="button" class="mini-sq" data-a="ren" data-i="' + ni + '" title="Rename">✎</button></div>';
       });
       $("rp-key-list").innerHTML = html;
+      var ar = $("rp-key-area");
+      if (ar) {
+        var A = areaKey && poseRig ? LVS.Women.showArea(poseRig, areaKey) : null;
+        ar.style.display = A ? "" : "none";
+        if (A) ar.innerHTML = "👁 <b>" + (R ? LVS.Women.label(R, areaKey) : areaKey).replace(/[<>&"]/g, "") + "</b>: " + (A.verts ? A.verts.toLocaleString() + " points on " + A.meshes.join(", ").replace(/[<>&"]/g, "") + " · moves up to " + A.mm + " mm (blue = a little, red = the most)" : "moves nothing");
+      }
     }
     function sumText(names) {
       var on = Object.keys(restPose.keys || {}).length;
       return "🔑 Shape keys in the rest pose (" + names.length + ")" + (on ? " · " + on + " set" : "");
     }
 
+    var areaKey = null;   // 👁 the shape key whose area shows in step 2
     function setStep(s) {
       if (s !== 1 && mapOn) openMap(false);
+      areaKey = null;
       step = s;
       brushRing.visible = false;
       $("rig-tab-1").className = "stab" + (s === 1 ? " active" : "");

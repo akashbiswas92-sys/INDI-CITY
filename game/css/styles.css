@@ -324,6 +324,9 @@
     #rp-key-list { max-height: 26vh; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
     #rp-key-list .sl-row span { width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #rp-key-list .sl-row b { width: 34px; text-align: right; }
+    #rp-key-list .mini-sq { width: 24px; height: 22px; padding: 0; font-size: 11px; }
+    #rp-key-list .mini-sq.on { background: #e0457b; }
+    #rp-key-area { padding: 4px 6px; border-radius: 8px; background: rgba(255,255,255,0.06); }
 
     .ftr-btns { display: grid; grid-template-columns: 0.8fr 1fr 1.4fr; gap: 7px; }
     .btn-can { padding: 10px 8px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.16); background: rgba(40,30,68,0.9); color: #e2daf5; font-size: 11px; font-weight: 800; cursor: pointer; }

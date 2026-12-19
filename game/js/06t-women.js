@@ -190,5 +190,100 @@ LVS.Women = (function () {
     return { keyed: true, rig: rig, s: 1 };
   }
 
-  return { keyed: keyed, keysOf: keysOf, names: names, apply: apply, resident: resident, fromChannels: fromChannels, faceFor: faceFor, baseOf: baseOf };
+  /* ✎ Shape keys renamed by hand: shown under the new name in every studio
+     (Rest Pose, 🎭 Face Studio, 🎞 Key Studio); inside they keep the model's
+     own name, so saved poses, expressions and clips keep working. Shared by
+     every model with the same set of keys; kept on this device and in the
+     online save ("lvs-keynames": {key set: {own name: new name}}). */
+  var RN = "lvs-keynames", _rnRaw = null, _rn = {};
+  function allRenames() {
+    var raw = null;
+    try { raw = localStorage.getItem(RN); } catch (e) {}
+    if (raw !== _rnRaw) { _rnRaw = raw; try { _rn = JSON.parse(raw || "{}") || {}; } catch (e) { _rn = {}; } }
+    return _rn;
+  }
+  function sigOf(root) {
+    var K = keysOf(root);
+    if (!K) return "";
+    if (K.sig) return K.sig;
+    var all = names(root), s = all.slice().sort().join("|"), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return (K.sig = all.length + ":" + (h >>> 0).toString(36));
+  }
+  function label(root, n) { var r = allRenames()[sigOf(root)]; return (r && r[n]) || n; }
+  function rename(root, n, nn) {
+    var sig = sigOf(root);
+    if (!sig) return "This model has no shape keys";
+    nn = String(nn || "").trim().slice(0, 40);
+    var all = JSON.parse(JSON.stringify(allRenames())), r = all[sig] || {};
+    if (!nn || nn === n) delete r[n];
+    else {
+      var taken = names(root).some(function (k) { return k !== n && ((r[k] || k) === nn); });
+      if (taken) return "Another key is already called “" + nn + "”";
+      r[n] = nn;
+    }
+    if (Object.keys(r).length) all[sig] = r; else delete all[sig];
+    try { localStorage.setItem(RN, JSON.stringify(all)); } catch (e) { return "Couldn't save: storage full"; }
+    return null;
+  }
+  /* 👁 Where a shape key works: its area glows on the body (blue = a little,
+     yellow, red = the most), following the body and the key itself. name =
+     null hides it. Returns {verts, meshes, mm}. */
+  function heat(t, a, o) {
+    var r, g, b;
+    if (t < 0.5) { var u = t / 0.5; r = 30 + u * 225; g = 140 + u * 105; b = 255 - u * 215; }
+    else { var u2 = (t - 0.5) / 0.5; r = 255; g = 245 - u2 * 185; b = 40; }
+    var k = 0.35 + 0.65 * t;
+    a[o] = r * k; a[o + 1] = g * k; a[o + 2] = b * k;
+  }
+  function showArea(rig, name) {
+    var out = { verts: 0, meshes: [], mm: 0 };
+    if (!rig || !rig.skinnedMeshes) return out;
+    if (rig._areaKey === (name || null) && rig._areaOut) return rig._areaOut;   // already showing
+    rig._areaKey = name || null; rig._areaOut = out;
+    var lens = [], mx = 0;
+    rig.skinnedMeshes.forEach(function (sm, si) {
+      var d = sm.morphTargetDictionary, k = name && d ? d[name] : undefined, g = sm.geometry;
+      var mp = k !== undefined && g.morphAttributes.position ? g.morphAttributes.position[k] : null;
+      lens[si] = null;
+      if (!mp) return;
+      var n = g.attributes.position.count, L = new Float32Array(n), P = g.attributes.position;
+      for (var i = 0; i < n; i++) {
+        var x = mp.getX(i), y = mp.getY(i), z = mp.getZ(i);
+        if (!g.morphTargetsRelative) { x -= P.getX(i); y -= P.getY(i); z -= P.getZ(i); }
+        L[i] = Math.sqrt(x * x + y * y + z * z);
+        if (L[i] > mx) mx = L[i];
+      }
+      lens[si] = L;
+    });
+    rig.skinnedMeshes.forEach(function (sm, si) {
+      var hl = sm.userData.keyHl, L = lens[si];
+      if (!L || mx <= 0) { if (hl) hl.visible = false; return; }
+      var g = sm.geometry;
+      if (!hl) {
+        var hg = new THREE.BufferGeometry();
+        hg.index = g.index;
+        ["position", "skinIndex", "skinWeight"].forEach(function (a) { hg.setAttribute(a, g.attributes[a]); });
+        hg.morphAttributes = g.morphAttributes; hg.morphTargetsRelative = g.morphTargetsRelative;
+        hg.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 3), 3, true));
+        hl = new THREE.SkinnedMesh(hg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+        hl.frustumCulled = false; hl.raycast = function () {};
+        hl.bind(sm.skeleton, sm.bindMatrix);
+        hl.morphTargetInfluences = sm.morphTargetInfluences; hl.morphTargetDictionary = sm.morphTargetDictionary;   // moves with the key
+        sm.parent.add(hl); sm.userData.keyHl = hl;
+      }
+      var c = hl.geometry.attributes.color, a = c.array, cnt = 0;
+      for (var i = 0; i < L.length; i++) {
+        var t = L[i] / mx;
+        if (t > 0.02) { heat(t, a, i * 3); cnt++; } else { a[i * 3] = a[i * 3 + 1] = a[i * 3 + 2] = 0; }
+      }
+      c.needsUpdate = true; hl.visible = cnt > 0;
+      if (cnt) { out.verts += cnt; out.meshes.push(sm.userData.meshName || "mesh " + (si + 1)); }
+    });
+    var sc = rig.root && rig.root.scale ? rig.root.scale.y : 1;
+    out.mm = Math.round(mx * sc * 1000);
+    return out;
+  }
+
+  return { label: label, rename: rename, showArea: showArea, keyed: keyed, keysOf: keysOf, names: names, apply: apply, resident: resident, fromChannels: fromChannels, faceFor: faceFor, baseOf: baseOf };
 })();

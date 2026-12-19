@@ -293,7 +293,7 @@ LVS.Character = (function () {
       var cleanMat = Array.isArray(child.material)
         ? child.material.map(sanitizeMaterial)
         : sanitizeMaterial(child.material);
-      baked.push({ geo: g, mat: cleanMat });
+      baked.push({ geo: g, mat: cleanMat, name: child.name || "" });
     });
 
     if (!baked.length) throw new Error("No 3D meshes found in model.");
@@ -341,7 +341,8 @@ LVS.Character = (function () {
       g.computeBoundingSphere();
       g.computeVertexNormals();
       weldNormals(g);
-      rawGroup.add(new THREE.Mesh(g, item.mat));
+      var bm = new THREE.Mesh(g, item.mat); bm.userData.meshName = item.name;   // (👁 a shape key's area names its meshes; .name stays empty: the hair studio keys on it)
+      rawGroup.add(bm);
     });
     rawGroup.userData.height = 1.75;
     // a model with its own skeleton (Mixamo, Meshy ...): keep its bones,

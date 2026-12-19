@@ -218,29 +218,50 @@ LVS.FaceStudio = (function () {
   }
   /* 🔑 every shape key the model came with (all its meshes: face, eyes,
      teeth, tongue …), under its own name, on top of the sliders above */
-  var keyFind = "", keysOpen = false;
+  var keyFind = "", keysOpen = false, areaKey = null;
   function ownKeys() {
     var r = rig(), names = r ? LVS.Women.names(r.root) : [];
     var box = el("details", "margin:8px 0 4px;"); box.open = keysOpen; box.ontoggle = function () { keysOpen = box.open; if (box.open) fill(); };
-    var on = Object.keys(P.keys || {}).length;
+    var on = Object.keys(P.keys || {}).length, info = el("div", "margin:3px 0;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.06);display:none");
     box.appendChild(el("summary", "cursor:pointer;font-weight:600", "🔑 This model's own shape keys (" + names.length + ")" + (on ? " · " + on + " set" : "")));
     var f = el("input", "width:100%;box-sizing:border-box;margin:4px 0;padding:5px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;");
     f.type = "search"; f.placeholder = "Find a shape key…"; f.value = keyFind;
     var list = el("div", "max-height:30vh;overflow:auto;");
     f.oninput = function () { keyFind = f.value; fill(); };
+    function area() {
+      var A = areaKey ? LVS.Women.showArea(r, areaKey) : (LVS.Women.showArea(r, null), null);
+      info.style.display = A ? "" : "none";
+      if (A) info.textContent = "👁 " + LVS.Women.label(r.root, areaKey) + ": " + (A.verts ? A.verts.toLocaleString() + " points on " + A.meshes.join(", ") + " · moves up to " + A.mm + " mm (blue = a little, red = the most)" : "moves nothing");
+    }
     function fill() {
       list.innerHTML = "";
       var q = keyFind.toLowerCase();
       names.forEach(function (n) {
-        if (q && n.toLowerCase().indexOf(q) < 0) return;
-        list.appendChild(slider(n, (P.keys && P.keys[n]) || 0, 0, 1, 0.01, function (v) {
+        var lb = LVS.Women.label(r.root, n);
+        if (q && n.toLowerCase().indexOf(q) < 0 && lb.toLowerCase().indexOf(q) < 0) return;
+        var row = slider(String(lb).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }) + (lb !== n ? " ✎" : ""), (P.keys && P.keys[n]) || 0, 0, 1, 0.01, function (v) {
           var k = Object.assign({}, P.keys || {});
           if (v > 0.001) k[n] = v; else delete k[n];
           P.keys = k; LVS.Face.preview(P);
-        }));
+        });
+        row.firstChild.title = lb !== n ? "its own name: " + n : n;
+        // 👁 where it works, ✎ a name of your own (shown everywhere; saved work keeps working)
+        var eye = button("👁", areaKey === n, function () { areaKey = areaKey === n ? null : n; area(); fill(); });
+        var ren = button("✎", false, function () {
+          var nn = prompt("New name for the shape key “" + lb + "” (its own name: " + n + "). Empty = its own name again:", lb);
+          if (nn === null) return;
+          var err = LVS.Women.rename(r.root, n, nn);
+          if (err) { toast(err); return; }
+          fill();
+        });
+        eye.title = "Show where it works"; ren.title = "Rename";
+        eye.style.padding = ren.style.padding = "2px 6px";
+        row.appendChild(eye); row.appendChild(ren);
+        list.appendChild(row);
       });
     }
-    box.appendChild(f); box.appendChild(list);
+    box.appendChild(f); box.appendChild(info); box.appendChild(list);
+    area();
     if (keysOpen) fill();
     return box;
   }
@@ -277,6 +298,7 @@ LVS.FaceStudio = (function () {
       render();
     } else {
       stopPick();
+      areaKey = null; if (rig()) LVS.Women.showArea(rig(), null);
       if (panel) panel.style.display = "none";
       LVS.Face.preview(null);
       LVS.Face.closeUpMe(false);
