@@ -20,6 +20,8 @@ eq("one word", D("Namaste!"), "नमस्ते!");
 eq("plain English stays English", D("Hello! How is business today?"), "");
 eq("one 'yaar' in a long English line", D("I think the new sea link is great, yaar."), "");
 eq("nothing", D(""), "");
+eq("a final i is long", LVS.Hinglish._bySound("chhutti"), "छुत्ती");
+eq("a final u is long", LVS.Hinglish._bySound("juhu"), "जुहू");
 eq("khaoge", LVS.Hinglish._bySound("khaoge"), "खाओगे");
 eq("only Devanagari and the line's own punctuation", /[A-Za-z]/.test(D("Chalo, let's go to the market, bahut traffic hai.")), false);
 if (fails) { console.log(fails + " FAILED"); process.exit(1); }

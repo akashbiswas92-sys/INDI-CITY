@@ -114,7 +114,8 @@ LVS.Hinglish = (function () {
       for (k = 2; k >= 1 && !m; k--) if (VOW[rest.slice(0, k)]) m = rest.slice(0, k);
       if (m) {
         var end = i + m.length >= n, key = m;
-        if (key === "a" && pend && (end || /[aeiou]/.test(w[i + 1] || ""))) key = "aa";   // kya, khaoge else if (end && key === "i") key = "ii"; else if (end && key === "u") key = "uu";
+        if (key === "a" && pend && (end || /[aeiou]/.test(w[i + 1] || ""))) key = "aa";   // kya, khaoge
+        else if (end && key === "i") key = "ii"; else if (end && key === "u") key = "uu";
         out += pend ? pend + VOW[key][1] : VOW[key][0]; pend = ""; i += m.length; continue;
       }
       i++;

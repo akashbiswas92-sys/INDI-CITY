@@ -1059,6 +1059,7 @@ LVS.Brain = (function () {
     return actx;
   }
   var playing = null;
+  function gVoice(R) { var kv = kidVoice(R); return kv && kv.women && !fem(R) ? FEM_VOICES[(R.seed || 0) % FEM_VOICES.length] : R.brain.voice; }   // 🧒 a young boy: a woman's voice, higher (kidVoice)
   function stopVoice() { if (playing) { try { playing.stop(); } catch (e) {} playing = null; } }
   function speak(R, text, voice) {
     load();
@@ -1071,7 +1072,7 @@ LVS.Brain = (function () {
     var b = R.brain, words = String(text).replace(/[*_~`#]/g, "").trim();
     if (queued()) return localSpeak(R, words, ctx);                        // 📱 Supertonic on this phone (src/local-voice.js)
     var body = { contents: [{ parts: [{ text: words }] }],
-      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: b.voice } } } } };
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: gVoice(R) } } } } };
     if (free()) body.safetySettings = safety();
     return callAny("tts", body).catch(function (e) {
       if (!body.safetySettings || e.status !== 400) throw e;
@@ -1091,22 +1092,31 @@ LVS.Brain = (function () {
       return ready.then(function (buf) { return playBuf(R, ctx, buf); });
     });
   }
+  /* 🧒 no voice model has children's voices, so a child's voice is a woman's (a boy's too, until
+     his voice breaks at about 14) played higher: younger, higher. The phone's voices are made
+     slower first (localVoiceOf), so they keep a natural pace; Gemini's just sound a little quicker. */
+  function kidVoice(R) {
+    if (!R || adult(R)) return null;
+    var age = R.age || 12;
+    return { rate: age < 12 ? 1.2 : age < 15 ? 1.14 : 1.08, women: fem(R) || age < 14 };
+  }
   function playBuf(R, ctx, buf) {
     stopVoice();
-    var s = ctx.createBufferSource(), gn = ctx.createGain(); s.buffer = buf;
+    var s = ctx.createBufferSource(), gn = ctx.createGain(), kv = kidVoice(R), rate = kv ? kv.rate : 1; s.buffer = buf;
+    if (rate !== 1) s.playbackRate.value = rate;
     gn.gain.value = R && LVS.Talk && LVS.Talk.hearVol ? LVS.Talk.hearVol(R) : 1;
     s.connect(gn); gn.connect(ctx.destination);
     s.start(0); playing = s;
-    return buf.duration;
+    return buf.duration / rate;
   }
   /* 📱 the phone's own voices: Supertonic 3 has 5 women's (F1-F5) and 5 men's (M1-M5)
      voices; each person keeps one, at their own pace. It has no children's voices:
-     children get a woman's voice, a little faster. Until the voices have been
+     children get a higher one (kidVoice). Until the voices have been
      downloaded (🤖 AI brains → ⬇), the browser's voices speak instead. */
   function localVoiceOf(R) {
     var V = LVS.LocalVoice ? LVS.LocalVoice.VOICES : { women: ["F1"], men: ["M1"] }, s = (R && R.seed) || 1;
-    var kid = R && !adult(R), list = kid || fem(R) ? V.women : V.men;
-    return { voice: list[s % list.length], speed: kid ? 1.12 : 0.97 + (s % 7) * 0.02 };
+    var kv = kidVoice(R), list = (kv ? kv.women : fem(R)) ? V.women : V.men;
+    return { voice: list[s % list.length], speed: kv ? 1.06 / kv.rate : 0.97 + (s % 7) * 0.02 };
   }
   function localSpeak(R, words, ctx) {
     var LV = LVS.LocalVoice;

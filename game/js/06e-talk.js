@@ -273,7 +273,7 @@ LVS.Talk = (function () {
   var MAL = /\bmale|ravi|rishi|hemant|prabhat|madhur|david|daniel|alex|george|ryan|thomas|guy|mark|fred/i;
   function voiceFor(R, text) {
     if (!voices.length) return null;
-    var female = R.kind === "woman" || R.kind === "girl", hindi = /[\u0900-\u097F]/.test(text || "");   // Hindi written in Devanagari: a Hindi voice
+    var female = R.kind === "woman" || R.kind === "girl" || ((R.role === "kid" || R.kind === "boy") && (R.age || 12) < 14), hindi = /[\u0900-\u097F]/.test(text || "");   // Hindi written in Devanagari: a Hindi voice
     function score(v) {
       var s = 0, l = (v.lang || "").toLowerCase();
       if (hindi) { if (/^hi/.test(l)) s += 8; else if (l === "en-in") s += 2; else s -= 10; }
@@ -318,7 +318,7 @@ LVS.Talk = (function () {
       var u = new SpeechSynthesisUtterance(speechText(text)), vv = voiceFor(R, text);
       if (vv) { u.voice = vv; u.lang = vv.lang; } else u.lang = "en-IN";
       var kid = R.role === "kid", el = R.role === "elder", fem = R.kind === "woman" || R.kind === "girl";
-      u.pitch = Math.max(0.1, Math.min(2, (kid ? 1.35 : (fem ? 1.06 : 0.94)) + ((R.seed % 7) - 3) * 0.02 - (el ? 0.06 : 0)));   // small shifts: big ones make the phone's voices sound robotic
+      u.pitch = Math.max(0.1, Math.min(2, (kid ? ((R.age || 12) < 12 ? 1.4 : (R.age || 12) < 15 ? 1.3 : 1.18) : (fem ? 1.06 : 0.94)) + ((R.seed % 7) - 3) * 0.02 - (el ? 0.06 : 0)));   // small shifts: big ones make the phone's voices sound robotic
       u.rate = el ? 0.86 : (kid ? 1.05 : 0.97);
       u.volume = vol;
       u.onstart = function () { R.mouthUntil = now() + 30; };
