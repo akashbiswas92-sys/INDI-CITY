@@ -40,6 +40,7 @@ import "../js/06b-minds.js";
 import "../js/06c-cast.js";
 import "../js/06a-bodies.js";
 import "../js/06d-population.js";
+import "../js/06r-hinglish.js";
 import "../js/06e-talk.js";
 import "../js/06f-fight.js";
 import "../js/06g-face.js";

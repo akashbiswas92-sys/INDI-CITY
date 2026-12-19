@@ -147,19 +147,22 @@ LVS.Brain = (function () {
      phone has said nothing for 2 minutes, however long the whole answer takes. */
   function localFetch(body, st) {
     st = st || {};
-    var ctl = window.AbortController ? new AbortController() : null, timer = null, quiet = false;
+    var ctl = window.AbortController ? new AbortController() : null, timer = null, quiet = false, cut = false;
     st.stop = function () { if (ctl) { st.cancelled = true; ctl.abort(); } };          // (the world read ahead gives way to a talk: pump)
     function alive() { if (!ctl) return; clearTimeout(timer); timer = setTimeout(function () { quiet = true; ctl.abort(); }, QUIET); }
     function done(x) { clearTimeout(timer); return x; }
     var text = "", buf = "";
     function line(l) {
-      l = l.trim(); if (!l || l === "data: [DONE]") return;
+      l = l.trim(); if (cut || !l || l === "data: [DONE]") return;
       var m = /^(data|error):\s*(.*)$/.exec(l); if (!m) return;
       var j; try { j = JSON.parse(m[2]); } catch (e) { return; }
       if (m[1] === "error" || j.error) { var er = new Error(who() + ": " + String((j.error && (j.error.message || j.error)) || j.message || m[2]).slice(0, 200)); er.status = j.error && j.error.code; throw er; }
       if (j.prompt_progress) { st.phase = "read"; st.done = j.prompt_progress.processed; st.total = j.prompt_progress.total; st.cache = j.prompt_progress.cache; }
       var ch = j.choices && j.choices[0], d = ch && (ch.delta || ch.message);
-      if (d && typeof d.content === "string" && d.content) { text += d.content; st.phase = "write"; st.chars = text.length; }
+      if (d && typeof d.content === "string" && d.content) {
+        text += d.content; st.phase = "write"; st.chars = text.length;
+        if (!cut && ctl && voiceLoops(text)) { cut = true; text = cutVoice(text); ctl.abort(); }   // 🗣 stop it there: the rest of the answer is already written
+      }
     }
     var net = online(), mine = own(), W = who();
     var auth = net ? (LVS.Online ? LVS.Online.token() : Promise.resolve(null)) : Promise.resolve(null);
@@ -182,6 +185,7 @@ LVS.Brain = (function () {
         var rd = r.body.getReader(), dec = new TextDecoder();
         return (function more() {
           return rd.read().then(function (x) {
+            if (cut) { try { rd.cancel(); } catch (e) {} return; }
             if (x.done) { line(buf); return; }
             alive(); buf += dec.decode(x.value, { stream: true });
             var ls = buf.split("\n"); buf = ls.pop(); ls.forEach(line);
@@ -189,6 +193,7 @@ LVS.Brain = (function () {
           });
         })();
       }, function (e) {
+        if (cut) return;
         if (e && e.name === "AbortError") throw new Error(W + " stopped answering (nothing for 2 minutes)");
         if (mine) throw new Error(W + ": " + (e && e.message || e));
         if (net) throw new Error("Can't reach the online AI at " + localBase() + ": are you offline, or is the server down?");
@@ -197,6 +202,7 @@ LVS.Brain = (function () {
           (same ? "." : "; if it shows {\"status\":\"ok\"}, Chrome is blocking this website from your phone: allow \"local network access\" for the site, or open the game from Termux at " + localBase() + " (LOCAL-AI.md)."));
       });
     })
+      .catch(function (e) { if (!cut) throw e; })                                 // stopped on purpose (voiceLoops)
       .then(function () {
         var t = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();   // a "thinking" model's reasoning isn't the answer
         if (!t && !st.warm) throw new Error(who() + " gave an empty answer");
@@ -266,6 +272,8 @@ LVS.Brain = (function () {
     try { return JSON.parse(t); } catch (e) {}
     var a = t.indexOf("{"), b = t.lastIndexOf("}");
     if (a >= 0 && b > a) try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {}
+    var v = cutVoice(t); a = v ? v.indexOf("{") : -1;                            // cut off while writing the voice (the last field)
+    if (a >= 0) try { return JSON.parse(v.slice(a)); } catch (e) {}
     return null;
   }
   function free() { load(); return cfg.filter === "off"; }
@@ -757,6 +765,54 @@ LVS.Brain = (function () {
   }
   function aboutChild(text) { return CHILD_REF.test(text) || CHILD_AGE.test(text) || namesAChild(text); }
   function badForChild(text) { return SEXUAL.test(text) || ROMANCE.test(text); }
+  /* 🗣 Hindi sounds natural only when the voice reads it in Devanagari, so for a Hindi or Hinglish
+     line the model also writes "voice": the same words in Devanagari. The bubble shows "say".
+     🛡 The child-safety checks read "say", so the voice may only say the same thing: both are
+     reduced to their consonants (क/k, च/ch, फ़/ph …: vowels are spelled too many ways) and must
+     match closely, or the voice reads "say" itself. */
+  // last in the answer: a model that loops on it loses only the voice (cutVoice), not the answer.
+  // The phone's small models (📱🧩) aren't asked: they copy the Latin letters or go round in circles,
+  // so their lines are spelled in Devanagari by the game itself (js/06r-hinglish.js).
+  function voiceAsk() { return local() || own() ? "" : VOICE; }
+  var VOICE = ", \"voice\": \"\" if \"say\" is plain English; if \"say\" has Hindi words: the same words again, all written in Devanagari (English words too, as an Indian says them)\"";
+  function cutVoice(t) {
+    var i = String(t).lastIndexOf("\"voice\""); if (i < 0) return null;
+    return t.slice(0, i).replace(/[,\s]*$/, "") + "}";
+  }
+  /* 📱🧩 while it streams: a voice copy much longer than "say" is a model going round in circles */
+  function voiceLoops(t) {
+    var i = t.lastIndexOf("\"voice\""); if (i < 0) return false;
+    var m = /"say"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t), n = m ? m[1].length : 0;
+    return t.length - i > Math.max(80, n * 2.5 + 30);
+  }
+  var DEV = { "क": "k", "ख": "k", "ग": "g", "घ": "g", "ङ": "n", "च": "c", "छ": "c", "ज": "j", "झ": "j", "ञ": "n", "ट": "t", "ठ": "t", "ड": "r", "ढ": "r", "ण": "n",
+    "त": "t", "थ": "t", "द": "d", "ध": "d", "न": "n", "प": "p", "फ": "f", "ब": "b", "भ": "b", "म": "m", "य": "y", "र": "r", "ल": "l", "व": "v", "श": "s", "ष": "s", "स": "s", "ह": "h",
+    "\u0902": "n", "\u0901": "n", "\u0950": "m" };
+  function skelDev(t) { var o = ""; for (var ch of String(t)) if (DEV[ch]) o += DEV[ch]; return o.replace(/(.)\1+/g, "$1"); }
+  function skelLat(t) {
+    t = String(t).toLowerCase().replace(/[^a-z]/g, "")
+      .replace(/chh|ch/g, "C").replace(/sh/g, "s").replace(/kh/g, "k").replace(/gh/g, "g").replace(/jh/g, "j").replace(/th/g, "t").replace(/dh/g, "d")
+      .replace(/ph/g, "f").replace(/bh/g, "b").replace(/ck/g, "k").replace(/c/g, "k").replace(/C/g, "c").replace(/q/g, "k").replace(/x/g, "ks").replace(/z/g, "j").replace(/w/g, "v")
+      .replace(/[aeiou]/g, "");
+    return t.replace(/d/g, "r").replace(/(.)\1+/g, "$1");
+  }
+  function editDist(a, b) {
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function voiceOf(voice, say) {
+    voice = String(voice || "").trim(); say = String(say || "");
+    if (!voice || !/[\u0900-\u097F]/.test(voice) || /[a-z]{3,}/i.test(voice)) return "";
+    var a = skelDev(voice).replace(/d/g, "r"), b = skelLat(say);
+    if (a.length < 2 || b.length < 2) return "";
+    return 1 - editDist(a, b) / Math.max(a.length, b.length) >= 0.6 ? voice.slice(0, 500) : "";
+  }
   function badAboutChild(text) { return SEXUAL.test(text) || ROMANCE_TO_KID.test(text); }
   function pickOf(list, R) { return list[((R && R.seed) || 0) % list.length]; }
   // 1 + 2: an answer (chat or react) before anything in it is used, said, stored or remembered
@@ -766,7 +822,7 @@ LVS.Brain = (function () {
     var bad = kidSpeaks ? badForChild(all) : badAboutChild(all) && (kidHears || aboutChild(all));
     if (!bad) return out;
     out.say = pickOf(kidSpeaks ? KID_SAFE : ADULT_SAFE, R);
-    out.thought = ""; out.wish = ""; out.remember = ""; out.move = ""; out.with = null; out.outfit = null; out.feel = null;
+    out.thought = ""; out.wish = ""; out.remember = ""; out.move = ""; out.with = null; out.outfit = null; out.feel = null; out.voice = "";
     out.replies = kidSpeaks ? KID_REPLIES.slice() : ["Okay.", "Sorry.", "Let's talk about something else."];
     if (!/^(none|leave|go_home|run_away|call_police|walk_away|stare)$/.test(out.action)) out.action = kidSpeaks ? "go_home" : "none";
     out.guarded = true;
@@ -921,12 +977,12 @@ LVS.Brain = (function () {
       "\nAnswer as JSON: {\"say\": \"your words, or empty\", \"action\": one of " + JSON.stringify(REACTS) + ", \"thought\": \"what you privately think, 1 sentence\"" +
       (LVS.Gestures ? ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(movesFor(R, null).solo) + ", or with someone: " + movesFor(R, null).pairs.join(", ") + ", or any other short move name (it will be learned)\"" +
         ", \"with\": \"the name of the person (from the people around you) for a move done with someone, 'them' for the person you noticed, or empty\"" : "") +
-      ", \"feel\": {\"who\": \"a name from the people around you, or 'them'\", \"affection\": -1 to 1, \"attraction\": 0 to 1} or null}" +
+      ", \"feel\": {\"who\": \"a name from the people around you, or 'them'\", \"affection\": -1 to 1, \"attraction\": 0 to 1} or null" + voiceAsk() + "}" +
       (b.goals && b.goals.length ? "\nYour goals: " + b.goals.join("; ") + "." : "") +              // what changes comes last (📱)
       (b.memory.length ? "\nYour memories: " + b.memory.join("; ") + "." : "");
     var prompt = situation(R) + "\n" + selfNow(R) + "\n" + senses(R) + "\nWhat you notice right now: " + what;
     return askJSON(sys, prompt, null, R.talk ? "high" : "low").then(function (o) {
-      var out = { say: String(o.say || "").slice(0, 160), action: REACTS.indexOf(o.action) >= 0 ? o.action : "none", thought: String(o.thought || "").slice(0, 200),
+      var out = { say: String(o.say || "").slice(0, 160), voice: voiceOf(o.voice, o.say), action: REACTS.indexOf(o.action) >= 0 ? o.action : "none", thought: String(o.thought || "").slice(0, 200),
         move: LVS.Gestures && o.move ? LVS.Gestures.norm(o.move) : "", with: null };
       var near = function (nm) {
         nm = String(nm || "").toLowerCase().trim(); if (!nm) return null;
@@ -965,7 +1021,7 @@ LVS.Brain = (function () {
         ". Only these: if they ask you to do something that isn't one of your moves, you can't do it yet — say so your own way and name it in \"wish\"\", " +
         "\"wish\": \"a move or skill they asked of you that you don't know how to do, in a few words (e.g. salsa, play the guitar), or empty\"," : "") +
       "\"feelings\": {\"affection\": -1 to 1, \"attraction\": 0 to 1}, \"remember\": \"one short fact worth remembering about them, or empty\", " +
-      "\"replies\": [\"3 short things the other person might say next\"]}" +
+      "\"replies\": [\"3 short things the other person might say next\"]" + voiceAsk() + "}" +
       // what changes from one talk to the next comes last (📱 the phone's AI re-reads only from the first change)
       (b.plan ? "\nToday you intend to: " + b.plan.intention + " Mood: " + b.plan.mood + "." : "") +
       (b.goals && b.goals.length ? "\nYour goals in life: " + b.goals.join("; ") + "." : "") +
@@ -975,6 +1031,7 @@ LVS.Brain = (function () {
     var hist = (b.history || []).slice(-12).map(function (h) { return { role: h.r === "me" ? "model" : "user", parts: [{ text: h.t }] }; });
     return askJSON(sys, now, hist, "high").then(function (o) {
       var out = { say: String(o.say || "…").slice(0, 400), mood: String(o.mood || ""), action: ACTIONS.indexOf(o.action) >= 0 ? o.action : "none",
+        voice: voiceOf(o.voice, o.say),
         replies: (o.replies || []).slice(0, 3).map(function (x) { return String(x).slice(0, 80); }),
         thought: String(o.thought || "").slice(0, 240), outfit: wardrobeNames(R).indexOf(o.outfit) >= 0 ? o.outfit : null };
       if (out.action === "change_clothes" && !out.outfit) out.action = "none";
@@ -1003,8 +1060,10 @@ LVS.Brain = (function () {
   }
   var playing = null;
   function stopVoice() { if (playing) { try { playing.stop(); } catch (e) {} playing = null; } }
-  function speak(R, text) {
+  function speak(R, text, voice) {
     load();
+    if (voice) text = voice;                                                // 🗣 the Devanagari copy of a Hindi / Hinglish line (voiceOf)
+    else if (queued() && LVS.Hinglish) text = LVS.Hinglish.deva(text) || text;   // or the game spells it (the phone's voices)
     if (!on() || !cfg.voice || !R.brain) return Promise.reject(new Error("off"));
     var ctx = audio(); if (!ctx) return Promise.reject(new Error("no audio"));
     var vol = LVS.Talk && LVS.Talk.hearVol ? LVS.Talk.hearVol(R) : 1;
@@ -1320,7 +1379,7 @@ LVS.Brain = (function () {
   return { init: init, on: on, load: load, saveCfg: saveCfg, key: key, setKey: setKey, ensure: ensure, meet: meet, leisure: leisure,
     wakeShift: wakeShift, bravery: bravery, note: note, flush: flush, dressFor: dressFor, dressing: dressing,
     mayUndress: mayUndress, comfortOf: comfortOf, mayLove: mayLove, feelOf: setFeel ? feelOf : null, setFeel: setFeel, canKiss: canKiss, chat: chat, react: react, speak: speak, stopVoice: stopVoice,
-    playerTag: playerTag, relation: relation, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
+    playerTag: playerTag, relation: relation, voiceOf: voiceOf, _cutVoice: cutVoice, _voiceLoops: voiceLoops, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
     settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
     playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED,
     audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing, local: local, online: online, localStatus: localStatus };

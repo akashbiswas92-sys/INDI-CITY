@@ -287,7 +287,8 @@ LVS.Talk = (function () {
     var top = best.filter(function (v) { return score(v) >= score(best[0]) - 0.6; });
     return top[R.seed % top.length] || best[0];
   }
-  function speechText(t) { return t.replace(/₹\s?(\d+)/g, "$1 rupees").replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, "").replace(/\.\.\./g, ","); }
+  function hindiVoice() { return voices.some(function (v) { return /^hi/i.test(v.lang || ""); }); }
+  function speechText(t) { return t.replace(/₹\s?(\d+)/g, /[\u0900-\u097F]/.test(t) ? "$1 रुपये" : "$1 rupees").replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, "").replace(/\.\.\./g, ","); }
   // how loud someone is where you're listening (the camera: you, or whoever you're watching).
   // Full voice within 7 m, fading out by 30 m; through a wall (they're indoors, you aren't, or the
   // other way round) only half as loud. 0: too far to hear at all.
@@ -312,6 +313,8 @@ LVS.Talk = (function () {
       else if (speechSynthesis.speaking || speechSynthesis.pending) return dur;
       var vol = toPlayer ? Math.max(0.5, hearVol(R)) : hearVol(R);
       if (vol < 0.04) return dur;                         // too far off to be heard
+      var dv = LVS.Hinglish && hindiVoice() ? LVS.Hinglish.deva(text) : "";   // 🗣 Hinglish in Devanagari, for a Hindi voice (js/06r-hinglish.js)
+      if (dv) text = dv;
       var u = new SpeechSynthesisUtterance(speechText(text)), vv = voiceFor(R, text);
       if (vv) { u.voice = vv; u.lang = vv.lang; } else u.lang = "en-IN";
       var kid = R.role === "kid", el = R.role === "elder", fem = R.kind === "woman" || R.kind === "girl";
@@ -740,7 +743,7 @@ LVS.Talk = (function () {
       if (convo !== c) return;
       c.wait = false; c.text = o.say; c.sugg = o.replies; c.mood = o.mood; c.thought = o.thought;
       heard(R, o.say, [R, { first: "{you}" }]);
-      aiVoice(R, o.say); render(); aiAction(c, o.action, o);
+      aiVoice(R, o.say, o.voice); render(); aiAction(c, o.action, o);
       if (o.move && LVS.Gestures) LVS.Gestures.play(R, o.move, { with: "player", asked: true });   // 🎭 (js/06m-gestures.js, 🎭 actions: js/06w-animset.js)
       if (o.wish && LVS.Society && LVS.Society.wish) LVS.Society.wish(R, o.wish);   // asked for something they can't do yet (🧩 Missing; add it as a 🎭 action)
       if (c.next && !c.closing) { var nx = c.next; c.next = null; aiSend(nx); }   // what you typed while they were thinking
@@ -751,17 +754,17 @@ LVS.Talk = (function () {
     });
   }
   // their line, spoken; the talk stays open until it has been said (convo.voiceUntil)
-  function aiVoice(R, text) {
+  function aiVoice(R, text, voice) {
     var est = Math.max(1.4, text.length * 0.062 + 0.5), c = convo;
     R.mouthUntil = now() + est;
     if (c) c.voiceUntil = now() + est + 0.4;
     if (voiceMode === "off") return;
     if (c) c.voiceUntil = now() + 25;                       // waiting for the voice model (25 s at most)
-    LVS.Brain.speak(R, text).then(function (d) {
+    LVS.Brain.speak(R, text, voice).then(function (d) {
       R.mouthUntil = now() + d;
       if (c) c.voiceUntil = now() + d + 0.5;
     }, function () {
-      var d2 = say(R, text, true);
+      var d2 = say(R, voice || text, true);                // (the phone's own voices: Devanagari goes to a Hindi voice)
       if (c) c.voiceUntil = now() + Math.max(d2, est) + 0.5;
     });
   }

@@ -135,7 +135,7 @@ LVS.React = (function () {
         var c = talk._convo && talk._convo();
         talk.show(R, o.say);
         if (talk.heard) talk.heard(R, o.say);
-        if (!c) B.speak(R, o.say).catch(function () {});
+        if (!c) B.speak(R, o.say, o.voice).catch(function () {});
       }
       if (o.action === "run_away" && LVS.Fight && LVS.Fight.flee) LVS.Fight.flee(R);
       else if (o.action === "walk_away") { try { P().begin(R, P().wanted(R, P().hourNow()), false); } catch (e) {} }
@@ -202,7 +202,7 @@ LVS.React = (function () {
       if (!o.say) return;
       var talk = LVS.Talk, c = talk._convo && talk._convo();
       talk.show(R, o.say); if (talk.heard) talk.heard(R, o.say);
-      if (!c) LVS.Brain.speak(R, o.say).catch(function () {});
+      if (!c) LVS.Brain.speak(R, o.say, o.voice).catch(function () {});
       if (o.action === "run_away" && LVS.Fight && LVS.Fight.flee) LVS.Fight.flee(R);
       else if (o.action === "call_police") { st.wanted = Math.max(st.wanted || 0, 1); st.wantedTimer = 0; if (window.showToast) window.showToast("📞 " + R.first + " called the police on you!", 2200); }
     }, function () {});
@@ -356,7 +356,7 @@ LVS.React = (function () {
             ", and people can see you. You're heading home to get dressed. Say or do whatever you really would.").then(function (o) {
             if (!R.root || R.played) return;
             if (o.move && LVS.Gestures) LVS.Gestures.play(R, o.move, { with: o.with || undefined });
-            if (o.say) { LVS.Talk.show(R, o.say); if (LVS.Talk.heard) LVS.Talk.heard(R, o.say); if (!(LVS.Talk._convo && LVS.Talk._convo())) B.speak(R, o.say).catch(function () {}); }
+            if (o.say) { LVS.Talk.show(R, o.say); if (LVS.Talk.heard) LVS.Talk.heard(R, o.say); if (!(LVS.Talk._convo && LVS.Talk._convo())) B.speak(R, o.say, o.voice).catch(function () {}); }
             if (o.action === "run_away" && LVS.Fight && LVS.Fight.flee) LVS.Fight.flee(R);
           }, function () { LVS.Talk.shout(R, line); });
         } else LVS.Talk.shout(R, line);
