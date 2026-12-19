@@ -19,7 +19,7 @@ import WASM from "@wllama/wllama/esm/wasm/wllama.wasm?url";
 const KEY = "lvs-own-models";        // {active, list: [{id, name, size, from: "file"|"url", url?, file?, at}]}: this device only (src/online.js NOT_SAVED)
 const DIR = "lvs-models";            // the picked files, in the browser's private storage
 const FLAG = "lvs-coi";              // ask sw.js to make the page cross-origin isolated: all the CPU's cores
-const CTX = 8192;                    // the world + who they are + the talk so far fit easily
+const CTX = 6144;                    // the world + who they are + the talk so far (measured: 3,000–4,500 tokens)
 
 /* ---------------- what's kept ---------------- */
 function meta() {
@@ -115,6 +115,12 @@ function remove(id) {
     saveMeta(n);
   });
 }
+/* 🎮 the graphics chip: the 3D world already uses it, and on a phone the two can't share it well
+   (Android resets the game's picture: it flickers, textures go black). So phones use the CPU
+   unless the player turns the graphics chip on; computers use it by default. */
+function phone() { try { return matchMedia("(pointer: coarse)").matches; } catch (e) { return false; } }
+function gpuOn() { const m = meta(); return !!navigator.gpu && (typeof m.gpu === "boolean" ? m.gpu : !phone()); }
+function setGpu(on) { const m = meta(); m.gpu = !!on; saveMeta(m); }
 function use(id) { const m = meta(); if (m.list.some((x) => x.id === id)) { m.active = id; saveMeta(m); } }
 
 /* ---------------- the engine ---------------- */
@@ -146,15 +152,21 @@ function ready() {
   if (loading && loading.id === x.id) return loading.p;
   const p = (loading ? loading.p.catch(() => {}) : Promise.resolve()).then(unload).then(() => Promise.all([blobsOf(x), engine()])).then(([blobs, w]) => {
     state.phase = "load"; state.msg = "Loading " + x.name + "…"; changed();
-    const gpu = !!navigator.gpu;
-    const go = (o) => w.loadModel(blobs, Object.assign({ n_ctx: CTX }, o));
-    // the graphics chip first; if the phone's WebGPU can't take it, the CPU; if memory is short, a smaller context
-    return go({}).then(() => (gpu ? "gpu" : "cpu"))
-      .catch(() => unload().then(() => go({ n_gpu_layers: 0 })).then(() => "cpu"))
-      .catch(() => unload().then(() => go({ n_gpu_layers: 0, n_ctx: 4096 })).then(() => "cpu"))
+    const gpu = gpuOn();
+    /* room for a talk: the world (about 1,300 tokens) + who they are + the talk so far (3,000–4,500 in all);
+       its memory kept at 8 bits (half the size, hardly any difference), small batches so the talk bubble
+       hears how far it has read every few seconds even on a slow CPU */
+    const base = { n_ctx: CTX, n_batch: 256, n_ubatch: 256, flash_attn: true, cache_type_k: "q8_0", cache_type_v: "q8_0" };
+    const go = (o) => w.loadModel(blobs, Object.assign({}, base, o));
+    const cpu = { n_gpu_layers: 0 };
+    // (the graphics chip if chosen; if it can't take the model,) the CPU; if that fails, plainer settings, then less room
+    return (gpu ? go({}).then(() => "gpu") : Promise.reject(new Error("cpu")))
+      .catch(() => unload().then(() => go(cpu)).then(() => "cpu"))
+      .catch(() => unload().then(() => go(Object.assign({}, cpu, { flash_attn: false, cache_type_k: "f16", cache_type_v: "f16" }))).then(() => "cpu"))
+      .catch(() => unload().then(() => go(Object.assign({}, cpu, { flash_attn: false, cache_type_k: "f16", cache_type_v: "f16", n_ctx: 4096 }))).then(() => "cpu"))
       .then((where) => {
         loadedId = x.id;
-        const cores = w.isMultithread() ? (navigator.hardwareConcurrency || 4) : 1;
+        const cores = w.isMultithread() ? (w.nbThreads || 2) : 1;                 // half the phone's cores: the rest keep the game running
         how = where === "gpu" ? "graphics chip (WebGPU)" : "CPU, " + cores + (cores === 1 ? " core" : " cores");
         state.phase = ""; state.msg = ""; changed();
         return w;
@@ -211,9 +223,21 @@ function speed() {
    headers that do it, only for players who use their own model, from the next start */
 function fast(on) {
   try { if (on) localStorage.setItem(FLAG, "1"); else localStorage.removeItem(FLAG); } catch (e) {}
-  const msg = { lvsCoi: !!on };
-  if (navigator.serviceWorker) navigator.serviceWorker.ready.then((r) => r.active && r.active.postMessage(msg)).catch(() => {});
+  if (!navigator.serviceWorker) return Promise.resolve(false);
+  // resolves once the service worker has kept the choice (or after 3 s, whatever happens)
+  const told = navigator.serviceWorker.ready.then((r) => new Promise((res) => {
+    if (!r.active) return res(false);
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => res(true);
+    r.active.postMessage({ lvsCoi: !!on }, [ch.port2]);
+  }));
+  return Promise.race([told, new Promise((res) => setTimeout(() => res(false), 3000))]).catch(() => false);
 }
+// every start: remind the service worker (a message can be missed while it updates)
+try {
+  const want = !!localStorage.getItem(FLAG);
+  if (want !== !!self.crossOriginIsolated) fast(want);
+} catch (e) {}
 
 /* ---------------- 🤖 AI brains → 🧩 Your model ---------------- */
 const listeners = [];
@@ -263,7 +287,11 @@ function settingsHtml(BTN) {
       '<button type="button" data-c="ai-om-url" style="' + BTN + 'margin:0 4px 2px 0">⬇ Download</button>';
   }
   if (free) s += '<div style="opacity:.6;font-size:11px;margin-top:4px">Space for models on this phone: ' + gb(free.free) + ' free · ' + gb(free.used) + ' used by the game.</div>';
-  if (!self.crossOriginIsolated && !navigator.gpu) s += '<div style="opacity:.7;font-size:11px;margin-top:4px">⚡ Close and reopen the game once to let the model use all of the phone\'s cores.</div>';
+  const cores = Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2));
+  if (!self.crossOriginIsolated && !gpuOn()) s += '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,200,90,.12);font-size:11px">⚡ The model uses only 1 core until the game restarts once; then it uses ' + cores +
+    ' (the rest keep the game running). <button type="button" data-c="ai-om-restart" style="' + BTN + 'padding:2px 8px">🔄 Restart now</button></div>';
+  if (navigator.gpu) s += '<div style="margin-top:6px"><button type="button" data-c="ai-om-gpu" style="' + BTN + 'padding:2px 8px">🎮 Graphics chip: ' + (gpuOn() ? 'on' : 'off') + '</button> <span style="opacity:.65;font-size:11px">' +
+    (gpuOn() ? 'Faster, but on a phone the game\'s picture can flicker or go black (restart the game if it does).' : 'Off: the CPU thinks, the graphics chip draws the city.') + '</span></div>';
   if (msg) s += '<div style="margin-top:4px;font-size:11px">' + h(msg) + '</div>';
   s += '<button type="button" data-c="ai-test" style="' + BTN + 'margin-top:6px">🧪 Test</button>';
   return s;
@@ -299,6 +327,13 @@ function onClick(c, panel, rerender, btnEl) {
     return true;
   }
   if (c === "ai-om-stop") { stopDownload(); return true; }
+  if (c === "ai-om-gpu") { setGpu(!gpuOn()); unload(); msg = ""; redoFn(); return true; }
+  if (c === "ai-om-restart") {
+    busy = "Restarting…"; redoFn();
+    // the service worker keeps the choice first, then the game starts again (cross-origin isolated: all the cores)
+    fast(true).then(() => location.reload());
+    return true;
+  }
   const id = btnEl && btnEl.dataset.m;
   if (c === "ai-om-use") { use(id); unload(); msg = ""; redoFn(); return true; }
   if (c === "ai-om-del") {

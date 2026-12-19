@@ -148,6 +148,7 @@ LVS.Brain = (function () {
   function localFetch(body, st) {
     st = st || {};
     var ctl = window.AbortController ? new AbortController() : null, timer = null, quiet = false;
+    st.stop = function () { if (ctl) { st.cancelled = true; ctl.abort(); } };          // (the world read ahead gives way to a talk: pump)
     function alive() { if (!ctl) return; clearTimeout(timer); timer = setTimeout(function () { quiet = true; ctl.abort(); }, QUIET); }
     function done(x) { clearTimeout(timer); return x; }
     var text = "", buf = "";
@@ -215,6 +216,7 @@ LVS.Brain = (function () {
       var job = { body: body, res: res, rej: rej, high: prio !== "low", st: { phase: "queue", t0: Date.now(), high: prio !== "low" } };
       var i = job.high ? lq.findIndex(function (j) { return !j.high; }) : -1;
       if (i >= 0) lq.splice(i, 0, job); else lq.push(job);
+      if (job.high && lNow && lNow.st.warm && lNow.st.stop) lNow.st.stop();         // someone is waiting: stop reading the world ahead
       pump();
     });
   }
@@ -247,7 +249,8 @@ LVS.Brain = (function () {
     var body = { systemInstruction: { parts: [{ text: head + "Answer OK." }] }, contents: [{ role: "user", parts: [{ text: "OK?" }] }],
       generationConfig: { temperature: 0, maxOutputTokens: 1 } };
     lBusy = true; var j = lNow = { high: false, st: { phase: "read", t0: Date.now(), warm: true } };
-    localFetch(body, j.st).then(function () { ownFail = ""; }, function () { warmed = ""; if (own()) ownFail = (LVS.OwnModel.active() || {}).id; }).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
+    localFetch(body, j.st).then(function () { ownFail = ""; if (j.st.cancelled) warmed = ""; },
+      function () { warmed = ""; if (own() && !j.st.cancelled) ownFail = (LVS.OwnModel.active() || {}).id; }).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
   }
   setInterval(warm, 5000);
   function textOf(j) {
@@ -1220,7 +1223,7 @@ LVS.Brain = (function () {
     if (c === "ai-test") {
       testMsg = "🧪 Testing…"; redo();
       var t0 = Date.now();
-      callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }] }, "high")
+      callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }], generationConfig: { maxOutputTokens: 24 } }, "high")
         .then(function (j) {
           var said = textOf(j);
           testMsg = queued() ? "✅ " + who() + " answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s: " + said.slice(0, 40) : "✅ The key works (" + working.text + ")";

@@ -4,7 +4,7 @@
      background so a new deploy is picked up on the next visit.
    - Pages and scripts (html/js/css): network first, cache as fallback, so
      code updates are never stuck behind an old copy. */
-var CACHE = "lvs-cache-v111";
+var CACHE = "lvs-cache-v112";
 // models and textures keep their own cache across updates (refreshed in the background), so a
 // new version doesn't make a phone download every model again
 var ASSETS = "lvs-assets-v1";
@@ -38,7 +38,9 @@ function coiOn() {
 self.addEventListener("message", function (e) {
   if (!e.data || !("lvsCoi" in e.data)) return;
   coi = !!e.data.lvsCoi;
-  e.waitUntil(caches.open("lvs-flags").then(function (c) { return coi ? c.put("coi", new Response("1")) : c.delete("coi"); }));
+  var port = e.ports && e.ports[0];
+  e.waitUntil(caches.open("lvs-flags").then(function (c) { return coi ? c.put("coi", new Response("1")) : c.delete("coi"); })
+    .then(function () { if (port) port.postMessage("ok"); }, function () { if (port) port.postMessage("no"); }));
 });
 function isolate(res) {
   if (!res || res.type === "opaque" || res.type === "opaqueredirect" || !res.ok) return res;
