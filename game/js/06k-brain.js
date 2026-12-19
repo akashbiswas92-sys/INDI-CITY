@@ -106,6 +106,20 @@ LVS.Brain = (function () {
      scripted lines). Day plans are not asked for at all. */
   var LOCAL_URL = "http://127.0.0.1:8080", LOW_GAP = 20000, QUIET = 120000;
   var lq = [], lBusy = false, lLast = 0, lNow = null, warmed = "", ownFail = "";
+  /* 🔀 🧩 your model and the phone's voices (Supertonic) share this tab's memory: they take turns.
+     A voice waits for the model's answer (and stops the world read-ahead); the model's next job
+     waits while a voice is being made (voiceTurn). */
+  var voiceBusy = null, vWait = [];
+  function freed() { lBusy = false; lNow = null; lLast = Date.now(); vWait.splice(0).forEach(function (f) { f(); }); pump(); }
+  function voiceTurn(make) {
+    if (!own()) return make();
+    if (lNow && lNow.st.warm && lNow.st.stop) lNow.st.stop();                 // reading the world ahead can wait
+    var start = lBusy ? new Promise(function (res) { vWait.push(res); }) : Promise.resolve();
+    var p = start.then(make), done = p.then(function () {}, function () {});
+    voiceBusy = done;
+    done.then(function () { if (voiceBusy === done) voiceBusy = null; pump(); });
+    return p;
+  }
   function local() { load(); return cfg.provider === "local"; }
   /* 🌐 provider "online": the game's own AI server (server/ in this repository, ONLINE.md).
      The same requests as the phone's, one at a time, sent with the player's
@@ -231,8 +245,9 @@ LVS.Brain = (function () {
   }
   function pump() {
     if (lBusy || !lq.length) return;
+    if (own() && voiceBusy) return;                                          // 🔀 a voice is being made: then (voiceTurn)
     var j = lq.shift(); lBusy = true; lNow = j; j.st.phase = "read"; j.st.t1 = Date.now();
-    localFetch(j.body, j.st).then(j.res, j.rej).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
+    localFetch(j.body, j.st).then(j.res, j.rej).then(freed);
   }
   /* what the phone's AI is doing for the person you're talking to (🤖 talk, js/06e-talk.js):
      {phase: "queue" (another resident's request first) | "read" | "write", done, total, chars, secs} */
@@ -250,7 +265,7 @@ LVS.Brain = (function () {
      (askJSON), llama-server keeps what it has read, so your first talk doesn't wait for it */
   function worldHead() { var W = worldStatic(); return W ? "The world you live in:" + W + "\n\n" : ""; }
   function warm() {
-    if (!(local() || own()) || !on() || lBusy || lq.length) return;
+    if (!(local() || own()) || !on() || lBusy || lq.length || (own() && voiceBusy)) return;
     if (own() && ownFail === (LVS.OwnModel.active() || {}).id) return;              // 🧩 it wouldn't load: wait for a talk or 🧪 Test to try again
     var pop = LVS.Population; if (!pop || !pop.ready || !pop.ready()) return;
     var head = worldHead(); if (!head || head === warmed) return;
@@ -259,7 +274,7 @@ LVS.Brain = (function () {
       generationConfig: { temperature: 0, maxOutputTokens: 1 } };
     lBusy = true; var j = lNow = { high: false, st: { phase: "read", t0: Date.now(), warm: true } };
     localFetch(body, j.st).then(function () { ownFail = ""; if (j.st.cancelled) warmed = ""; },
-      function () { warmed = ""; if (own() && !j.st.cancelled) ownFail = (LVS.OwnModel.active() || {}).id; }).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
+      function () { warmed = ""; if (own() && !j.st.cancelled) ownFail = (LVS.OwnModel.active() || {}).id; }).then(freed);
   }
   setInterval(warm, 5000);
   function textOf(j) {
@@ -1128,8 +1143,11 @@ LVS.Brain = (function () {
     var LV = LVS.LocalVoice;
     if (!LV || !cfg.voiceReady) return Promise.reject(new Error("phone voices not downloaded"));
     var v = localVoiceOf(R), L = LVS.Log;
-    if (L) L.doing("a phone voice (" + v.voice + ") is speaking " + words.length + " characters");
-    return LV.speak(words, { voice: v.voice, speed: v.speed, lang: /[\u0900-\u097F]/.test(words) ? "hi" : "en", base: cfg.voiceUrl })
+    if (L) L.doing(lBusy && own() ? "a phone voice waits for your model to finish" : "");
+    return voiceTurn(function () {
+      if (L) L.doing("a phone voice (" + v.voice + ") is making " + words.length + " characters");
+      return LV.speak(words, { voice: v.voice, speed: v.speed, lang: /[\u0900-\u097F]/.test(words) ? "hi" : "en", base: cfg.voiceUrl });
+    })
       .then(function (r) {
         if (L) L.doing("");
         if (!r.pcm || !r.pcm.length) throw new Error("no audio");
@@ -1399,7 +1417,7 @@ LVS.Brain = (function () {
   return { init: init, on: on, load: load, saveCfg: saveCfg, key: key, setKey: setKey, ensure: ensure, meet: meet, leisure: leisure,
     wakeShift: wakeShift, bravery: bravery, note: note, flush: flush, dressFor: dressFor, dressing: dressing,
     mayUndress: mayUndress, comfortOf: comfortOf, mayLove: mayLove, feelOf: setFeel ? feelOf : null, setFeel: setFeel, canKiss: canKiss, chat: chat, react: react, speak: speak, stopVoice: stopVoice,
-    playerTag: playerTag, relation: relation, voiceOf: voiceOf, _cutVoice: cutVoice, _voiceLoops: voiceLoops, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
+    playerTag: playerTag, relation: relation, voiceOf: voiceOf, _voiceTurn: voiceTurn, _cutVoice: cutVoice, _voiceLoops: voiceLoops, facts: facts, ask: askJSON, adult: adult, movesFor: movesFor,
     settingsHtml: settingsHtml, residentHtml: residentHtml, onClick: onClick, editing: editing, worldChanged: worldChanged,
     playerLook: playerLook, bareOutfit: bareOutfit, NAKED: NAKED,
     audio: audio, lastError: function () { return lastErr; }, playerDoing: playerDoing, local: local, online: online, localStatus: localStatus };
