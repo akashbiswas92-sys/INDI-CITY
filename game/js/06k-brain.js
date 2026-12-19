@@ -42,6 +42,7 @@ LVS.Brain = (function () {
   // Gemini's adjustable safety filters ("off" in the settings)
   var HARMS = ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT", "HARM_CATEGORY_CIVIC_INTEGRITY"];
   var st = null, cfg = null, pending = {}, working = { text: null, tts: null }, actx = null, lastErr = "";
+  function logErr(m) { if (LVS.Log) LVS.Log.add("warning", "AI: " + m); }                    // 📋 src/errlog.js
 
   /* ---------------- settings (this device only) ---------------- */
   function load() {
@@ -78,7 +79,7 @@ LVS.Brain = (function () {
     load();
     if (queued()) {         // 📱 the AI on this phone / 🌐 the online AI (below): text only; their voices are src/local-voice.js
       if (kind !== "text") return Promise.reject(new Error("these voices don't use this"));
-      return localText(body, prio).catch(function (e) { if (!e.busy) lastErr = e.message || String(e); throw e; });
+      return localText(body, prio).catch(function (e) { if (!e.busy) { lastErr = e.message || String(e); logErr(lastErr); } throw e; });
     }
     var mine = kind === "tts" ? cfg.ttsModel : cfg.textModel, base = kind === "tts" ? TTS_MODELS : TEXT_MODELS;
     var list = (working[kind] ? [working[kind]] : []).concat(mine ? [mine] : [], base).filter(function (m, i, a) { return m && a.indexOf(m) === i; });
@@ -91,7 +92,7 @@ LVS.Brain = (function () {
         throw e;
       });
     }
-    return next().catch(function (e) { lastErr = e.message || String(e); throw e; });
+    return next().catch(function (e) { lastErr = e.message || String(e); logErr(lastErr); throw e; });
   }
   /* ---------------- 📱 the AI on this phone (llama-server in Termux) ----------------
      With "📱 Termux / PC" chosen in 🤖 AI brains, every request above goes to a
@@ -1126,13 +1127,15 @@ LVS.Brain = (function () {
   function localSpeak(R, words, ctx) {
     var LV = LVS.LocalVoice;
     if (!LV || !cfg.voiceReady) return Promise.reject(new Error("phone voices not downloaded"));
-    var v = localVoiceOf(R);
+    var v = localVoiceOf(R), L = LVS.Log;
+    if (L) L.doing("a phone voice (" + v.voice + ") is speaking " + words.length + " characters");
     return LV.speak(words, { voice: v.voice, speed: v.speed, lang: /[\u0900-\u097F]/.test(words) ? "hi" : "en", base: cfg.voiceUrl })
       .then(function (r) {
+        if (L) L.doing("");
         if (!r.pcm || !r.pcm.length) throw new Error("no audio");
         var buf = ctx.createBuffer(1, r.pcm.length, r.rate); buf.getChannelData(0).set(r.pcm);
         return playBuf(R, ctx, buf, v.rate);
-      });
+      }, function (e) { if (L) { L.doing(""); L.add("warning", "Phone voice: " + (e && e.message || e)); } throw e; });
   }
 
   /* ---------------- 👥 Cast panel: 🤖 AI brains settings and each resident's mind ----------------
@@ -1172,6 +1175,7 @@ LVS.Brain = (function () {
       '<button type="button" data-c="ai-models" style="' + BTN + '">💾 Save models</button>' +
       (working.text ? ' <span style="opacity:.6;font-size:11px">using ' + h(working.text) + (working.tts ? ", " + h(working.tts) : "") + '</span>' : '');
     if (lastErr) s += '<div style="margin-top:6px;font-size:11px;color:#ff9a9a">Last error: ' + h(lastErr) + '</div>';
+    if (LVS.Log) s += '<button type="button" data-c="ai-log" style="' + BTN + 'margin-top:6px">📋 Error log</button>';
     s += '<div style="margin-top:6px;opacity:.65;font-size:11px">🛡 Whatever the model or setting, children are never part of anything romantic or sexual: the game checks every answer itself.</div>';
     var G = LVS.Gestures, moves = G && G.learned ? G.learned() : [];
     s += '<div style="margin-top:6px;font-weight:700">🎭 Learned moves</div>' + (moves.length ? moves.map(function (m) {
@@ -1296,6 +1300,7 @@ LVS.Brain = (function () {
       setKey(k); testMsg = ""; lastErr = ""; toast("🔑 Key saved in this browser"); redo(); return true;
     }
     if (c === "ai-key-del") { if (confirm("Remove your Gemini API key from this browser?")) { setKey(""); testMsg = ""; redo(); } return true; }
+    if (c === "ai-log") { if (LVS.Log) LVS.Log.open(); return true; }
     if (c === "ai-test") {
       testMsg = "🧪 Testing…"; redo();
       var t0 = Date.now();

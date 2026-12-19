@@ -156,7 +156,7 @@ function ready() {
     /* room for a talk: the world (about 1,300 tokens) + who they are + the talk so far (3,000–4,500 in all);
        its memory kept at 8 bits (half the size, hardly any difference), small batches so the talk bubble
        hears how far it has read every few seconds even on a slow CPU */
-    const base = { n_ctx: CTX, n_batch: 256, n_ubatch: 256, flash_attn: true, cache_type_k: "q8_0", cache_type_v: "q8_0" };
+    const base = { n_ctx: CTX, n_batch: 256, n_ubatch: 128, flash_attn: true, cache_type_k: "q8_0", cache_type_v: "q8_0" };   // (ubatch 128: less working memory: the game, the model and the voices share one tab's memory)
     const go = (o) => w.loadModel(blobs, Object.assign({}, base, o));
     const cpu = { n_gpu_layers: 0 };
     // (the graphics chip if chosen; if it can't take the model,) the CPU; if that fails, plainer settings, then less room

@@ -1,6 +1,7 @@
 /* The game's entry point (built by Vite: npm run dev / npm run build).
    Each file in js/ is an ES module that registers itself on window.LVS;
    they load in this order, as the script tags in index.html used to. */
+import "./errlog.js";        // 📋 first, so it sees every error (warnings, errors, crashes)
 import "./three-global.js";
 import "./online.js";        // ☁️ accounts, cloud saves and the 🌐 online AI's sign-in (ONLINE.md)
 import "../js/00-boot.js";
