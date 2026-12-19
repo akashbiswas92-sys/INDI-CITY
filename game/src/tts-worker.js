@@ -75,6 +75,17 @@ function load(b, progress) {
 }
 async function styleOf(name) {
   if (styles[base + name]) return styles[base + name];
+  // 🧒 "F3~0.5": a woman's voice moved further from the men's (style + k × (style − the men's average)): lighter, younger
+  const kid = /^(F\d)~([\d.]+)$/.exec(name);
+  if (kid) {
+    const f = await styleOf(kid[1]), k = +kid[2], men = await Promise.all(["M1", "M2", "M3", "M4", "M5"].map(styleOf));
+    const push = (key) => {
+      const d = f[key].data, out = new Float32Array(d.length);
+      for (let i = 0; i < d.length; i++) { let m = 0; for (const M of men) m += M[key].data[i]; m /= men.length; out[i] = d[i] + k * (d[i] - m); }
+      return new ort.Tensor("float32", out, f[key].dims);
+    };
+    return (styles[base + name] = { ttl: push("ttl"), dp: push("dp") });
+  }
   const j = JSON.parse(new TextDecoder().decode(await getFile("voice_styles/" + name + ".json")));
   const t = (s) => new ort.Tensor("float32", Float32Array.from(s.data.flat(Infinity)), s.dims);
   return (styles[base + name] = { ttl: t(j.style_ttl), dp: t(j.style_dp) });
