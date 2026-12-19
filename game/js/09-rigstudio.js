@@ -191,6 +191,8 @@ LVS.RigStudio = (function () {
           chain([[L ? 19 : 20, joints[L ? "ankL" : "ankR"]], [L ? 21 : 22, dj[S].foot.ball]]);
         });
       }
+      if (mapOn) lines += mapLines();   // 🗺 the model's own skeleton while mapping
+      cont.classList.toggle("mapping", mapOn);
       svg.innerHTML = lines;
 
       cont.querySelectorAll(".rig-pin").forEach(function (el) {
@@ -303,7 +305,7 @@ LVS.RigStudio = (function () {
     function activeIdx0() { return selBone >= 0 ? selBone : 0; }
     function syncDrawerUI() {
       var dr = $("bone-edit-drawer"); if (!dr) return;
-      if (step !== 1) { dr.style.display = "none"; gizmo.visible = false; requestAnimationFrame(updateFrustum); return; }
+      if (step !== 1 || mapOn) { dr.style.display = "none"; gizmo.visible = false; requestAnimationFrame(updateFrustum); return; }
       dr.style.display = "block";
       var tabs = $("bone-tabs"); tabs.innerHTML = "";
       // painting works on the 13 core bones and extras; hands and feet are
@@ -458,6 +460,7 @@ LVS.RigStudio = (function () {
     }
 
     function setStep(s) {
+      if (s !== 1 && mapOn) openMap(false);
       step = s;
       brushRing.visible = false;
       $("rig-tab-1").className = "stab" + (s === 1 ? " active" : "");
@@ -819,6 +822,7 @@ LVS.RigStudio = (function () {
       onTap: function (e) {
         var h = raycastStage(e.clientX, e.clientY);
         if (!h) return;
+        if (step === 1 && mapOn) { if (mapPick) mapTap(h); return; }
         if (step === 1) {
           selBone = LVS.AutoRigger.pickBoneAtHit(toBindHit(h), joints, extraBones, coreImpact, coreEdits);
           syncDrawerUI(); updateVisuals();
@@ -1056,6 +1060,212 @@ LVS.RigStudio = (function () {
       restPose = out;
     }
 
+    /* ---- 🗺 Map bones: which of the model's own bones is each body part.
+       For a skeleton the game can't read by itself (or read wrongly). The
+       mapping lives on the model (js/08c-nativeanim.js applyMap/useMap) and
+       is saved with its rig (js/12-main.js saveRig). ---- */
+    var MAP_PARTS = (function () {
+      var g = [["Body", [["Hips", "Hips"], ["Spine", "Spine (lower back)"], ["Spine1", "Chest"], ["Spine2", "Upper chest"], ["Neck", "Neck"], ["Head", "Head"]]]];
+      ["Left", "Right"].forEach(function (S) {
+        g.push([S + " arm" + (S === "Left" ? " (the character's own left)" : ""), [[S + "Shoulder", "Shoulder (collarbone)"], [S + "Arm", "Upper arm"], [S + "ForeArm", "Forearm (elbow)"], [S + "Hand", "Hand (wrist)"]]]);
+      });
+      ["Left", "Right"].forEach(function (S) {
+        g.push([S + " leg", [[S + "UpLeg", "Thigh (hip joint)"], [S + "Leg", "Shin (knee)"], [S + "Foot", "Foot (ankle)"], [S + "ToeBase", "Toes"]]]);
+      });
+      return g;
+    })();
+    var FINGERS = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
+    var mapOn = false, mapDraft = {}, mapPick = null, mapFocus = null, mapWasPose = true, mapFingers = false;
+    function rawNA() { return srcGrp ? (srcGrp.userData.nativeAnim || srcGrp.userData.nativeRaw) : null; }
+    function syncMapBtn() { var b = $("rig-map"); if (b) { b.style.display = rawNA() ? "" : "none"; b.className = "tbtn" + (mapOn ? " on" : ""); } }
+    function setPoseView(v) {
+      if (poseView === v) return;
+      poseView = v;
+      $("rig-poseview").className = "tbtn" + (poseView ? " on" : "");
+      $("rig-poseview").textContent = "🧍 Rest Pose View: " + (poseView ? "ON" : "OFF");
+      if (!poseView) { if (poseTimer) { clearTimeout(poseTimer); poseTimer = 0; } if (poseGrp) poseGrp.visible = false; }
+      applyPoseVisibility(); buildMeshCache();
+      if (poseView) schedulePose(true);
+    }
+    function draftFrom(useAuto) {
+      var na = rawNA(), d = {};
+      if (na) na.bones.forEach(function (r) { var n = useAuto ? r.auto : r.name; if (n && LVS.NativeAnim.known(n)) d[n] = r.raw; });
+      return d;
+    }
+    function openMap(on) {
+      mapOn = !!on && !!rawNA(); mapPick = null; mapFocus = null;
+      if (mapOn) {
+        mapDraft = draftFrom(false);
+        mapWasPose = poseView; setPoseView(false);   // the bones are drawn where they are in the file
+        paintMode = null;
+      } else if (mapWasPose) setPoseView(true);
+      renderMap(); syncMapBtn(); syncDrawerUI(); projectPins(); updateVisuals();
+    }
+    function mapMissing() {
+      var bones = Object.keys(mapDraft).filter(function (k) { return mapDraft[k]; }).map(function (k) { return { name: k }; });
+      return LVS.NativeAnim.missing({ bones: bones });
+    }
+    function partLabel(g) {
+      var f = g.match(/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)(\d)$/);
+      if (f) return f[1] + " " + f[2].toLowerCase() + " " + f[3];
+      var out = g;
+      MAP_PARTS.forEach(function (G) { G[1].forEach(function (p) { if (p[0] === g) out = (/^(Left|Right)/.test(g) ? g.match(/^(Left|Right)/)[1] + " " : "") + p[1].toLowerCase(); }); });
+      return out.charAt(0).toUpperCase() + out.slice(1);
+    }
+    function escM(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    function renderMap() {
+      var box = $("map-panel"), na = rawNA();
+      if (!box) {
+        box = document.createElement("div"); box.id = "map-panel";
+        $("rp-panel").parentNode.insertBefore(box, $("rp-panel"));
+        box.addEventListener("change", function (e) {
+          var g = e.target.dataset.g; if (g === undefined) return;
+          var nb = rawNA(), i = e.target.value === "" ? -1 : +e.target.value;
+          mapDraft[g] = i >= 0 && nb ? nb.bones[i].raw : null;
+          mapFocus = g; renderMap(); projectPins();
+        });
+        box.addEventListener("click", function (e) {
+          var b = e.target.closest("button"); if (!b) return;
+          if (b.dataset.pick) { mapPick = mapPick === b.dataset.pick ? null : b.dataset.pick; mapFocus = mapPick; renderMap(); projectPins(); if (mapPick && window.showToast) window.showToast("Now tap the " + partLabel(mapPick) + " on the body", 2000); return; }
+          var a = b.dataset.map;
+          if (a === "auto") { mapDraft = draftFrom(true); mapFocus = null; renderMap(); projectPins(); }
+          else if (a === "close") openMap(false);
+          else if (a === "use") applyMap();
+          else if (a === "fingers") { mapFingers = !mapFingers; renderMap(); }
+          else if (a === "save") saveSkel();
+          else if (b.dataset.lib) libAct(b.dataset.lib, b.dataset.n);
+        });
+      }
+      box.style.display = mapOn ? "flex" : "none";
+      if (!mapOn || !na) return;
+      // the model's bones as a tree, for the lists
+      var kids = {}, order = [];
+      na.bones.forEach(function (r, i) { (kids[r.parent] = kids[r.parent] || []).push(i); });
+      var walk = function (p, d) { (kids[p] || []).forEach(function (i) { order.push([i, d]); walk(i, d + 1); }); };
+      walk(-1, 0);
+      var opts = '<option value="">— none —</option>' + order.map(function (x) {
+        var r = na.bones[x[0]];
+        return '<option value="' + x[0] + '">' + new Array(Math.min(x[1], 14) + 1).join("· ") + escM(r.raw) + (na.boneW && !na.boneW[x[0]] ? " ○" : "") + "</option>";
+      }).join("");
+      var used = {}, dup = {};
+      Object.keys(mapDraft).forEach(function (k) { var v = mapDraft[k]; if (!v) return; if (used[v]) dup[v] = 1; used[v] = 1; });
+      var need = mapMissing(), NEEDED = { Hips: 1, Head: 1, LeftArm: 1, RightArm: 1, LeftForeArm: 1, RightForeArm: 1, LeftHand: 1, RightHand: 1, LeftUpLeg: 1, RightUpLeg: 1, LeftLeg: 1, RightLeg: 1, LeftFoot: 1, RightFoot: 1 };
+      var row = function (g, lbl) {
+        var miss = need.indexOf(g) >= 0 || (g === "Head" && need.indexOf("Head") >= 0);
+        return '<div class="map-row' + (miss ? " need" : "") + (mapPick === g ? " pick" : "") + '"><span title="' + escM(g) + '">' + escM(lbl) + (NEEDED[g] ? " <b>*</b>" : "") +
+          (mapDraft[g] && dup[mapDraft[g]] ? ' <b title="The same bone is used for two parts">⚠</b>' : "") + '</span><select class="bone-all" data-g="' + g + '">' + opts + '</select><button type="button" class="tbtn" data-pick="' + g + '" title="Tap the body to pick the bone there">📍</button></div>';
+      };
+      var h = '<b style="font-size:12px">🗺 Map the model\'s bones</b><span style="opacity:.75">Pick which of the model\'s own bones is each body part, from the list or with 📍 and a tap on the body (it picks the bone that moves the skin there). Yellow lines are the model\'s skeleton; blue dots are the parts mapped. ○ = a bone that moves no skin.</span>';
+      h += '<div class="map-stat">' + (need.length ? "Still needed (<b>*</b>): " + need.map(partLabel).join(", ") : "✔ The game can use this skeleton.") +
+        (Object.keys(dup).length ? "<br>⚠ The same bone is picked for two parts." : "") + "</div>";
+      // 📚 named skeletons
+      var L = LVS.NativeAnim.library(), names = Object.keys(L).sort();
+      h += "<h4>📚 Named skeletons</h4><div>This one: " + (na.skelName ? "<b>" + escM(na.skelName) + "</b>" : "<i>not saved yet</i>") + "</div>";
+      names.forEach(function (n) {
+        var f = LVS.NativeAnim.fit(na, L[n]), en = escM(n);
+        h += '<div class="map-row"><span title="' + en + '">' + (n === na.skelName ? "✔ " : "") + en + ' <small style="opacity:.65">' + (f.same ? "same skeleton" : f.mapped + "/" + f.of + " bones here") + "</small></span>" +
+          '<button type="button" class="tbtn" data-lib="use" data-n="' + en + '"' + (f.mapped ? "" : ' disabled style="opacity:.45"') + ">Use</button>" +
+          '<button type="button" class="tbtn" data-lib="ren" data-n="' + en + '" title="Rename">✎</button><button type="button" class="tbtn del" data-lib="del" data-n="' + en + '" title="Delete">✕</button></div>';
+      });
+      h += '<button type="button" class="tbtn" data-map="save">💾 Save these bones as a named skeleton…</button>';
+      MAP_PARTS.forEach(function (G) { h += "<h4>" + G[0] + "</h4>"; G[1].forEach(function (p) { h += row(p[0], p[1]); }); });
+      h += '<button type="button" class="tbtn" data-map="fingers">' + (mapFingers ? "▾" : "▸") + " Fingers (optional)</button>";
+      if (mapFingers) ["Left", "Right"].forEach(function (S) {
+        h += "<h4>" + S + " hand</h4>";
+        FINGERS.forEach(function (fg) { for (var sg = 1; sg <= 3; sg++) h += row(S + "Hand" + fg + sg, fg + " " + sg); });
+      });
+      h += '<div class="tool-row"><button type="button" class="tbtn" data-map="auto">↺ What the game found</button><button type="button" class="tbtn" data-map="close">✕ Close</button>' +
+        '<button type="button" class="tbtn hot" data-map="use">✔ Use these bones</button></div>';
+      box.innerHTML = h;
+      var idx = {}; na.bones.forEach(function (r, i) { idx[r.raw] = i; });
+      box.querySelectorAll("select[data-g]").forEach(function (sel) { var v = mapDraft[sel.dataset.g]; sel.value = v && idx[v] !== undefined ? String(idx[v]) : ""; });
+    }
+    function cleanDraft() { var m = {}; Object.keys(mapDraft).forEach(function (k) { if (mapDraft[k]) m[k] = mapDraft[k]; }); return m; }
+    // 💾 the mapping under a name, for every model with this skeleton
+    function saveSkel() {
+      var na = rawNA(); if (!na) return;
+      var need = mapMissing();
+      if (need.length) { if (window.showToast) window.showToast("Map the needed parts first: " + need.map(partLabel).join(", "), 3200); return; }
+      var n = (prompt("Name this skeleton (models with the same bones will use it):", na.skelName || "") || "").trim().slice(0, 40);
+      if (!n) return;
+      if (LVS.NativeAnim.library()[n] && n !== na.skelName && !confirm("Replace the skeleton “" + n + "”?")) return;
+      if (!LVS.NativeAnim.saveSkeleton(n, na, cleanDraft())) { if (window.showToast) window.showToast("Couldn't save: storage full", 2400); return; }
+      renderMap();
+      if (window.showToast) window.showToast("📚 Saved “" + n + "”. Now ✔ Use these bones to rig this model with it.", 3000);
+    }
+    function libAct(a, n) {
+      var na = rawNA(), L = LVS.NativeAnim.library(), sk = L[n];
+      if (!na || !sk) return;
+      if (a === "use") {
+        // its parts, for the bones this model has (the rest stay as they are)
+        var have = {}; na.bones.forEach(function (r) { have[r.raw] = 1; });
+        Object.keys(sk.map).forEach(function (g) { if (have[sk.map[g]]) mapDraft[g] = sk.map[g]; });
+        na.skelName = n; mapFocus = null; renderMap(); projectPins();
+        if (window.showToast) window.showToast("“" + n + "” filled in. ✔ Use these bones to rig with it.", 2600);
+      } else if (a === "ren") {
+        var nn = (prompt("New name for “" + n + "”:", n) || "").trim().slice(0, 40);
+        if (!nn || nn === n) return;
+        if (L[nn] && !confirm("Replace the skeleton “" + nn + "”?")) return;
+        L[nn] = sk; delete L[n];
+        try { localStorage.setItem("lvs-skeletons", JSON.stringify(L)); } catch (e) {}
+        if (na.skelName === n) na.skelName = nn;
+        renderMap();
+      } else if (a === "del") {
+        if (!confirm("Delete the skeleton “" + n + "”? Models already rigged with it keep their bones.")) return;
+        LVS.NativeAnim.deleteSkeleton(n);
+        if (na.skelName === n) na.skelName = null;
+        renderMap();
+      }
+    }
+    function mapPt(r) { var p = r.bindP; return flipped ? [-p[0], p[1], -p[2]] : p; }
+    function mapLines() {
+      var na = rawNA(); if (!na) return "";
+      var named = {}, s = "";
+      Object.keys(mapDraft).forEach(function (k) { if (mapDraft[k]) named[mapDraft[k]] = k; });
+      na.bones.forEach(function (r) {
+        if (r.parent < 0) return;
+        var a = worldToScreen(mapPt(na.bones[r.parent])), b = worldToScreen(mapPt(r));
+        var dead = na.boneW && !na.boneW[na.bones.indexOf(r)];   // moves no skin (a controller): faint
+        s += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="rgba(250,204,21,' + (dead ? 0.18 : 0.65) + ')" stroke-width="' + (dead ? 1 : 1.5) + '"/>';
+      });
+      na.bones.forEach(function (r) {
+        var c = worldToScreen(mapPt(r)), g = named[r.raw], foc = g && g === mapFocus;
+        s += '<circle cx="' + c.x + '" cy="' + c.y + '" r="' + (foc ? 6 : g ? 4 : 2) + '" fill="' + (foc ? "#ff5ca8" : g ? "#5ce1ff" : "rgba(250,204,21,0.85)") + '"/>';
+        if (g && (foc || !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(g))) s += '<text x="' + (c.x + 6) + '" y="' + (c.y - 4) + '" font-size="9" font-weight="700" fill="#fff" stroke="#000" stroke-width="2.5" paint-order="stroke">' + escM(partLabel(g).replace(/ \(.*\)$/, "").replace(/^Left /, "L ").replace(/^Right /, "R ")) + "</text>";
+      });
+      return s;
+    }
+    // 📍 the bone that moves the skin where the body was tapped
+    function mapTap(h) {
+      var na = rawNA(), hit = toBindHit(h);
+      if (!na || !hit || !hit.face) return;
+      var list = srcMeshes(), mi = list.indexOf(hit.object), mw = mi >= 0 && na.meshW ? na.meshW[mi] : null;
+      if (!mw) { if (window.showToast) window.showToast("That part has no skin weights: pick its bone from the list", 2200); return; }
+      var pos = hit.object.geometry.attributes.position, v = new THREE.Vector3(), best = hit.face.a, bd = 1e9;
+      [hit.face.a, hit.face.b, hit.face.c].forEach(function (vi) { v.fromBufferAttribute(pos, vi).applyMatrix4(hit.object.matrixWorld); var d = v.distanceToSquared(hit.point); if (d < bd) { bd = d; best = vi; } });
+      var top = 0; for (var q = 1; q < 4; q++) if (mw.w[best * 4 + q] > mw.w[best * 4 + top]) top = q;
+      var bi = mw.i[best * 4 + top], r = na.bones[bi];
+      if (!r) return;
+      mapDraft[mapPick] = r.raw; mapFocus = mapPick; mapPick = null;
+      renderMap(); projectPins();
+    }
+    function applyMap() {
+      var need = mapMissing();
+      if (need.length) { if (window.showToast) window.showToast("Still needed: " + need.map(partLabel).join(", "), 3200); return; }
+      var map = cleanDraft();
+      if (!LVS.NativeAnim.useMap(srcGrp, map)) { if (window.showToast) window.showToast("The game still can't use this skeleton", 2600); return; }
+      var na = srcGrp.userData.nativeAnim, nj = LVS.NativeAnim.joints(na, flipped);
+      if (!nj) { if (window.showToast) window.showToast("Some needed bones are missing", 2600); return; }
+      // the game's rig now stands on these bones: start its rest pose and own-bone paint again
+      joints = nj; restPose = {};
+      Object.keys(coreEdits).forEach(function (k) { if (k.indexOf("n:") === 0) delete coreEdits[k]; });
+      selBone = -1; undoStack = []; editVer++; syncUndoBtn();
+      openMap(false);
+      natReg(); buildMeshCache(); rebuildPins(); setStep(1);
+      if (window.showToast) window.showToast("✔ Bones mapped: the model's own skeleton and weights" + (na.clips.length ? " and its " + na.clips.length + " animations" : "") + " are used. Save & Play to keep it.", 3600);
+    }
+    on("rig-map", "click", function () { openMap(!mapOn); });
+
     function saveAndPlay() {
       var rig = LVS.AutoRigger.buildRiggedCharacter(srcGrp, joints, extraBones, coreImpact, flipped, coreEdits);
       onSave({ rig: rig, joints: joints, extraBones: extraBones, coreImpact: coreImpact, coreEdits: coreEdits, restPose: restPose, flipped: flipped });
@@ -1117,6 +1327,7 @@ LVS.RigStudio = (function () {
       selBone = -1; paintMode = null; undoStack = []; stroke = null;
       cloneGrp.updateMatrixWorld(true);
       natReg(); buildMeshCache(); syncUndoBtn();
+      mapOn = false; mapPick = null; syncMapBtn(); renderMap();
       nav.yaw = 0; nav.pitch = 0; nav.move = false; nav.zoom = 1; nav.panX = 0; nav.panY = 0;
       LVS.State.setMode("rig");
       syncViewBtns();

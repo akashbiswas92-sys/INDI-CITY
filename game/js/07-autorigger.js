@@ -1095,7 +1095,7 @@ LVS.AutoRigger = (function () {
     var NA = ud.nativeAnim && LVS.NativeAnim ? ud.nativeAnim : null;
     var use = !!(NA && joints && joints.native);
     var fm = use ? nativeFingerMap(NA, flipped, EXTRA0 + (extraBones || []).length) : null;
-    var key = use ? (EXTRA0 + (extraBones || []).length) + "|" + !!flipped : "";
+    var key = use ? (EXTRA0 + (extraBones || []).length) + "|" + !!flipped + "|" + (NA._ver || 0) : "";
     var meshNo = -1;
     _natFM = fm;
     grp.traverse(function (o) {

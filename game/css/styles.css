@@ -306,6 +306,16 @@
     #rp-panel { display: none; flex-direction: column; gap: 7px; }
     #rp-parts-bar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
     .rp-sl-grid { display: flex; flex-direction: column; gap: 5px; }
+    #map-panel { display: none; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; font-size: 11px; color: #d8cff0;
+      background: rgba(24, 15, 48, 0.96); border: 1px solid rgba(92, 225, 255, 0.35); border-radius: 14px; padding: 8px 9px; }
+    #map-panel h4 { margin: 4px 0 0; font-size: 11px; color: #7ef7ff; }
+    #map-panel .map-row { display: flex; align-items: center; gap: 6px; }
+    #map-panel .map-row > span { flex: 0 0 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #map-panel .map-row select { flex: 1; min-width: 0; max-width: none; }
+    #map-panel .map-row.need > span b { color: #ff9cb0; }
+    #map-panel .map-row.pick { outline: 1px solid #ff5ca8; border-radius: 6px; }
+    #map-panel .map-stat { padding: 5px 7px; border-radius: 8px; background: rgba(255,255,255,0.06); }
+    #rig-pins.mapping .rig-pin { display: none !important; }
     select.bone-all { flex-shrink: 0; max-width: 46vw; background: #1d1238; color: #fff; border: 1px solid rgba(92,225,255,0.45); border-radius: 8px; font-size: 11px; font-weight: 700; padding: 4px 5px; }
     #rp-panel select.bone-all { max-width: 100%; }
     .rp-keys { font-size: 11px; color: #d8cff0; }

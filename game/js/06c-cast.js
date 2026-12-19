@@ -914,8 +914,9 @@ LVS.Cast = (function () {
     if (ls.stage === "adding") return h + '<div style="padding:16px 0;text-align:center">⏳ Rigging and dressing…</div>';
     var na = ls.src.userData.nativeAnim;
     h += '<div style="background:rgba(255,255,255,.06);border-radius:10px;padding:7px 9px;margin-bottom:6px;font-size:12px">' +
-      (na && ls.joints ? "✅ Rigged model: its own skeleton (" + na.bones.length + " bones) and skin weights are used as they are." +
+      (na && ls.joints ? "✅ Rigged model: its own skeleton (" + na.bones.length + " bones" + (na.skelName ? ", 📚 “" + esc(na.skelName) + "”" : "") + ") and skin weights are used as they are." +
         (na.clips.length ? " " + na.clips.length + " animation" + (na.clips.length > 1 ? "s" : "") + "." : " No animations in the file: the game's own are used.")
+        : ls.src.userData.nativeRaw ? "🦴 It has a skeleton (" + ls.src.userData.nativeRaw.bones.length + " bones), but the game can't tell which bone is which: it will be auto-rigged for now. Add it, then show the game its bones in 🎛 Studios → Re-Rig → 🗺 Map bones."
         : "🦴 No skeleton the game can read: it will be auto-rigged. Fix bones and weights any time in 🎛 Studios → Re-Rig.") + '</div>';
     h += '<input id="ld-name" placeholder="Name" maxlength="20" value="' + esc(ls.name) + '" ' + inp + '>' +
       '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:3px 0">Height <input id="ld-h" type="number" min="0.5" max="2.4" step="0.01" value="' + ls.height.toFixed(2) + '" style="width:72px;padding:4px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:#24202f;color:#fff"> m</label>' +

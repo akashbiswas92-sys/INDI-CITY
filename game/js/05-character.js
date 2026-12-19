@@ -347,7 +347,12 @@ LVS.Character = (function () {
     // a model with its own skeleton (Mixamo, Meshy ...): keep its bones,
     // skin weights and clips to build and drive the rig
     if (LVS.NativeAnim) {
-      try { rawGroup.userData.nativeAnim = LVS.NativeAnim.capture(loadedScene, clips, { cx: cx, minY: minY, cz: cz, scale: scale }); }
+      try {
+        var na = LVS.NativeAnim.capture(loadedScene, clips, { cx: cx, minY: minY, cz: cz, scale: scale });
+        if (na) LVS.NativeAnim.useLibrary(na);   // 📚 a skeleton saved by name (Rig Studio → 🗺 Map bones)
+        if (na && na.unread) rawGroup.userData.nativeRaw = na;   // 🗺 can be mapped by hand in the Rig Studio
+        else rawGroup.userData.nativeAnim = na;
+      }
       catch (e) { if (window.console) console.warn("Native clips skipped:", e.message); }
     }
     return rawGroup;

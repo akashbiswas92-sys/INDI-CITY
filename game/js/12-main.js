@@ -58,7 +58,8 @@ LVS.Main = (function () {
     var key = rigKey(src); if (!key) return;
     var ce = {};
     Object.keys(d.coreEdits || {}).forEach(function (k) { if (d.coreEdits[k]) ce[k] = packEdit(d.coreEdits[k]); });
-    var out = { v: 3, joints: d.joints, restPose: d.restPose || {}, coreImpact: d.coreImpact || {}, flipped: !!d.flipped, coreEdits: ce,
+    var na = src.userData.nativeAnim || src.userData.nativeRaw;
+    var out = { v: 3, joints: d.joints, restPose: d.restPose || {}, coreImpact: d.coreImpact || {}, flipped: !!d.flipped, coreEdits: ce, boneMap: na && na.map ? na.map : undefined,
       extraBones: (d.extraBones || []).map(function (eb) {
         var o = packEdit(eb);
         o.root = eb.root; o.tip = eb.tip; o.parentBone = eb.parentBone; o.impactRadius = eb.impactRadius; o.brushRadius = eb.brushRadius; o.sway = eb.sway;
@@ -88,7 +89,7 @@ LVS.Main = (function () {
         Object.keys(rp).forEach(function (k) { var n = +k; rp3[n >= 23 ? n + 6 : n] = rp[k]; });
         rp = rp3;
       }
-      return { joints: o.joints, restPose: rp, coreImpact: o.coreImpact || {}, flipped: !!o.flipped, coreEdits: ce,
+      return { joints: o.joints, restPose: rp, coreImpact: o.coreImpact || {}, flipped: !!o.flipped, coreEdits: ce, boneMap: o.boneMap || null,
         extraBones: (o.extraBones || []).map(function (eb) {
           return unpackEdit(eb, { root: eb.root, tip: eb.tip, parentBone: eb.parentBone, impactRadius: eb.impactRadius, brushRadius: eb.brushRadius, sway: eb.sway });
         }) };
@@ -97,6 +98,8 @@ LVS.Main = (function () {
   // build a character's rig: from its saved Rig Studio settings if any
   function buildSavedRig(src) {
     var d = loadRig(src);
+    // 🗺 the model's bones as mapped by hand in the Rig Studio
+    if (d && d.boneMap && LVS.NativeAnim && LVS.NativeAnim.useMap) LVS.NativeAnim.useMap(src, d.boneMap);
     if (!d) d = { joints: LVS.AutoRigger.autoDetectJoints(src), extraBones: [], coreImpact: {}, coreEdits: {}, restPose: {}, flipped: false };
     // a model with its own skeleton: its joints are where that skeleton has them
     if (src.userData.nativeAnim && LVS.NativeAnim) {

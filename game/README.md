@@ -2078,6 +2078,26 @@ the widest angle; the others are ordered from it.
   shape keys**, with a search box). An expression saved in the Face Studio
   keeps its keys.
 - **🎞 in the Cast panel** lists all the model's clips.
+- **🗺 Map bones (Rig Studio, step 1)** shows the game which of the model's
+  own bones is each body part, for a skeleton it can't read by itself (the
+  load window says so) or reads wrongly. The model's skeleton is drawn on
+  it in yellow, the mapped parts in blue with their names. Pick each part's
+  bone from its list (the bones in tree order; ○ = moves no skin), or tap 📍
+  and then the body: the bone that moves the skin there is picked. Needed
+  (*): hips, head, both upper arms, forearms, hands, thighs, shins and feet;
+  the spine, neck, shoulders, toes and fingers help. **↺ What the game
+  found** starts from its own guess. **✔ Use these bones** rebuilds the rig
+  on the model's own skeleton, weights and animations. The mapping is kept
+  with the character's rig and used every time it loads.
+- **📚 Named skeletons:** in 🗺 Map bones, **💾 Save these bones as a named
+  skeleton…** keeps the mapping under a name (for example "Four-armed
+  demon"), as many as you like (on this device and in your online save).
+  Each saved skeleton shows how well it fits the model open now ("same
+  skeleton", or how many of its bones are here) with **Use** (fills in the
+  lists), ✎ rename and ✕ delete. A model loaded later with the same
+  skeleton (or, for one the game can't read, with all of a saved
+  skeleton's mapped bones) is rigged with it by itself; the load window
+  names it.
 
 Anything else (sitting, sleeping, fighting, jumping) uses the game's own
 poses. The hips keep the clip's bounce and sway but not its forward travel,

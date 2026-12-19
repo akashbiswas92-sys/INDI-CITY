@@ -118,10 +118,11 @@ LVS.NativeAnim = (function () {
     var readable = function () { var nms = {}; bones.forEach(function (r) { nms[r.name] = 1; }); return nms.Hips && nms.LeftArm && nms.RightArm && nms.LeftUpLeg && nms.RightUpLeg; };
     var shape = false;
     if (!readable()) shape = byShape(bones, boneW);
-    // a skeleton the game can't read (no hips, arms and legs) is left alone
-    if (!readable()) return null;
+    bones.forEach(function (r) { r.auto = r.name; });   // what the game found by itself (🗺 Map bones can change it)
     var hb = bones.filter(function (r) { return r.parent < 0; })[0];
-    return { bones: bones, clips: cl, norm: norm, restHipsY: hb ? hb.bindP[1] : undefined, meshW: meshW, boneW: boneW, shape: shape };
+    // a skeleton the game can't read (no hips, arms and legs) is kept aside
+    // (unread): its bones can be mapped by hand in the Rig Studio (🗺 Map bones)
+    return { bones: bones, clips: cl, norm: norm, restHipsY: hb ? hb.bindP[1] : undefined, meshW: meshW, boneW: boneW, shape: shape, unread: !readable() };
   }
 
   /* 🦴 A skeleton whose bones have names the game doesn't know (Bone_000,
@@ -575,6 +576,82 @@ LVS.NativeAnim = (function () {
     out.forEach(function (g, i) { var p = na.bones[i].parent; while (out[i] < 0 && p >= 0) { if (out[p] >= 0) out[i] = out[p]; p = na.bones[p].parent; } if (out[i] < 0) out[i] = 0; });
     return out;
   }
+  /* 🗺 Bones mapped by hand (Rig Studio → Map bones): map = {the game's name
+     for a body part ("LeftArm" …): the model's own bone name}. Starts again
+     from what the game found by itself; a bone that had a mapped part's name
+     loses it. Returns true when the game can read the skeleton. */
+  function applyMap(na, map) {
+    var B = na.bones;
+    B.forEach(function (r) { if (r.auto === undefined) r.auto = r.name; r.name = r.auto; });
+    Object.keys(map || {}).forEach(function (g) {
+      var raw = map[g];
+      if (!raw) return;
+      B.forEach(function (r) { if (r.name === g && r.raw !== raw) r.name = "~" + r.raw; });
+      B.forEach(function (r) { if (r.raw === raw) r.name = g; });
+    });
+    if (map && Object.keys(map).length) na.shape = true;
+    na._others = null; na._ver = (na._ver || 0) + 1;
+    na.map = map && Object.keys(map).length ? map : null;
+    return !missing(na).length;
+  }
+  // the parts the game needs before it can use a skeleton
+  var NEED = ["Hips", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"];
+  function missing(na) {
+    var nms = {}; na.bones.forEach(function (r) { nms[r.name] = 1; });
+    var out = NEED.filter(function (n) { return !nms[n]; });
+    if (!nms.Neck && !nms.Head) out.push("Head");
+    return out;
+  }
+  // mapped on a loaded model: it becomes (or stops being) one with its own skeleton
+  function useMap(src, map) {
+    var u = src.userData, na = u.nativeAnim || u.nativeRaw;
+    if (!na) return false;
+    var ok = applyMap(na, map);
+    na.unread = !ok;
+    if (ok) { u.nativeAnim = na; delete u.nativeRaw; }
+    else { u.nativeRaw = na; delete u.nativeAnim; }
+    return ok;
+  }
+  /* 📚 Named skeletons: a mapping saved under a name ("Four-armed demon")
+     with the model's bone names, kept on this device (and in the online
+     save). A model loaded later with the same skeleton gets it by itself. */
+  var LIB = "lvs-skeletons";
+  function library() { try { return JSON.parse(localStorage.getItem(LIB) || "{}") || {}; } catch (e) { return {}; } }
+  function saveSkeleton(name, na, map) {
+    var L = library();
+    L[name] = { map: map, bones: na.bones.map(function (r) { return r.raw; }), t: Date.now() };
+    try { localStorage.setItem(LIB, JSON.stringify(L)); } catch (e) { return false; }
+    na.skelName = name;
+    return true;
+  }
+  function deleteSkeleton(name) { var L = library(); delete L[name]; try { localStorage.setItem(LIB, JSON.stringify(L)); } catch (e) {} }
+  // how well a saved skeleton fits this model: its mapped bones found here, and whether every bone is the same
+  function fit(na, sk) {
+    var have = {}; na.bones.forEach(function (r) { have[r.raw] = 1; });
+    var ks = Object.keys(sk.map || {}), hit = ks.filter(function (k) { return have[sk.map[k]]; }).length;
+    var same = (sk.bones || []).length === na.bones.length && (sk.bones || []).every(function (b) { return have[b]; });
+    return { mapped: hit, of: ks.length, same: same };
+  }
+  // the saved skeleton for this model: one with exactly the same bones, or
+  // (for a skeleton the game can't read) one whose mapped bones are all here
+  function matchLibrary(na) {
+    var L = library(), best = null;
+    Object.keys(L).forEach(function (n) {
+      var f = fit(na, L[n]);
+      if (!f.of || f.mapped < f.of) return;
+      if (!f.same && !na.unread) return;
+      var sc = (f.same ? 1000 : 0) + f.of;
+      if (!best || sc > best.sc) best = { name: n, map: L[n].map, sc: sc };
+    });
+    return best;
+  }
+  function useLibrary(na) {
+    var m = matchLibrary(na);
+    if (!m) return null;
+    var ok = applyMap(na, m.map);
+    na.unread = !ok; na.skelName = m.name;
+    return m.name;
+  }
   function weightsFor(na, meshNo, nV, extra) {
     var mw = na.meshW && na.meshW[meshNo];
     if (!mw || mw.n !== nV) return null;
@@ -593,5 +670,6 @@ LVS.NativeAnim = (function () {
     return { i: I, w: W };
   }
 
-  return { SLOTS: SLOTS, guess: guess, remap: remap, extras: extras, plain: plain, sideNames: sides, pointOf: at, capture: capture, bind: bind, apply: apply, MAP: MAP, joints: joints, detailFrom: detailFrom, weightsFor: weightsFor, others: others, boneMap: boneMap, byShape: byShape, known: function (n) { return KNOWN.test(n); } };
+  return { SLOTS: SLOTS, guess: guess, remap: remap, extras: extras, plain: plain, sideNames: sides, pointOf: at, capture: capture, bind: bind, apply: apply, MAP: MAP, joints: joints, detailFrom: detailFrom, weightsFor: weightsFor, others: others, boneMap: boneMap, byShape: byShape, known: function (n) { return KNOWN.test(n); }, applyMap: applyMap, useMap: useMap, missing: missing,
+    library: library, saveSkeleton: saveSkeleton, deleteSkeleton: deleteSkeleton, fit: fit, useLibrary: useLibrary };
 })();
