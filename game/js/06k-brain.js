@@ -1089,20 +1089,22 @@ LVS.Brain = (function () {
         for (var k = 0; k < cnt; k++) ch[k] = dv.getInt16(k * 2, true) / 32768;
         ready = Promise.resolve(buf);
       } else ready = ctx.decodeAudioData(bytes.buffer);
-      return ready.then(function (buf) { return playBuf(R, ctx, buf); });
+      return ready.then(function (buf) { var kv = kidVoice(R); return playBuf(R, ctx, buf, kv ? kv.gemini : 1); });
     });
   }
-  /* 🧒 no voice model has children's voices, so a child's voice is a woman's (a boy's too, until
-     his voice breaks at about 14) played higher: younger, higher. The phone's voices are made
-     slower first (localVoiceOf), so they keep a natural pace; Gemini's just sound a little quicker. */
+  /* 🧒 no voice model has children's voices. A child under 14 (a boy too: his voice hasn't broken)
+     gets the phone's two highest women's voices as they are (F2, F4: about 250 Hz, a child's pitch;
+     played faster they sound like cartoons). A teenage boy gets the two highest men's voices, a
+     touch higher (local: 1.04). Gemini's voices are lower, so they are played a little higher (gemini). */
   function kidVoice(R) {
     if (!R || adult(R)) return null;
-    var age = R.age || 12;
-    return { rate: age < 12 ? 1.2 : age < 15 ? 1.14 : 1.08, women: fem(R) || age < 14 };
+    var age = R.age || 12, young = age < 14;
+    return { women: fem(R) || young, young: young, local: young || fem(R) ? 1 : 1.04, gemini: age < 12 ? 1.08 : young ? 1.06 : 1.04 };
   }
-  function playBuf(R, ctx, buf) {
+  function playBuf(R, ctx, buf, rate) {
     stopVoice();
-    var s = ctx.createBufferSource(), gn = ctx.createGain(), kv = kidVoice(R), rate = kv ? kv.rate : 1; s.buffer = buf;
+    rate = rate || 1;
+    var s = ctx.createBufferSource(), gn = ctx.createGain(); s.buffer = buf;
     if (rate !== 1) s.playbackRate.value = rate;
     gn.gain.value = R && LVS.Talk && LVS.Talk.hearVol ? LVS.Talk.hearVol(R) : 1;
     s.connect(gn); gn.connect(ctx.destination);
@@ -1115,8 +1117,9 @@ LVS.Brain = (function () {
      downloaded (🤖 AI brains → ⬇), the browser's voices speak instead. */
   function localVoiceOf(R) {
     var V = LVS.LocalVoice ? LVS.LocalVoice.VOICES : { women: ["F1"], men: ["M1"] }, s = (R && R.seed) || 1;
-    var kv = kidVoice(R), list = (kv ? kv.women : fem(R)) ? V.women : V.men;
-    return { voice: list[s % list.length], speed: kv ? 1.06 / kv.rate : 0.97 + (s % 7) * 0.02 };
+    var kv = kidVoice(R), list = kv ? (kv.women ? ["F2", "F4"] : ["M1", "M4"]) : fem(R) ? V.women : V.men;
+    if (kv && !kv.young && fem(R)) list = V.women;                           // a teenage girl: any woman's voice
+    return { voice: list[s % list.length], speed: kv ? 1.06 / kv.local : 0.97 + (s % 7) * 0.02, rate: kv ? kv.local : 1 };
   }
   function localSpeak(R, words, ctx) {
     var LV = LVS.LocalVoice;
@@ -1126,7 +1129,7 @@ LVS.Brain = (function () {
       .then(function (r) {
         if (!r.pcm || !r.pcm.length) throw new Error("no audio");
         var buf = ctx.createBuffer(1, r.pcm.length, r.rate); buf.getChannelData(0).set(r.pcm);
-        return playBuf(R, ctx, buf);
+        return playBuf(R, ctx, buf, v.rate);
       });
   }
 
