@@ -1041,7 +1041,8 @@ LVS.Cast = (function () {
       if (!panel || panel.style.display === "none") { clearInterval(panelTimer); panelTimer = 0; return; }
       var typing = document.activeElement && panel.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) ||
         (LVS.Brain && LVS.Brain.editing && LVS.Brain.editing()) ||      // ✏️ a mind open for editing keeps what you typed
-        (LVS.Online && LVS.Online.editing && LVS.Online.editing());     // ☁️ saving or loading
+        (LVS.Online && LVS.Online.editing && LVS.Online.editing()) ||    // ☁️ saving or loading
+        (LVS.OwnModel && LVS.OwnModel.editing());                         // 🧩 adding a model
       if (!loadState && !animFor && !moveFor && !asAll && !asOpen && !typing && Date.now() - touchedAt > 3000) renderPanel(false, true);      // distances, what people are doing
     }, 1000);
   }

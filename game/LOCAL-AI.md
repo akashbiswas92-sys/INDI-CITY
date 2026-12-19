@@ -19,7 +19,48 @@ Written for a Samsung Galaxy S23 Ultra (12 GB). Any recent Android phone with
 
 ---
 
-## ⚡ Quick setup: one command
+## 🧩 Easiest: your own model, inside the game (no Termux)
+
+The game can run a model itself: **👥 Cast → 🤖 AI brains → 🧩 Your model**.
+It uses wllama, which is llama.cpp compiled for the browser (`src/own-model.js`).
+It runs on the phone's graphics chip through WebGPU, or on its CPU if WebGPU isn't
+available. Nothing to install, and no permissions to give.
+
+1. **Get a model.** Models are `.gguf` files. On huggingface.co, search for the
+   model's name with "GGUF", for example *Qwen3 4B GGUF*. Open **Files** and pick
+   the file that ends in `Q4_K_M.gguf`.
+   - **1–2 GB** (1–3B models) is quick.
+   - **About 2.5 GB** (4B) gives better answers, but slower.
+   - **5 GB and up** (7–8B) is slow and may not load.
+   - Good first choices: **Qwen3 1.7B** (about 1.1 GB), **Llama 3.2 3B Instruct**
+     (about 2 GB), **Qwen3 4B** or **Gemma 3 4B** (about 2.5 GB).
+   - Choose the "Instruct" or chat version of a model, not "base".
+2. **Add it**, in one of two ways:
+   - Download the file in Chrome, then tap **📂 Choose a file**. The game keeps its
+     own copy, and you can delete the one in Downloads afterwards.
+   - Or copy the file's download link (the ⬇ next to it on Hugging Face), paste it,
+     and tap **⬇ Download**. The download uses several connections and carries on
+     if the line drops. A link to a Hugging Face page (`…/blob/…`) works too.
+3. **Tap 🧪 Test.** The first answer loads the model, which takes a few seconds to
+   a minute. After that it stays loaded.
+
+How it works:
+- You can keep several models. Tap **Use** to switch between them, and 🗑 to delete one.
+- Models are kept in the browser's private storage for this site. They aren't
+  part of ☁️ cloud saves, because they are too big.
+- The panel shows how much space is free, where the model runs (graphics chip or
+  CPU) and how fast the last answer was.
+- On the CPU, the game uses all of the phone's cores from the next start. While
+  🧩 is chosen, the service worker makes the page *cross-origin isolated*; it does
+  this for no one else.
+- The game's child-safety checks run on every answer, whatever model you load.
+
+It is slower than Termux (llama.cpp built for Android). For the fastest answers,
+use 📱 Termux / PC below.
+
+---
+
+## ⚡ Termux: quick setup, one command
 
 1. Install **Termux** from F-Droid or its GitHub releases (not the Play Store
    version, it's outdated). Open it.
@@ -37,7 +78,7 @@ Written for a Samsung Galaxy S23 Ultra (12 GB). Any recent Android phone with
    (why: see 1 below).
 4. To play, type `indi-city` in Termux. Chrome opens
    `http://127.0.0.1:8080` when the AI is ready, and the game is already on
-   📱 **This phone**. In 🎭 Cast → AI brains tap **Test**, then **Download
+   📱 **Termux / PC**. In 🎭 Cast → AI brains tap **Test**, then **Download
    voices** once.
 
 `indi-city update` gets the newest game. The script is
@@ -144,7 +185,7 @@ running.
 
 ## 5. In the game
 
-1. **👥 Cast → 🤖 AI brains → 📱 This phone**, then **🧪 Test**. It should say
+1. **👥 Cast → 🤖 AI brains → 📱 Termux / PC**, then **🧪 Test**. It should say
    *✅ The phone's AI answered in … s*. **🩺 Check server** opens
    `http://127.0.0.1:8080/health`: `{"status":"ok"}` means llama-server is
    running.
@@ -189,7 +230,7 @@ for f in onnx/tts.json onnx/unicode_indexer.json onnx/duration_predictor.onnx on
 done
 ```
 
-In 🤖 AI brains → 📱 This phone, set *voices from* to
+In 🤖 AI brains → 📱 Termux / PC, set *voices from* to
 `http://127.0.0.1:8080/supertonic-3/` and tap ⬇. (Re-unzipping the game with
 `unzip -o` keeps this folder.)
 

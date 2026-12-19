@@ -871,6 +871,7 @@ LVS.Talk = (function () {
     var n = function (x) { return Number(x).toLocaleString("en-IN"); };
     var i = s.icon || "📱";
     var what = s.phase === "queue" ? i + " " + (s.who || "the phone's AI") + " is finishing something else first" :
+      s.phase === "load" ? i + " loading your model (only the first time)…" :
       s.phase === "write" ? i + " writing… " + n(Math.round(s.chars / 5)) + " words" :
       s.total ? i + " reading " + n(s.done) + " / " + n(s.total) : i + " thinking…";
     return "· " + what + " · " + s.secs + " s";

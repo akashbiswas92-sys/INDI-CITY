@@ -59,7 +59,7 @@ LVS.Brain = (function () {
   function saveCfg() { try { localStorage.setItem("lvs-ai", JSON.stringify(cfg)); } catch (e) {} }
   function key() { try { return localStorage.getItem("lvs-ai-key") || ""; } catch (e) { return ""; } }
   function setKey(k) { try { if (k) localStorage.setItem("lvs-ai-key", k.trim()); else localStorage.removeItem("lvs-ai-key"); } catch (e) {} working.text = working.tts = null; }
-  function on() { load(); return !!(cfg.on && (local() || (online() ? onlineOk() : key()))); }
+  function on() { load(); return !!(cfg.on && (local() || (own() ? ownOk() : online() ? onlineOk() : key()))); }
 
   /* ---------------- talking to Gemini ---------------- */
   function call(model, body) {
@@ -94,7 +94,7 @@ LVS.Brain = (function () {
     return next().catch(function (e) { lastErr = e.message || String(e); throw e; });
   }
   /* ---------------- 📱 the AI on this phone (llama-server in Termux) ----------------
-     With "📱 This phone" chosen in 🤖 AI brains, every request above goes to a
+     With "📱 Termux / PC" chosen in 🤖 AI brains, every request above goes to a
      llama.cpp server on the phone (OpenAI-style /v1/chat/completions, JSON
      answers) instead of Gemini, and voices come from src/local-voice.js
      (Supertonic 3 in a Web Worker). Setup: LOCAL-AI.md.
@@ -104,7 +104,7 @@ LVS.Brain = (function () {
      been idle for 20 s, and are turned away otherwise (the game then uses its
      scripted lines). Day plans are not asked for at all. */
   var LOCAL_URL = "http://127.0.0.1:8080", LOW_GAP = 20000, QUIET = 120000;
-  var lq = [], lBusy = false, lLast = 0, lNow = null, warmed = "";
+  var lq = [], lBusy = false, lLast = 0, lNow = null, warmed = "", ownFail = "";
   function local() { load(); return cfg.provider === "local"; }
   /* 🌐 provider "online": the game's own AI server (server/ in this repository, ONLINE.md).
      The same requests as the phone's, one at a time, sent with the player's
@@ -113,8 +113,12 @@ LVS.Brain = (function () {
      safety as the game does, and can run any model without the game changing. */
   function online() { load(); return cfg.provider === "online"; }
   function onlineOk() { var O = LVS.Online; return !!(O && O.aiServer() && O.user()); }
-  function queued() { return local() || online(); }
-  function who() { return online() ? "The online AI" : "The phone's AI"; }
+  /* 🧩 provider "own": a model of the player's own, running inside the game (src/own-model.js).
+     The same requests again: wllama takes them as llama-server does. */
+  function own() { load(); return cfg.provider === "own"; }
+  function ownOk() { return !!(LVS.OwnModel && LVS.OwnModel.active()); }
+  function queued() { return local() || online() || own(); }
+  function who() { return online() ? "The online AI" : own() ? "Your model" : "The phone's AI"; }
   function localBase() {
     if (online()) return String((LVS.Online && LVS.Online.aiServer()) || "").replace(/\/+$/, "");
     return String(cfg.localUrl || LOCAL_URL).trim().replace(/\/+$/, "").replace(/\/v1$/, "");
@@ -134,7 +138,7 @@ LVS.Brain = (function () {
       stream: true, return_progress: true, cache_prompt: true,                        // streamed: how far it has read and written (🤖 talk: "reading 1,200 / 2,700")
       chat_template_kwargs: { enable_thinking: false } };                             // Qwen 3: answer straight away, no long reasoning first
     if (g.responseMimeType === "application/json") req.response_format = { type: "json_object" };
-    if (cfg.localModel) req.model = cfg.localModel;
+    if (cfg.localModel && local()) req.model = cfg.localModel;
     return req;
   }
   /* A streamed answer (Server-Sent Events): while it reads the prompt llama-server
@@ -156,16 +160,16 @@ LVS.Brain = (function () {
       var ch = j.choices && j.choices[0], d = ch && (ch.delta || ch.message);
       if (d && typeof d.content === "string" && d.content) { text += d.content; st.phase = "write"; st.chars = text.length; }
     }
-    var net = online(), W = who();
+    var net = online(), mine = own(), W = who();
     var auth = net ? (LVS.Online ? LVS.Online.token() : Promise.resolve(null)) : Promise.resolve(null);
     return auth.then(function (tok) {
       if (net && !tok) throw new Error("Sign in with ☁️ Account to use the online AI");
       if (net && !localBase()) throw new Error("This game has no online AI server (ONLINE.md)");
       var hd = { "Content-Type": "application/json" }; if (tok) hd.Authorization = "Bearer " + tok;
       alive();
-      return fetch(localBase() + "/v1/chat/completions", { method: "POST", headers: hd,
-        body: JSON.stringify(toChat(body)), signal: ctl ? ctl.signal : undefined })
-      .then(function (r) {
+      var sent = mine ? (LVS.OwnModel ? LVS.OwnModel.chat(toChat(body), ctl ? ctl.signal : undefined) : Promise.reject(new Error("this build has no 🧩 own-model engine")))
+        : fetch(localBase() + "/v1/chat/completions", { method: "POST", headers: hd, body: JSON.stringify(toChat(body)), signal: ctl ? ctl.signal : undefined });
+      return sent.then(function (r) {
         alive();
         if (!r.ok) return r.text().then(function (t) {
           var msg = t; try { var j = JSON.parse(t); msg = (j.error && (j.error.message || j.error)) || t; } catch (e) {}
@@ -185,6 +189,7 @@ LVS.Brain = (function () {
         })();
       }, function (e) {
         if (e && e.name === "AbortError") throw new Error(W + " stopped answering (nothing for 2 minutes)");
+        if (mine) throw new Error(W + ": " + (e && e.message || e));
         if (net) throw new Error("Can't reach the online AI at " + localBase() + ": are you offline, or is the server down?");
         var same = location.origin === localBase();
         throw new Error("Can't reach the AI on this phone at " + localBase() + ". Tap 🩺 Check server: if that page doesn't open, llama-server isn't running in Termux" +
@@ -225,22 +230,24 @@ LVS.Brain = (function () {
     var j = lNow && lNow.high ? lNow : lq.filter(function (x) { return x.high; })[0];
     if (!j) return null;
     var s = j.st, o = { phase: s.phase, done: s.done || 0, total: s.total || 0, chars: s.chars || 0, secs: Math.round((Date.now() - s.t0) / 1000),
-      icon: online() ? "🌐" : "📱", who: online() ? "the online AI" : "the phone's AI" };
+      icon: online() ? "🌐" : own() ? "🧩" : "📱", who: online() ? "the online AI" : own() ? "your model" : "the phone's AI" };
     if (j !== lNow) o.phase = "queue";
+    else if (own() && LVS.OwnModel.state().phase === "load") o.phase = "load";      // 🧩 the first answer loads the model
     return o;
   }
   /* 📱 the world everyone shares, read once ahead of time: every request starts with it
      (askJSON), llama-server keeps what it has read, so your first talk doesn't wait for it */
   function worldHead() { var W = worldStatic(); return W ? "The world you live in:" + W + "\n\n" : ""; }
   function warm() {
-    if (!local() || !on() || lBusy || lq.length) return;
+    if (!(local() || own()) || !on() || lBusy || lq.length) return;
+    if (own() && ownFail === (LVS.OwnModel.active() || {}).id) return;              // 🧩 it wouldn't load: wait for a talk or 🧪 Test to try again
     var pop = LVS.Population; if (!pop || !pop.ready || !pop.ready()) return;
     var head = worldHead(); if (!head || head === warmed) return;
     warmed = head;
     var body = { systemInstruction: { parts: [{ text: head + "Answer OK." }] }, contents: [{ role: "user", parts: [{ text: "OK?" }] }],
       generationConfig: { temperature: 0, maxOutputTokens: 1 } };
     lBusy = true; var j = lNow = { high: false, st: { phase: "read", t0: Date.now(), warm: true } };
-    localFetch(body, j.st).catch(function () { warmed = ""; }).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
+    localFetch(body, j.st).then(function () { ownFail = ""; }, function () { warmed = ""; if (own()) ownFail = (LVS.OwnModel.active() || {}).id; }).then(function () { lBusy = false; lNow = null; lLast = Date.now(); pump(); });
   }
   setInterval(warm, 5000);
   function textOf(j) {
@@ -1062,14 +1069,16 @@ LVS.Brain = (function () {
     load();
     var k = key(), live = on();
     var s = '<button type="button" data-c="ai-open" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px;' + (live ? 'background:rgba(92,225,255,.16);' : '') + '">🤖 AI brains' +
-      (live ? ' • on' + (local() ? ' (📱 this phone)' : online() ? ' (🌐 online)' : '') : online() ? (onlineOk() ? ' • off' : ' • sign in (☁️ Account)') : k || local() ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
+      (live ? ' • on' + (local() ? ' (📱 this phone)' : online() ? ' (🌐 online)' : own() ? ' (🧩 your model)' : '') : online() ? (onlineOk() ? ' • off' : ' • sign in (☁️ Account)') : own() ? (ownOk() ? ' • off' : ' • add a model') : k || local() ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
     if (!setOpen) return s;
     s += '<div style="margin:0 0 8px;padding:8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">';
     s += '<div style="margin-bottom:6px">Who thinks for them: ' +
       '<button type="button" data-c="ai-prov" data-p="gemini" style="' + BTN + 'margin:2px 4px 2px 0;' + (!queued() ? 'background:rgba(92,225,255,.22);' : '') + '">☁️ Gemini</button>' +
-      '<button type="button" data-c="ai-prov" data-p="local" style="' + BTN + 'margin:2px 4px 2px 0;' + (local() ? 'background:rgba(92,225,255,.22);' : '') + '">📱 This phone</button>' +
+      (LVS.OwnModel ? '<button type="button" data-c="ai-prov" data-p="own" style="' + BTN + 'margin:2px 4px 2px 0;' + (own() ? 'background:rgba(92,225,255,.22);' : '') + '">🧩 Your model</button>' : '') +
+      '<button type="button" data-c="ai-prov" data-p="local" style="' + BTN + 'margin:2px 4px 2px 0;' + (local() ? 'background:rgba(92,225,255,.22);' : '') + '">📱 Termux / PC</button>' +
       (onlineHere() || online() ? '<button type="button" data-c="ai-prov" data-p="online" style="' + BTN + 'margin:2px 4px 2px 0;' + (online() ? 'background:rgba(92,225,255,.22);' : '') + '">🌐 Online</button>' : '') + '</div>';
     if (local()) s += localHtml(BTN);
+    else if (own()) s += LVS.OwnModel.settingsHtml(BTN) + voicesHtml(BTN);
     else if (online()) s += onlineHtml(BTN);
     else s += '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Your own Gemini API key (Google AI Studio). It stays in this browser and is only sent to Google\'s Gemini API.</div>';
     if (!queued()) s += k ? '<div style="margin-bottom:4px">🔑 Key saved (…' + h(k.slice(-4)) + ') <button type="button" data-c="ai-key-del" style="' + BTN + 'padding:2px 8px">🗑 Remove</button> <button type="button" data-c="ai-test" style="' + BTN + 'padding:2px 8px">🧪 Test</button></div>'
@@ -1215,11 +1224,17 @@ LVS.Brain = (function () {
         .then(function (j) {
           var said = textOf(j);
           testMsg = queued() ? "✅ " + who() + " answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s: " + said.slice(0, 40) : "✅ The key works (" + working.text + ")";
+          if (own()) { ownFail = ""; if (LVS.OwnModel.loadedHow()) testMsg += " · on the " + LVS.OwnModel.loadedHow(); }
         }, function (e) { testMsg = "❌ " + (e.message || e); })
         .then(redo);
       return true;
     }
-    if (c === "ai-prov") { var pv = btnEl && btnEl.dataset.p; cfg.provider = pv === "local" || pv === "online" ? pv : "gemini"; saveCfg(); testMsg = ""; lastErr = ""; stopVoice(); redo(); return true; }
+    if (c === "ai-prov") {
+      var pv = btnEl && btnEl.dataset.p; cfg.provider = pv === "local" || pv === "online" || pv === "own" ? pv : "gemini"; saveCfg(); testMsg = ""; lastErr = ""; stopVoice();
+      if (LVS.OwnModel) { LVS.OwnModel.fast(pv === "own"); if (pv !== "own") LVS.OwnModel.unload(); }   // 🧩 free the phone's memory when it isn't used
+      redo(); return true;
+    }
+    if (/^ai-om-/.test(c)) return !!(LVS.OwnModel && LVS.OwnModel.onClick(c, panel, redo, btnEl));
     if (c === "ai-local-save") {
       var lu = panel && panel.querySelector("#ai-lurl"), vu0 = panel && panel.querySelector("#ai-vurl");
       cfg.localUrl = lu ? lu.value.trim() : cfg.localUrl;
@@ -1271,7 +1286,7 @@ LVS.Brain = (function () {
     if (c === "ai-cancel") { editFor = null; redo(); return true; }
     if (!R) return false;
     if (c === "ai-give" || c === "ai-new") {
-      if (!on()) { toast(online() ? "Sign in with ☁️ Account first" : "Add a Gemini key in 🤖 AI brains first"); return true; }
+      if (!on()) { toast(online() ? "Sign in with ☁️ Account first" : own() ? "Add a model in 🤖 AI brains → 🧩 Your model first" : "Add a Gemini key in 🤖 AI brains first"); return true; }
       if (c === "ai-new" && R.brain) {
         if (editFor === R.id) readEdit(R, panel);
         var o = R.brain;      // a new personality, but they keep what they remember, think, want and saw

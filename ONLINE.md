@@ -14,7 +14,7 @@ Once it is set up:
   - The server limits how much each player asks.
   - It checks every answer for children's safety, as the game does.
   - The model behind it can change without changing the game.
-  - ☁️ Gemini (your own key) and 📱 This phone are still there.
+  - ☁️ Gemini (your own key), 📱 Termux / PC and 🧩 Your model are still there.
 
 ```
  the game (GitHub Pages)  ──sign in, saves──▶  Supabase (accounts, database, file storage)

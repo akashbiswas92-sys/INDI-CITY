@@ -4,7 +4,7 @@
      background so a new deploy is picked up on the next visit.
    - Pages and scripts (html/js/css): network first, cache as fallback, so
      code updates are never stuck behind an old copy. */
-var CACHE = "lvs-cache-v110";
+var CACHE = "lvs-cache-v111";
 // models and textures keep their own cache across updates (refreshed in the background), so a
 // new version doesn't make a phone download every model again
 var ASSETS = "lvs-assets-v1";
@@ -24,6 +24,28 @@ function put(req, res, name) {
     caches.open(name || CACHE).then(function (c) { c.put(req, copy); });
   }
   return res;
+}
+
+/* ⚡ 🧩 Your model (src/own-model.js) runs fastest on all the CPU's cores, which needs the
+   page to be "cross-origin isolated". Only for players who chose it (the page tells us),
+   the game's own pages get the two headers that do it, from the next start. "credentialless"
+   keeps other sites' files working (they are just fetched without cookies). */
+var coi = null;
+function coiOn() {
+  if (coi !== null) return Promise.resolve(coi);
+  return caches.open("lvs-flags").then(function (c) { return c.match("coi"); }).then(function (r) { coi = !!r; return coi; }, function () { return false; });
+}
+self.addEventListener("message", function (e) {
+  if (!e.data || !("lvsCoi" in e.data)) return;
+  coi = !!e.data.lvsCoi;
+  e.waitUntil(caches.open("lvs-flags").then(function (c) { return coi ? c.put("coi", new Response("1")) : c.delete("coi"); }));
+});
+function isolate(res) {
+  if (!res || res.type === "opaque" || res.type === "opaqueredirect" || !res.ok) return res;
+  var h = new Headers(res.headers);
+  h.set("Cross-Origin-Opener-Policy", "same-origin");
+  h.set("Cross-Origin-Embedder-Policy", "credentialless");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
 self.addEventListener("fetch", function (e) {
@@ -47,7 +69,8 @@ self.addEventListener("fetch", function (e) {
     // "no-cache": always ask the server (a cheap check when nothing changed), never
     // the browser's own 10-minute copy, so every file comes from the same deploy
     var fresh = req.mode === "navigate" ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req, { cache: "no-cache" });
-    e.respondWith(fresh.then(function (res) { return put(req, res); })
-      .catch(function () { return caches.match(req); }));
+    var page = fresh.then(function (res) { return put(req, res); })
+      .catch(function () { return caches.match(req); });
+    e.respondWith(req.mode !== "navigate" ? page : page.then(function (res) { return coiOn().then(function (on) { return on ? isolate(res) : res; }); }));
   }
 });

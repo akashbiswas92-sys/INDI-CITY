@@ -2469,7 +2469,13 @@ browser (`lvs-ai-key`) and only ever sent to Google's Gemini API
 (`generativelanguage.googleapis.com`); 🗑 removes it. Without a key the
 game works as before (scripted talk, the browser's voices).
 
-**📱 Or on your phone, free and offline:** 🤖 AI brains → **📱 This phone**
+**🧩 Or any model you like, inside the game:** 🤖 AI brains → **🧩 Your model**.
+Pick a `.gguf` file on the phone, or paste a download link. wllama (llama.cpp for the
+browser, `src/own-model.js`) runs it on the graphics chip (WebGPU) or the CPU. There is
+nothing to install; the panel has the instructions, and the details are in
+**[LOCAL-AI.md](LOCAL-AI.md)**.
+
+**📱 Or on your phone, free and offline:** 🤖 AI brains → **📱 Termux / PC**
 sends every request to a language model running in Termux (`llama-server`,
 `http://127.0.0.1:8080`), and the voices come from Supertonic 3 running in a
 Web Worker in Chrome (`src/tts-worker.js`, `src/local-voice.js`). Setup is one
