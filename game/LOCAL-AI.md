@@ -7,7 +7,7 @@ No API key is needed, nothing is sent to Google, and it costs nothing.
   (llama.cpp), as a separate Android app, so it can't crash the 3D world.
 - **Voices:** Supertonic 3 (31 languages, Hindi too) runs inside Chrome in a
   Web Worker (`src/tts-worker.js`), off the game's main thread. It downloads
-  once (about 145 MB) and is then kept on the phone.
+  once (about 400 MB) and is then kept on the phone.
 
 The game sends its usual requests to `http://127.0.0.1:8080/v1/chat/completions`
 (the API llama-server speaks), asks for JSON answers, and puts the part of the
@@ -189,7 +189,7 @@ running.
    *✅ The phone's AI answered in … s*. **🩺 Check server** opens
    `http://127.0.0.1:8080/health`: `{"status":"ok"}` means llama-server is
    running.
-2. **⬇ Download voices** (about 145 MB, use Wi-Fi), then **🗣 Try a voice**.
+2. **⬇ Download voices** (about 400 MB, use Wi-Fi), then **🗣 Try a voice**.
    Until they are downloaded the browser's own voices speak.
 3. Talk to anyone (T). As soon as the game starts, the phone reads the city
    (about 1,500 tokens) in the background, so give it a minute before your

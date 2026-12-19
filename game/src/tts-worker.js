@@ -6,20 +6,20 @@
    The same pipeline as Supertone's own package (pip "supertonic" 1.3.1,
    core.py): text -> unicode ids -> duration predictor -> text encoder ->
    N denoising steps of the vector estimator -> vocoder -> 44.1 kHz audio.
-   Model files (about 145 MB, Hugging Face "Supertone/supertonic-3", or a folder
+   Model files (about 400 MB, Hugging Face "Supertone/supertonic-3", or a folder
    of the same layout on the phone) are downloaded once and kept in the
    browser's Cache Storage ("lvs-voice-supertonic3"), so it works offline after. */
 import * as ort from "onnxruntime-web/wasm";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, self.location.href).href };
-// threads need a cross-origin-isolated page (GitHub Pages and llama-server are not): one thread otherwise
-// (at most 2 when isolated: the 3D city and 🧩 Your model need the rest)
-ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(2, navigator.hardwareConcurrency || 2) : 1;
+// one thread, always: on a cross-origin-isolated page (🧩 Your model's ⚡ all-cores mode) onnxruntime's
+// extra threads never started inside this worker and the first model waited for them forever
+ort.env.wasm.numThreads = 1;
 
 const CACHE = "lvs-voice-supertonic3";
 const FILES = ["onnx/tts.json", "onnx/unicode_indexer.json", "onnx/duration_predictor.onnx", "onnx/text_encoder.onnx", "onnx/vector_estimator.onnx", "onnx/vocoder.onnx"];
-const SIZES = { "onnx/duration_predictor.onnx": 3.7e6, "onnx/text_encoder.onnx": 36.4e6, "onnx/vector_estimator.onnx": 78.4e6, "onnx/vocoder.onnx": 26e6 };
+const SIZES = { "onnx/duration_predictor.onnx": 3.7e6, "onnx/text_encoder.onnx": 36.4e6, "onnx/vector_estimator.onnx": 256.5e6, "onnx/vocoder.onnx": 101.4e6 };   // bytes, measured (about 400 MB)
 let base = "", model = null, loading = null;
 const styles = {};
 

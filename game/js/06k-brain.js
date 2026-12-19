@@ -1131,7 +1131,7 @@ LVS.Brain = (function () {
   function voicesHtml(BTN) {
     var LV = LVS.LocalVoice, vs = LV ? LV.state() : "missing";
     var s = '<div style="margin-top:8px;font-weight:700">🔊 Voices on this device</div>' +
-      '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Supertonic 3 (31 languages, Hindi too): about 145 MB, downloaded once and kept for offline use. ' +
+      '<div style="opacity:.7;font-size:11px;margin-bottom:4px">Supertonic 3 (31 languages, Hindi too): about 400 MB, downloaded once and kept for offline use. ' +
       'Until then the browser\'s own voices speak.</div>' +
       '<input id="ai-vurl" placeholder="voices from: Hugging Face (or a folder on the phone)" value="' + h(cfg.voiceUrl) + '" style="' + FIELD + '">' +
       '<button type="button" data-c="ai-vload" style="' + BTN + 'margin-right:4px">' + (cfg.voiceReady ? "🔄 Check voices" : "⬇ Download voices") + '</button>' +

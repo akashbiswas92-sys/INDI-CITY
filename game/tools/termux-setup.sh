@@ -139,6 +139,6 @@ Two settings on the phone itself (once), so Android doesn't stop the AI while Ch
 To play, type in Termux:   indi-city
   Chrome opens the game at http://127.0.0.1:8080 when the AI is ready.
   In the game: Cast > AI brains (it is already on "Termux / PC") > Test,
-  then "Download voices" once (about 145 MB, on Wi-Fi).
+  then "Download voices" once (about 400 MB, on Wi-Fi).
 To get a newer game later:  indi-city update
 EOF
