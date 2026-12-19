@@ -25,6 +25,8 @@ npm run preview      # play the built game: http://localhost:4173/
   visit: 57.6 MB → 41.2 MB. Every GLTF loader in the game decodes them (`src/three-global.js`).
   `LVS_NO_COMPRESS=1 npm run build` skips it. `npm run dev` serves the originals.
 - MediaPipe (MoCap), the AI (Gemini) and the sample soldier model still come from the internet.
+- 📱 **Project Android** (parked, [`../ANDROID.md`](../ANDROID.md)): a native Android app so the AI model
+  and the voices run outside the browser tab (less memory, faster). Planned, not built yet.
 - ☁️ **Online** (optional, [`../ONLINE.md`](../ONLINE.md)): player accounts, cloud saves of everything the
   studios make, and the 🌐 online AI (no Gemini key needed), through Supabase and the AI server in
   `../server/`. The build turns it on when the GitHub variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`
