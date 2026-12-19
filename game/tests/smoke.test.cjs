@@ -17,10 +17,19 @@ const BENIGN = /GL Driver Message|GPU stall|Service Worker|TGA loader not found|
   const page = await (await browser.newContext({ viewport: { width: 900, height: 600 }, serviceWorkers: "block" })).newPage();
   page.on("pageerror", (e) => errs.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error" && !BENIGN.test(m.text())) errs.push("console: " + m.text().slice(0, 300)); });
-  let ok = false, res = null;
+  let ok = false, res = null, out0 = null;
   try {
     await page.goto(URL);
     await page.waitForFunction(() => window.THREE && window.enterViceCity && window._engineReady, null, { timeout: 120000 });
+    // 🚪 a copy of the game with an online server asks players to sign in first; the test plays offline
+    out0 = await page.evaluate(() => {
+      const O = window.LVS && LVS.Online, gate = !!(O && O.gated && O.gated()), card = !!document.getElementById("login-box");
+      const enter = getComputedStyle(document.getElementById("btn-enter")).display;
+      if (gate) O._pass();
+      return { configured: !!(O && O.configured()), gate, card, enterWhileGated: gate ? enter : "-" };
+    });
+    console.log("sign-in first:", JSON.stringify(out0));
+    if (out0.configured && !(out0.gate && out0.card && out0.enterWhileGated === "none")) throw new Error("the sign-in card should come before ▶ ENTER INDI CITY");
     await page.evaluate(() => window.enterViceCity());
     await page.waitForFunction(() => LVS.Islands.ready() && LVS.Temple.ready() && LVS.Population.ready(), null, { timeout: 600000 });
     res = await page.evaluate(async () => {

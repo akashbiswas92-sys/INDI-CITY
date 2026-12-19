@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>INDI CITY</title>
   <link rel="stylesheet" href="css/styles.css" />
+  <!-- 📲 installable app (Chrome ⋮ → Install app / Add to Home screen) -->
+  <link rel="manifest" href="manifest.webmanifest" vite-ignore />
+  <meta name="theme-color" content="#0e061e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="INDI CITY" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 </head>
 <body>
   <canvas id="webgl-canvas"></canvas>
@@ -40,6 +49,7 @@
       <div id="engine-status" class="status-pill">⏳ Loading 3D Engine...</div>
       <div id="load-bar" role="progressbar" aria-label="Loading"><div id="load-fill"></div></div>
       <button id="btn-enter" type="button" class="btn-pri" style="display:none" onclick="window.enterViceCity()">▶ ENTER INDI CITY</button>
+      <button id="btn-install" type="button" class="btn-sec" style="display:none" onclick="window.installApp()">📲 Install app</button>
       <p class="foot-note">Load characters, capture moves and build the world from inside the city: 👥 Cast, 🎛 Studios, 🛠 Edit.</p>
     </div>
   </div>
@@ -266,6 +276,21 @@
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {}); });
     }
+    // 📲 Chrome offers to install the game as an app: keep the offer for the title card's button
+    var lvsInstall = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault(); lvsInstall = e;
+      var b = document.getElementById("btn-install"); if (b) b.style.display = "block";
+    });
+    window.addEventListener("appinstalled", function () {
+      lvsInstall = null; var b = document.getElementById("btn-install"); if (b) b.style.display = "none";
+      if (window.showToast) window.showToast("📲 INDI CITY is on your home screen", 3000);
+    });
+    window.installApp = function () {
+      if (!lvsInstall) return;
+      lvsInstall.prompt();
+      lvsInstall.userChoice.then(function () { lvsInstall = null; var b = document.getElementById("btn-install"); if (b) b.style.display = "none"; });
+    };
   </script>
 </body>
 </html>

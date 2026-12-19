@@ -201,6 +201,61 @@ Then **Actions → the Pages workflow → Run workflow**, or push anything to ma
 - Anyone can point their own copy of the game at another project: ☁️ Account →
   ⚙ Server, kept in their browser.
 
+## 5. Sign in first, and the 📲 app
+
+When the game has an online server (section 4), the title card asks players to
+**sign in first**. Only then does ▶ ENTER INDI CITY appear.
+
+- A player who signed in before goes straight through.
+- So does a player coming back from the email link.
+- If Supabase can't be reached (no network), the card offers 📴 **Play offline**.
+  Everything is then saved in that browser only.
+- Copies of the game with no online server, such as the local dev server or a
+  Termux copy built without the variables, skip the card.
+
+The card is the way in, not the lock. What an account protects, the cloud saves
+and the 🌐 online AI, is checked by Supabase (row-level security) and by the AI
+server on every request.
+
+**📲 Install as an app (Android):** open the game in Chrome, then use the title
+card's **📲 Install app** button, or ⋮ → **Install app** / **Add to Home screen**.
+It opens full-screen with its own icon. Updates arrive by themselves: every push
+to main updates the app the next time it is opened.
+
+## 6. Admin account (you, the developer)
+
+The game has no built-in admin password. Anyone can read a website's code, so a
+password kept there would not be secret. Your admin account is an ordinary
+account that you mark as admin in Supabase. Only the project owner can do that.
+
+1. **Make the account.** Do one of these:
+   - In the game, use ✨ Create account and open the confirmation email.
+   - Or in Supabase, go to **Authentication → Users → Add user → Create new user**.
+     Type your email and a strong password, and tick **Auto Confirm User**.
+2. **Mark it as admin.** In Supabase, open **SQL Editor**, paste this with your
+   own email in it, and press **Run**:
+   ```sql
+   update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role": "admin"}'::jsonb
+   where email = 'your-email@example.com';
+   ```
+   It should say `1 row affected`.
+3. **Sign out and in again** in the game. A sign-in carries the admin mark from
+   when it was made. The title card then shows **🛠 Admin**, and so does
+   ☁️ Account.
+
+What admin changes:
+- The AI server skips the per-minute and per-day limits for you. It is still
+  one question at a time.
+- **The child-safety checks apply to admins exactly as to everyone else.**
+
+`app_metadata` can only be changed with the SQL editor or the secret key, never
+by a player. A player who writes `"role": "admin"` into their own profile
+(`user_metadata`) gets nothing, and a test checks this.
+
+To remove admin, run the same statement with `raw_app_meta_data - 'role'` in
+place of the `coalesce(…) || …` part.
+
 ## What a cloud save holds
 
 **Saved:**

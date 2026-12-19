@@ -16,7 +16,9 @@ export function makeAuth({ supabaseUrl, jwtSecret, audience = "authenticated" })
     try {
       const { payload } = await jwtVerify(m[1], secret || jwks, { audience, ...(issuer ? { issuer } : {}) });
       if (!payload.sub || payload.role === "anon") return null;
-      return { id: String(payload.sub), email: payload.email ? String(payload.email) : "" };
+      // 🛠 admin: app_metadata.role, which only the project's owner can set (ONLINE.md "Admin account")
+      const admin = !!(payload.app_metadata && payload.app_metadata.role === "admin");
+      return { id: String(payload.sub), email: payload.email ? String(payload.email) : "", admin };
     } catch (e) {
       return null;
     }

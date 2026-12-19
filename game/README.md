@@ -29,8 +29,11 @@ npm run preview      # play the built game: http://localhost:4173/
   studios make, and the 🌐 online AI (no Gemini key needed), through Supabase and the AI server in
   `../server/`. The build turns it on when the GitHub variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`
   and `AI_SERVER_URL` are set (`VITE_SUPABASE_URL` … for a local build); without them nothing changes.
-  The client is `src/online.js` (☁️ Account in the 👥 Cast panel); the Supabase library loads only
-  for players who use it.
+  The client is `src/online.js` (☁️ Account in the 👥 Cast panel). With a server, the title card asks
+  players to sign in first (📴 Play offline when there's no network), and 🛠 admins are marked in Supabase
+  (ONLINE.md §5–6). Without one, the Supabase library is never loaded.
+- 📲 **App**: `manifest.webmanifest` + `icons/` + `sw.js` make the game installable (Chrome → Install
+  app / Add to Home screen; the title card shows a 📲 Install app button when Chrome offers it).
 - The built game needs a web server; it doesn't open from `file://`.
 
 ### Moving from three.js r128 to r187 (`src/three-global.js`)

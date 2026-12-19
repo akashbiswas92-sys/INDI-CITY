@@ -53,17 +53,19 @@ function makeLimits(C) {
   }
   return {
     // null (go ahead) or [status, why, seconds to wait]
-    take(id) {
+    // an admin skips the per-minute and per-day limits (still one at a time; the child-safety checks are for everyone)
+    take(id, admin) {
       const x = u(id), now = Date.now();
       x.min = x.min.filter((t) => now - t < 60000);
       if (x.active >= 1) return [429, "One question at a time, please: the last one is still being answered.", 5];
+      if (admin) { x.min.push(now); x.n++; x.active++; return null; }
       if (x.min.length >= C.perMin) return [429, "Too many questions this minute. Wait a moment.", Math.ceil((60000 - (now - x.min[0])) / 1000)];
       if (x.n >= C.perDay) return [429, "That's today's limit for the online AI. It starts again tomorrow (UTC).", 3600];
       x.min.push(now); x.n++; x.active++;
       return null;
     },
     done(id) { const x = u(id); x.active = Math.max(0, x.active - 1); },
-    usage(id) { const x = u(id); return { today: x.n, perDay: C.perDay, perMin: C.perMin }; }
+    usage(id, admin) { const x = u(id); return { today: x.n, perDay: C.perDay, perMin: C.perMin, admin: !!admin }; }
   };
 }
 
@@ -226,7 +228,7 @@ export function createServer(C = config(), deps = {}) {
     if (req.method === "GET" && (path === "/health" || path === "/")) return send(res, 200, { status: "ok", ai: await upstreamHealth(), model: C.model || (C.kind === "llama" ? "llama-server" : "") , queue: queue.length() });
     if (path === "/v1/usage" && req.method === "GET") {
       const user = await who(req); if (!user) return fail(res, 401, "Sign in to use the online AI", 401);
-      return send(res, 200, limits.usage(user.id));
+      return send(res, 200, limits.usage(user.id, user.admin));
     }
     if (path !== "/v1/chat/completions" || req.method !== "POST") return fail(res, 404, "Not here", 404);
     const user = await who(req);
@@ -235,7 +237,7 @@ export function createServer(C = config(), deps = {}) {
     for await (const c of req) { size += c.length; if (size > 400000) { tooBig = true; break; } raw += c; }
     if (tooBig) return fail(res, 413, "Request too big", 413);
     let body; try { body = JSON.parse(raw); } catch (e) { return fail(res, 400, "Not JSON", "bad_request"); }
-    const no = limits.take(user.id);
+    const no = limits.take(user.id, user.admin);
     if (no) return fail(res, no[0], no[1], "limit", { "Retry-After": String(no[2]) });
     try { await chat(req, res, user, body, t0); } finally { limits.done(user.id); }
   });

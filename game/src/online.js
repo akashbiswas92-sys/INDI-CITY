@@ -329,7 +329,7 @@ function settingsHtml(BTN) {
       '<button type="button" data-c="ol-up" style="' + BTN + 'margin:2px 4px 2px 0">✨ Create account</button>' +
       '<button type="button" data-c="ol-link" style="' + BTN + 'margin:2px 4px 2px 0">✉️ Email me a link</button>';
   } else {
-    s += '<div style="margin-bottom:6px">Signed in as <b>' + h(me.email || me.id) + '</b> <button type="button" data-c="ol-out" style="' + BTN + 'padding:2px 8px">Sign out</button></div>' +
+    s += '<div style="margin-bottom:6px">Signed in as <b>' + h(me.email || me.id) + '</b>' + (isAdmin() ? ' 🛠 Admin' : '') + ' <button type="button" data-c="ol-out" style="' + BTN + 'padding:2px 8px">Sign out</button></div>' +
       '<button type="button" data-c="ol-save" style="' + BTN + 'margin:2px 4px 2px 0">☁️ Save to cloud</button>' +
       '<button type="button" data-c="ol-load" style="' + BTN + 'margin:2px 4px 2px 0">⬇ Load from cloud</button>' +
       '<div style="opacity:.75;font-size:11px;margin-top:4px">' + (last ? 'Last cloud save: ' + h(when(last.at)) + ' · ' + mb(last.size) + ' · ' + last.files + ' files' : 'No cloud save yet.') +
@@ -390,11 +390,106 @@ function onClick(c, panel, rerender) {
   return false;
 }
 function editing() { return !!busy; }
+// 🛠 an admin is marked in Supabase (app_metadata.role, which only the project owner can set: ONLINE.md "Admin account")
+function isAdmin() { return !!(me && me.app_metadata && me.app_metadata.role === "admin"); }
+
+/* ---------------- 🚪 sign in first (on the title card, before ▶ ENTER INDI CITY) ----------------
+   Only in a copy of the game with an online server. A returning player (or one back from the
+   email link) passes straight through; with no network the player can still play offline,
+   saving only in this browser. The world keeps loading behind the card meanwhile.
+   This is the way in, not the lock: what an account protects (cloud saves, the 🌐 AI) is
+   checked by Supabase and the AI server on every request. */
+let gateOn = false, gateMsg = "", gateBusy = "", gateNet = false, gateOff = false;
+const gateTyped = { email: "", pass: "" };
+function gated() { return gateOn; }
+function gateBox() { return document.getElementById("login-box"); }
+function gateShow() {
+  const b = gateBox(); if (!b) return;
+  const e0 = b.querySelector("#lg-email"), p0 = b.querySelector("#lg-pass");       // keep what was typed
+  if (e0) gateTyped.email = e0.value;
+  if (p0) gateTyped.pass = p0.value;
+  const BTN = 'class="btn-sec" style="width:auto;flex:1;padding:9px 6px;font-size:12px;margin:0"';
+  let s;
+  if (me) {
+    s = '<div class="login-who">✅ Signed in as <b>' + h(me.email || "player") + '</b>' + (isAdmin() ? ' <span class="login-admin">🛠 Admin</span>' : '') +
+      ' <button type="button" data-g="out" class="login-link">Sign out</button></div>';
+  } else if (gateBusy) {
+    s = '<div class="login-who">⏳ ' + h(gateBusy) + '</div>';
+  } else if (gateOff) {
+    s = '<div class="login-who">📴 Playing offline: saved in this browser only. <button type="button" data-g="back" class="login-link">Sign in</button></div>';
+  } else {
+    s = '<div class="login-head">Sign in to play</div>' +
+      '<input id="lg-email" type="email" autocomplete="email" placeholder="Email" class="login-in">' +
+      '<input id="lg-pass" type="password" autocomplete="current-password" placeholder="Password (8 or more letters)" class="login-in">' +
+      '<button type="button" data-g="in" class="btn-pri" style="margin:4px 0 6px">🔓 SIGN IN</button>' +
+      '<div style="display:flex;gap:6px"><button type="button" data-g="up" ' + BTN + '>✨ Create account</button>' +
+      '<button type="button" data-g="link" ' + BTN + '>✉️ Email me a link</button></div>' +
+      (gateNet ? '<button type="button" data-g="off" class="login-link" style="margin-top:8px">📴 Play offline (saved in this browser only)</button>' : '');
+  }
+  if (gateMsg && !gateBusy) s += '<div class="login-msg">' + h(gateMsg) + '</div>';
+  b.innerHTML = s;
+  const e1 = b.querySelector("#lg-email"), p1 = b.querySelector("#lg-pass");
+  if (e1) e1.value = gateTyped.email;
+  if (p1) p1.value = me ? "" : gateTyped.pass;
+  if (me) gateTyped.pass = "";
+}
+function gateSet(on) {
+  gateOn = on;
+  document.body.classList.toggle("lvs-gate", on);
+  gateShow();
+}
+function gateClick(e) {
+  const t = e.target.closest && e.target.closest("[data-g]"); if (!t) return;
+  const g = t.getAttribute("data-g"), b = gateBox();
+  const email = b.querySelector("#lg-email") ? b.querySelector("#lg-email").value.trim() : "", pass = b.querySelector("#lg-pass") ? b.querySelector("#lg-pass").value : "";
+  const run = (label, p, ok) => {
+    gateBusy = label; gateMsg = ""; gateShow();
+    p.then((r) => { gateBusy = ""; gateMsg = ok ? ok(r) : ""; gateSet(!me); }, (err) => {
+      gateBusy = ""; gateMsg = "❌ " + why(err); if (/offline/.test(gateMsg)) gateNet = true; gateShow();
+    });
+  };
+  if (g === "off") { gateMsg = ""; gateOff = true; return gateSet(false); }
+  if (g === "back") { gateOff = false; return gateSet(true); }
+  if (g === "out") return run("Signing out…", signOut(), () => "Signed out");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { gateMsg = "❌ Type your email"; return gateShow(); }
+  if (g === "link") return run("Sending…", sendLink(email), () => "✉️ Open the link we sent to " + email + " on this device");
+  if (pass.length < 8) { gateMsg = "❌ The password needs 8 or more letters"; return gateShow(); }
+  if (g === "in") return run("Signing in…", signIn(email, pass));
+  if (g === "up") return run("Creating your account…", signUp(email, pass), (r) => r.confirm ? "✉️ Check your email and open the link to finish, then come back here" : "");
+}
+function gate() {
+  if (!configured()) return;
+  const card = document.querySelector("#title-screen .title-card"), enter = document.getElementById("btn-enter");
+  if (!card || gateBox()) return;
+  const b = document.createElement("div");
+  b.id = "login-box";
+  card.insertBefore(b, enter || null);
+  b.addEventListener("click", gateClick);
+  b.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "lg-pass") { const k = b.querySelector('[data-g="in"]'); if (k) k.click(); } e.stopPropagation(); });
+  b.addEventListener("keyup", (e) => e.stopPropagation());
+  let had = false;
+  try { had = !!localStorage.getItem(AUTH_KEY) || /access_token=|[?&]code=/.test(location.hash + location.search); } catch (e) {}
+  if (typeof navigator !== "undefined" && navigator.onLine === false) gateNet = true;
+  gateBusy = had ? "Signing you in…" : "";
+  gateSet(true);
+  // a player coming back may be on a slow line: after 10 s show the form (and the offline way in)
+  const slow = had ? setTimeout(() => { if (gateBusy === "Signing you in…") { gateBusy = ""; gateNet = true; gateShow(); } }, 10000) : 0;
+  sb().then(() => { clearTimeout(slow); if (gateBusy === "Signing you in…") gateBusy = ""; gateSet(gateOn && !me); },
+    () => { clearTimeout(slow); gateBusy = ""; gateNet = true; gateShow(); });
+  // signed in → the way in opens; signed out on the title screen → it closes again (not mid-game, not after 📴 Play offline)
+  listeners.push(() => {
+    if (!gateBox() || gateBusy) return;
+    const t = document.getElementById("title-screen");
+    if (me) { gateOff = false; gateSet(false); } else if (!gateOff && t && t.style.display !== "none") gateSet(true);
+  });
+}
 
 window.LVS = window.LVS || {};
 window.LVS.Online = {
-  configured, aiServer, user, token, signIn, signUp, sendLink, signOut, save, restore, lastSave, usage,
+  configured, aiServer, user, token, signIn, signUp, sendLink, signOut, save, restore, lastSave, usage, isAdmin, gated,
   settingsHtml, onClick, editing, onChange: (f) => listeners.push(f), ready: () => ready, NOT_SAVED,
-  _pack: pack, _unpack: unpack, _gather: gather           // (tests)
+  _pack: pack, _unpack: unpack, _gather: gather,          // (tests)
+  _pass: () => { gateOff = true; gateSet(false); }         // (tests/smoke.test.cjs: past the sign-in card)
 };
 wake();
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", gate); else gate();

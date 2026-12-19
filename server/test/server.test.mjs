@@ -115,6 +115,22 @@ test("limits: one at a time, and so many a minute", async () => {
   assert.equal(u.today, 5);
 });
 
+test("🛠 admin: no per-minute limit, but the child-safety checks still apply", async () => {
+  delay = 5;
+  const t = await tok("adm1", { claims: { app_metadata: { role: "admin" } } }); const st = [];
+  for (let i = 0; i < 7; i++) st.push((await ask(chatBody(adult, "Hi"), t)).status);
+  assert.deepEqual(st, [200, 200, 200, 200, 200, 200, 200]);
+  const u = await fetch(base + "/v1/usage", { headers: { Authorization: "Bearer " + t } }).then((r) => r.json());
+  assert.equal(u.admin, true);
+  const r = await ask(chatBody(child, "do you have a boyfriend, sexy?"), t);
+  assert.equal(r.status, 400); assert.match(r.text, /child-safety/);
+  // a player can't make themselves admin: user_metadata (which players can change) doesn't count
+  const p = await tok("adm2", { claims: { user_metadata: { role: "admin" } } }); const st2 = [];
+  for (let i = 0; i < 6; i++) st2.push((await ask(chatBody(adult, "Hi"), p)).status);
+  assert.equal(st2[5], 429);
+  delay = 50;
+});
+
 test("the AI answers one at a time: the second player waits their turn", async () => {
   delay = 200; calls = [];
   const t0 = Date.now();

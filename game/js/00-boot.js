@@ -84,6 +84,8 @@ document.addEventListener("fullscreenchange", function () { window.LVSFull.label
 document.addEventListener("webkitfullscreenchange", function () { window.LVSFull.label(); });
 
 window.enterViceCity = function () {
+  // 🚪 sign in first (src/online.js, only in a copy of the game with an online server)
+  if (window.LVS && LVS.Online && LVS.Online.gated && LVS.Online.gated()) { window.showToast("Sign in first, then enter the city"); return; }
   try { if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) window.LVSFull.set(true); } catch (e) {}
   if (!window._engineReady) { window._pendingAction = { type: "game" }; window.showToast("Entering INDI CITY once the 3D engine loads…"); return; }
   LVS.Main.enterGame();

@@ -383,3 +383,19 @@ body:not([data-mode="game"]) .mind-bubble { display: none !important; }
   .studio-stage { min-height: 96px; }
   .studio-ftr { max-height: 56dvh; padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 4px; }
 }
+
+    /* 🚪 sign in first (src/online.js): on the title card, before ▶ ENTER INDI CITY */
+    body.lvs-gate #btn-enter { display: none !important; }
+    #login-box { margin: 4px 0 10px; text-align: left; }
+    #login-box .login-head { font-size: 13px; font-weight: 800; color: #ffd1e6; margin: 0 0 6px; text-align: center; letter-spacing: .5px; }
+    #login-box .login-in {
+      width: 100%; box-sizing: border-box; margin: 0 0 7px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid rgba(255, 130, 190, 0.35); background: rgba(0, 0, 0, 0.35); color: #fff; font: 14px system-ui, sans-serif;
+    }
+    #login-box .login-in:focus { outline: none; border-color: #ff8ab8; }
+    #login-box .login-who { font-size: 12px; color: #e9def9; text-align: center; line-height: 1.6; }
+    #login-box .login-admin { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; color: #5ce1ff; background: rgba(34, 211, 238, 0.14); border: 1px solid rgba(56, 224, 255, 0.35); }
+    #login-box .login-link { background: none; border: 0; color: #9fc3ff; text-decoration: underline; font: 12px system-ui, sans-serif; cursor: pointer; padding: 0 2px; display: block; margin-left: auto; margin-right: auto; }
+    #login-box .login-who .login-link { display: inline; }
+    #login-box .login-msg { margin-top: 8px; font-size: 12px; color: #ffd9a8; text-align: center; }
+    #btn-install { margin-top: 8px; }
