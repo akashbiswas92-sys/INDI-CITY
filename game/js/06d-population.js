@@ -353,6 +353,7 @@ LVS.Population = (function () {
     rig.root.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; R.meshes.push(o); } });
     R.shadow = true;
     if (LVS.Ages) LVS.Ages.style(R, rig);               // stoop, stick, greying hair
+    if (LVS.Look && LVS.Look.crowd) LVS.Look.crowd(R, rig, formOf(R));   // 🪞 a face and build of their own from a few shared shapes, undertone, lines with age (js/09c-look.js)
     LVS.Animator.update(rig, "idle", 0, kinds[formOf(R)].restPose, null);
     if (LVS.Editor && LVS.Editor.reapply) LVS.Editor.reapply("res" + R.id);
   }

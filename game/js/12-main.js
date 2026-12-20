@@ -214,6 +214,7 @@ LVS.Main = (function () {
     if (LVS.KeyStudio && LVS.KeyStudio.isOpen()) LVS.KeyStudio.toggle(false);
     if (LVS.Collide && LVS.Collide.isOpen()) LVS.Collide.toggle(false);
     if (LVS.ActionStudio && LVS.ActionStudio.isOpen()) LVS.ActionStudio.toggle(false);
+    if (LVS.Look && LVS.Look.isOpen()) LVS.Look.toggle(false);
   }
   var STUDIOS = [
     { id: "rerig", label: "🦴 Re-Rig", note: "fix bones & weights", need: "custom",
@@ -237,7 +238,7 @@ LVS.Main = (function () {
     { id: "mocap", label: "🎬 MoCap", note: "moves from a video",
       go: function () { closeSideStudios(); openMoCap("game"); } },
     { id: "fashion", label: "👠 Fashion Studio", note: "clothes, nails, makeup", need: "rig",
-      go: function () { if (LVS.FaceStudio && LVS.FaceStudio.isOpen()) LVS.FaceStudio.toggle(false); LVS.FashionStudio.toggle(); },
+      go: function () { if (LVS.FaceStudio && LVS.FaceStudio.isOpen()) LVS.FaceStudio.toggle(false); if (LVS.Look && LVS.Look.isOpen()) LVS.Look.toggle(false); LVS.FashionStudio.toggle(); },
       on: function () { return LVS.FashionStudio && LVS.FashionStudio.isOpen(); } },
     { id: "world", label: "🏗 World Studio", note: "build: trees, houses, towers, your own models",
       go: function () { var on = LVS.WorldStudio.isOpen(); closeSideStudios(); if (!on) LVS.WorldStudio.toggle(true); },
@@ -246,8 +247,11 @@ LVS.Main = (function () {
       go: function () { var on = LVS.Collide.isOpen(); closeSideStudios(); if (!on) LVS.Collide.toggle(true); },
       on: function () { return LVS.Collide && LVS.Collide.isOpen(); } },
     { id: "face", label: "🎭 Face Studio", note: "eyes, mouth, expressions", need: "rig",
-      go: function () { if (LVS.FashionStudio && LVS.FashionStudio.isOpen()) LVS.FashionStudio.toggle(false); LVS.FaceStudio.toggle(); },
-      on: function () { return LVS.FaceStudio && LVS.FaceStudio.isOpen(); } }
+      go: function () { if (LVS.FashionStudio && LVS.FashionStudio.isOpen()) LVS.FashionStudio.toggle(false); if (LVS.Look && LVS.Look.isOpen()) LVS.Look.toggle(false); LVS.FaceStudio.toggle(); },
+      on: function () { return LVS.FaceStudio && LVS.FaceStudio.isOpen(); } },
+    { id: "look", label: "🪞 Look Studio", note: "face & body shape, age, skin, hair & eye colour", need: "rig",
+      go: function () { var on = LVS.Look.isOpen(); closeSideStudios(); if (!on) LVS.Look.toggle(true); },
+      on: function () { return LVS.Look && LVS.Look.isOpen(); } }
   ];
   function studioOk(s) {
     var p = LVS.State.state.player;
@@ -262,6 +266,7 @@ LVS.Main = (function () {
     STUDIOS.forEach(function (s) {
       if (s.id === "fashion" && !LVS.FashionStudio) return;
       if (s.id === "face" && !LVS.FaceStudio) return;
+      if (s.id === "look" && !LVS.Look) return;
       if (s.id === "world" && !LVS.WorldStudio) return;
       if (s.id === "quality" && !LVS.Quality) return;
       var ok = studioOk(s), on = s.on && s.on(), p = LVS.State.state.player;
@@ -884,6 +889,7 @@ LVS.Main = (function () {
     if (LVS.Settlements) LVS.Settlements.init(st.scene, st); // their buildings and people (js/03h-settlements.js)
     if (LVS.WorldStudio) LVS.WorldStudio.init(st);
     if (LVS.SoftBody) LVS.SoftBody.init(st);                // soft, bouncy body parts (js/05f-softbody.js)
+    if (LVS.Look) LVS.Look.init(st);                         // 🪞 looks: face & body shape, age, colours (js/09c-look.js)
     if (LVS.ModelParts) LVS.ModelParts.init(st);            // ➕ objects added to models (js/09b-modelparts.js)
     if (LVS.HairStudio) LVS.HairStudio.init(st);
     if (LVS.AnimSet) LVS.AnimSet.init(st);                 // 🎞 Animations tab (js/06w-animset.js)
@@ -1019,6 +1025,7 @@ LVS.Main = (function () {
           if (LVS.Doors) LVS.Doors.update(dt);
           if (LVS.Reflect) LVS.Reflect.update(dt);
           if (LVS.SoftBody) LVS.SoftBody.update(dt);
+          if (LVS.Look) LVS.Look.update(dt);               // 🪞 looks first (a body's new shape), then the objects on it
           if (LVS.ModelParts) LVS.ModelParts.update(dt);   // ➕ objects added to bodies: weight, swing, their bones and keys (js/09b-modelparts.js)
           updateCamera();
           LVS.Controls.renderMinimap();

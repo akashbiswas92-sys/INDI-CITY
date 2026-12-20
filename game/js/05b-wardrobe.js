@@ -991,6 +991,7 @@ LVS.Wardrobe = (function () {
   function dress(rig, j, outfit) {
     var body = bodyOf(rig);
     if (!body || !outfit) return;
+    if (LVS.Look && LVS.Look.joints) j = LVS.Look.joints(rig, j);   // 🪞 a body reshaped in the Look Studio: its joints where they are now (js/09c-look.js)
     removeCloth(rig);
     rig._outfit = outfit;
     var geo = body.geometry;

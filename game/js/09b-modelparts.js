@@ -1334,8 +1334,17 @@ LVS.ModelParts = (function () {
     fileInp.click();
   }
 
+  /* 🪞 Look Studio (js/09c-look.js) reshapes a body: the look comes first, then the
+     objects. "clear" takes them off (and puts the body's skin weights back) before
+     it changes the body; "sync" puts them on again, worked out on the new shape. */
+  function relook(rig, phase) {
+    var W = wearerOf(rig); if (!W) return;
+    if (phase === "clear") { clear(W); return; }
+    W.sig = ""; try { sync(W); } catch (e) { warn("sync", e); }
+  }
   function init(state) { st = state; }
   return {
+    relook: relook,
     init: init, update: update, load: load, steer: steer, ramp: ramp, keyGroups: keyGroups, keyPanel: keyPanel,
     refused: refused, isChild: kidR, childModel: childModel, NO_KIDS: NO_KIDS,
     cfg: function (id) { return stored(id); }, setCfg: writeCfg, getFile: getFile,

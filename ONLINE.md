@@ -264,7 +264,7 @@ place of the `coalesce(…) || …` part.
 
 - every `lvs-…` entry the game keeps in the browser: outfits, actions,
   keyframe animations, citizens and their minds, looks, the world, rigs,
-  relations …;
+  relations, the 🪞 Look Studio's faces, bodies and colours (`lvs-looks`) …;
 - the IndexedDB stores where the studios keep files: `lvs-fashion`,
   `lvs-hair`, `lvs-cast` (3D characters), `lvs-world`, `lvs-model-info`
   (the ℹ Info `.txt` notes of each model, byte for byte) and `lvs-model-parts`

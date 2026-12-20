@@ -798,7 +798,8 @@ LVS.Face = (function () {
      A tune is kept per model: eyes moved, sized and tilted, the mouth moved
      and widened, the iris colour and size, the eyeballs' depth, and whether
      the real openings are used at all. */
-  function faceKey(F) { return "lvs-face-" + F.body.geometry.attributes.position.count + "-" + Math.round((F.top - F.neckY) * 1e4); }
+  // (🪞 a body reshaped in the Look Studio keeps the key of its own shape: js/09c-look.js)
+  function faceKey(F) { var u = F.body.geometry.userData; if (u && u.lookFaceKey) return u.lookFaceKey; return "lvs-face-" + F.body.geometry.attributes.position.count + "-" + Math.round((F.top - F.neckY) * 1e4); }
   function loadTune(F) { try { return JSON.parse(localStorage.getItem(faceKey(F)) || "null"); } catch (e) { return null; } }
   function applyTune(F, T) {
     var A = F.auto; if (!A) return;
@@ -1366,6 +1367,7 @@ LVS.Face = (function () {
     if (!F) try {
       F = measure(rig);
       if (F) {
+        if (rig._faceHoleU) F.holeU = rig._faceHoleU;      // (measured again after a 🪞 Look Studio change: the patched materials keep these)
         try {
           prepHoles(F);
           if (F.auto) { applyTune(F, loadTune(F)); if (F.holes) rigidFace(F); }
@@ -1392,6 +1394,20 @@ LVS.Face = (function () {
     addMorphs(F); addParts(rig, F);
     return true;
   }
+  /* 🪞 the body's shape changed (js/09c-look.js): the face is measured and built
+     again the next time it is needed, on the new shape */
+  function reset(rig) {
+    var F = rig && rig._face;
+    if (F === undefined) return;
+    if (F && !F.keyed) {
+      var drop = function (o) { if (o && o.parent) o.parent.remove(o); };
+      drop(F.parts); (F.lids || []).forEach(function (l) { if (l.isSkinnedMesh) drop(l); }); drop(F.mouth);
+      if (F.holeU) rig._faceHoleU = F.holeU;
+    }
+    rig._face = undefined;
+  }
+  // the key a body's Face Studio tune is kept under (null for bodies with their own face keys)
+  function keyOf(rig) { var F = ensure(rig); return F && !F.keyed && F.body ? faceKey(F) : null; }
   function saveTune(rig, T) {
     var F = rig && rig._face; if (!F || !F.body) return;
     try { if (T) localStorage.setItem(faceKey(F), JSON.stringify(T)); else localStorage.removeItem(faceKey(F)); } catch (e) {}
@@ -1718,7 +1734,7 @@ LVS.Face = (function () {
   function zoom(dy) { if (!fc.on) return false; if (fc.hold) { fc.zf = Math.max(0.35, Math.min(2.5, (fc.zf || 1) * (1 + dy * 0.001))); return true; } fc.dist = Math.max(0.28, Math.min(1.6, fc.dist * (1 + dy * 0.001))); return true; }
 
   return { init: init, update: update, updatePlayer: updatePlayer, updateNpc: updateNpc, ensure: ensure, setMood: setMood,
-    speak: speak, rebuild: rebuild, tongueTune: function (rig, tt) { var F = rig && rig._face; if (F) { F.tTune = tt || null; F.tKey = ""; } }, pick: pickFace, setPicker: function (f) { picker = f || null; }, saveTune: saveTune, CH: CH, MOOD_SET: MOOD_SET,
+    speak: speak, rebuild: rebuild, reset: reset, keyOf: keyOf, tongueTune: function (rig, tt) { var F = rig && rig._face; if (F) { F.tTune = tt || null; F.tKey = ""; } }, pick: pickFace, setPicker: function (f) { picker = f || null; }, saveTune: saveTune, CH: CH, MOOD_SET: MOOD_SET,
     preview: function (w) { preview = w || null; }, closeUpMe: closeUpMe, tap: tap, camera: camera, orbit: orbit, zoom: zoom, closeUpOn: function () { return fc.on; },
     mood: function () { return mood; }, MOODS: MOODS, customs: customs, saveCustom: saveCustom, deleteCustom: deleteCustom, _measure: measure, _surfAt: surfAt };
 })();

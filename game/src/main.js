@@ -69,6 +69,7 @@ import "../js/08d-modelinfo.js";   // ℹ every studio's Info button: a model's 
 import "../js/08b-studionav.js";
 import "../js/09-rigstudio.js";
 import "../js/09b-modelparts.js";
+import "../js/09c-look.js";      // 🪞 Look Studio: face & body shape, age, skin, hair & eye colour, the crowd's looks
 import "../js/10-mocapstudio.js";
 import "../js/10b-keystudio.js";
 import "../js/11-controls.js";

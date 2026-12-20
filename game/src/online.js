@@ -7,7 +7,8 @@
    Without them the game works as before, saving only in this browser.
 
    ☁️ Save to cloud: the game's lvs-… settings and creations in localStorage
-   (outfits, actions, keyframe animations, citizens, looks, the world …) and
+   (outfits, actions, keyframe animations, citizens, looks, the world, the
+   🪞 Look Studio's faces and bodies in lvs-looks: js/09c-look.js …) and
    the IndexedDB stores where the studios keep files (lvs-fashion,
    lvs-hair, lvs-cast, lvs-world: uploaded clothes, hair, 3D characters,
    world models; lvs-model-info: the ℹ Info .txt notes, js/08d-modelinfo.js;

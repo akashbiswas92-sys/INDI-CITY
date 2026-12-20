@@ -352,6 +352,7 @@ js/08b-studionav.js   shared studio camera: orbit, top/bottom, pan, zoom
 js/08d-modelinfo.js   ℹ Info in every studio: a model's details and your own .txt notes, shown exactly as written
 js/09-rigstudio.js    360° rigging studio (pins, weight painting, rest pose)
 js/09b-modelparts.js  ➕ Add object (Rig Studio step 3): any 3D object merged into a model (bones, shape keys, weight, swing)
+js/09c-look.js        🪞 Look Studio: face and body shape, age, skin, hair and eye colour for any body; the city's people's own looks
 js/10-mocapstudio.js  video motion-capture studio (MediaPipe pose)
 js/11-controls.js     keyboard, touch joystick, HUD buttons, minimap
 js/11c-worldmap.js    the world map (tap the minimap): zoom, pan, navigate, track, symbols, legend, homes
@@ -1778,6 +1779,59 @@ openings into them:
 The hero has real eyes already and is unchanged. Scans without a readable
 skin texture keep the earlier painted eyelids and mouth.
 
+## 🪞 Look Studio (`js/09c-look.js`)
+
+Open **🎛 Studios → 🪞 Look Studio** to give the character you play a
+different look, from the same body. It works on every body: the built-in
+ones (the man, the woman, Zara, Naina, Carol …), the cast, and any
+humanoid model you load yourself. The city goes away; you see the body on a
+grey stage. Drag to turn round it, pinch or use the wheel to zoom.
+**🙂 Face** goes close to the face, **🧍 Whole body** back. ℹ Info shows the
+model's details.
+
+- **Body:** height, legs, arms, neck, shoulders, head size. The bones get
+  longer or shorter, the feet stay on the ground and every move still plays.
+  **Build:** thin ↔ heavy, muscle, and on their own the belly and waist, the
+  arms, the thighs and calves, the cheeks, chin and neck.
+- **Face:** face width, jaw, chin, cheekbones, forehead.
+- **Eyes · Nose · Mouth:** size, width, up or down, the eyes closer or
+  further apart, fuller or thinner lips. The eyeballs, teeth and tongue go
+  with them. Smiles, blinks and talking still work (the shape keys are
+  worked out again too).
+- **Age:** older brings lines on the forehead, at the corners of the eyes,
+  from the nose to the mouth and on the neck (the face and neck only), a
+  little sagging of the cheeks and jaw, duller skin and grey hair. **More grey
+  hair** adds grey at any age. Young goes down to an 18-year-old's look.
+- **Colours:** skin tone (12 from very light to very deep, or any colour),
+  undertone (warm, cool, olive), sun tan, blush; hair colour; eye colour (the
+  iris only). The skin keeps its own detail: freckles, lips and shading stay.
+  Only the skin changes: never the hair, eyes, teeth, nails or clothes.
+- **More:** **📍 Mark the face** when the studio could not find it by itself
+  (some loaded models): tap one eye, the other eye, the tip of the nose, the
+  middle of the mouth, the chin. **Which parts are skin:** tick boxes for a
+  loaded model whose skin was guessed wrong. **The city's people:** give the
+  people in the city looks of their own (on by default), and "people
+  wearing this body get this look too".
+- **🎲 Random**, **↺ Reset**, **💾 Save** (for this character; for a
+  resident you play also **💾 For this body**). ✕ closes and puts back what
+  was saved. Saved looks are worn everywhere: in the city, in the other
+  studios, after a reload, and in ☁️ Save to cloud (`lvs-looks`).
+- **With ➕ Add object:** the look comes first, then the objects go on the
+  new shape. Hair Studio hair and objects take the hair colour too.
+- **The city's people:** three shapes per body besides the body as made,
+  worked out once and shared, so the crowd costs no more to draw. Each person
+  also gets their own undertone, a little sun now and then, and lines with
+  age. The same person always looks the same.
+
+🛡 **Children:** who wears the body decides, each time a look is put on.
+A child (under 18, a child's body or a child's life) can only have gentle
+changes: an age within their own years (no lines, no grey), a height only
+within normal heights for their age, no change of the body's proportions,
+no shaping of any body region, no muscle, no fuller lips, no blush, and only
+a gentle build. A look saved for a grown-up is cut down again on a child.
+Grown-ups can never be made younger-looking than 18, shorter than 1.45 m, or
+given a child's proportions (a bigger head, much shorter legs).
+
 ## Face Studio (`js/06h-facestudio.js`)
 
 **Fine controls (Expressions tab), each side on its own where a face does that:**
@@ -2158,7 +2212,7 @@ stands in the game's own relaxed pose.
 
 All the studios open from one **🎛 Studios** button at the top of the game's
 right-hand column: 🦴 Re-Rig, 🧍 Rest Pose (both for a loaded or cast 3D
-character), 🎬 MoCap, 👠 Fashion Studio and 🎭 Face Studio. The column's
+character), 🎬 MoCap, 👠 Fashion Studio, 🎭 Face Studio and 🪞 Look Studio. The column's
 buttons (Studios, Outfit, Edit, Cast, Minds, Face) show only while
 playing, never on the title screen or inside the Rig and MoCap studios.
 
@@ -2221,6 +2275,8 @@ playing, never on the title screen or inside the Rig and MoCap studios.
 Put any 3D object on your model: horns, a tail, wings, an extra head or
 arms, armour, jewellery, a prop, a whole creature. It can have its own
 bones and shape keys, or none. A model can have many objects.
+(With a 🪞 Look Studio look, the look comes first and the objects sit on the
+new shape: a taller body or a bigger head carries its horns and tail along.)
 
 - **📂 Add a 3D file**: a `.glb`, `.gltf` or `.fbx`. It goes on the bone
   you picked (the head at first), sitting on the skin.
