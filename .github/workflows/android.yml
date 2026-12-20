@@ -35,10 +35,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}     # on main: never stop a release half way
-
 defaults:
   run:
     shell: bash
@@ -46,6 +42,10 @@ defaults:
 jobs:
   # checks and the debug app, always; the signed app too when the key is there (main, or run by hand)
   build:
+    # one build at a time per branch; on main a running one is never stopped half way
+    concurrency:
+      group: android-build-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -288,6 +288,11 @@ jobs:
 
   # the debug app on a pretend phone: good to look at, but it never holds up a release
   emulator:
+    # the slow try-out runs on its own: it never makes the next build or release wait,
+    # and a newer one replaces an older one
+    concurrency:
+      group: android-emulator-${{ github.ref }}
+      cancel-in-progress: true
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -339,6 +344,10 @@ jobs:
 
   # main only, and only when the build above made a signed app
   release:
+    # one release at a time, never stopped half way
+    concurrency:
+      group: android-release-${{ github.ref }}
+      cancel-in-progress: false
     needs: build
     if: needs.build.outputs.publish == 'true' && needs.build.outputs.signed == 'true'
     runs-on: ubuntu-latest
