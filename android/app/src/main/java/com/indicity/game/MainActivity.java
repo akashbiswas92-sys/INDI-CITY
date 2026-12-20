@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -189,6 +191,7 @@ public final class MainActivity extends Activity {
         chromeClient.reset();
         speech.onDestroy();
         updater.onDestroy();
+        watchNetwork(false);
         stopListeningForBack();
         destroyWebView();
         super.onDestroy();
@@ -462,6 +465,7 @@ public final class MainActivity extends Activity {
         }
         message = which;
         Log.i(TAG, "message screen " + which);
+        watchNetwork(which == MESSAGE_OFFLINE);
         TextView title = messageView.findViewById(R.id.message_title);
         TextView text = messageView.findViewById(R.id.message_text);
         Button button = messageView.findViewById(R.id.message_button);
@@ -498,7 +502,62 @@ public final class MainActivity extends Activity {
         button.requestFocus();
     }
 
+    // ---- "No connection": try again by itself when the network comes (or every 20 s) ----
+
+    private ConnectivityManager.NetworkCallback netWatch;
+    private final Runnable retryOffline = this::retryOffline;
+
+    private void watchNetwork(boolean on) {
+        main.removeCallbacks(retryOffline);
+        if (!on) {
+            if (netWatch != null) {
+                try {
+                    getSystemService(ConnectivityManager.class).unregisterNetworkCallback(netWatch);
+                } catch (RuntimeException e) {
+                    // already gone
+                }
+                netWatch = null;
+            }
+            return;
+        }
+        main.postDelayed(retryOffline, 20000);
+        if (netWatch != null) {
+            return;
+        }
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        if (cm == null) {
+            return;
+        }
+        netWatch = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                // a moment for the address lookups to work, then try (on the main thread)
+                main.removeCallbacks(retryOffline);
+                main.postDelayed(retryOffline, 1500);
+            }
+        };
+        try {
+            cm.registerDefaultNetworkCallback(netWatch);
+        } catch (RuntimeException e) {
+            netWatch = null;                // the timer still tries
+        }
+    }
+
+    private void retryOffline() {
+        if (message != MESSAGE_OFFLINE || !loadFailed || isFinishing() || isDestroyed()) {
+            return;                         // a try is still loading: never cut it short
+        }
+        if (webView == null && !buildWebView()) {
+            showMessage(MESSAGE_WEBVIEW);
+            return;
+        }
+        Log.i(TAG, "trying the game page again");
+        main.postDelayed(retryOffline, 20000);   // a new failure shows this screen again and resets the timer
+        loadGame();
+    }
+
     private void hideMessage() {
+        watchNetwork(false);
         if (messageView != null) {
             root.removeView(messageView);
             messageView = null;

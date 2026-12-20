@@ -70,6 +70,12 @@ if ! adb install -r -t "$apk"; then
   exit 1
 fi
 
+# the emulator's network can come up a little after it has started: wait for it (at most 90 s)
+for _ in $(seq 1 30); do
+  if adb shell ping -c 1 -W 2 github.com > /dev/null 2>&1; then break; fi
+  sleep 3
+done
+
 adb logcat -c || true
 # start the app the way a tap on its icon does, without naming the screen's class here
 activity="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$package" 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
