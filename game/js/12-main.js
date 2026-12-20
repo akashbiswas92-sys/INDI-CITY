@@ -235,6 +235,11 @@ LVS.Main = (function () {
       on: function () { return LVS.KeyStudio && LVS.KeyStudio.isOpen(); } },
     { id: "quality", label: function () { return "⚙ Graphics: " + LVS.Quality.label(); }, note: "tap to change: Auto, Low, Medium, High",
       go: function () { var l = LVS.Quality.cycle(); if (window.showToast) window.showToast("⚙ Graphics: " + l, 1800); } },
+    { id: "memsaver", label: function () { return "📱 Memory saver: " + LVS.MemSaver.label(); }, note: "smaller pictures, heavy characters drawn nearer: tap to turn on or off",
+      go: function () {
+        var on = LVS.MemSaver.toggle();
+        if (window.showToast) window.showToast(on ? "📱 Memory saver on: pictures loaded from now on are made smaller" : "📱 Memory saver off: pictures loaded from now on keep their full size", 3200);
+      } },
     { id: "mocap", label: "🎬 MoCap", note: "moves from a video",
       go: function () { closeSideStudios(); openMoCap("game"); } },
     { id: "fashion", label: "👠 Fashion Studio", note: "clothes, nails, makeup", need: "rig",
@@ -269,6 +274,7 @@ LVS.Main = (function () {
       if (s.id === "look" && !LVS.Look) return;
       if (s.id === "world" && !LVS.WorldStudio) return;
       if (s.id === "quality" && !LVS.Quality) return;
+      if (s.id === "memsaver" && !LVS.MemSaver) return;
       var ok = studioOk(s), on = s.on && s.on(), p = LVS.State.state.player;
       var b = document.createElement("button");
       b.type = "button"; b.dataset.studio = s.id;
@@ -982,12 +988,21 @@ LVS.Main = (function () {
       else if (act.type === "file" && act.payload) loadCharFile(act.payload);
     }
 
-    var lastT = performance.now();
+    var lastT = performance.now(), lastMode = st.appMode;
     function animate(now) {
       requestAnimationFrame(animate);
       var dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
       st.elapsed += dt;
+      // 📉 back in the city: the Rig Studio's and MoCap's copies of the body leave the graphics card
+      // (they were kept until the studio opened again: two more bodies held for nothing)
+      if (st.appMode !== lastMode) {
+        var was = lastMode; lastMode = st.appMode;
+        if (lastMode === "game" || lastMode === "title") {
+          if (was === "rig" && rigStudio && rigStudio.release) { try { rigStudio.release(); } catch (e) { if (window.console) console.warn("Rig Studio release:", e.message); } }
+          if (was === "mocap" && mocapStudio && mocapStudio.release) { try { mocapStudio.release(); } catch (e) { if (window.console) console.warn("MoCap release:", e.message); } }
+        }
+      }
 
       if (st.appMode === "rig" && rigStudio) {
         if (LVS.ModelParts) LVS.ModelParts.studio.tick(dt);

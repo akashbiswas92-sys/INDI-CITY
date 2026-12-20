@@ -166,9 +166,10 @@ function chat(req, signal) {
       if (!job.stopping) { send({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], timings: d.timings || {} }); raw("data: [DONE]\n\n"); }
       end();
     } else if (d.ev === "error") {
+      if (d.memory) noRoom(d.message);                          // 📉 not loaded: the phone has no room for it now
       if (!job.stopping && !(signal && signal.aborted)) {
         const m = plainError(d.message);
-        send({ error: { message: job.loading ? "Couldn't load " + x.name + ": " + m : m } });
+        send({ error: { message: d.memory ? m : job.loading ? "Couldn't load " + x.name + ": " + m : m } });
       }
       end();
     }
@@ -350,6 +351,20 @@ function storeChanged() {
   changed();
   const now = [ids, st.active, st.loaded, st.loading, st.how, t && t.state, state.pct, Math.round((+st.free || 0) / 1e8), msg].join("|");
   if (now !== sig) { sig = now; redo(); }
+}
+/* 📉 the app did not load the model: too little free memory with the game's 3D as it is (the
+   words say how much the 3D uses and what helps). Shown once a minute at most. */
+let noRoomAt = 0;
+function noRoom(words) {
+  const w = String(words || "Not enough free memory for your model right now").slice(0, 400);
+  msg = "📉 " + w + ".";
+  if (Date.now() - noRoomAt <= 60000) note("📉 " + w);
+  else {
+    noRoomAt = Date.now();
+    try { if (window.LVS && LVS.Log && LVS.Log.add) LVS.Log.add("warning", "Your model: " + w); } catch (e) { /* no log */ }
+    try { if (window.showToast) window.showToast("📉 " + w, 7000); } catch (e) { /* no toast */ }
+  }
+  setState(); changed(); redo();
 }
 /* 🧩 the app let the model go: the phone was short of memory */
 function memoryFreed(d) {

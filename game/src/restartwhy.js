@@ -109,10 +109,25 @@ export function exitWords(x) {
 }
 
 // the facts about memory at the end, in words: "the phone had 290 MB free (its limit is 250 MB)"
+// When it still had plenty above Android's limit, Android judged the phone under memory pressure
+// (its low-memory killer watches how hard the phone is working to find memory, not only "free"),
+// and the app's own memory says who held it: the game's 3D (the WebView draws it in the app's
+// process) is the app's PSS without its native heap (where the model lives).
+function lastPss(m, steps) {
+  if (m && ok(m.pssMb) && n(m.pssMb) > 0) return m;
+  const s = list(steps).filter((x) => x.e === "memory" && x.m && ok(x.m.pssMb) && n(x.m.pssMb) > 0);
+  return s.length ? s[s.length - 1].m : null;
+}
 function memFacts(m, steps) {
   const out = [];
   if (m && ok(m.availMb)) out.push("the phone had " + mbText(m.availMb) + " free" + (ok(m.lowMb) && n(m.lowMb) > 0 ? " (its limit is " + mbText(m.lowMb) + ")" : ""));
+  if (m && ok(m.availMb) && ok(m.lowMb) && n(m.lowMb) > 0 && n(m.availMb) - n(m.lowMb) >= 300) out.push("still Android judged the phone to be under memory pressure (it closes apps before free memory reaches its limit)");
   if (m && m.model) out.push("the model was using " + mbText((n(m.kvMb) || 0) + (n(m.workMb) || 0)));
+  const p = lastPss(m, steps);
+  if (p) {
+    const g3 = ok(p.game3dMb) ? n(p.game3dMb) : Math.max(0, n(p.pssMb) - (n(p.nativeMb) || 0));
+    if (g3 > 0) out.push("the game's 3D used about " + mbText(g3) + " (the app held " + mbText(p.pssMb) + " in all" + (ok(p.budgetMb) && n(p.budgetMb) > 0 ? ", its budget is " + mbText(p.budgetMb) : "") + ")");
+  }
   const tex = growth(steps, "tex");
   if (tex && tex.to > tex.from * 1.2 && tex.to - tex.from >= 20) out.push("the game's 3D was growing (" + tex.from + " → " + tex.to + " textures)");
   else { const t = lastOf(steps, "tex"); if (t !== null) out.push("the game's 3D held " + t + " textures"); }
@@ -121,8 +136,8 @@ function memFacts(m, steps) {
 function tryWords(m, steps, inApp) {
   const t = [];
   if (m && m.model) t.push("let go of your model when you're not chatting (🧩), or choose a smaller one");
-  const tex = growth(steps, "tex");
-  if (tex && tex.to > tex.from * 1.2) t.push("load fewer 3D characters and outfits at once");
+  const tex = growth(steps, "tex"), p = lastPss(m, steps);
+  if ((tex && tex.to > tex.from * 1.2) || (p && n(p.pssMb) - (n(p.nativeMb) || 0) > 2048)) t.push("load fewer 3D characters and outfits at once, close studios you aren't using" + (inApp ? ", and keep 📱 Memory saver on (🎛 Studios)" : ""));
   t.push(inApp ? "close other apps you aren't using" : "close other tabs and apps");
   return "Try: " + t.join("; ") + ".";
 }

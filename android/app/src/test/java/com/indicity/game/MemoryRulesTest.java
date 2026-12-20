@@ -47,11 +47,12 @@ public class MemoryRulesTest {
 
     @Test
     public void marginsGrowWithThePhone() {
-        assertEquals(300 * MB + 400 * MB, MemoryRules.freeBelow(300 * MB, GB6));
-        assertEquals(300 * MB + 560 * MB, MemoryRules.freeBelow(300 * MB, 11_200 * MB));
-        assertEquals(300 * MB + 150 * MB, MemoryRules.criticalBelow(300 * MB, GB6));
-        assertEquals(300 * MB + 224 * MB, MemoryRules.criticalBelow(300 * MB, 11_200 * MB));
-        assertEquals("an unknown low mark counts as 0", 400 * MB, MemoryRules.freeBelow(-1, -1));
+        assertEquals(300 * MB + 1024 * MB, MemoryRules.freeBelow(300 * MB, GB6));
+        assertEquals(300 * MB + 1024 * MB, MemoryRules.freeBelow(300 * MB, GB12));
+        assertEquals(300 * MB + 1365 * MB, MemoryRules.freeBelow(300 * MB, 16_380 * MB));
+        assertEquals(300 * MB + 512 * MB, MemoryRules.criticalBelow(300 * MB, GB6));
+        assertEquals(300 * MB + 560 * MB, MemoryRules.criticalBelow(300 * MB, GB12));
+        assertEquals("an unknown low mark counts as 0", 1024 * MB, MemoryRules.freeBelow(-1, -1));
     }
 
     @Test
@@ -61,20 +62,78 @@ public class MemoryRulesTest {
         assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(2000 * MB, low, false, GB8, true, false));
         // no model: nothing, whatever the memory
         assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(100 * MB, low, true, GB8, false, false));
-        // short (below low + 400): let go when it is not answering...
-        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(600 * MB, low, false, GB8, true, false));
+        // short (below low + 1 GB): let go when it is not answering...
+        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(1100 * MB, low, false, GB8, true, false));
         // ...but an answer being written is finished
-        assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(600 * MB, low, false, GB8, true, true));
-        // critical (below low + 150): even the answer is stopped
-        assertEquals(MemoryRules.Action.STOP_AND_FREE, MemoryRules.decide(350 * MB, low, false, GB8, true, true));
-        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(350 * MB, low, false, GB8, true, false));
+        assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(1100 * MB, low, false, GB8, true, true));
+        // critical (below low + 512 MB): even the answer is stopped
+        assertEquals(MemoryRules.Action.STOP_AND_FREE, MemoryRules.decide(700 * MB, low, false, GB8, true, true));
+        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(700 * MB, low, false, GB8, true, false));
         // Android itself says it is low
         assertEquals(MemoryRules.Action.STOP_AND_FREE, MemoryRules.decide(3000 * MB, low, true, GB8, true, true));
         // an unknown reading changes nothing
         assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(-1, low, false, GB8, true, false));
         // just above the line
-        assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(low + 401 * MB, low, false, GB8, true, false));
-        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(low + 399 * MB, low, false, GB8, true, false));
+        assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(low + 1025 * MB, low, false, GB8, true, false));
+        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(low + 1023 * MB, low, false, GB8, true, false));
+    }
+
+    /** The S23 Ultra of the error log: 10.8 GB, Android's low mark 564 MB, the page closed at 1288 MB free. */
+    private static final long S23 = 11_059 * MB;
+    private static final long S23_LOW = 564 * MB;
+
+    @Test
+    public void theWatchdogLetsGoBeforeThePhoneOfTheLogClosedThePage() {
+        // 1.0.10 freed below 564 + 553 = 1117 MB: too late, the page went at 1288 MB free
+        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(1288 * MB, S23_LOW, false, S23, true, false));
+        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(1518 * MB, S23_LOW, false, S23, true, false));
+        assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(1826 * MB, S23_LOW, false, S23, true, false));
+        // and by the app's own memory: its PSS over 55 % of the phone frees the model even with room free
+        assertEquals(6082 * MB, MemoryRules.pssBudget(S23), MB);
+        assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(3000 * MB, S23_LOW, false, S23, true, false, 4219 * MB));
+        assertEquals(MemoryRules.Action.FREE, MemoryRules.decide(3000 * MB, S23_LOW, false, S23, true, false, 6471 * MB));
+        assertEquals("over the budget: an answer is finished first", MemoryRules.Action.NONE,
+                MemoryRules.decide(3000 * MB, S23_LOW, false, S23, true, true, 6471 * MB));
+        assertEquals("10 % over: even the answer is stopped", MemoryRules.Action.STOP_AND_FREE,
+                MemoryRules.decide(3000 * MB, S23_LOW, false, S23, true, true, 6800 * MB));
+        assertEquals("PSS alone, free memory unknown", MemoryRules.Action.FREE,
+                MemoryRules.decide(-1, S23_LOW, false, S23, true, false, 6471 * MB));
+        assertEquals(MemoryRules.Action.NONE, MemoryRules.decide(3000 * MB, S23_LOW, false, -1, true, false, 9000 * MB));
+    }
+
+    @Test
+    public void theModelIsNotLoadedWithoutRoom() {
+        long file = 1_100 * MB;          // Qwen3-1.7B Q4_K_M
+        // what it needs: 3/4 of its file (repacked weights), cache, working buffers and a margin
+        assertEquals((825 + 448 + 166 + 384) * MB, MemoryRules.loadNeed(file, 448, 166));
+        assertEquals("before the first load: guessed sizes", (825 + 350 + 170 + 384) * MB, MemoryRules.loadNeed(file, 0, 0));
+        // the log: 1149 MB free, the app at 5653 MB: refused, and the words say why
+        String no = MemoryRules.loadRefusal(1149 * MB, S23_LOW, S23, 5653 * MB, 89 * MB, file, 448, 166);
+        assertTrue(no, no != null && no.startsWith("Not enough free memory for your model right now"));
+        assertTrue(no, no.contains("the game's 3D is using about 5.4 GB"));
+        assertTrue(no, no.contains("smaller model or Gemini"));
+        // room free but the app too big: refused
+        assertTrue(MemoryRules.loadRefusal(4000 * MB, S23_LOW, S23, 5000 * MB, 89 * MB, file, 448, 166) != null);
+        // the start of the session (3.6 GB app, 2.4 GB free): loads
+        assertEquals(null, MemoryRules.loadRefusal(2440 * MB, S23_LOW, S23, 3600 * MB, 89 * MB, file, 448, 166));
+        // an 8 GB phone with a smaller game: loads
+        assertEquals(null, MemoryRules.loadRefusal(2600 * MB, 400 * MB, GB8, 2200 * MB, 60 * MB, file, 0, 0));
+        // nothing known: never refused
+        assertEquals(null, MemoryRules.loadRefusal(-1, -1, -1, -1, -1, file, 0, 0));
+        assertEquals("1.2 GB", MemoryRules.sizeWords(1229 * MB));
+        assertEquals("800 MB", MemoryRules.sizeWords(800 * MB));
+        assertEquals(5_564 * MB, MemoryRules.game3d(5_653 * MB, 89 * MB));
+        assertEquals(-1, MemoryRules.game3d(-1, 89 * MB));
+    }
+
+    @Test
+    public void theFastCacheOnlyWhenTheAppIsSmall() {
+        // the log's phone picked f16 (448 MB at 4096); with the game's 3D in the app's PSS: q8_0 K + f16 V
+        assertEquals(560, MemoryRules.kvBudgetMb(S23, 4219 * MB));
+        assertEquals(1024, MemoryRules.kvBudgetMb(S23, 2000 * MB));
+        assertEquals("unknown PSS: careful", 560, MemoryRules.kvBudgetMb(S23, -1));
+        assertEquals("smaller phones as before", 560, MemoryRules.kvBudgetMb(GB8, 100 * MB));
+        assertEquals(384, MemoryRules.kvBudgetMb(GB6, 100 * MB));
     }
 
     @Test

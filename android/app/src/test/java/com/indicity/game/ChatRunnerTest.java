@@ -389,6 +389,63 @@ public class ChatRunnerTest {
 
     // ---------------------------------------------------------------- the pretend engine
 
+    // ---------------------------------------------------------------- 📉 room for the model
+
+    @Test
+    public void noRoomForTheModelMeansNoLoadAndPlainWordsForThePage() throws Exception {
+        List<String> asked = new ArrayList<>();
+        final String[] refuse = {"Not enough free memory for your model right now: the game's 3D is using about 5.4 GB"};
+        final int[] budgets = {0};
+        ChatRunner r2 = new ChatRunner(engine, new ChatRunner.Out() {
+            @Override
+            public void event(JSONObject detail) {
+                events.add(detail);
+            }
+
+            @Override
+            public void changed() {
+                changes++;
+            }
+        }, queue::add, new ChatRunner.Memory() {
+            @Override
+            public int kvBudgetMb() {
+                budgets[0]++;
+                return 560;
+            }
+
+            @Override
+            public String refuseLoad(long fileBytes, int lastKvMb, int lastWorkMb) {
+                asked.add(fileBytes + "/" + lastKvMb + "/" + lastWorkMb);
+                return refuse[0];
+            }
+        });
+        r2.chat(30, REQ, "m1aaaa", path, null);
+        runEngine();
+        assertEquals("[load-start, error]", evs(30).toString());
+        JSONObject e = last(30, "error");
+        assertEquals(refuse[0], e.getString("message"));
+        assertTrue("the page is told it was memory", e.optBoolean("memory"));
+        assertEquals("never loaded", 0, engine.loads);
+        assertEquals(0, budgets[0]);
+        assertFalse(r2.busy());
+        assertFalse(r2.held());
+        assertEquals(refuse[0], r2.engineState().loadError);
+        // room again: it loads, with the budget asked at this load
+        refuse[0] = null;
+        r2.chat(31, REQ, "m1aaaa", path, null);
+        runEngine();
+        assertEquals("done", evs(31).get(evs(31).size() - 1));
+        assertEquals(1, engine.loads);
+        assertEquals(1, budgets[0]);
+        assertEquals("before the first load the sizes are not known", "0/0/0", asked.get(0));
+        // the next load is checked with the sizes this one had
+        r2.unload();
+        runEngine();
+        r2.chat(32, REQ, "m1aaaa", path, null);
+        runEngine();
+        assertEquals("the sizes after the last answer (its context grew)", "0/515/100", asked.get(asked.size() - 1));
+    }
+
     private static final class FakeEngine implements ChatRunner.Engine {
         String loadedPath;
         int loads;

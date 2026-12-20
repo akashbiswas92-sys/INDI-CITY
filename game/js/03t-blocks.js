@@ -103,7 +103,7 @@ LVS.Blocks = (function () {
     g.setAttribute("color", new THREE.Float32BufferAttribute(A.c, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(A.u, 2));
     g.computeBoundingSphere(); return g;
   }
-  function mesh(A, m, shadow) { var g = geo(A); if (!g) return null; var o = new THREE.Mesh(g, m); o.castShadow = !!shadow; o.receiveShadow = true; o.userData.noEdit = true; return o; }
+  function mesh(A, m, shadow) { var g = geo(A); if (!g) return null; var o = new THREE.Mesh(g, m); o.castShadow = !!shadow; o.receiveShadow = true; o.userData.noEdit = true; o.userData.blk = 1; return o; }
   function joinAcc(list) { var o = Acc(); list.forEach(function (A) { if (!A) return; o.p.push.apply(o.p, A.p); o.n.push.apply(o.n, A.n); o.c.push.apply(o.c, A.c); o.u.push.apply(o.u, A.u); }); return o; }
 
   /* ---------------- the building's frame -> the world ---------------- */
@@ -516,13 +516,20 @@ LVS.Blocks = (function () {
     if (!p.inVehicle) for (var i = 0; i < all.length; i++) if (Math.abs(all[i].x - p.x) < 30 && Math.abs(all[i].z - p.z) < 30 && inside(all[i], p.x, p.z, p.y)) { inB = all[i]; break; }
     cur = inB;
     acc += dt;
-    var lv = p.lv || 0, top = st.camMode === 3;
+    var lv = p.lv || 0, top = st.camMode === 3, now = performance.now() / 1000;
     for (var j = 0; j < all.length; j++) {
       var B = all[j];
       if (B !== inB && acc < 0.25 && !B.was) continue;
       var d = Math.hypot(B.x - cam.x, B.z - cam.z) - Math.max(B.hw, B.hd), dq = LVS.Quality ? LVS.Quality.draw() : 1;
       var near = d < 55 * Math.max(0.7, Math.min(1.4, dq)) || B === inB;
       B.near.visible = near; if (B.far) B.far.visible = !near; if (B.sign) B.sign.visible = d < 260;
+      // 📱 Memory saver: storeys you left behind a while ago leave the graphics card (they are sent
+      // again, from the shapes kept here, when you come near)
+      if (near) { B.nearAt = now; B.nearUp = true; }
+      else if (B.nearUp && now - (B.nearAt || 0) > 40 && LVS.MemSaver && LVS.MemSaver.on()) {
+        B.nearUp = false;
+        B.near.traverse(function (o) { if (o.isMesh && o.userData.blk && o.geometry) o.geometry.dispose(); });
+      }
       B.group.visible = d < 1400 * dq;
       if (near) B.levels.forEach(function (L, k) {
         var show = B !== inB || !top || k <= lv;          // from above (📷 Top) the storeys over you lift away

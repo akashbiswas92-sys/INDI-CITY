@@ -170,7 +170,17 @@ public final class MainActivity extends Activity {
                 return llm == null ? new int[] {0, 0} : llm.memoryMb();
             }
         }, this::freeModelForMemory, main, trail);
-        llm = new Llm(this, events, memoryWatch.totalMem(), trail);
+        llm = new Llm(this, events, new ChatRunner.Memory() {
+            @Override
+            public int kvBudgetMb() {
+                return memoryWatch.kvBudgetMb();
+            }
+
+            @Override
+            public String refuseLoad(long fileBytes, int lastKvMb, int lastWorkMb) {
+                return memoryWatch.loadRefusal(fileBytes, lastKvMb, lastWorkMb);
+            }
+        }, trail);
         picker = new FilePicker(this, root);
         picker.useTrail(trail);
         llm.usePicker(picker);
@@ -516,7 +526,7 @@ public final class MainActivity extends Activity {
      */
     void onRendererGone(WebView dead, boolean crashed, int priority) {
         // the phone's memory at this moment: was it short of memory, and how much the app held
-        MemoryWatch.Reading mem = memoryWatch.read();
+        MemoryWatch.Reading mem = memoryWatch.readFull();      // with the app's PSS: how much the game's 3D held
         long pageAgeS = pageStartedAt == 0 ? -1 : (SystemClock.uptimeMillis() - pageStartedAt) / 1000;
         trail.add(crashed ? "game page CRASHED (its process)" : "game page CLOSED BY ANDROID (its process, priority "
                 + priority + (started ? ", on screen" : ", in the background") + ")", mem.toJson());

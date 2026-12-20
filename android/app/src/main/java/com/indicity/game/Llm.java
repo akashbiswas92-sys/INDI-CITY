@@ -63,8 +63,8 @@ final class Llm implements Bridge.Llm {
     private boolean destroyed;
     private FilePicker picker;                  // the app's own picker (keeps the game's way up)
 
-    /** @param totalMem the phone's memory in bytes (-1 unknown): how much the model's cache may take */
-    Llm(Activity activity, PageEvents events, long totalMem, Trail trail) {
+    /** @param memory the phone's memory before each load: how much the model's cache may take, and whether there is room */
+    Llm(Activity activity, PageEvents events, ChatRunner.Memory memory, Trail trail) {
         this.activity = activity;
         this.app = activity.getApplicationContext();
         this.events = events;
@@ -91,7 +91,7 @@ final class Llm implements Bridge.Llm {
                     trail.add(what);
                 }
             }
-        }, engineThread, MemoryRules.kvBudgetMb(totalMem));
+        }, engineThread, memory);
         this.storeListener = this::storeChanged;
         store.addListener(storeListener);
         // Ask once in the background whether the engine runs here, so info() answers at once later.

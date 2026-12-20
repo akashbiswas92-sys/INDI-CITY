@@ -301,6 +301,8 @@ LVS.Pedestrians = (function () {
       if (!g.boundingSphere) g.computeBoundingSphere();
       m.boundingSphere = g.boundingSphere; m.boundingBox = g.boundingBox;
       LOD_OF.set(g, m); LOD_SET.add(m);
+      // 📉 freed with its full version (an outfit change, a body removed): its triangle list goes too
+      var own = g.dispose; g.dispose = function () { if (m !== g) THREE.BufferGeometry.prototype.dispose.call(m); return own.call(this); };
     }).catch(function (e) { if (window.console) console.warn("Crowd LOD:", e && e.message); }).then(function () { LOD_WIP.delete(g); });
   }
   /* wear the near or the far version of each skinned piece. Something else may swap a piece's
@@ -686,7 +688,7 @@ LVS.Pedestrians = (function () {
       // 👥 cheap far people: past the drawing distance (⚙ Graphics) they aren't drawn and their
       // animation waits; past 30 m they cast no shadow. The 3D characters are seen from further.
       var fx = st.focus ? st.focus.x : px, fz = st.focus ? st.focus.z : pz, dd = Math.hypot(p.x - fx, p.z - fz);
-      var show = dd < farPeople * (p.cast ? 1.6 : 1);
+      var show = dd < farPeople * (p.cast ? (LVS.MemSaver ? LVS.MemSaver.castReach(p.mesh) : 1.6) : 1);   // (📱 a very heavy one nearer)
       if (!show && p.mesh.visible) { p.mesh.visible = false; p.farHid = true; }
       else if (show && p.farHid) { p.mesh.visible = true; p.farHid = false; }
       if (show && (p.human || p.cast) && (p.lodT = (p.lodT || 0) - dt) <= 0) { p.lodT = 0.5; lodSwap(p, dd > 22); }

@@ -37,6 +37,24 @@ import(pathToFileURL(path.join(__dirname, "..", "src", "restartwhy.js")).href).t
     assert.ok(r.text.indexOf("9 min after it started") > 0);
   });
 
+  test("closed with plenty free (the S23 Ultra log): memory pressure, and the game's 3D named as the culprit", () => {
+    const trail = [mem(T - 30000, 1149, { lowMb: 564, pssMb: 5653, nativeMb: 89, game3dMb: 5564, budgetMb: 6082, tex: 547, geo: 2427 }),
+      { t: T - 9000, e: "model: loading" }, mem(T - 7000, 1315, { lowMb: 564, pssMb: 6471, nativeMb: 1406, model: true, tex: 547 })];
+    const crash = { time: T, crashed: false, priority: 2, foreground: true, pageAgeS: 900,
+      memory: { availMb: 1288, lowMb: 564, model: true, kvMb: 448, workMb: 166, appMb: 945, pssMb: 6471, nativeMb: 1406, game3dMb: 5065, budgetMb: 6082 }, trail };
+    const r = explain({ crash, inApp: true });
+    assert.ok(/^Android closed the game to free memory while you were playing: the phone had 1\.3 GB free \(its limit is 564 MB\)/.test(r.verdict), r.verdict);
+    assert.ok(r.verdict.indexOf("Android judged the phone to be under memory pressure") > 0, r.verdict);
+    assert.ok(r.verdict.indexOf("the game's 3D used about 4.9 GB (the app held 6.3 GB in all, its budget is 5.9 GB)") > 0, r.verdict);
+    assert.ok(r.verdict.indexOf("Memory saver") > 0, r.verdict);
+    // an older note without the app's PSS: the last trail reading that has it
+    const r2 = explain({ crash: Object.assign({}, crash, { memory: { availMb: 1288, lowMb: 564, model: true, kvMb: 448, workMb: 166 } }), inApp: true });
+    assert.ok(r2.verdict.indexOf("the game's 3D used about 4.9 GB (the app held 6.3 GB in all)") > 0, r2.verdict);
+    // little free: no talk of pressure
+    const r3 = explain({ crash: Object.assign({}, crash, { memory: { availMb: 600, lowMb: 564 } }), inApp: true });
+    assert.ok(r3.verdict.indexOf("pressure") < 0, r3.verdict);
+  });
+
   test("the page crashed by itself: not memory, update the WebView", () => {
     const r = explain({ crash: { time: T, crashed: true, webview: "131.0" }, inApp: true });
     assert.strictEqual(r.kind, "crash");

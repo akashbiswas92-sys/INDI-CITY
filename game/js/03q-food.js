@@ -242,9 +242,11 @@ LVS.Food = (function () {
       var eating = !h.done && R.act === "eat" && R.state === "stay";
       if (eating) { h.t += dt / 50; h.M.set(Math.min(1, h.t)); h.M.drink(Math.min(1, h.t * 1.3 - 0.15)); }
       else if (!h.done) h.done = 0.01;
-      if (h.done) { h.done += dt; if (h.done > 25) { if (h.M.group.parent) h.M.group.parent.remove(h.M.group); homeMeals.splice(i, 1); } }
+      if (h.done) { h.done += dt; if (h.done > 25) { if (h.M.group.parent) h.M.group.parent.remove(h.M.group); dispose(h.M); homeMeals.splice(i, 1); } }
     }
   }
+  // 📉 a meal cleared away: its own shapes leave the graphics card (the materials and food pictures are shared, they stay)
+  function dispose(M) { if (M && M.group) M.group.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
   function init(state) { st = state; }
-  return { init: init, update: update, meal: meal, glass: glass, homeMeal: homeMeal, MENUS: MENUS, DISHES: Object.keys(D), _home: function () { return homeMeals; } };
+  return { init: init, update: update, meal: meal, dispose: dispose, glass: glass, homeMeal: homeMeal, MENUS: MENUS, DISHES: Object.keys(D), _home: function () { return homeMeals; } };
 })();

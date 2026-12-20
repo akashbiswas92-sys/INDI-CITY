@@ -286,7 +286,7 @@ LVS.KeyStudio = (function () {
     } else {
       if (!backdrop) return;
       hid.forEach(function (c) { if (c.userData.ksHid) { c.userData.ksHid = false; c.visible = true; } }); hid = [];
-      sc.fog = fogWas; sc.remove(backdrop); backdrop = null; keep = null;
+      sc.fog = fogWas; sc.remove(backdrop); LVS.Character.disposeObject(backdrop); backdrop = null; keep = null;   // 📉 its sky and floor leave the graphics card
       if (stageEl) stageEl.style.display = "none";
       document.body.classList.remove("lvs-ks-stage");
       if (st.studioCam === camHook) st.studioCam = null;

@@ -63,7 +63,7 @@ final class MemoryWatch {
         int kvMb;
         int workMb;
         int freed;
-        long pss = -1;              // only in the trail's readings
+        long pss = -1;              // the app's PSS: in the trail's readings, and every reading while the model is held
         long nativeHeap = -1;
 
         JSONObject toJson() {
@@ -83,6 +83,8 @@ final class MemoryWatch {
                 if (pss >= 0) {
                     o.put("pssMb", MemoryRules.mb(pss));
                     o.put("nativeMb", MemoryRules.mb(nativeHeap));
+                    o.put("game3dMb", MemoryRules.mb(MemoryRules.game3d(pss, nativeHeap)));
+                    o.put("budgetMb", MemoryRules.mb(MemoryRules.pssBudget(total)));
                 }
             } catch (JSONException ignored) {
                 // cannot happen: fixed keys, plain values
@@ -194,16 +196,14 @@ final class MemoryWatch {
             return;
         }
         Reading r = read();
-        last = r.toJson().toString();
         long t = SystemClock.elapsedRealtime();
-        if (trail != null && (trailAt == Long.MIN_VALUE || t - trailAt >= TRAIL_EVERY_MS)) {
+        boolean trailNow = trail != null && (trailAt == Long.MIN_VALUE || t - trailAt >= TRAIL_EVERY_MS);
+        if (r.held || trailNow) {
+            readPss(r);                 // the app's own memory: the game's 3D lives in this process too
+        }
+        last = r.toJson().toString();
+        if (trailNow) {
             trailAt = t;
-            try {
-                r.pss = Debug.getPss() * 1024;
-                r.nativeHeap = Debug.getNativeHeapAllocatedSize();
-            } catch (RuntimeException e) {
-                r.pss = -1;
-            }
             trail.add("memory", r.toJson());
         }
         boolean answering;
@@ -216,7 +216,7 @@ final class MemoryWatch {
         if (!r.held || now - actedAt > 30_000) {
             acted = false;              // gone (or loaded again since): watch it afresh
         }
-        MemoryRules.Action a = MemoryRules.decide(r.avail, r.threshold, r.low, r.total, r.held, answering);
+        MemoryRules.Action a = MemoryRules.decide(r.avail, r.threshold, r.low, r.total, r.held, answering, r.pss);
         if (a != MemoryRules.Action.NONE && !acted) {
             acted = true;
             actedAt = now;
@@ -228,10 +228,48 @@ final class MemoryWatch {
                 trail.add("short of memory: the model is let go" + (stopAnswer ? ", its answer stopped" : ""), r.toJson());
             }
             Log.w(TAG, "the phone is short of memory (" + availMb + " MB free, low mark " + lowMb
+                    + " MB, app " + MemoryRules.mb(r.pss) + " MB of a budget of " + MemoryRules.mb(MemoryRules.pssBudget(r.total))
                     + " MB): the model is let go" + (stopAnswer ? ", its answer stopped" : ""));
             main.post(() -> free.free(stopAnswer, availMb, lowMb, again));
         }
         h.postDelayed(this::tick, r.held ? EVERY_MS : IDLE_EVERY_MS);
+    }
+
+    /** Adds the app's PSS and native heap to a reading (tens of milliseconds for a big app). Any thread. */
+    static void readPss(Reading r) {
+        try {
+            r.pss = Debug.getPss() * 1024;
+            r.nativeHeap = Debug.getNativeHeapAllocatedSize();
+        } catch (RuntimeException e) {
+            r.pss = -1;
+        }
+    }
+
+    /** A reading with the app's PSS (for the model's load and the restart note). Any thread. */
+    Reading readFull() {
+        Reading r = read();
+        readPss(r);
+        return r;
+    }
+
+    /**
+     * Before the model is loaded (engine thread): why not now, in the player's words, or null
+     * ({@link MemoryRules#loadRefusal}). {@code kvMb}/{@code workMb}: the last load's sizes (0: not known yet).
+     */
+    String loadRefusal(long fileBytes, int kvMb, int workMb) {
+        Reading r = readFull();
+        String why = MemoryRules.loadRefusal(r.avail, r.threshold, r.total, r.pss, r.nativeHeap, fileBytes, kvMb, workMb);
+        if (why != null && trail != null) {
+            trail.add("model: not loaded, short of memory (needs about "
+                    + MemoryRules.mb(MemoryRules.loadNeed(fileBytes, kvMb, workMb)) + " MB)", r.toJson());
+        }
+        return why;
+    }
+
+    /** The cache budget for a load now ({@link MemoryRules#kvBudgetMb(long, long)}). Any thread. */
+    int kvBudgetMb() {
+        Reading r = readFull();
+        return MemoryRules.kvBudgetMb(r.total, r.pss);
     }
 
     /** A small /proc file as text ("" when it cannot be read). */

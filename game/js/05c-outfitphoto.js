@@ -33,10 +33,11 @@ LVS.OutfitPhoto = (function () {
 
   function loadImage(file) {
     return new Promise(function (res, rej) {
-      var img = new Image();
-      img.onload = function () { res(img); };
-      img.onerror = function () { rej(new Error("not an image")); };
-      img.src = URL.createObjectURL(file);
+      var img = new Image(), url = URL.createObjectURL(file);
+      // 📉 the photo's file is let go once it is read (the picture stays in the image)
+      img.onload = function () { URL.revokeObjectURL(url); res(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("not an image")); };
+      img.src = url;
     });
   }
 

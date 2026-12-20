@@ -491,7 +491,9 @@ LVS.MoCapStudio = (function () {
     });
     on("mocap-video-input", "change", function (e) {
       var f = e.target.files && e.target.files[0]; if (!f) return;
-      var vid = $("mocap-video"); vid.src = URL.createObjectURL(f);
+      var vid = $("mocap-video");
+      if (vid.dataset.url) URL.revokeObjectURL(vid.dataset.url);    // 📉 the video before this one is let go
+      vid.src = vid.dataset.url = URL.createObjectURL(f);
       vid.onloadedmetadata = function () {
         $("mc-time-lbl").textContent = "0.0s / " + vid.duration.toFixed(1) + "s";
         $("mc-te-val").textContent = vid.duration.toFixed(1) + "s";

@@ -1338,7 +1338,7 @@ LVS.Look = (function () {
       hidden.forEach(function (c) { c.visible = true; });
       if (hidden.fog !== undefined) sc.fog = hidden.fog;
       hidden = [];
-      if (backdrop) { sc.remove(backdrop); backdrop = null; }
+      if (backdrop) { sc.remove(backdrop); LVS.Character.disposeObject(backdrop); backdrop = null; }   // 📉 its sky and floor leave the graphics card
     }
   }
   var FR = { full: { d: 3.2 }, face: { d: 0.72 } }, _v = null;

@@ -8,6 +8,7 @@ import "./online.js";        // ☁️ accounts, cloud saves and the 🌐 online
 import "../js/00-boot.js";
 import "../js/01-state.js";
 import "../js/01b-quality.js";
+import "../js/01c-memsaver.js";    // 📱 Memory saver: smaller pictures, heavy characters drawn nearer (phones)
 import "../js/02-audio.js";
 import "../js/03-physics.js";
 import "../js/03-world.js";

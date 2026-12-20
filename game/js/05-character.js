@@ -1,22 +1,43 @@
 LVS.Character = (function () {
+  /* Frees what a model holds on the graphics card: its geometries, materials, textures and
+     skeletons' bone textures. Anything the main scene still draws (a texture or material shared
+     with another body, a cloth geometry shared with a roaming copy) is kept, so it need not be
+     sent to the card again. */
+  function texturesOf(m, into) {
+    for (var k in m) { var v = m[k]; if (v && v.isTexture) into.add(v); }
+    if (m.uniforms) for (var u in m.uniforms) { var w = m.uniforms[u] && m.uniforms[u].value; if (w && w.isTexture) into.add(w); }
+  }
+  function inUse(skip) {
+    var S = LVS.State && LVS.State.state, sc = S && S.scene, used = { g: new Set(), m: new Set(), t: new Set() };
+    if (!sc) return used;
+    (function walk(o) {
+      if (o === skip) return;
+      if (o.geometry) used.g.add(o.geometry);
+      if (o.material) [].concat(o.material).forEach(function (m) { if (m) { used.m.add(m); texturesOf(m, used.t); } });
+      for (var i = 0; i < o.children.length; i++) walk(o.children[i]);
+    })(sc);
+    return used;
+  }
   function disposeObject(obj) {
     if (!obj) return;
-    var geos = new Set(), mats = new Set(), texs = new Set();
+    var geos = new Set(), mats = new Set(), texs = new Set(), sks = new Set();
     obj.traverse(function (o) {
       if (o.geometry) geos.add(o.geometry);
+      if (o.skeleton) sks.add(o.skeleton);
       if (o.material) {
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
           if (!m) return;
-          mats.add(m);
-          ["map","normalMap","roughnessMap","metalnessMap","emissiveMap","bumpMap"].forEach(function (k) {
-            if (m[k]) texs.add(m[k]);
-          });
+          mats.add(m); texturesOf(m, texs);
+          if (m.userData && m.userData.origMat) [].concat(m.userData.origMat).forEach(function (q) { if (q && q.isMaterial) { mats.add(q); texturesOf(q, texs); } });
         });
       }
+      if (o.userData && o.userData.origMat) [].concat(o.userData.origMat).forEach(function (q) { if (q && q.isMaterial) { mats.add(q); texturesOf(q, texs); } });
     });
-    texs.forEach(function (t) { try { t.dispose(); } catch (e) {} });
-    mats.forEach(function (m) { try { m.dispose(); } catch (e) {} });
-    geos.forEach(function (g) { try { g.dispose(); } catch (e) {} });
+    var used = inUse(obj);
+    texs.forEach(function (t) { if (!used.t.has(t)) try { t.dispose(); } catch (e) {} });
+    mats.forEach(function (m) { if (!used.m.has(m)) try { m.dispose(); } catch (e) {} });
+    geos.forEach(function (g) { if (!used.g.has(g)) try { g.dispose(); } catch (e) {} });
+    sks.forEach(function (k) { try { if (k.boneTexture) k.dispose(); } catch (e) {} });
   }
 
   function downscaleTexture(tex, maxDim, isColorMap) {

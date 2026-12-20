@@ -48,6 +48,26 @@ final class ChatRunner {
         String chat(String requestJson, LlmEngine.Sink sink, AtomicBoolean stop) throws IOException;
     }
 
+    /**
+     * The phone's memory, as the runner needs it before a load (engine thread): the cache budget
+     * now, and whether there is room at all ({@link MemoryRules#loadRefusal}).
+     */
+    interface Memory {
+        int kvBudgetMb();
+
+        /** Why the model must not be loaded now (the player's words), or null. */
+        default String refuseLoad(long fileBytes, int lastKvMb, int lastWorkMb) {
+            return null;
+        }
+    }
+
+    /** A load refused because the phone has no room for the model now. */
+    static final class NoRoom extends IOException {
+        NoRoom(String words) {
+            super(words);
+        }
+    }
+
     /** Where the runner's news go. Any thread. */
     interface Out {
         /** One {"type":"llm",…} event for the page. */
@@ -75,8 +95,10 @@ final class ChatRunner {
     private final Engine engine;
     private final Out out;
     private final Executor engineThread;
-    private final int kvBudgetMb;
+    private final Memory memory;
     private final Object lock = new Object();
+    private volatile int lastKvMb;                  // the last load's sizes: what the next one will need
+    private volatile int lastWorkMb;
 
     private Chat current;                           // guarded by lock
     private volatile String loadedId = "";
@@ -93,10 +115,15 @@ final class ChatRunner {
 
     /** @param kvBudgetMb the most the conversation's memory may take ({@link MemoryRules#kvBudgetMb}); 0: no limit */
     ChatRunner(Engine engine, Out out, Executor engineThread, int kvBudgetMb) {
+        this(engine, out, engineThread, () -> kvBudgetMb);
+    }
+
+    /** @param memory the cache budget and the room check before each load */
+    ChatRunner(Engine engine, Out out, Executor engineThread, Memory memory) {
         this.engine = engine;
         this.out = out;
         this.engineThread = engineThread;
-        this.kvBudgetMb = kvBudgetMb;
+        this.memory = memory;
     }
 
     /** The model is loaded or being loaded (any thread). */
@@ -239,6 +266,7 @@ final class ChatRunner {
     private void run(Chat chat, String requestJson, String modelId, String modelPath) {
         String timings = null;
         String error = null;
+        boolean noRoom = false;
         try {
             if (!engine.loaded() || !modelPath.equals(engine.loadedPath())) {
                 send(chat.id, "load-start");
@@ -263,6 +291,9 @@ final class ChatRunner {
                     }
                 }, chat.stop);
             }
+        } catch (NoRoom e) {
+            error = e.getMessage();
+            noRoom = true;
         } catch (IOException e) {
             error = ModelRules.engineWords(e.getMessage());
         } catch (RuntimeException | Error e) {
@@ -275,17 +306,24 @@ final class ChatRunner {
         afterChat();
         out.note("model: answer " + (error == null ? "finished" : "ended with an error: " + error)
                 + (kvMb > 0 ? " (its memory " + kvMb + " + " + workMb + " MB)" : ""));
-        finish(chat, timings, error);
+        finish(chat, timings, error, noRoom);
     }
 
     /** Ends the chat: first it is no longer busy, then the page hears "done" or "error". */
     private void finish(Chat chat, String timings, String error) {
+        finish(chat, timings, error, false);
+    }
+
+    /** @param noRoom the model was not loaded for lack of memory: the page shows the words ("memory": true) */
+    private void finish(Chat chat, String timings, String error, boolean noRoom) {
         synchronized (lock) {
             if (current == chat) {
                 current = null;
             }
         }
-        if (error != null) {
+        if (error != null && noRoom) {
+            send(chat.id, "error", "message", error, "memory", true);
+        } else if (error != null) {
             send(chat.id, "error", "message", error);
         } else {
             Object t = ModelState.speedJson(timings);
@@ -308,13 +346,32 @@ final class ChatRunner {
             out.changed();
             throw new IOException(ModelRules.WORDS_MISSING);
         }
+        // 📉 room for it? (Loading it with too little closed the game's page on a 10.8 GB phone)
+        String noRoom;
+        try {
+            noRoom = memory.refuseLoad(new File(modelPath).length(), lastKvMb, lastWorkMb);
+        } catch (RuntimeException e) {
+            noRoom = null;
+        }
+        if (noRoom != null) {
+            loadError = noRoom;
+            out.note("model: not loaded: " + noRoom);
+            out.changed();
+            throw new NoRoom(noRoom);
+        }
+        int budget;
+        try {
+            budget = memory.kvBudgetMb();
+        } catch (RuntimeException e) {
+            budget = 560;
+        }
         loading = true;
         loadedId = "";
         how = "";
         out.changed();
-        out.note("model: loading");
+        out.note("model: loading (cache budget " + budget + " MB)");
         try {
-            String where = engine.load(modelPath, N_CTX, MAX_CTX, kvBudgetMb);
+            String where = engine.load(modelPath, N_CTX, MAX_CTX, budget);
             how = where == null ? "" : where;
             loadedId = modelId;
             loadError = "";
@@ -362,6 +419,10 @@ final class ChatRunner {
         int[] m = engine.memoryMb();
         kvMb = m != null && m.length > 0 ? m[0] : 0;
         workMb = m != null && m.length > 1 ? m[1] : 0;
+        if (kvMb > 0) {
+            lastKvMb = kvMb;
+            lastWorkMb = workMb;
+        }
     }
 
     private void unloadNow() {

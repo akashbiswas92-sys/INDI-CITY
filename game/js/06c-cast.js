@@ -383,7 +383,14 @@ LVS.Cast = (function () {
     var r = recs[id];
     if (!r || !r.added || id === active) return;
     if (r.inResident) unswap(r.inResident);
+    var gone = r.ped && r.ped.cust;
     if (r.ped) { if (r.ped.mesh && r.ped.mesh.parent) r.ped.mesh.parent.remove(r.ped.mesh); r.ped.off = true; r.ped.cust = null; r.ped.mesh = null; }
+    // 📉 its body, clothes and textures leave the graphics card too (what others still wear stays)
+    if (gone) {
+      if (gone.root && gone.root.parent) gone.root.parent.remove(gone.root);
+      LVS.Character.disposeObject(gone.root);
+      if (gone.customSrc && gone.customSrc !== st.player.customSrc) LVS.Character.disposeObject(gone.customSrc);
+    }
     delete recs[id]; order = order.filter(function (o) { return o !== id; });
     ["lvs-outfit-name-", "lvs-rig-", "lvs-outfit-name-custom-", "lvs-clipmap-"].forEach(function (k) { localStorage.removeItem(k + id); });
     dbDo("readwrite", function (os) { return os.delete(id); }).catch(function () {});

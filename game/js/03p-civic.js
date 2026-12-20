@@ -532,6 +532,8 @@ LVS.Civic = (function () {
     if (B.lift && LVS.Storeys && LVS.Storeys.removeLift) LVS.Storeys.removeLift(B.lift);
     if (B.group.parent) B.group.parent.remove(B.group);
     B.group.traverse(function (m) { if (m.isMesh && m.geometry && !m.geometry.userData.shared) { /* shared model geometry stays */ } });
+    // 📉 its laid tables: each meal's shapes are its own (their materials are shared)
+    if (LVS.Food && LVS.Food.dispose) { B.meals.forEach(function (m) { LVS.Food.dispose(m.M); }); (B.glasses || []).forEach(function (g) { LVS.Food.dispose(g.G); }); }
     all = all.filter(function (q) { return q !== B; });
     if (seat && seat.B === B) seat = null;
   }
