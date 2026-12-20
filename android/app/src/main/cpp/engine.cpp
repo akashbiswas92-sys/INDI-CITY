@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -30,7 +31,7 @@ namespace indi {
 
 namespace {
 
-constexpr int DEFAULT_CTX = 6144;   // the game's CTX
+constexpr int DEFAULT_CTX = 4096;   // a talk of the game: about 2,800 tokens and the answer (ChatRunner)
 constexpr int N_BATCH     = 512;
 constexpr int N_UBATCH    = 256;
 constexpr int MAX_THREADS = 4;      // see choose_cores()
@@ -46,6 +47,19 @@ std::string       g_backends;
 std::string       g_cpu;                // which CPU library and what it uses, e.g. "armv9.0 (dotprod i8mm sve2 fp16 repack)"
 std::string       g_variant;            // from the loader's line "loaded CPU backend from …/libggml-cpu-android_armv9.0_1.so"
 bool              g_inited = false;
+bool              g_measure = false;    // while a context is made: add up its buffers from the log
+double            g_kv_mib = 0;         // "llama_kv_cache:        CPU KV buffer size =   448.00 MiB"
+double            g_work_mib = 0;       // "llama_context:        CPU compute buffer size =    70.50 MiB"
+
+// the number of MiB in a line "… size = 448.00 MiB" after `key`; -1 when it is not such a line
+double mib_after(const std::string & line, const char * key) {
+    const size_t at = line.find(key);
+    if (at == std::string::npos) return -1;
+    const size_t eq = line.find('=', at);
+    if (eq == std::string::npos) return -1;
+    const double v = std::atof(line.c_str() + eq + 1);
+    return v >= 0 && line.find("MiB", eq) != std::string::npos ? v : -1;
+}
 
 void on_log(ggml_log_level level, const char * text, void * /*user*/) {
     if (text == nullptr) return;
@@ -68,6 +82,12 @@ void on_log(ggml_log_level level, const char * text, void * /*user*/) {
             if (so != std::string::npos) f.resize(so);
             g_variant = f;
         }
+    }
+    if (g_measure) {
+        const double kv = mib_after(g_line, "KV buffer size");
+        if (kv >= 0) g_kv_mib += kv;
+        const double work = mib_after(g_line, "compute buffer size");
+        if (work >= 0) g_work_mib += work;
     }
     if (lv >= GGML_LOG_LEVEL_WARN) {
         g_problems.push_back(g_line);
@@ -228,25 +248,56 @@ std::vector<long> core_freqs() {
 }
 }  // namespace
 
-std::vector<KvChoice> choose_kv(long mem_total_kb) {
-    const KvChoice f16  = {"f16", false, false, false};
-    const KvChoice q8k  = {"q8_0 K + f16 V", true, false, false};
-    const KvChoice q8   = {"q8_0", true, true, true};
-    if (mem_total_kb >= 7L * 1024 * 1024) return {f16, q8k, q8};     // 8 GB phones and up
-    return {q8k, q8};
+long long kv_bytes(const KvShape & shape, const KvChoice & c, int n_ctx) {
+    if (shape.n_layer <= 0 || n_ctx <= 0) return 0;
+    // per number: f16 2 bytes; q8_0 34 bytes for a block of 32
+    const auto row = [](long long n, bool q8) { return q8 ? (n + 31) / 32 * 34 : n * 2; };
+    return (long long) shape.n_layer * n_ctx * (row(shape.k_per_layer, c.k_q8) + row(shape.v_per_layer, c.v_q8));
+}
+
+std::vector<KvChoice> choose_kv(const KvShape & shape, int n_ctx, long long budget_bytes) {
+    // Measured with the game's own talks (Qwen3-1.7B, 2,769-token prompt, 2 threads on the
+    // computer): q8_0 K and V with flash attention: reading 48, writing 5.6 tokens a second;
+    // q8_0 K + f16 V: 84 and 8.5; f16 K and V: 89 and 10.5. (On a CPU the flash-attention path
+    // turns each quantized V row back into numbers for every token it reads: slow.)
+    const std::vector<KvChoice> all = {
+        {"f16", false, false, false},
+        {"q8_0 K + f16 V", true, false, false},
+        {"q8_0", true, true, true},
+    };
+    if (budget_bytes <= 0 || shape.n_layer <= 0) return all;
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (kv_bytes(shape, all[i], n_ctx) <= budget_bytes) return std::vector<KvChoice>(all.begin() + (long) i, all.end());
+    }
+    return {all.back()};
 }
 
 namespace {
-long mem_total_kb() {
-    std::ifstream f("/proc/meminfo");
-    std::string key;
-    long kb = 0;
-    while (f >> key >> kb) {
-        if (key == "MemTotal:") return kb;
-        f.ignore(256, '\n');
-    }
-    return 0;
+// a whole number from the model file's metadata ("qwen3.attention.key_length"); def when missing
+long meta_int(const llama_model * model, const std::string & key, long def) {
+    char buf[64] = {0};
+    if (llama_model_meta_val_str(model, key.c_str(), buf, sizeof(buf)) <= 0) return def;
+    char * end = nullptr;
+    const long v = std::strtol(buf, &end, 10);
+    return end != buf && v > 0 ? v : def;
 }
+
+KvShape shape_of(const llama_model * model) {
+    KvShape s;
+    s.n_layer = llama_model_n_layer(model);
+    const int heads = llama_model_n_head(model), heads_kv = llama_model_n_head_kv(model);
+    if (s.n_layer <= 0 || heads <= 0 || heads_kv <= 0) return KvShape{};
+    char arch[64] = {0};
+    llama_model_meta_val_str(model, "general.architecture", arch, sizeof(arch));
+    const long head = llama_model_n_embd(model) / heads;
+    const long k = meta_int(model, std::string(arch) + ".attention.key_length", head);
+    const long v = meta_int(model, std::string(arch) + ".attention.value_length", k);
+    s.k_per_layer = (int) (heads_kv * k);
+    s.v_per_layer = (int) (heads_kv * v);
+    return s;
+}
+
+int mb_of(double mib) { return (int) std::lround(mib); }
 }  // namespace
 
 // two cores stay for the game (its drawing and its page) on phones with more than 2
@@ -307,9 +358,12 @@ void Engine::unload() {
     if (model_) { llama_model_free(model_); model_ = nullptr; }
     cache_.clear();
     path_.clear();
+    how_.clear();
+    kv_mb_ = work_mb_ = 0;
+    max_ctx_ = 0;
 }
 
-std::string Engine::load(const std::string & path, int n_ctx) {
+std::string Engine::load(const std::string & path, int n_ctx, int max_ctx, int kv_budget_mb) {
     unload();
     if (!g_inited) throw EngineError("The model engine was not started");
     if (!file_exists(path)) throw EngineError("The model file is missing");
@@ -339,36 +393,23 @@ std::string Engine::load(const std::string & path, int n_ctx) {
     if (n_ctx <= 0) n_ctx = DEFAULT_CTX;
     const int trained = llama_model_n_ctx_train(model_);
     if (trained > 0 && n_ctx > trained) n_ctx = trained;
+    if (max_ctx < n_ctx) max_ctx = n_ctx;
+    if (trained > 0 && max_ctx > trained) max_ctx = trained;
+    max_ctx_ = max_ctx;
     const CoreChoice cores = choose_cores(core_freqs(), (int) std::max(1u, std::thread::hardware_concurrency()));
     n_threads_ = cores.prompt;
     n_threads_answer_ = cores.answer;
 
-    llama_context_params cp = llama_context_default_params();
-    cp.n_ctx           = (uint32_t) n_ctx;
-    cp.n_batch         = N_BATCH;
-    cp.n_ubatch        = N_UBATCH;
-    cp.n_seq_max       = 1;
-    cp.n_threads       = n_threads_answer_;    // one token at a time
-    cp.n_threads_batch = n_threads_;           // the prompt, 512 tokens at a time
-    // The conversation's memory (KV cache), fastest first, as far as the phone's memory allows
-    // (choose_kv). Measured with the game's own talks (Qwen3-1.7B, 2,769-token prompt, 2 threads):
-    // q8_0 K and V with flash attention, as before: reading 48, writing 5.6 tokens a second;
-    // q8_0 K + f16 V: 84 and 8.5; f16 K and V: 89 and 10.5. (On a CPU the flash-attention path
-    // turns each quantized V row back into numbers for every token it reads: slow.)
-    const char * kv_name = "";
-    for (const KvChoice & kv : choose_kv(mem_total_kb())) {
-        cp.flash_attn_type = kv.flash ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_DISABLED;
-        cp.type_k = kv.k_q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
-        cp.type_v = kv.v_q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
-        try {
-            ctx_ = llama_init_from_model(model_, cp);
-        } catch (const std::bad_alloc &) {
-            ctx_ = nullptr;
-        }
-        if (ctx_) { kv_name = kv.name; break; }
+    // The conversation's memory (KV cache): the fastest kind whose cache for the biggest context
+    // fits in the budget the app gives for this phone (so it stays the same when it grows), then
+    // smaller ones when it cannot be made.
+    shape_ = shape_of(model_);
+    bool made = false;
+    for (const KvChoice & kv : choose_kv(shape_, max_ctx_, kv_budget_mb > 0 ? (long long) kv_budget_mb * 1048576LL : 0)) {
+        if (make_context(n_ctx, kv)) { made = true; break; }
         log_line(GGML_LOG_LEVEL_WARN, std::string("the context with the ") + kv.name + " cache could not be made: trying a smaller one");
     }
-    if (!ctx_) {
+    if (!made) {
         unload();
         throw EngineError("Not enough memory for this model");
     }
@@ -386,14 +427,79 @@ std::string Engine::load(const std::string & path, int n_ctx) {
     }
 
     path_ = path;
+    describe();
+    return how_;
+}
+
+// Makes the context for n_ctx tokens with the cache kv (none before). False when it cannot be made.
+bool Engine::make_context(int n_ctx, const KvChoice & kv) {
+    llama_context_params cp = llama_context_default_params();
+    cp.n_ctx           = (uint32_t) n_ctx;
+    cp.n_batch         = N_BATCH;
+    cp.n_ubatch        = N_UBATCH;
+    cp.n_seq_max       = 1;
+    cp.n_threads       = n_threads_answer_;    // one token at a time
+    cp.n_threads_batch = n_threads_;           // the prompt, 512 tokens at a time
+    cp.flash_attn_type = kv.flash ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_DISABLED;
+    cp.type_k = kv.k_q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
+    cp.type_v = kv.v_q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
+    {
+        std::lock_guard<std::mutex> lock(g_log_mutex);
+        g_measure = true;
+        g_kv_mib = g_work_mib = 0;
+    }
+    try {
+        ctx_ = llama_init_from_model(model_, cp);
+    } catch (const std::bad_alloc &) {
+        ctx_ = nullptr;
+    }
+    double kv_mib, work_mib;
+    {
+        std::lock_guard<std::mutex> lock(g_log_mutex);
+        g_measure = false;
+        kv_mib = g_kv_mib;
+        work_mib = g_work_mib;
+    }
+    if (!ctx_) return false;
+    kv_ = kv;
+    // the sizes llama.cpp said; when its log did not say, the cache as worked out
+    kv_mb_ = kv_mib > 0 ? mb_of(kv_mib) : mb_of(kv_bytes(shape_, kv, (int) llama_n_ctx(ctx_)) / 1048576.0);
+    work_mb_ = mb_of(work_mib);
+    return true;
+}
+
+// The words load() returns, for the context as it is now.
+void Engine::describe() {
+    const int n = n_ctx();
     char desc[128] = {0};
     llama_model_desc(model_, desc, sizeof(desc));
-    log_line(GGML_LOG_LEVEL_INFO, std::string("loaded ") + desc + ", context " + std::to_string(llama_n_ctx(ctx_)) +
+    log_line(GGML_LOG_LEVEL_INFO, std::string("loaded ") + desc + ", context " + std::to_string(n) + " (up to " + std::to_string(max_ctx_) + ")" +
                                       ", threads " + std::to_string(n_threads_) + " (prompt) / " + std::to_string(n_threads_answer_) + " (answer)" +
-                                      ", cache " + kv_name);
-    return "CPU, " + std::to_string(n_threads_) + (n_threads_ == 1 ? " thread" : " threads") +
+                                      ", cache " + kv_.name + " " + std::to_string(kv_mb_) + " MB, work " + std::to_string(work_mb_) + " MB");
+    how_ = "CPU, " + std::to_string(n_threads_) + (n_threads_ == 1 ? " thread" : " threads") +
            (n_threads_answer_ != n_threads_ ? " (" + std::to_string(n_threads_answer_) + " writing)" : std::string()) +
-           (g_cpu.empty() ? std::string() : " · " + g_cpu) + " · cache " + kv_name;
+           (g_cpu.empty() ? std::string() : " · " + g_cpu) + " · cache " + kv_.name + ", " + std::to_string(n) +
+           " · " + std::to_string(kv_mb_) + " MB";
+}
+
+// A conversation needs room for `need` tokens: when the context is smaller and may grow, it is
+// made again at its biggest size (the memory of the talk so far is read again). When that
+// cannot be made, the context of before is made again; when not even that works, the model is
+// unloaded ("Not enough memory").
+void Engine::grow_for(int need) {
+    const int now = n_ctx();
+    if (need <= now || now >= max_ctx_) return;
+    const KvChoice kv = kv_;
+    log_line(GGML_LOG_LEVEL_INFO, "a conversation needs " + std::to_string(need) + " tokens: the context grows from " +
+                                      std::to_string(now) + " to " + std::to_string(max_ctx_));
+    llama_free(ctx_);
+    ctx_ = nullptr;
+    cache_.clear();
+    if (make_context(max_ctx_, kv)) { describe(); return; }
+    log_line(GGML_LOG_LEVEL_WARN, "the bigger context could not be made: keeping " + std::to_string(now));
+    if (make_context(now, kv)) { describe(); return; }
+    unload();
+    throw EngineError("Not enough memory for this model");
 }
 
 // One try at an answer: with the JSON grammar, or (after a grammar failure) without.
@@ -499,7 +605,6 @@ std::string Engine::chat(const std::string & request_json, Sink & sink) {
 std::string Engine::run(const Attempt & a, Sink & sink, bool & grammar_failed) {
     grammar_failed = false;
     const llama_vocab * vocab = llama_model_get_vocab(model_);
-    const int n_ctx = (int) llama_n_ctx(ctx_);
 
     // the model's own chat template
     common_chat_templates_inputs in;
@@ -521,6 +626,13 @@ std::string Engine::run(const Attempt & a, Sink & sink, bool & grammar_failed) {
         throw EngineError("This model's chat template could not write the conversation");
     }
     const std::string prompt = session->prompt().str();
+
+    // the prompt as tokens (as llama-server does: special tokens of the template are read as such)
+    std::vector<llama_token> tokens = common_tokenize(vocab, prompt, true, true);
+    if (tokens.empty()) throw EngineError("The conversation is empty");
+    // room for the prompt and the whole answer: a bigger context when this one is too small
+    grow_for((int) tokens.size() + (a.max_tokens > 0 ? a.max_tokens : 1024));
+    const int n_ctx = (int) llama_n_ctx(ctx_);
 
     common_params_sampling sp = a.sampling;
     sp.penalty_last_n     = a.repeat_last_n < 0 ? n_ctx : a.repeat_last_n;
@@ -553,9 +665,6 @@ std::string Engine::run(const Attempt & a, Sink & sink, bool & grammar_failed) {
         throw EngineError("The answer settings could not be used with this model");
     }
 
-    // the prompt as tokens (as llama-server does: special tokens of the template are read as such)
-    std::vector<llama_token> tokens = common_tokenize(vocab, prompt, true, true);
-    if (tokens.empty()) throw EngineError("The conversation is empty");
     if ((int) tokens.size() >= n_ctx) {
         throw EngineError("The conversation is too long for this model's memory (" + std::to_string(tokens.size()) +
                           " pieces, room for " + std::to_string(n_ctx) + ")");

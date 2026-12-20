@@ -32,6 +32,7 @@ LVS.Controls = (function () {
       $("btn-cam").textContent = CAMS[st.camMode];
     });
     on("btn-full", "click", function () { if (window.LVSFull) window.LVSFull.set(!window.LVSFull.on()); });
+    on("btn-orient", "click", function () { if (window.LVSFull) window.LVSFull.toggleOrient(); });
     if (window.LVSFull) window.LVSFull.label();
     on("btn-touch-toggle", "click", function () {
       st.touchEnabled = !st.touchEnabled;

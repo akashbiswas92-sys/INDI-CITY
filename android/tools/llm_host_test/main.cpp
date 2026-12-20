@@ -120,12 +120,25 @@ static void test_cores() {
     c = choose_cores({2400000, 2400000, 1800000, 1800000, 1800000, 1800000}, 6);   // 2 + 4
     CHECK(c.prompt == 4 && c.answer == 4, "2+4: %d/%d", c.prompt, c.answer);
     std::printf("cache settings\n");
-    auto kv = indi::choose_kv(12L * 1024 * 1024);
+    using indi::choose_kv;
+    using indi::kv_bytes;
+    const indi::KvShape qwen17 = {28, 8 * 128, 8 * 128};     // Qwen3-1.7B: 28 layers, 8 KV heads of 128
+    const long long MB = 1024LL * 1024;
+    CHECK(kv_bytes(qwen17, {"f16", false, false, false}, 6144) == 672 * MB, "f16 at 6144: %lld MB", kv_bytes(qwen17, {"f16", false, false, false}, 6144) / MB);
+    CHECK(kv_bytes(qwen17, {"q8_0 K + f16 V", true, false, false}, 4096) == 28LL * 4096 * (1088 + 2048), "q8_0 K + f16 V at 4096");
+    CHECK(kv_bytes(qwen17, {"q8_0", true, true, true}, 6144) / MB == 357, "q8_0 at 6144");
+    CHECK(kv_bytes(indi::KvShape{}, {"f16", false, false, false}, 6144) == 0, "unknown shape: 0");
+    auto kv = choose_kv(qwen17, 6144, 1024 * MB);                       // 12 GB phones
     CHECK(kv.size() == 3 && std::string(kv[0].name) == "f16" && !kv[0].flash && !kv[0].k_q8 && !kv[0].v_q8, "12 GB: f16 first");
     CHECK(kv.back().k_q8 && kv.back().v_q8 && kv.back().flash, "the smallest last");
-    kv = indi::choose_kv(6L * 1024 * 1024);
-    CHECK(kv.size() == 2 && kv[0].k_q8 && !kv[0].v_q8 && !kv[0].flash, "6 GB: q8_0 K + f16 V first");
-    CHECK(indi::choose_kv(0).size() == 2, "unknown memory: the smaller ones");
+    kv = choose_kv(qwen17, 6144, 560 * MB);                              // 8 GB phones
+    CHECK(kv.size() == 2 && kv[0].k_q8 && !kv[0].v_q8 && !kv[0].flash, "8 GB: q8_0 K + f16 V first");
+    kv = choose_kv(qwen17, 6144, 384 * MB);                              // 6 GB phones
+    CHECK(kv.size() == 1 && kv[0].k_q8 && kv[0].v_q8 && kv[0].flash, "6 GB: q8_0 only");
+    kv = choose_kv(qwen17, 6144, 100 * MB);
+    CHECK(kv.size() == 1 && kv[0].flash, "nothing fits: the smallest");
+    CHECK(choose_kv(qwen17, 6144, 0).size() == 3, "no budget: all, fastest first");
+    CHECK(choose_kv(indi::KvShape{}, 6144, 560 * MB).size() == 3, "unknown shape: all");
 }
 
 static void test_loading(indi::Engine & e, const std::string & scratch) {
@@ -347,10 +360,50 @@ static void test_tiny_model(const std::string & path) {
     CHECK(s16.text() == a1, "after that, the same answer as before");
 }
 
+// 14. as the app loads it: a small context that grows once for a longer conversation, and the
+// cache kind chosen by the memory budget
+static void test_growing(const std::string & path) {
+    std::printf("growing context\n");
+    indi::Engine e;
+    std::string how = e.load(path, 1024, 2048, 1);              // a budget of 1 MB: nothing fits, the smallest
+    std::printf("  how: %s\n", how.c_str());
+    CHECK(e.n_ctx() == 1024, "starts at 1024: %d", e.n_ctx());
+    CHECK(how.find("cache q8_0, 1024 · ") != std::string::npos, "the smallest cache, its size in MB: %s", how.c_str());
+    CHECK(e.kv_mb() > 0 && e.work_mb() > 0, "sizes from llama.cpp: %d + %d MB", e.kv_mb(), e.work_mb());
+    const int small_kv = e.kv_mb();
+    std::string text;
+    for (int i = 0; i < 400; ++i) text += "word" + std::to_string(i) + " ";
+    json rq = { {"messages", json::array({ {{"role", "user"}, {"content", text + "Say hi."}} })}, {"max_tokens", 4}, {"temperature", 0} };
+    TestSink s1;
+    json t = run_chat(e, rq, s1);
+    std::printf("  after a long one: %s · %s\n", e.how().c_str(), t.dump().c_str());
+    CHECK(e.n_ctx() == 2048, "grew to 2048: %d", e.n_ctx());
+    CHECK(e.kv_mb() >= 2 * small_kv - 1, "the cache doubled: %d MB", e.kv_mb());
+    CHECK(e.how().find("cache q8_0, 2048 · ") != std::string::npos, "the words say so: %s", e.how().c_str());
+    CHECK(t["predicted_n"].get<int>() >= 1, "answered");
+    TestSink s2;
+    json t2 = run_chat(e, rq, s2);
+    CHECK(t2["cache_n"].get<int>() > 1000, "the next one reuses the memory: %d", t2["cache_n"].get<int>());
+    CHECK(s2.text() == s1.text(), "the same answer again");
+    // a big budget: f16, the fastest
+    how = e.load(path, 1024, 2048, 4096);
+    CHECK(how.find("cache f16, 1024 · ") != std::string::npos, "a big budget: f16: %s", how.c_str());
+    // a conversation longer than even the biggest context: refused as before
+    std::string longer;
+    for (int i = 0; i < 1200; ++i) longer += "word" + std::to_string(i) + " ";
+    json rq3 = { {"messages", json::array({ {{"role", "user"}, {"content", longer}} })}, {"max_tokens", 4} };
+    TestSink s3;
+    try { e.chat(rq3.dump(), s3); CHECK(false, "too long for 2048 was accepted"); }
+    catch (const indi::EngineError & err) {
+        CHECK(std::string(err.what()).rfind("The conversation is too long", 0) == 0, "plain words: %s", err.what());
+    }
+    CHECK(e.loaded() && e.n_ctx() == 2048, "still loaded, grown");
+}
+
 static void test_thinking_model(const std::string & path) {
     indi::Engine e;
     std::printf("thinking model %s\n", path.c_str());
-    const std::string how = e.load(path, 6144);
+    const std::string how = e.load(path, 6144);   // no budget, never grows: the fastest cache
     std::printf("  how: %s, context %d\n", how.c_str(), e.n_ctx());
     // the game's own way of asking: no reasoning first, JSON answer
     json rq = {
@@ -410,6 +463,7 @@ int main(int argc, char ** argv) {
     }
     try {
         test_tiny_model(argv[1]);
+        test_growing(argv[1]);
         if (argc > 2) test_thinking_model(argv[2]);
     } catch (const std::exception & ex) {
         ++g_failed;

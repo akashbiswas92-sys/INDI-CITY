@@ -44,32 +44,54 @@ public class BridgeTest {
         assertEquals("143.0.7499.34", info.getString("webview"));
         assertEquals(34, info.getInt("android"));
         assertEquals("SM-S911B", info.getString("model"));
-        assertEquals(6, info.length());
+        assertEquals(1234, info.getLong("ramMb"));
+        assertEquals(7, info.length());
     }
 
     @Test
     public void capsWithThePlaceholdersAreOnlySaveText() {
         // The real Updater and Speech in this step say "not available": only saveText works.
         Bridge withPlaceholders = new Bridge(host, new PlaceholderUpdates(), new PlaceholderVoice(), new FakeLlm());
-        assertEquals("[\"saveText\"]", caps(withPlaceholders).toString());
+        assertEquals("[\"saveText\",\"orientation\",\"memory\"]", caps(withPlaceholders).toString());
     }
 
     @Test
     public void capsListOnlyWhatWorks() {
-        assertEquals("[\"saveText\"]", caps(bridge).toString());
+        assertEquals("[\"saveText\",\"orientation\",\"memory\"]", caps(bridge).toString());
         updates.available = true;
-        assertEquals("[\"update\",\"saveText\"]", caps(bridge).toString());
+        assertEquals("[\"update\",\"saveText\",\"orientation\",\"memory\"]", caps(bridge).toString());
         voice.tts = true;
         voice.listen = true;
-        assertEquals("[\"update\",\"saveText\",\"tts\",\"listen\"]", caps(bridge).toString());
+        assertEquals("[\"update\",\"saveText\",\"tts\",\"listen\",\"orientation\",\"memory\"]", caps(bridge).toString());
         host.selfUpdate = false;                // a build that must not update itself
-        assertEquals("[\"saveText\",\"tts\",\"listen\"]", caps(bridge).toString());
+        assertEquals("[\"saveText\",\"tts\",\"listen\",\"orientation\",\"memory\"]", caps(bridge).toString());
         llm.available = true;
-        assertEquals("[\"saveText\",\"tts\",\"listen\",\"llm\"]", caps(bridge).toString());
+        assertEquals("[\"saveText\",\"tts\",\"listen\",\"llm\",\"orientation\",\"memory\"]", caps(bridge).toString());
         voice.broken = true;                    // a collaborator that throws is "not available"
         updates.broken = true;
         llm.broken = true;
-        assertEquals("[\"saveText\"]", caps(bridge).toString());
+        assertEquals("[\"saveText\",\"orientation\",\"memory\"]", caps(bridge).toString());
+    }
+
+    @Test
+    public void memoryAndOrientation() {
+        assertEquals("{\"availMb\":900}", bridge.memory());
+        assertEquals("landscape", bridge.orientation());
+        bridge.setOrientation("PORTRAIT ");
+        assertEquals("landscape", bridge.orientation());       // on the main thread, later
+        host.runPending();
+        assertEquals("portrait", bridge.orientation());
+        int before = host.posted;
+        bridge.setOrientation("sideways");                        // nonsense: ignored
+        bridge.setOrientation(null);
+        assertEquals(before, host.posted);
+        host.orientation = "???";
+        assertEquals("landscape", bridge.orientation());
+        host.allowed = false;
+        assertEquals("", bridge.memory());
+        assertEquals("", bridge.orientation());
+        bridge.setOrientation("portrait");
+        assertEquals(before, host.posted);
     }
 
     @Test
@@ -247,6 +269,34 @@ public class BridgeTest {
         assertEquals("", bridge.lastCrash());
     }
 
+    @Test
+    public void restartInfoIsGivenOnceAndOnlyToTheGame() {
+        host.restart = "{\"exits\":[]}";
+        host.allowed = false;
+        assertEquals("", bridge.restartInfo());
+        host.allowed = true;
+        assertEquals("{\"exits\":[]}", bridge.restartInfo());
+        assertEquals("", bridge.restartInfo());
+    }
+
+    @Test
+    public void notesAreOneShortLineFromTheGameOnly() {
+        bridge.note("opened\nthe cast");
+        assertEquals("game: opened the cast", host.notes.get(0));
+        bridge.note("   ");
+        bridge.note(null);
+        assertEquals(1, host.notes.size());
+        StringBuilder longer = new StringBuilder();
+        for (int i = 0; i < 300; i++) {
+            longer.append('x');
+        }
+        bridge.note(longer.toString());
+        assertEquals("game: ".length() + Bridge.MAX_NOTE, host.notes.get(1).length());
+        host.allowed = false;
+        bridge.note("from another page");
+        assertEquals(2, host.notes.size());
+    }
+
     // ---------------------------------------------------------------- helpers and stand-ins
 
     private static JSONArray caps(Bridge b) {
@@ -266,6 +316,8 @@ public class BridgeTest {
         int saves;
         String lastSave;
         String crash = "{\"time\":1}";
+        String restart = "";
+        final java.util.List<String> notes = new java.util.ArrayList<>();
         final List<Runnable> pending = new ArrayList<>();
 
         void runPending() {
@@ -332,6 +384,41 @@ public class BridgeTest {
             String c = crash;
             crash = "";
             return c;
+        }
+
+        String memory = "{\"availMb\":900}";
+        String orientation = "landscape";
+
+        @Override
+        public long totalMemMb() {
+            return 1234;
+        }
+
+        @Override
+        public String memoryJson() {
+            return memory;
+        }
+
+        @Override
+        public String takeRestartInfo() {
+            String r = restart;
+            restart = "";
+            return r;
+        }
+
+        @Override
+        public void note(String what) {
+            notes.add(what);
+        }
+
+        @Override
+        public String orientation() {
+            return orientation;
+        }
+
+        @Override
+        public void setOrientation(String o) {
+            orientation = o;
         }
     }
 

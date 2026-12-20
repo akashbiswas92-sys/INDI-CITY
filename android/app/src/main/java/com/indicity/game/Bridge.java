@@ -68,6 +68,33 @@ final class Bridge {
 
         /** The note about the last rebuild after Android closed the page, once; then "". */
         String takeLastCrash();
+
+        /**
+         * Why the app's last run ended, once; then "": {"exits":[what Android recorded],
+         * "trail":[the app's last steps before it]} (see {@link ExitReasons}, {@link Trail}).
+         */
+        default String takeRestartInfo() {
+            return "";
+        }
+
+        /** One step of the game's own for the app's trail (already cleaned and short). */
+        default void note(String what) {
+        }
+
+        /** The phone's memory in MB (ActivityManager totalMem), -1 when unknown. */
+        long totalMemMb();
+
+        /**
+         * The memory watchdog's last reading (see {@link MemoryWatch.Reading}): phone free memory,
+         * the app's own, the model's cache, in MB. "" before the first. Any thread, at once.
+         */
+        String memoryJson();
+
+        /** "landscape" or "portrait": how the app holds the screen now. Any thread. */
+        String orientation();
+
+        /** Holds the screen this way from now on, also at the next start. Main thread. */
+        void setOrientation(String orientation);
     }
 
     /**
@@ -213,6 +240,8 @@ final class Bridge {
             if (llmOn()) {
                 caps.put("llm");
             }
+            caps.put("orientation");
+            caps.put("memory");
             JSONObject o = new JSONObject();
             o.put("versionCode", host.versionCode());
             o.put("versionName", text(host.versionName()));
@@ -220,6 +249,7 @@ final class Bridge {
             o.put("webview", text(host.webViewVersion()));
             o.put("android", host.androidApi());
             o.put("model", text(host.model()));
+            o.put("ramMb", host.totalMemMb());
             return o.toString();
         } catch (JSONException e) {
             return "";
@@ -230,6 +260,91 @@ final class Bridge {
     @JavascriptInterface
     public String lastCrash() {
         return host.pageAllowed() ? text(host.takeLastCrash()) : "";
+    }
+
+    /**
+     * Once per start of the app: why its last run ended, as Android recorded it (low memory,
+     * crash, native crash, not responding, stopped…), and the app's last steps before it, as JSON
+     * {"exits":[{"t","process","reason","status","importance","pssMb","rssMb","description"}],
+     * "trail":[{"t","e","m"}]}; then "".
+     */
+    @JavascriptInterface
+    public String restartInfo() {
+        if (!host.pageAllowed()) {
+            return "";
+        }
+        try {
+            return text(host.takeRestartInfo());
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /**
+     * A step of the game's (a panel opened, a character loaded…) for the app's own trail, which is
+     * kept even when the whole app is closed. At most {@link #MAX_NOTE} characters; one line.
+     */
+    @JavascriptInterface
+    public void note(String what) {
+        String clean = cleanNote(what);
+        if (host.pageAllowed() && clean != null) {
+            host.note(clean);
+        }
+    }
+
+    static final int MAX_NOTE = 160;
+
+    /** One line, no control characters, at most {@link #MAX_NOTE} characters; null for nothing. */
+    static String cleanNote(String what) {
+        if (what == null) {
+            return null;
+        }
+        StringBuilder b = new StringBuilder(Math.min(what.length(), MAX_NOTE));
+        for (int i = 0; i < what.length() && b.length() < MAX_NOTE; i++) {
+            char c = what.charAt(i);
+            b.append(c < ' ' || c == 0x7f ? ' ' : c);
+        }
+        String t = b.toString().trim();
+        return t.isEmpty() ? null : "game: " + t;
+    }
+
+    /**
+     * The phone's and the app's memory right now (for the game's 📋 error log), as JSON:
+     * {"availMb","lowMb","low","totalMb","appMb","appAnonMb","appFileMb","model","kvMb","workMb","freed"}.
+     * Answered at once from the last reading (every few seconds): never slow.
+     */
+    @JavascriptInterface
+    public String memory() {
+        if (!host.pageAllowed()) {
+            return "";
+        }
+        try {
+            return text(host.memoryJson());
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /** "landscape" or "portrait". */
+    @JavascriptInterface
+    public String orientation() {
+        if (!host.pageAllowed()) {
+            return "";
+        }
+        try {
+            return Orientation.saved(host.orientation());
+        } catch (RuntimeException e) {
+            return Orientation.LANDSCAPE;
+        }
+    }
+
+    /** 📱 Portrait / 🖥 Landscape: "landscape" or "portrait"; anything else is ignored. */
+    @JavascriptInterface
+    public void setOrientation(String orientation) {
+        final String o = Orientation.clean(orientation);
+        if (host.pageAllowed() && o != null) {
+            host.onMain(() -> host.setOrientation(o));
+        }
     }
 
     /**

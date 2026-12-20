@@ -61,7 +61,7 @@ public class ChatRunnerTest {
             public void changed() {
                 changes++;
             }
-        }, engineThread);
+        }, engineThread, 560);
     }
 
     private void runEngine() {
@@ -121,7 +121,7 @@ public class ChatRunnerTest {
         ModelState.Engine s = runner.engineState();
         assertFalse(s.busy);
         assertEquals("m1aaaa", s.loaded);
-        assertEquals("CPU, 2 cores", s.how);
+        assertEquals("the engine's words after the answer", "CPU, 2 cores · cache q8_0 K + f16 V, 6144 · 515 MB", s.how);
         assertTrue(s.speed.contains("predicted_n"));
         assertEquals(REQ, engine.lastRequest);
         assertTrue(changes > 0);
@@ -287,6 +287,56 @@ public class ChatRunnerTest {
         assertEquals("done", evs(1).get(evs(1).size() - 1));
     }
 
+    // ---------------------------------------------------------------- memory
+
+    @Test
+    public void theSizesAndWordsFollowTheEngine() {
+        assertFalse(runner.held());
+        runner.load("m1aaaa", path, null);
+        runEngine();
+        assertTrue(runner.held());
+        assertEquals("[343, 70]", java.util.Arrays.toString(runner.memoryMb()));
+        runner.chat(1, REQ, "m1aaaa", path, null);
+        runEngine();
+        assertEquals("after a talk that made it grow", "[515, 100]", java.util.Arrays.toString(runner.memoryMb()));
+        assertTrue(runner.engineState().how.contains("6144 · 515 MB"));
+        runner.unload();
+        runEngine();
+        assertFalse(runner.held());
+        assertEquals("[0, 0]", java.util.Arrays.toString(runner.memoryMb()));
+    }
+
+    @Test
+    public void anEngineThatLetGoIsSeenAsUnloaded() {
+        runner.load("m1aaaa", path, null);
+        runEngine();
+        engine.dropOnChat = true;
+        runner.chat(1, REQ, "m1aaaa", path, null);
+        runEngine();
+        assertEquals("error", evs(1).get(evs(1).size() - 1));
+        assertEquals("", runner.engineState().loaded);
+        assertFalse(runner.held());
+    }
+
+    @Test
+    public void stoppedForMemoryEndsWithTheMemoryError() {
+        engine.stopAfterFirstPiece = true;
+        engine.onFirstPiece = runner::stopForMemory;
+        runner.chat(1, REQ, "m1aaaa", path, null);
+        runEngine();
+        assertTrue(engine.sawStop);
+        List<String> e = evs(1);
+        assertEquals("error", e.get(e.size() - 1));
+        assertEquals(ModelRules.WORDS_MEMORY, events.get(events.size() - 1).optString("message"));
+        assertFalse(runner.busy());
+    }
+
+    @Test
+    public void stopForMemoryWithoutAnAnswerDoesNothing() {
+        runner.stopForMemory();
+        assertTrue(events.isEmpty());
+    }
+
     // ---------------------------------------------------------------- load and unload
 
     @Test
@@ -352,16 +402,34 @@ public class ChatRunnerTest {
         boolean sawStop;
         Runnable onFirstPiece;
 
+        String how = "";
+        int[] mem = {0, 0};
+        boolean dropOnChat;               // the engine let the model go during the answer (no memory to grow)
+
         @Override
-        public String load(String p, int nCtx) throws IOException {
-            assertEquals(ChatRunner.N_CTX, nCtx);
+        public String load(String p, int nCtx, int maxCtx, int kvBudgetMb) throws IOException {
+            assertEquals(4096, nCtx);
+            assertEquals(6144, maxCtx);
+            assertEquals(560, kvBudgetMb);
             loadedPath = null;
             if (loadFails != null) {
                 throw new IOException(loadFails);
             }
             loads++;
             loadedPath = p;
+            how = "CPU, 2 cores · cache q8_0 K + f16 V, 4096 · 343 MB";
+            mem = new int[] {343, 70};
             return "CPU, 2 cores";
+        }
+
+        @Override
+        public String how() {
+            return loadedPath == null ? "" : how;
+        }
+
+        @Override
+        public int[] memoryMb() {
+            return loadedPath == null ? new int[] {0, 0} : mem;
         }
 
         @Override
@@ -392,6 +460,13 @@ public class ChatRunnerTest {
             if (chatFails != null) {
                 throw new IOException(chatFails);
             }
+            if (dropOnChat) {
+                loadedPath = null;
+                throw new IOException("Not enough memory for this model");
+            }
+            // the context grew for this talk
+            how = "CPU, 2 cores · cache q8_0 K + f16 V, 6144 · 515 MB";
+            mem = new int[] {515, 100};
             sink.progress(12, 20, 5);
             sink.progress(20, 20, 5);
             sink.delta("Hel");

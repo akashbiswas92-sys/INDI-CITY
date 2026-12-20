@@ -57,6 +57,103 @@ final class FileTypes {
         return real.toArray(new String[0]);
     }
 
+    /**
+     * The page's "accept" list, cleaned: lower case, one entry per kind or ending ("image/*",
+     * ".glb"). Endings without their dot get one ("glb" → ".glb"). Empty: anything.
+     */
+    static List<String> acceptList(String[] accept) {
+        List<String> out = new ArrayList<>();
+        if (accept == null) {
+            return out;
+        }
+        for (String entry : accept) {
+            if (entry == null) {
+                continue;
+            }
+            for (String one : entry.split(",")) {
+                String t = one.trim().toLowerCase(Locale.ROOT);
+                if (t.isEmpty()) {
+                    continue;
+                }
+                if (t.indexOf('/') < 0 && !t.startsWith(".")) {
+                    t = "." + t;
+                }
+                if (!out.contains(t)) {
+                    out.add(t);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Does a file with this name and kind fit the page's "accept" list (the app's own file picker
+     * shows only these)? An empty list or "*&#47;*" takes everything; ".glb" matches the name's
+     * ending; "image/*" the kind's first part; "application/json" the kind exactly.
+     * "application/octet-stream" (any binary file) takes everything only when the list has no
+     * endings: next to ".gguf" it only stands for "a file Android doesn't know", and the ending
+     * decides. Hidden files (".x") never show.
+     */
+    static boolean accepts(List<String> accept, String name, String mime) {
+        String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (n.isEmpty() || n.startsWith(".")) {
+            return false;
+        }
+        if (accept == null || accept.isEmpty()) {
+            return true;
+        }
+        String m = mime == null ? "" : mime.toLowerCase(Locale.ROOT);
+        boolean endings = false;
+        for (String a : accept) {
+            endings |= a.startsWith(".");
+        }
+        for (String a : accept) {
+            if (a.equals(ANY) || (a.equals("application/octet-stream") && !endings)) {
+                return true;
+            }
+            if (a.startsWith(".")) {
+                if (n.endsWith(a) && n.length() > a.length()) {
+                    return true;
+                }
+            } else if (a.endsWith("/*")) {
+                if (m.startsWith(a.substring(0, a.length() - 1))) {
+                    return true;
+                }
+            } else if (a.equals(m) && !(endings && a.equals("application/octet-stream"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** "file picked: .glb, 12.3 MB" for the app's trail: the name's ending only, never the name. */
+    static String pickedNote(String name, long size) {
+        String ending = "";
+        int dot = name == null ? -1 : name.lastIndexOf('.');
+        if (dot >= 0 && name.length() - dot <= 10) {
+            ending = name.substring(dot).toLowerCase(Locale.ROOT);
+        }
+        return "file picked: " + (ending.isEmpty() ? "a file" : ending)
+                + (size >= 0 ? ", " + sizeText(size) : "");
+    }
+
+    /** "2.3 MB", "870 KB", "12 B" (-1: ""). */
+    static String sizeText(long bytes) {
+        if (bytes < 0) {
+            return "";
+        }
+        if (bytes >= 1024L * 1024 * 1024) {
+            return String.format(Locale.ROOT, "%.1f GB", bytes / (1024.0 * 1024 * 1024));
+        }
+        if (bytes >= 1024L * 1024) {
+            return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024));
+        }
+        if (bytes >= 1024) {
+            return (bytes / 1024) + " KB";
+        }
+        return bytes + " B";
+    }
+
     /** "type/subtype" in plain letters, for example "video/*" or "application/json". */
     static boolean isMimeType(String s) {
         if (s == null) {

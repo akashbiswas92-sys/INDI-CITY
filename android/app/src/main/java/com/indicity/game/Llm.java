@@ -61,8 +61,10 @@ final class Llm implements Bridge.Llm {
     private final Runnable storeListener;
     private volatile Boolean available;         // null until the engine was asked
     private boolean destroyed;
+    private FilePicker picker;                  // the app's own picker (keeps the game's way up)
 
-    Llm(Activity activity, PageEvents events) {
+    /** @param totalMem the phone's memory in bytes (-1 unknown): how much the model's cache may take */
+    Llm(Activity activity, PageEvents events, long totalMem, Trail trail) {
         this.activity = activity;
         this.app = activity.getApplicationContext();
         this.events = events;
@@ -82,7 +84,14 @@ final class Llm implements Bridge.Llm {
             public void changed() {
                 storeChanged();
             }
-        }, engineThread);
+
+            @Override
+            public void note(String what) {
+                if (trail != null) {
+                    trail.add(what);
+                }
+            }
+        }, engineThread, MemoryRules.kvBudgetMb(totalMem));
         this.storeListener = this::storeChanged;
         store.addListener(storeListener);
         // Ask once in the background whether the engine runs here, so info() answers at once later.
@@ -115,14 +124,40 @@ final class Llm implements Bridge.Llm {
 
     // ================================================================ Bridge.Llm (main thread)
 
+    /** The app's own file picker, for 📂 Choose a file. */
+    void usePicker(FilePicker p) {
+        picker = p;
+    }
+
     @Override
     public void importFile() {
         if (destroyed) {
             return;
         }
+        if (picker != null) {
+            picker.show(this, activity.getString(R.string.picker_title_model), new String[] {".gguf"}, false,
+                    files -> {
+                        if (files == null || destroyed) {
+                            storeChanged();             // nothing chosen: the page may stop waiting
+                        } else if (store.importFrom(files[0])) {
+                            ModelService.start(app);
+                            askForNotificationsOnce();
+                        }
+                    }, this::phonePicker);
+            return;
+        }
+        phonePicker();
+    }
+
+    /** Android's own picker (its answer comes in {@link #onActivityResult}). */
+    private void phonePicker() {
+        if (destroyed) {
+            return;
+        }
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("*/*");
+                .setType("*/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
             activity.startActivityForResult(pick, REQUEST_PICK);
         } catch (ActivityNotFoundException | SecurityException e) {
@@ -197,6 +232,9 @@ final class Llm implements Bridge.Llm {
             storeChanged();                 // nothing chosen: the page may stop waiting
             return;
         }
+        if (picker != null) {
+            picker.remember(new Uri[] {uri});
+        }
         if (store.importFrom(uri)) {
             ModelService.start(app);
             askForNotificationsOnce();
@@ -212,6 +250,37 @@ final class Llm implements Bridge.Llm {
             runner.stopAny();
         }
         runner.unload();
+    }
+
+    // ---- the memory watchdog (MemoryWatch): any thread ----
+
+    boolean held() {
+        return runner.held();
+    }
+
+    boolean answering() {
+        return runner.busy();
+    }
+
+    int[] memoryMb() {
+        return runner.memoryMb();
+    }
+
+    /**
+     * The phone is about to run out of memory (the watchdog saw it): the model is let go, and an
+     * answer being written is stopped with an error when {@code stopAnswer}. The game hears
+     * {"type":"llm-memory","freeMb","lowMb","stopped","again"} (again: the second time within 10
+     * minutes, said once). Main thread.
+     */
+    void freeForMemory(boolean stopAnswer, long availMb, long lowMb, boolean again) {
+        if (destroyed) {
+            return;
+        }
+        if (stopAnswer) {
+            runner.stopForMemory();
+        }
+        runner.unload();
+        events.send("llm-memory", "freeMb", availMb, "lowMb", lowMb, "stopped", stopAnswer, "again", again);
     }
 
     /** The Activity is going away: stop the answer, free the engine, end its thread. Downloads go on. */
@@ -276,8 +345,18 @@ final class Llm implements Bridge.Llm {
         }
 
         @Override
-        public String load(String path, int nCtx) throws IOException {
-            return engine().load(path, nCtx);
+        public String load(String path, int nCtx, int maxCtx, int kvBudgetMb) throws IOException {
+            return engine().load(path, nCtx, maxCtx, kvBudgetMb);
+        }
+
+        @Override
+        public String how() {
+            return engine == null ? "" : engine.how();
+        }
+
+        @Override
+        public int[] memoryMb() {
+            return engine == null ? new int[] {0, 0} : engine.memoryMb();
         }
 
         @Override

@@ -4,7 +4,7 @@
 //
 //   llm_host_serve
 //   stdin, one JSON object a line:
-//     {"cmd":"load","path":"/x.gguf","n_ctx":6144}
+//     {"cmd":"load","path":"/x.gguf","n_ctx":4096,"max_ctx":6144,"kv_budget_mb":560}   (as the app)
 //     {"cmd":"chat","id":7,"req":{…llama-server style request…}}   (one at a time, as ChatRunner)
 //     {"cmd":"stop","id":7}
 //     {"cmd":"unload"}
@@ -88,8 +88,10 @@ int main() {
         if (cmd == "load") {
             const std::string path = c.value("path", std::string());
             const int n_ctx = c.value("n_ctx", 6144);
-            post([&, path, n_ctx] {
-                try { emit({{"ev", "loaded"}, {"how", engine.load(path, n_ctx)}}); }
+            const int max_ctx = c.value("max_ctx", 0);
+            const int budget = c.value("kv_budget_mb", 0);
+            post([&, path, n_ctx, max_ctx, budget] {
+                try { emit({{"ev", "loaded"}, {"how", engine.load(path, n_ctx, max_ctx, budget)}}); }
                 catch (const std::exception & e) { emit({{"ev", "load-error"}, {"message", e.what()}}); }
             });
         } else if (cmd == "unload") {

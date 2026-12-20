@@ -64,7 +64,7 @@ public class BridgePageTest {
             scenario.onActivity(a -> {
                 WebView dead = a.currentWebView();
                 assertNotNull(dead);
-                a.onRendererGone(dead, false);
+                a.onRendererGone(dead, false, 0);
             });
             waitForTitle(scenario, "READY crash");
             sendSelfTest(scenario);

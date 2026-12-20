@@ -18,8 +18,15 @@
      llmState() → JSON { models, active, loaded, loading, how, busy, task, free, used, speed }
      llmImport() · llmDownload(url) · llmCancelTask() · llmRemove(id) · llmUse(id)
      llmLoad() · llmUnload() · llmChat(id, requestJson) · llmStop(id)
-   and its news, as "indiapp" events: {type:"llm-store"} (llmState() changed) and
-   {type:"llm", id, ev: "load-start"|"load"|"progress"|"delta"|"done"|"error", …}. */
+   and its news, as "indiapp" events: {type:"llm-store"} (llmState() changed),
+   {type:"llm", id, ev: "load-start"|"load"|"progress"|"delta"|"done"|"error", …} and
+   {type:"llm-memory", freeMb, lowMb, stopped, again}: the app let the model go because the phone
+   was about to run out of memory (Android would otherwise close the game's page); it loads again
+   with the next answer.
+
+   The app starts the model with room for 4,096 tokens (a talk is about 2,800 and its answer) and
+   makes that 6,144 by itself, once, when a longer talk needs it: the game's prompts need no
+   trimming for it. */
 
 const App = window.LVS && window.LVS.App;
 const ON = !!(App && App.inApp && App.has && App.has("llm") && window.IndiApp);
@@ -344,6 +351,19 @@ function storeChanged() {
   const now = [ids, st.active, st.loaded, st.loading, st.how, t && t.state, state.pct, Math.round((+st.free || 0) / 1e8), msg].join("|");
   if (now !== sig) { sig = now; redo(); }
 }
+/* 🧩 the app let the model go: the phone was short of memory */
+function memoryFreed(d) {
+  const free = Math.round(+d.freeMb || 0);
+  note("🧩 Freed your model: the phone was short of memory (" + free + " MB free" + (+d.lowMb > 0 ? ", Android's low mark " + Math.round(+d.lowMb) + " MB" : "") + ")" +
+    (d.stopped ? ". The answer it was writing was stopped" : "") + ". It loads again with the next answer.");
+  msg = "🧩 Your model was let go to save memory (" + free + " MB free). It loads again with the next answer.";
+  if (d.again) {
+    const words = "📱 The phone is short of memory with the game and your model together. Close other apps, or pick a smaller model in 🤖 AI brains.";
+    try { if (window.LVS && LVS.Log && LVS.Log.add) LVS.Log.add("warning", words); } catch (e) { /* no log */ }
+    try { if (window.showToast) window.showToast(words, 6000); } catch (e) { /* no toast */ }
+  }
+  refresh(); setState(); changed(); redo();
+}
 function onLlm(d) {
   const j = jobs.get(d.id);
   if (j) j.on(d);
@@ -360,6 +380,7 @@ if (ON) {
       if (!d || typeof d !== "object") return;
       if (d.type === "llm-store") storeChanged();
       else if (d.type === "llm") onLlm(d);
+      else if (d.type === "llm-memory") memoryFreed(d);
     } catch (err) { /* news the game doesn't understand */ }
   });
   /* 📴 switching to another app: a loaded model is 1–3 GB, and Android closes apps that hold

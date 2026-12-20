@@ -118,11 +118,11 @@ Java_com_indicity_game_LlmEngine_nativeDestroy(JNIEnv *, jclass, jlong handle) {
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_indicity_game_LlmEngine_nativeLoad(JNIEnv * env, jclass, jlong handle, jstring path, jint n_ctx) {
+Java_com_indicity_game_LlmEngine_nativeLoad(JNIEnv * env, jclass, jlong handle, jstring path, jint n_ctx, jint max_ctx, jint kv_budget_mb) {
     indi::Engine * e = engine_of(handle);
     if (e == nullptr) { throw_io(env, "The model engine is not ready"); return nullptr; }
     try {
-        return to_java(env, e->load(to_utf8(env, path), (int) n_ctx));
+        return to_java(env, e->load(to_utf8(env, path), (int) n_ctx, (int) max_ctx, (int) kv_budget_mb));
     } catch (const indi::EngineError & err) {
         throw_io(env, err.what());
     } catch (const std::bad_alloc &) {
@@ -134,6 +134,23 @@ Java_com_indicity_game_LlmEngine_nativeLoad(JNIEnv * env, jclass, jlong handle, 
         throw_io(env, std::string("The model could not be loaded: ") + err.what());
     }
     return nullptr;
+}
+
+// Where it runs now (changes when the context grows); "" when nothing is loaded.
+JNIEXPORT jstring JNICALL
+Java_com_indicity_game_LlmEngine_nativeHow(JNIEnv * env, jclass, jlong handle) {
+    indi::Engine * e = engine_of(handle);
+    return to_java(env, e == nullptr ? std::string() : e->how());
+}
+
+// The context's own memory in MB: {the cache, llama.cpp's working buffers}.
+JNIEXPORT jintArray JNICALL
+Java_com_indicity_game_LlmEngine_nativeMemory(JNIEnv * env, jclass, jlong handle) {
+    indi::Engine * e = engine_of(handle);
+    const jint v[2] = {e == nullptr ? 0 : (jint) e->kv_mb(), e == nullptr ? 0 : (jint) e->work_mb()};
+    jintArray out = env->NewIntArray(2);
+    if (out != nullptr) env->SetIntArrayRegion(out, 0, 2, v);
+    return out;
 }
 
 JNIEXPORT jstring JNICALL

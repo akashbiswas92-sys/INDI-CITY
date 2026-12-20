@@ -30,7 +30,7 @@ const ENV = {
 const AUTH_KEY = "sb-indi-city-auth";            // not "lvs-…": the sign-in is never part of a save
 const DBS = ["lvs-fashion", "lvs-hair", "lvs-cast", "lvs-world", "lvs-model-info", "lvs-model-parts"];
 // this device's own settings, secrets and caches: never saved to the cloud, never replaced by a load
-const NOT_SAVED = [/^lvs-ai-key$/, /^lvs-ai$/, /^lvs-quality$/, /^lvs-voices$/, /^lvs-voice-/, /^lvs-reflect$/, /^lvs-online$/, /^lvs-own-models$/, /^lvs-coi/, /^lvs-log/, /^lvs-app-/];   // (📋 the error log stays on the device: errlog.js; 📱 lvs-app-…: src/app.js)
+const NOT_SAVED = [/^lvs-ai-key$/, /^lvs-ai$/, /^lvs-quality$/, /^lvs-voices$/, /^lvs-voice-/, /^lvs-reflect$/, /^lvs-online$/, /^lvs-own-models$/, /^lvs-coi/, /^lvs-log/, /^lvs-app-/, /^lvs-orient$/];   // (📋 the error log and its trail stay on the device: errlog.js; 📱 lvs-app-…: src/app.js; the way up: js/00-boot.js)
 const SAVE_FILE = "save.json";
 
 function own() { try { return JSON.parse(localStorage.getItem("lvs-online") || "null") || {}; } catch (e) { return {}; } }

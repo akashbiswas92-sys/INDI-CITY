@@ -25,8 +25,8 @@ public final class LlmEngine {
 
     private static final String TAG = "INDI_LLM";
 
-    /** The game's context size (CTX), used when load() is given 0 or less. */
-    public static final int DEFAULT_CTX = 6144;
+    /** The context size used when load() is given 0 or less. */
+    public static final int DEFAULT_CTX = 4096;
 
     private static final Object INIT_LOCK = new Object();
     private static Boolean usable;            // null: not tried yet
@@ -75,15 +75,23 @@ public final class LlmEngine {
         }
     }
 
+    /** {@link #load(String, int, int, int)} with a context that never grows and no memory limit. */
+    public String load(String path, int nCtx) throws IOException {
+        return load(path, nCtx, 0, 0);
+    }
+
     /**
-     * Loads the GGUF model at {@code path} with room for {@code nCtx} tokens (0 or less: 6144;
-     * never more than the model was trained for). Unloads anything loaded before. Returns where it
-     * runs, in plain words, e.g. "CPU, 6 cores".
+     * Loads the GGUF model at {@code path} with room for {@code nCtx} tokens (0 or less: 4096;
+     * never more than the model was trained for). A conversation that needs more room makes it
+     * grow once, up to {@code maxCtx} (not more than nCtx: never). The conversation's memory (KV
+     * cache) is the fastest kind whose size at maxCtx fits in {@code kvBudgetMb} (0 or less: no
+     * limit). Unloads anything loaded before. Returns where it runs, in plain words, e.g.
+     * "CPU, 4 threads · … · cache q8_0 K + f16 V, 4096 · 343 MB".
      *
      * @throws IOException with plain words, e.g. "Not enough memory for this model",
      *                     "This file is not a model the engine can read", "The model file is missing"
      */
-    public String load(String path, int nCtx) throws IOException {
+    public String load(String path, int nCtx, int maxCtx, int kvBudgetMb) throws IOException {
         unload();
         if (path == null || path.isEmpty()) {
             throw new IOException("No model file was given");
@@ -93,7 +101,7 @@ public final class LlmEngine {
         }
         long h = nativeCreate();
         try {
-            String how = nativeLoad(h, path, nCtx);
+            String how = nativeLoad(h, path, nCtx, maxCtx, kvBudgetMb);
             handle = h;
             this.path = path;
             return how;
@@ -115,6 +123,17 @@ public final class LlmEngine {
 
     public boolean loaded() {
         return handle != 0;
+    }
+
+    /** Where it runs now, as load() said (it changes when the context grows); "" when unloaded. */
+    public String how() {
+        return handle == 0 ? "" : nativeHow(handle);
+    }
+
+    /** The context's own memory in MB besides the model file: {the cache, the working buffers}. */
+    public int[] memoryMb() {
+        int[] m = handle == 0 ? null : nativeMemory(handle);
+        return m == null || m.length < 2 ? new int[] {0, 0} : m;
     }
 
     /** The file of the loaded model, or null. */
@@ -156,7 +175,12 @@ public final class LlmEngine {
 
     private static native void nativeDestroy(long handle);
 
-    private static native String nativeLoad(long handle, String path, int nCtx) throws IOException;
+    private static native String nativeLoad(long handle, String path, int nCtx, int maxCtx, int kvBudgetMb)
+            throws IOException;
+
+    private static native String nativeHow(long handle);
+
+    private static native int[] nativeMemory(long handle);
 
     private static native String nativeChat(long handle, String requestJson, Sink sink, AtomicBoolean stop)
             throws IOException;

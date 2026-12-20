@@ -73,7 +73,10 @@ final class GameWebClient extends WebViewClient {
     @Override
     public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
         // Always true: "we handled it". With false Android would close the whole app.
-        activity.onRendererGone(view, detail != null && detail.didCrash());
+        // didCrash false: Android closed it (to free memory); the priority it had then says how
+        // much Android wanted to keep it (2 = important: it was on screen, 0 = waived).
+        activity.onRendererGone(view, detail != null && detail.didCrash(),
+                detail == null ? -1 : detail.rendererPriorityAtExit());
         return true;
     }
 }

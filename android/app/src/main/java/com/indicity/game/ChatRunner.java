@@ -25,12 +25,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 final class ChatRunner {
 
-    /** The game's context size (CTX in the game). */
-    static final int N_CTX = 6144;
+    /** The context a model starts with; it grows once to {@link #MAX_CTX} for a longer talk. */
+    static final int N_CTX = MemoryRules.N_CTX;
+    static final int MAX_CTX = MemoryRules.MAX_CTX;
 
     /** The engine, as the runner needs it. Every method is called on the engine thread only. */
     interface Engine {
-        String load(String path, int nCtx) throws IOException;
+        String load(String path, int nCtx, int maxCtx, int kvBudgetMb) throws IOException;
+
+        /** Where it runs now (it changes when the context grows); "" when nothing is loaded. */
+        String how();
+
+        /** {the cache, the working buffers} in MB. */
+        int[] memoryMb();
 
         void unload();
 
@@ -48,12 +55,17 @@ final class ChatRunner {
 
         /** Something in llmState() changed. */
         void changed();
+
+        /** A step for the app's trail (the 📋 error log after a restart). Any thread. */
+        default void note(String what) {
+        }
     }
 
     /** The chat that runs now. */
     private static final class Chat {
         final int id;
         final AtomicBoolean stop = new AtomicBoolean();
+        volatile boolean forMemory;             // stopped because the phone ran short of memory
 
         Chat(int id) {
             this.id = id;
@@ -63,6 +75,7 @@ final class ChatRunner {
     private final Engine engine;
     private final Out out;
     private final Executor engineThread;
+    private final int kvBudgetMb;
     private final Object lock = new Object();
 
     private Chat current;                           // guarded by lock
@@ -71,11 +84,29 @@ final class ChatRunner {
     private volatile boolean loading;
     private volatile String speed = "";
     private volatile String loadError = "";
+    private volatile int kvMb;
+    private volatile int workMb;
 
     ChatRunner(Engine engine, Out out, Executor engineThread) {
+        this(engine, out, engineThread, 0);
+    }
+
+    /** @param kvBudgetMb the most the conversation's memory may take ({@link MemoryRules#kvBudgetMb}); 0: no limit */
+    ChatRunner(Engine engine, Out out, Executor engineThread, int kvBudgetMb) {
         this.engine = engine;
         this.out = out;
         this.engineThread = engineThread;
+        this.kvBudgetMb = kvBudgetMb;
+    }
+
+    /** The model is loaded or being loaded (any thread). */
+    boolean held() {
+        return loading || !loadedId.isEmpty();
+    }
+
+    /** The context's own memory in MB besides the model file: {cache, working buffers}; zeros when unloaded. Any thread. */
+    int[] memoryMb() {
+        return new int[] {kvMb, workMb};
     }
 
     /** What the page reads about the engine (any thread). */
@@ -143,6 +174,20 @@ final class ChatRunner {
         }
     }
 
+    /**
+     * The phone is about to run out of memory while an answer is written: it is stopped and ends
+     * with the error {@link ModelRules#WORDS_MEMORY} (not "done": what it wrote so far is not a
+     * whole answer). Nothing happens when no answer is being written.
+     */
+    void stopForMemory() {
+        synchronized (lock) {
+            if (current != null) {
+                current.forMemory = true;
+                current.stop.set(true);
+            }
+        }
+    }
+
     /** Loads the model in the background (nothing happens when it is loaded already). */
     void load(String modelId, String modelPath, String problem) {
         if (problem != null || modelId == null || modelPath == null) {
@@ -203,6 +248,7 @@ final class ChatRunner {
             if (chat.stop.get()) {
                 timings = "{}";
             } else {
+                out.note("model: answer started");
                 timings = engine.chat(requestJson, new LlmEngine.Sink() {
                     @Override
                     public void progress(int processed, int total, int cached) {
@@ -223,6 +269,12 @@ final class ChatRunner {
             // Whatever went wrong, the page must hear the end of this chat.
             error = ModelRules.WORDS_ENGINE;
         }
+        if (chat.forMemory) {
+            error = ModelRules.WORDS_MEMORY;
+        }
+        afterChat();
+        out.note("model: answer " + (error == null ? "finished" : "ended with an error: " + error)
+                + (kvMb > 0 ? " (its memory " + kvMb + " + " + workMb + " MB)" : ""));
         finish(chat, timings, error);
     }
 
@@ -260,14 +312,18 @@ final class ChatRunner {
         loadedId = "";
         how = "";
         out.changed();
+        out.note("model: loading");
         try {
-            String where = engine.load(modelPath, N_CTX);
+            String where = engine.load(modelPath, N_CTX, MAX_CTX, kvBudgetMb);
             how = where == null ? "" : where;
             loadedId = modelId;
             loadError = "";
+            sizes();
+            out.note("model: loaded · " + how);
             return how;
         } catch (IOException e) {
             loadError = ModelRules.engineWords(e.getMessage());
+            out.note("model: could not load: " + loadError);
             throw new IOException(loadError, e);
         } catch (RuntimeException | Error e) {
             loadError = ModelRules.WORDS_ENGINE;
@@ -278,6 +334,36 @@ final class ChatRunner {
         }
     }
 
+    /**
+     * After an answer (engine thread): the context may have grown (new words and sizes), or the
+     * engine may have let the model go (not even its old context could be made again).
+     */
+    private void afterChat() {
+        try {
+            if (!engine.loaded()) {
+                if (!loadedId.isEmpty()) {
+                    loadedId = "";
+                    how = "";
+                    kvMb = workMb = 0;
+                }
+                return;
+            }
+            String h = engine.how();
+            if (h != null && !h.isEmpty()) {
+                how = h;
+            }
+            sizes();
+        } catch (RuntimeException | Error ignored) {
+            // the numbers stay as they were
+        }
+    }
+
+    private void sizes() {
+        int[] m = engine.memoryMb();
+        kvMb = m != null && m.length > 0 ? m[0] : 0;
+        workMb = m != null && m.length > 1 ? m[1] : 0;
+    }
+
     private void unloadNow() {
         try {
             engine.unload();
@@ -285,7 +371,9 @@ final class ChatRunner {
             boolean was = !loadedId.isEmpty();
             loadedId = "";
             how = "";
+            kvMb = workMb = 0;
             if (was) {
+                out.note("model: let go (unloaded)");
                 out.changed();
             }
         }

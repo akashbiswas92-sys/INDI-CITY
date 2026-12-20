@@ -9,7 +9,10 @@
      top of the phone's own speech engines. Only inside the app, and only when the
      browser really lacks them. A voice speaks exactly the text it is handed;
    - the title card: "📱 Android app v…" and ⬆ Update app when a newer app is out;
-   - 📋 Error log: which app this is, and a line when Android had to restart the page.
+   - 📋 Error log: which app this is (and the phone's real memory), the phone's and the app's
+     memory in the "last seen" notes, and a line when Android had to restart the page (then
+     the game goes straight back into the city if you were playing);
+   - 📱 Portrait / 🖥 Landscape: the app holds the screen (js/00-boot.js LVSFull asks it).
    On the website (no window.IndiApp) it does nothing at all, with one exception: on an
    Android phone's browser the title card gets a small "📱 Get the Android app" link,
    once a release of the app really exists.
@@ -47,6 +50,31 @@ function info() {
 }
 function version() { const i = info(); return (i && +i.versionCode) || +call("version") || 0; }
 function has(cap) { const i = info(); return !!(i && Array.isArray(i.caps) && i.caps.indexOf(cap) >= 0); }
+/* the phone's and the app's memory now (the app's last reading, every few seconds): MB numbers
+   {availMb, lowMb, low, totalMb, appMb, appAnonMb, appFileMb, model, kvMb, workMb, freed}, or null */
+function memory() { return inApp && has("memory") ? json("memory") : null; }
+function gbText(mb) { mb = +mb || 0; return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : Math.round(mb) + " MB"; }
+// the same in words, for the 📋 error log
+function memoryText(m) {
+  if (!m || typeof m !== "object" || !(+m.availMb >= 0)) return "";
+  return "phone memory free " + Math.round(+m.availMb) + " MB" + (+m.lowMb > 0 ? " (Android's low mark " + Math.round(+m.lowMb) + " MB)" : "") +
+    (m.low ? ", Android says it is LOW" : "") + (+m.totalMb > 0 ? " of " + gbText(m.totalMb) : "") +
+    (+m.appMb > 0 ? "; the app " + Math.round(+m.appMb) + " MB (" + Math.round(+m.appAnonMb || 0) + " own + " + Math.round(+m.appFileMb || 0) + " from files)" : "") +
+    (m.model ? "; your model loaded, its memory " + Math.round(+m.kvMb || 0) + " MB + " + Math.round(+m.workMb || 0) + " MB working" : "; your model not loaded") +
+    (+m.freed > 0 ? "; let go " + m.freed + "× for memory" : "");
+}
+/* 📱 Portrait / 🖥 Landscape: the app holds the screen. (What was asked is kept here: the app turns
+   the screen a moment later.) */
+let orientNow = "";
+function orientation() {
+  if (!orientNow) { const o = call("orientation"); orientNow = o === "portrait" ? "portrait" : "landscape"; }
+  return orientNow;
+}
+function setOrientation(o) {
+  o = o === "portrait" ? "portrait" : "landscape";
+  orientNow = o;
+  call("setOrientation", o);
+}
 function saveText(name, mime, text) {
   if (!inApp) return false;
   return call("saveText", String(name || "indi-city.txt"), String(mime || "text/plain"), String(text == null ? "" : text)) === true;
@@ -363,13 +391,36 @@ function onBack() {
   return false;
 }
 
+/* ---------- after Android closed the page: back into the city ----------
+   Android closed the game's page and the app started it again: if you were playing (not on the
+   title screen or in a studio), the game goes straight back into the city once it has loaded,
+   as the same character (the game keeps who you play, your outfits, the residents' memories and
+   your studios' work on this phone). Where you stood is not kept: you start at the usual place. */
+function resumeAfterRestart() {
+  let last = null;
+  try { last = window.LVS.Log && window.LVS.Log.lastSession ? window.LVS.Log.lastSession() : null; } catch (e) { last = null; }
+  if (!last || last.mode !== "game") return;
+  const t0 = Date.now();
+  const t = setInterval(() => {
+    try {
+      const S = window.LVS.State, mode = S && S.state && S.state.appMode, btn = document.getElementById("btn-enter");
+      if (Date.now() - t0 > 240000 || (mode && mode !== "title")) { clearInterval(t); return; }      // the player went on by themselves
+      if (!window._worldReady || !btn || btn.style.display === "none" || typeof window.enterViceCity !== "function") return;
+      clearInterval(t);
+      window.enterViceCity();
+      if (window.showToast) window.showToast("📱 Back in the city: Android had closed the game to free memory", 3500);
+    } catch (e) { clearInterval(t); }
+  }, 500);
+}
+
 /* ---------- start ---------- */
 window.LVS = window.LVS || {};
 window.LVS.App = {
   inApp,
   get version() { return version(); },             // the app's version number (0 on the website)
   get info() { return info(); },                   // { versionCode, versionName, caps, webview, android, model } or null
-  has, saveText,
+  has, saveText, memory, memoryText, orientation, setOrientation,
+  note(what) { call("note", String(what || "").slice(0, 160)); },      // a step for the app's own trail (src/errlog.js)
   update: { state: updState, check() { call("checkUpdate"); }, install() { call("installUpdate"); } },
   onBack
 };
@@ -398,12 +449,18 @@ later(() => {
     const i = info() || {}, Log = window.LVS.Log;
     if (Log) {
       Log.add("info", "Android app" + (i.versionName ? " v" + i.versionName : "") + " (" + version() + ")" + (i.webview ? ", WebView " + i.webview : "") + (i.android ? ", Android " + i.android : "") +
-        (i.model ? ", " + i.model : "") + (Array.isArray(i.caps) ? ". It can: " + (i.caps.join(", ") || "nothing extra") : "") +
+        (i.model ? ", " + i.model : "") + (+i.ramMb > 0 ? ", " + gbText(i.ramMb) + " memory" : "") + (Array.isArray(i.caps) ? ". It can: " + (i.caps.join(", ") || "nothing extra") : "") +
         (voices ? ". The phone's voices speak" : "") + (ears ? ". The phone listens for the 🎤" : ""));
-      const c = json("lastCrash");
-      if (c && typeof c === "object") {
-        let at = ""; try { at = c.time ? " at " + new Date(+c.time).toLocaleString() : ""; } catch (e) { /* no time */ }
-        Log.add("crash", "The Android app had to start the game again" + at + ": " + (c.crashed ? "its page crashed" : "Android closed its page (usually to free memory)") + (c.webview ? ". WebView " + c.webview : "") + ".");
+      // why the game started again: what the app saw (src/errlog.js puts it in words, src/restartwhy.js)
+      const c = json("lastCrash"), r = json("restartInfo");
+      const crash = c && typeof c === "object" ? c : null, restart = r && typeof r === "object" ? r : null;
+      if (Log.evidence && (crash || restart)) Log.evidence({ crash, restart });
+      if (crash) {
+        if (!Log.evidence) {
+          const mt = memoryText(crash.memory);
+          Log.add("crash", "The Android app had to start the game again: " + (crash.crashed ? "its page crashed" : "Android closed its page (usually to free memory)") + (mt ? ". At that moment: " + mt : "") + ".");
+        }
+        resumeAfterRestart();
       }
     }
   } catch (e) { /* never in the game's way */ }

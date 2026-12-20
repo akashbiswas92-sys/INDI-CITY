@@ -51,12 +51,17 @@
         <!--
           One Activity that lives as long as the game: every change of the screen or the keyboard is
           handled by resizing (configChanges), because building the Activity again would reload the game.
+          It starts in landscape (either side up); the player can choose portrait in the game
+          (📱 Portrait), which MainActivity keeps for the next start (Orientation.java). (Android 16
+          and newer let tablets and foldables ignore this; phones keep it.)
         -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|density|fontScale|fontWeightAdjustment|locale|layoutDirection|colorMode|grammaticalGender|mcc|mnc"
             android:exported="true"
             android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

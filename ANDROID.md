@@ -205,8 +205,8 @@ Different in the app:
 - **🧩 Your model runs on the app's own engine** (section 9), with all the fast
   cores. Models added in the app before step 2 have to be added again once.
 - **The memory limit is not solved by step 1.** If Android closes the game's page,
-  the app starts it again ("The game was restarted") and the 📋 Error log gets a
-  line about it. If it keeps happening, the app shows "The game keeps stopping".
+  the app starts it again ("The game was restarted") and the 📋 Error log says why, in
+  plain words, with the memory and the last steps before it (section 9). If it keeps happening, the app shows "The game keeps stopping".
 - **Saving files** (📋 Error log → Save as file, 🏗 World Studio export) puts them in
   the phone's **Downloads** ("Saved in Downloads: …").
 - **The Back button** closes the open panel or menu first. With nothing open, it says
@@ -278,7 +278,8 @@ and the GitHub workflow has not run on GitHub yet. Not tried, so possibly not wo
   pretend phone that starts the app and takes a picture) has never run.
 - The on-device bridge test (`BridgePageTest`): it builds, but has never run.
 - Full screen and the space kept free for the camera cut-out and the keyboard; the
-  Back button; file pickers; the ⛶ Full screen button and its sideways lock.
+  Back button; the app's own file picker and its folders; 📱 Portrait / 🖥 Landscape; the
+  memory watchdog on a real phone (`OrientationTest` runs on the emulator, not yet run).
 - Restarting the page after Android closes it; the "No connection" and "update
   Android System WebView" screens; saving into Downloads; opening outside links and
   downloads in the browser.
@@ -322,13 +323,62 @@ code still comes from the website (GitHub Pages); only the engine is in the app.
 Good to know:
 - The world description is read once: the next answers only read what is new, so
   they start much faster.
-- A loaded model uses about its file size in memory, plus the talk's memory (about 0.7 GB
-  for a 1.7B model on phones with 8 GB or more, less on smaller phones). When the game has
-  been in the background for 2 minutes (or at once when Android runs short of memory), the
-  model is let go, and it loads again on the next answer.
-- The engine uses at most 4 threads (2 cores always stay for the game itself), and its
-  memory of the talk is kept in a form a phone's CPU reads fast (f16 from 8 GB of memory
-  on; q8_0 + f16 below that).
+- A loaded model uses about its file size in memory (read from its file, which Android
+  can drop and read again), plus the talk's memory and the engine's working memory, which
+  stay. The talk's memory starts with room for 4,096 tokens (a talk is about 2,800 and its
+  answer) and grows once to 6,144 when a longer talk needs it (the game's prompts are never
+  cut for it). Its kind follows the phone's memory (`MemoryRules.kvBudgetMb`, chosen by
+  `engine.cpp choose_kv`); for Qwen3-1.7B:
+
+  | Phone          | Talk's memory           | at 4,096 → 6,144 tokens |
+  |----------------|-------------------------|-------------------------|
+  | 12 GB and more | f16 (fastest)           | 448 → 672 MB            |
+  | 8 GB           | q8_0 K + f16 V          | 343 → 515 MB            |
+  | 6 GB           | q8_0 (flash attention)  | 238 → 357 MB            |
+
+  (Before 1.0.10 an 8 GB phone kept f16 at 6,144: 672 MB from the start, plus about
+  170 MB working memory. On an S23 Ultra Android then closed the game's page in the
+  foreground after a few minutes.) The panel and 📋 error log say it: "cache q8_0 K +
+  f16 V, 4096 · 343 MB".
+- **The memory watchdog** (`MemoryWatch`): Android 14 and newer no longer warn an app in
+  the foreground before they close it for memory. So while the game is on screen the app
+  reads the phone's free memory every 3 seconds, and when it gets within about 400 MB of
+  the point where Android starts closing things, it lets the model go first (an answer
+  being written is finished; only when it gets within about 150 MB is the answer stopped,
+  with "The phone ran short of memory…"). The model loads again (a few seconds) with the
+  next answer; it is never loaded again by itself. The 📋 error log says "🧩 Freed your
+  model: the phone was short of memory (… MB free)"; the second time within 10 minutes the
+  player is told once, in plain words, to close other apps or pick a smaller model. When the
+  game has been in the background for 2 minutes (or at once when Android says it is short
+  of memory there), the model is let go too.
+- The 📋 error log's "last seen … It was doing" lines in the app give the phone's real
+  numbers: free memory and Android's low mark, the app's own memory, whether the model was
+  loaded and its memory; the "Android app" line gives the phone's real memory; and when
+  Android closed the page, the numbers at that moment. If you were playing, the game then
+  goes straight back into the city (same character, outfits, residents' memories, studio
+  work; where you stood is not kept, you start at the usual place).
+- **Why it started again** (📋 error log, 1.0.10): every time the game starts again, one
+  entry says in a line on top what happened and who did it, then the evidence. It tells
+  apart: Android closed the game's page to free memory (`didCrash` false, with the priority
+  it had and whether it was on screen); the page crashed by itself (a WebView fault, not
+  memory); the whole app ended, as Android itself recorded it on Android 11 and newer
+  (`ExitReasons.java`, `getHistoricalProcessExitReasons`: low memory, crash, native crash,
+  not responding, signal 9, too much memory or CPU, stopped, swiped away, updated; with the
+  memory the process held); the phone's graphics dropped the game's 3D (WebGL context lost);
+  or the game was closed in the background. Example: "Android closed the game to free
+  memory while you were playing: the phone had 290 MB free (its limit is 250 MB), the model
+  was using 1.3 GB and the game's 3D was growing (410 → 620 textures). Try: …". Below it:
+  the memory trend of the last minutes (free memory 1.9 GB → 0.6 GB → 0.3 GB, the app's
+  own, WebGL textures and geometries, triangles drawn, JS heap) and "Last things before it
+  happened:" with times. Those come from two trails of the last 40 steps, kept on the
+  phone after every step: the app's (`Trail.java`: shown / hidden, the page started /
+  ready / gone, the model loading / loaded / answering / let go, Android's memory
+  warnings, the way up, the kind and size of each file picked, memory every 15 s) and the
+  game's (`src/errlog.js`: the mode, each panel or studio opened and closed, who you play
+  and each character loaded with its vertex count, files given, hidden / shown, errors,
+  WebGL lost, memory every 12 s). Never a file's name or what you wrote. 💾 Save as file
+  and 📋 Copy include both trails in full. The title card shows the one line too.
+- The engine uses at most 4 threads (2 cores always stay for the game itself).
 - A model file is never deleted because the app's list of models was lost or damaged:
   when the app starts, every whole model file in its folder is put back on the list (with
   its old name when the old list still has it, otherwise "Recovered model 1.1 GB").
@@ -342,6 +392,30 @@ takes it from PyPI (the `llama-cpp-python` 0.3.38 package, checked by its SHA-25
 `android/tools/llama_pin.txt`). llama.cpp is MIT licensed; its licence (and those of
 the two small libraries it brings) is in the app at `assets/licenses/`. A test on the
 computer: `android/tools/llm_host_test` (`llm_host_test <model.gguf>`).
+
+## 9b. Which way up, and the file picker (1.0.10)
+
+- The app holds the screen itself: **landscape** (either side up) from the very start,
+  title screen included. In the game, **📱 Portrait** (next to 📷 Chase; it then says
+  **🖥 Landscape**) turns it, and the app keeps the choice for the next start
+  (`Orientation.java`). Nothing else turns it: not 👥 Cast, a file picker, a message box,
+  the keyboard, loading a model, or the page being started again. The page's own "full
+  screen" is not used in the app (the app is full screen already), so ⛶ Full screen is not
+  shown there.
+- On the website, ⛶ Full screen stays, a phone holds landscape by default when it goes
+  full screen, and the same 📱 Portrait / 🖥 Landscape choice is there (a browser can only
+  hold a way while it is full screen: if full screen was lost, the next tap in the game
+  brings it back).
+- **The file picker is the app's own** (`FilePicker.java`), a panel inside the game's
+  screen, so it keeps the game's way up. It lists the files of folders you let the app see
+  once (**➕ Add a folder**, Android's own folder chooser; the permission is kept, no
+  storage permission is needed), newest first, only the kinds the game asked for (.glb,
+  .gguf, images …), with folders to open, and the files picked before with the phone's
+  picker. **📂 Phone's picker** opens Android's picker as before (it may turn the screen
+  while it shows: it is another app). Android does not let an app see the Download folder
+  itself (Android 11 and newer), only folders inside it: make one, for example
+  Download/INDI CITY, and keep the game's files there. Hold a folder or a file in the list
+  to take it off. 🧩 Choose a file (your model) uses the same picker.
 
 ## 10. Later: Google's rules and the Play Store
 

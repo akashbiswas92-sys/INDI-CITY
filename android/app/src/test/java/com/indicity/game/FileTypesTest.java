@@ -37,6 +37,52 @@ public class FileTypesTest {
     }
 
     @Test
+    public void theAppPickerShowsWhatThePageAsksFor() {
+        java.util.List<String> glb = FileTypes.acceptList(new String[] {".glb,.GLTF", "fbx"});
+        assertEquals(java.util.Arrays.asList(".glb", ".gltf", ".fbx"), glb);
+        assertTrue(FileTypes.accepts(glb, "Hero.GLB", "application/octet-stream"));
+        assertTrue(FileTypes.accepts(glb, "a.fbx", null));
+        assertFalse(FileTypes.accepts(glb, "a.png", "image/png"));
+        assertFalse("just the ending is no name", FileTypes.accepts(glb, ".glb", null));
+        assertFalse("hidden files never", FileTypes.accepts(glb, ".x.glb", null));
+        assertFalse(FileTypes.accepts(glb, "aglb", null));
+
+        java.util.List<String> img = FileTypes.acceptList(new String[] {"image/*", "application/json"});
+        assertTrue(FileTypes.accepts(img, "x.png", "image/png"));
+        assertTrue(FileTypes.accepts(img, "x.json", "application/json"));
+        assertFalse(FileTypes.accepts(img, "x.mp4", "video/mp4"));
+        assertFalse(FileTypes.accepts(img, "x.png", null));
+
+        java.util.List<String> model = FileTypes.acceptList(new String[] {".gguf,application/octet-stream"});
+        assertTrue(FileTypes.accepts(model, "Qwen3-1.7B-Q4_K_M.gguf", "application/octet-stream"));
+        assertFalse("next to an ending, octet-stream does not let every file in",
+                FileTypes.accepts(model, "song.mp3", "application/octet-stream"));
+        assertTrue(FileTypes.accepts(FileTypes.acceptList(new String[] {"application/octet-stream"}), "a.bin", "x/y"));
+
+        assertTrue(FileTypes.accepts(FileTypes.acceptList(null), "any.thing", null));
+        assertTrue(FileTypes.accepts(FileTypes.acceptList(new String[] {"*/*"}), "a", null));
+        assertTrue(FileTypes.accepts(FileTypes.acceptList(new String[] {""}), "a", null));
+        assertFalse(FileTypes.accepts(FileTypes.acceptList(null), "", null));
+    }
+
+    @Test
+    public void pickedNotesTellTheKindAndSizeButNeverTheName() {
+        assertEquals("file picked: .glb, 2.0 MB", FileTypes.pickedNote("My Secret Name.GLB", 2L * 1024 * 1024));
+        assertEquals("file picked: a file", FileTypes.pickedNote("noending", -1));
+        assertEquals("file picked: a file", FileTypes.pickedNote(null, -1));
+        assertEquals("file picked: a file, 12 B", FileTypes.pickedNote("a.waytoolongending", 12));
+    }
+
+    @Test
+    public void sizes() {
+        assertEquals("", FileTypes.sizeText(-1));
+        assertEquals("12 B", FileTypes.sizeText(12));
+        assertEquals("2 KB", FileTypes.sizeText(2048));
+        assertEquals("2.5 MB", FileTypes.sizeText(2_621_440));
+        assertEquals("1.1 GB", FileTypes.sizeText(1_181_116_006L));
+    }
+
+    @Test
     public void mimeTypeShape() {
         assertTrue(FileTypes.isMimeType("video/*"));
         assertTrue(FileTypes.isMimeType("application/vnd.android.package-archive"));

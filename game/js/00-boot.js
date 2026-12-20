@@ -59,29 +59,71 @@ window.addEventListener("unhandledrejection", function (e) {
   window.showError("Async Error: " + m, false);
 });
 
-/* ⛶ Full screen: hides the browser's address and tool bars (the button sits by 📷 Chase).
-   On a phone or tablet the game goes full screen by itself when you tap ENTER INDI CITY. */
-window.LVSFull = {
-  can: function () { var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); },
-  on: function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
-  set: function (want) {
+/* ⛶ Full screen and 📱 Portrait / 🖥 Landscape.
+   - Website: ⛶ Full screen hides the browser's bars (by 📷 Chase). On a phone or tablet the game
+     goes full screen by itself when you tap ENTER INDI CITY, held in LANDSCAPE unless you chose
+     📱 Portrait (kept on this device). The browser can only hold the screen one way while it is
+     full screen: the lock is set again whenever full screen comes back or the game is shown again,
+     and if full screen was lost (another app, a file picker) the next tap in the game brings it back.
+   - 📱 The Android app: the app is full screen already and holds the screen itself (landscape
+     unless you chose portrait, kept for the next start; pickers, dialogs and studios never turn
+     it). ⛶ Full screen is not shown there; 📱 Portrait / 🖥 Landscape asks the app. */
+window.LVSFull = (function () {
+  var KEY = "lvs-orient", wantFull = false;
+  function app() { var A = window.LVS && window.LVS.App; return A && A.inApp && A.has && A.has("orientation") && A.orientation ? A : null; }
+  function phone() { try { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); } catch (e) { return false; } }
+  function on() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function can() { if (app()) return false; var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
+  function orient() {
+    var a = app(); if (a) return a.orientation() === "portrait" ? "portrait" : "landscape";
+    try { return localStorage.getItem(KEY) === "portrait" ? "portrait" : "landscape"; } catch (e) { return "landscape"; }
+  }
+  function lock() {
+    if (app() || !on()) return;
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock(orient()).catch(function () {}); } catch (e) {}
+  }
+  function set(want) {
+    if (app()) return;                                  // the app is full screen already
+    wantFull = !!want;
     try {
       var d = document.documentElement;
-      if (want && !window.LVSFull.on()) {
+      if (want && !on()) {
         var pr = (d.requestFullscreen || d.webkitRequestFullscreen).call(d, { navigationUI: "hide" });
-        var lock = function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {}); } catch (e) {} };
         if (pr && pr.then) pr.then(lock).catch(function () {}); else lock();
-      } else if (!want && window.LVSFull.on()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else if (want) lock();
+      else if (on()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     } catch (e) {}
-  },
-  label: function () {
-    var b = document.getElementById("btn-full"); if (!b) return;
-    if (!window.LVSFull.can()) { b.style.display = "none"; return; }
-    b.textContent = window.LVSFull.on() ? "⛶ Exit full" : "⛶ Full screen";
   }
-};
-document.addEventListener("fullscreenchange", function () { window.LVSFull.label(); });
-document.addEventListener("webkitfullscreenchange", function () { window.LVSFull.label(); });
+  function setOrient(o) {
+    o = o === "portrait" ? "portrait" : "landscape";
+    var a = app();
+    if (a) a.setOrientation(o);
+    else {
+      try { localStorage.setItem(KEY, o); } catch (e) {}
+      if (on()) lock(); else if (phone()) set(true);   // the browser holds a way only in full screen
+    }
+    label();
+  }
+  function label() {
+    var b = document.getElementById("btn-full");
+    if (b) { if (!can()) b.style.display = "none"; else { b.style.display = ""; b.textContent = on() ? "⛶ Exit full" : "⛶ Full screen"; } }
+    var r = document.getElementById("btn-orient");
+    if (r) {
+      var show = !!app() || (phone() && can() && !!(screen.orientation && screen.orientation.lock));
+      r.style.display = show ? "" : "none";
+      r.textContent = orient() === "landscape" ? "📱 Portrait" : "🖥 Landscape";
+    }
+  }
+  function inGame() { return !!(window.LVS && LVS.State && LVS.State.state && LVS.State.state.appMode === "game"); }
+  // full screen came back or went: hold the chosen way again
+  ["fullscreenchange", "webkitfullscreenchange"].forEach(function (t) { document.addEventListener(t, function () { if (on()) lock(); label(); }); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { lock(); label(); } });
+  // full screen was lost while playing (another app, a file picker…): the next tap in the game brings it back
+  function again() { if (wantFull && !on() && !app() && inGame()) set(true); }
+  document.addEventListener("pointerup", again, true);
+  document.addEventListener("touchend", again, true);
+  return { can: can, on: on, set: set, label: label, orient: orient, setOrient: setOrient, toggleOrient: function () { setOrient(orient() === "landscape" ? "portrait" : "landscape"); } };
+})();
 
 window.enterViceCity = function () {
   // 🚪 sign in first (src/online.js, only in a copy of the game with an online server)

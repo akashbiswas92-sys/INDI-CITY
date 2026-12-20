@@ -72,6 +72,8 @@ final class ModelRules {
     static final String WORDS_REQUEST = "The request to the model was broken";
     static final String WORDS_REQUEST_LONG = "The request to the model is too long";
     static final String WORDS_ENGINE = "The model stopped with an error";
+    static final String WORDS_MEMORY = "The phone ran short of memory, so your model stopped and let go of its memory. "
+            + "Try again in a moment (closing other apps helps)";
     /** The one fixed word the page gets for a second chat while one runs (the design asks for exactly this). */
     static final String WORDS_BUSY = "busy";
 

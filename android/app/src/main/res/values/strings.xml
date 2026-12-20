@@ -38,4 +38,31 @@
     <string name="note_copying">Copying %1$s %2$d%%</string>
     <string name="note_copying_plain">Copying %1$s</string>
     <string name="note_cancel">Cancel</string>
+    <!-- The app's own file picker (it keeps the way the game is held) -->
+    <string name="picker_title">Choose a file</string>
+    <string name="picker_title_many">Choose files</string>
+    <string name="picker_title_model">Choose your model (.gguf)</string>
+    <string name="picker_up">⬆ Up</string>
+    <string name="picker_cancel">✕ Cancel</string>
+    <string name="picker_add_folder">➕ Add a folder</string>
+    <string name="picker_phone">📂 Phone\'s picker</string>
+    <string name="picker_use">✔ Use %1$d</string>
+    <string name="picker_any">Any file</string>
+    <string name="picker_kinds">Shows: %1$s</string>
+    <string name="picker_reading">Looking…</string>
+    <string name="picker_recent">Picked before</string>
+    <string name="picker_folder">Folder</string>
+    <string name="picker_folder_hint">A folder you added · hold to remove it</string>
+    <string name="picker_first_time">Android lets the app see only the folders you choose. Tap ➕ Add a folder once and its files show here every time, in the game. Android doesn\'t allow the Download folder itself, so make a folder inside it (for example Download/INDI CITY) and keep your game files there. Or use 📂 Phone\'s picker.</string>
+    <string name="picker_nothing">No files of this kind yet. Open a folder, add one, or use 📂 Phone\'s picker.</string>
+    <string name="picker_empty">This folder is empty.</string>
+    <string name="picker_none_fit">No files of this kind here. Files of other kinds: %1$d.</string>
+    <string name="picker_cannot_read">This folder can\'t be read any more. Add it again with ➕ Add a folder.</string>
+    <string name="picker_no_folders_app">This phone can\'t choose folders. Use 📂 Phone\'s picker.</string>
+    <string name="picker_forget_folder">Stop showing the folder %1$s here? Its files stay on the phone.</string>
+    <string name="picker_forget_file">Take %1$s off this list? The file stays on the phone.</string>
+    <string name="picker_forget">Remove</string>
+
+    <!-- 🧩 The model was let go because the phone was short of memory (said once) -->
+    <string name="memory_short">The phone is short of memory with the game and your model together. Close other apps, or pick a smaller model.</string>
 </resources>
