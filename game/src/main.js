@@ -61,6 +61,7 @@ import "../js/06v-ownmoves.js";
 import "../js/06w-animset.js";
 import "../js/06x-scenes.js";          // 👥 actions for many people at once (made in 🎞 Keyframe Studio)
 import "../js/05e-fashionstudio.js";
+import "../js/05h-inventory.js";     // 🎒 each character's inventory: their clothes, shoes, hair, accessories (wear on / off)
 import "../js/05f-softbody.js";
 import "../js/05g-hairstudio.js";
 import "../js/07-autorigger.js";

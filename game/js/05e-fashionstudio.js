@@ -84,7 +84,7 @@ LVS.FashionStudio = (function () {
   }
   function catalogue(k) {
     var c = BUILTIN.map(function (it) { return Object.assign({ group: "✨ 3D clothes" }, it); });
-    c = c.concat(listFiles().map(function (f) { return { id: f.id, name: f.name, kind: f.kind, src: "idb:" + f.id, p: {}, mine: true, group: "⬆ Your uploads" }; }));
+    c = c.concat(listFiles().map(function (f) { return { id: f.id, name: f.name, kind: f.kind, src: f.src || "idb:" + f.id, p: {}, mine: true, group: "⬆ Your uploads" }; }));   // (src "inv:<item>": from a 🎒 inventory, js/05h-inventory.js)
     outfitsFor(k === undefined ? keyOf(rig()) : k).forEach(function (o) {
       o.pieces.forEach(function (pc, i) {
         c.push({ id: "o:" + o.name + "#" + i, name: pieceName(pc), group: o.name, outfit: o, kind: pc.kind === "shoes" || pc.part === "shoes" ? "shoes" : "garment", piece: pc });
@@ -428,9 +428,18 @@ LVS.FashionStudio = (function () {
     // a clear button (the browser's own file box is dark on dark here); no type filter, as phones
     // often don't know .glb and grey it out in their picker; the name is checked once chosen
     var fi = el("input"); fi.type = "file"; fi.style.display = "none";
-    fi.onchange = function () { if (fi.files && fi.files[0]) addFile(fi.files[0], kind.value); fi.value = ""; };
+    // 🎒 for everyone (the shared wardrobe, here) or only this character (her inventory, js/05h-inventory.js)
+    var forW = el("select", "background:#2a2638;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:3px;margin-right:6px");
+    var invId = LVS.Inventory && r ? LVS.Inventory.charId(st().player.customSrc, st().player.resident) : null;
+    forW.innerHTML = "<option value=''>For: everyone (shared wardrobe)</option>" + (invId ? "<option value='me'>For: only " + esc(st().player.resident ? st().player.resident.first || "her" : (LVS.ModelInfo ? LVS.ModelInfo.player().name : "her")) + " (🎒 inventory)</option>" : "");
+    fi.onchange = function () {
+      var f0 = fi.files && fi.files[0]; fi.value = "";
+      if (!f0) return;
+      if (forW.value === "me" && invId) LVS.Inventory.addUpload(f0, invId, { kind: kind.value === "shoes" ? "shoes" : null, quick: true });
+      else addFile(f0, kind.value);
+    };
     var pickB = button("📂 Choose a .glb file", true, function () { fi.click(); });
-    up.appendChild(kind); up.appendChild(pickB); up.appendChild(fi);
+    up.appendChild(kind); up.appendChild(forW); up.appendChild(pickB); up.appendChild(fi);
     up.appendChild(el("div", "opacity:.6;margin-top:3px", "A plain mesh (no bones needed), standing upright, front facing +Z. It is fitted to her body; fix it with Fit ▾."));
     body.appendChild(up);
     if (!r) body.appendChild(el("div", "opacity:.8", "Play as a character to dress her."));
@@ -479,6 +488,7 @@ LVS.FashionStudio = (function () {
     head.appendChild(el("b", "font-size:13px;flex:1", "👗 Fashion Studio"));
     // ℹ the item you are fitting (Fit ▾), else the body you dress
     if (LVS.ModelInfo) { var hi = LVS.ModelInfo.button(button("", false).style.cssText, function () { var it = expanded && itemById(expanded); return it ? itemModel(it) : LVS.ModelInfo.player(); }); hi.title = "Details and notes (.txt): the item you are fitting, else this body"; head.appendChild(hi); }
+    if (LVS.Inventory) head.appendChild(button("🎒", false, function () { LVS.Inventory.open(LVS.Inventory.charId(st().player.customSrc, st().player.resident)); }, "🎒 Inventory: her clothes, shoes, hair, accessories"));
     head.appendChild(button("✕", false, function () { toggle(false); }, "Close (unsaved changes are put back)"));
     panel.appendChild(head);
     // views
@@ -638,7 +648,7 @@ LVS.FashionStudio = (function () {
       nav.yaw = p.yaw * 180 / Math.PI; nav.pitch = 4; nav.zoom = 1; nav.panX = 0; nav.panY = 0; frame = "full"; spin = false;
       if (!panel) { panel = el("div", CSS); panel.id = "fashion-studio"; document.body.appendChild(panel); }
       if (!document.getElementById("fashion-css")) { var css = el("style"); css.id = "fashion-css";
-        css.textContent = "body.lvs-fashion-on > *:not(#webgl-canvas):not(#fashion-stage):not(#fashion-studio):not(#toast):not(script):not(style){visibility:hidden!important}"; document.head.appendChild(css); }
+        css.textContent = "body.lvs-fashion-on > *:not(#webgl-canvas):not(#fashion-stage):not(#fashion-studio):not(#toast):not(#inv-panel):not(#inv-overlay):not(script):not(style){visibility:hidden!important}"; document.head.appendChild(css); }
       document.body.classList.add("lvs-fashion-on");
       stage.style.display = "block"; panel.style.display = "block";
       showStage(true);

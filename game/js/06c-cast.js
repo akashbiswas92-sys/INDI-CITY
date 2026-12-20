@@ -883,6 +883,7 @@ LVS.Cast = (function () {
     addLoaded(ls.src, { name: ls.name, height: ls.height, bare: ls.bare, clipMap: ls.src.userData.nativeAnim ? ls.map : null, buf: ls.buf, fileName: ls.fileName })
       .then(function (rec) {
         if (ls.pad && LVS.FightPad) LVS.FightPad.save(rec.id, ls.pad);
+        if (LVS.Inventory) LVS.Inventory.loaded(rec.id);      // 🎒 its parts that aren't the body: clothes, shoes, hair … (js/05h-inventory.js)
         ls.done = true; loadState = null;
         toast(rec.name + " is in the city", 2000);
         if (andPlay) { playAs(rec.id); if (panel) panel.style.display = "none"; }
@@ -1082,6 +1083,7 @@ LVS.Cast = (function () {
     if (c === "movein") { moveFor = b.dataset.id; renderPanel(); return; }
     if (c === "mv-close") { moveFor = null; renderPanel(); return; }
     if (c === "mv-go") { moveIn(); return; }
+    if (c === "inv" && LVS.Inventory) { var isrc = srcOf(b.dataset.id); if (isrc) LVS.Inventory.open(LVS.Inventory.charId(isrc, null)); return; }
     if (c === "anims") { animFor = b.dataset.id; animMap = null; animPad = null; renderPanel(); return; }
     if (c === "retry") { var dd = DEFS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (dd) tryLoad(dd); return; }
     if (c === "rm") { if (confirm("Remove " + recs[b.dataset.id].name + " from the city?")) removeCharacter(b.dataset.id); return; }
@@ -1140,6 +1142,7 @@ LVS.Cast = (function () {
       h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">' +
         '<span style="min-width:0"><b>' + esc(r.name) + '</b> <span style="opacity:.6;font-size:11px">' + where + (na && na.clips.length ? " · 🎞 " + na.clips.length : "") + '</span></span><span style="white-space:nowrap">' +
         '<button type="button" data-c="anims" data-id="' + id + '" title="Animations" style="' + BTN + 'margin-right:4px">🎞' + (LVS.AnimSet && LVS.AnimSet.count("cast:" + id) ? "•" : "") + '</button>' +
+        (LVS.Inventory ? '<button type="button" data-c="inv" data-id="' + id + '" title="🎒 Inventory: clothes, shoes, hair, accessories" style="' + BTN + 'margin-right:4px">🎒</button>' : '') +
         (r.added && !me ? '<button type="button" data-c="rm" data-id="' + id + '" title="Remove" style="' + BTN + 'margin-right:4px">🗑</button>' : '') +
         (!me && !r.inResident && LVS.Society && POP() ? '<button type="button" data-c="movein" data-id="' + id + '" title="Move into the city: a home, a family, a job" style="' + BTN + 'margin-right:4px">🏠</button>' : '') +
         (me ? '<span style="color:#5ce1ff;font-weight:700">Playing</span>'

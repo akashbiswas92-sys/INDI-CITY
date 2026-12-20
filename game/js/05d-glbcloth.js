@@ -42,6 +42,8 @@ LVS.GlbCloth = (function () {
 
   function loadGlb(src) {
     if (cache[src]) return cache[src];
+    // an item of a character's 🎒 inventory ("inv:<item id>", js/05h-inventory.js)
+    if (/^inv:/.test(src) && LVS.Inventory) { cache[src] = LVS.Inventory.clothSrc(src.slice(4)); cache[src].catch(function () { delete cache[src]; }); return cache[src]; }
     // a file the player uploaded in the Fashion Studio lives on the device ("idb:<id>")
     var where = /^idb:/.test(src) && LVS.FashionStudio ? LVS.FashionStudio.fileUrl(src.slice(4)) : Promise.resolve(src);
     cache[src] = LVS.ensureGLTFLoader().then(function () { return where; }).then(function (u) {

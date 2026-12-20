@@ -1388,7 +1388,7 @@ LVS.Look = (function () {
       }
       panel.style.cssText = css();
       if (!document.getElementById("look-css")) { var c = el("style"); c.id = "look-css";
-        c.textContent = "body.lvs-look-on > *:not(#webgl-canvas):not(#look-stage):not(#look-studio):not(#toast):not(#model-info):not(script):not(style){visibility:hidden!important}" +
+        c.textContent = "body.lvs-look-on > *:not(#webgl-canvas):not(#look-stage):not(#look-studio):not(#toast):not(#model-info):not(#inv-panel):not(#inv-overlay):not(script):not(style){visibility:hidden!important}" +
           "#look-studio input[type=range]{width:100%}#look-studio .sw{display:inline-block;width:24px;height:24px;border-radius:7px;margin:2px;border:2px solid rgba(255,255,255,0.25);cursor:pointer;vertical-align:middle}#look-studio .sw.on{border-color:#ffcf6a}"; document.head.appendChild(c); }
       document.body.classList.add("lvs-look-on");
       stage.style.display = "block"; panel.style.display = "block";
@@ -1446,7 +1446,7 @@ LVS.Look = (function () {
     if (!panel || !SD) return;
     SD.info = wearer(SD.who);
     var info = SD.info, lim = limits(info), L = SD.look, w = SD.who, h = "";
-    h += '<div style="display:flex;align-items:center;gap:6px"><b style="font-size:15px;flex:1">🪞 Look Studio</b><span id="lk-info"></span><button type="button" data-act="close" style="' + BTN + '" title="Close (what you saved stays on)">✕</button></div>';
+    h += '<div style="display:flex;align-items:center;gap:6px"><b style="font-size:15px;flex:1">🪞 Look Studio</b><span id="lk-info"></span>' + (LVS.Inventory ? '<button type="button" data-act="inv" style="' + BTN + '" title="🎒 Inventory: clothes, shoes, hair, accessories">🎒</button>' : '') + '<button type="button" data-act="close" style="' + BTN + '" title="Close (what you saved stays on)">✕</button></div>';
     h += '<div style="font-size:12px;opacity:0.85;margin:2px 0 6px">' + esc(nm()) + (info.child ? " · a child (" + Math.round(info.age) + ")" : "") + '</div>';
     if (info.child) h += '<div style="font-size:12px;background:rgba(60,120,200,0.25);border-radius:10px;padding:6px 8px;margin-bottom:6px">🛡 A child: only gentle changes. The age stays within their own years, the height within normal heights for that age; no change of body proportions or body shape.</div>';
     if (SD.mark) {
@@ -1535,6 +1535,7 @@ LVS.Look = (function () {
     var t = e.target.closest ? e.target.closest("[data-act]") : null; if (!t || !SD || t.tagName === "INPUT") return;
     var a = t.dataset.act, v = t.dataset.v;
     if (a === "close") { toggle(false); return; }
+    if (a === "inv" && LVS.Inventory) { LVS.Inventory.open(SD.who.charId || SD.who.modelId); return; }      // 🎒 (js/05h-inventory.js)
     if (a === "tab") { tab = v; render(); return; }
     if (a === "frame") { frame = frame === "face" ? "full" : "face"; nav.zoom = 1; render(); return; }
     if (a === "spin") { spin = !spin; render(); return; }

@@ -12,7 +12,8 @@
    the IndexedDB stores where the studios keep files (lvs-fashion,
    lvs-hair, lvs-cast, lvs-world: uploaded clothes, hair, 3D characters,
    world models; lvs-model-info: the ℹ Info .txt notes, js/08d-modelinfo.js;
-   lvs-model-parts: the 3D files of ➕ Add object, js/09b-modelparts.js). Files go to the player's own folder in the private "saves"
+   lvs-model-parts: the 3D files of ➕ Add object, js/09b-modelparts.js; lvs-inventory: each character's
+   🎒 inventory items, js/05h-inventory.js, with its settings in lvs-inventory in localStorage). Files go to the player's own folder in the private "saves"
    bucket, named by their SHA-256, so an unchanged file is uploaded once.
    The save itself is saves/<player>/save.json; the "saves" table row says
    when and how big. ⬇ Load from cloud replaces what this browser has and
@@ -28,7 +29,7 @@ const ENV = {
   ai: import.meta.env.VITE_AI_SERVER || ""
 };
 const AUTH_KEY = "sb-indi-city-auth";            // not "lvs-…": the sign-in is never part of a save
-const DBS = ["lvs-fashion", "lvs-hair", "lvs-cast", "lvs-world", "lvs-model-info", "lvs-model-parts"];
+const DBS = ["lvs-fashion", "lvs-hair", "lvs-cast", "lvs-world", "lvs-model-info", "lvs-model-parts", "lvs-inventory"];
 // this device's own settings, secrets and caches: never saved to the cloud, never replaced by a load
 const NOT_SAVED = [/^lvs-ai-key$/, /^lvs-ai$/, /^lvs-quality$/, /^lvs-voices$/, /^lvs-voice-/, /^lvs-reflect$/, /^lvs-online$/, /^lvs-own-models$/, /^lvs-coi/, /^lvs-log/, /^lvs-app-/, /^lvs-orient$/];   // (📋 the error log and its trail stay on the device: errlog.js; 📱 lvs-app-…: src/app.js; the way up: js/00-boot.js)
 const SAVE_FILE = "save.json";
