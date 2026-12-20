@@ -58,12 +58,14 @@ LVS.Inventory = (function () {
     { k: "under", icon: "🩲", name: "Underwear / swim", cloth: true, adult: true },
     { k: "shoes", icon: "👟", name: "Shoes" },
     { k: "hair", icon: "💇", name: "Hair" },
+    { k: "beard", icon: "🧔", name: "Beard / moustache", kidNo: true },
     { k: "acc", icon: "👓", name: "Accessory" },
+    { k: "place", icon: "📍", name: "Attach to a body part" },
     { k: "body", icon: "🧍", name: "Part of the body" },
     { k: "ignore", icon: "🗑", name: "Ignore (hide it)" }
   ];
   var SUBS = { hat: "🎩 hat", glasses: "👓 glasses", ear: "💎 earrings", neck: "📿 necklace", wrist: "⌚ watch / bangle", hand: "💍 ring / glove", bag: "👜 bag", belt: "belt", other: "other" };
-  function K(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i].k === k) return KINDS[i]; return KINDS[7]; }
+  function K(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i].k === k) return KINDS[i]; return K("place"); }
   var ADULT = /lingerie|\bbra\b|bralette|bikini|panty|panties|thong|\bbrief|underwear|undies|negligee|garter|stocking|fishnet|corset|bustier|backless|low.?cut|plunge|sheer|see.?through|\bsexy|swim|teddy\b|bodysuit|g.?string/i;
 
   function S() { return LVS.State && LVS.State.state; }
@@ -180,7 +182,8 @@ LVS.Inventory = (function () {
     ["saree", /\bsar(i|ee|y)\b|saree|lehenga|dupatta|pallu|ghagra/],
     ["dress", /dress|gown|frock|robe|jumpsuit|romper|kaftan|anarkali|abaya|kimono|overall|onesie|suit\b/],
     ["shoes", /shoe|boot|sandal|heel|sneaker|trainer|slipper|loafer|chappal|jutti|mojari|flip ?flop|footwear|zapato|schuh|chaussure|\bsock|pump\b/],
-    ["hair", /hair|\bwig|\bbun\b|pony|braid|fringe|bangs|plait|strand|\bcurl|\blocks?\b|cheveux|pelo|haar|beard|moustache|mustache/],
+    ["beard", /beard|moustache|mustache|goatee|stubble|sideburn|whisker|\bbarba|\bbart\b/],
+    ["hair", /hair|\bwig|\bbun\b|pony|braid|fringe|bangs|plait|strand|\bcurl|\blocks?\b|cheveux|pelo|haar/],
     ["acc", /glass|spectacle|goggle|earring|\bring\b|necklace|\bchain|pendant|bracelet|bangle|watch|\bhat\b|\bcap\b|helmet|crown|tiara|\bbag\b|purse|backpack|handbag|\bbelt|scarf|\btie\b|bindi|nose ?pin|jewel|\bmask|glove|turban|pagdi|pagri|hijab|veil|headband|hair ?clip|\bbow\b|choker|anklet|stole|shawl|umbrella|sword|weapon|prop/],
     ["top", /shirt|\btop\b|\btee\b|blouse|kurta|kurti|jacket|coat|hoodie|sweater|jumper|\bvest|cardigan|blazer|choli|\btank|\bcrop|camisole|\bpolo|jersey|kameez|tunic|parka|poncho|upper|torso ?wear|hemd|camisa/],
     ["bottom", /jean|\bpant|trouser|skirt|short|legging|jogger|salwar|dhoti|lungi|palazzo|chino|culotte|pyjama|pajama|\blower\b|falda|pantalon|hose\b/],
@@ -395,6 +398,7 @@ LVS.Inventory = (function () {
     var rec = { id: uid("f"), type: "mesh", at: Date.now(), name: m.name || "",
       P: new Float32Array(P.array), N: new Float32Array(g.attributes.normal.array), UV: g.attributes.uv ? new Float32Array(g.attributes.uv.array) : null,
       I: g.index ? new Uint32Array(g.index.array) : null, CI: CI, CW: CW, J: J, top: B ? boxOf(B.body.geometry).max.y : null };
+    try { var BI = bodyInfo(c); if (BI) rec.head = BI.head; } catch (e) { warn("head", e); }
     return matRec(m.material).then(function (mr) { rec.mat = mr; return rec; });
   }
   function jointsOf(c) { var j = c.joints; try { if (LVS.Look && LVS.Look.joints) j = LVS.Look.joints(c.rig, j); } catch (e) {} return JSON.parse(JSON.stringify(j || {})); }
@@ -429,7 +433,12 @@ LVS.Inventory = (function () {
       var bodyI = -1;
       if (skel || ms.length > 3) {      // a character: find its body (spans the whole height, the most vertices)
         var best = 0;
-        ms.forEach(function (o, i) { var b = boxOf(geos[i]), w = meshWords(o), n = geos[i].attributes.position.count; if ((b.max.y - b.min.y) > 0.7 * H && !/hair|cloth|shirt|dress|skirt|pant|jean|coat|jacket|suit|robe|saree/.test(w) && n > best) { best = n; bodyI = i; } });
+        var Hb = 0;
+        if (skel) { var bb2 = new THREE.Box3(), bp = new THREE.Vector3(); scene.traverse(function (o) { if (o.isBone) bb2.expandByPoint(bp.setFromMatrixPosition(o.matrixWorld)); }); Hb = bb2.isEmpty() ? 0 : bb2.max.y - bb2.min.y; }
+        ms.forEach(function (o, i) { var b = boxOf(geos[i]), w = meshWords(o), n = geos[i].attributes.position.count, h = b.max.y - b.min.y;
+          // a person: tall and thin (side on or front on), and as tall as its skeleton
+          if (Math.min(b.max.x - b.min.x, b.max.z - b.min.z) > 0.45 * h || n < 1500 || (Hb > 0 && h < 0.5 * Hb * (o.isSkinnedMesh ? 1 : 0))) return;
+          if ((b.max.y - b.min.y) > 0.7 * H && !/hair|cloth|shirt|dress|skirt|pant|jean|coat|jacket|suit|robe|saree/.test(w) && n > best) { best = n; bodyI = i; } });
       }
       if (bodyI >= 0) { sc = 1.75 / Math.max(1e-4, H); cx = (bb.min.x + bb.max.x) / 2; cz = (bb.min.z + bb.max.z) / 2; y0 = bb.min.y; }
       else if (H > 4) sc = 0.01;          // centimetres
@@ -439,7 +448,9 @@ LVS.Inventory = (function () {
         try { var grp = new THREE.Group(); grp.add(new THREE.Mesh(geos[bodyI], new THREE.MeshBasicMaterial())); grp.updateMatrixWorld(true); J = LVS.AutoRigger.autoDetectJoints(grp); } catch (e) { J = null; }
         top = boxOf(geos[bodyI]).max.y;
       }
-      return { meshes: ms, geos: geos, body: bodyI, J: J, top: top, keys: ms.some(function (o) { return o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length; }) };
+      var head = null;
+      if (bodyI >= 0) { try { var BP = geos[bodyI].attributes.position, hi2 = [], f2 = fwdOf(jointsOk(J) ? J : null, BP); for (var q = 0; q < BP.count; q++) if (BP.getY(q) > top - 0.13 * 1.75) hi2.push(q); head = frameOf(BP, hi2, f2); } catch (e) { head = null; } }
+      return { meshes: ms, geos: geos, body: bodyI, J: J, top: top, head: head, keys: ms.some(function (o) { return o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length; }) };
     });
     upCache[fid].catch(function () { delete upCache[fid]; });
     return upCache[fid];
@@ -450,11 +461,11 @@ LVS.Inventory = (function () {
     var key = it.file + "#" + (it.mesh || 0);
     if (srcCache[key]) return srcCache[key];
     srcCache[key] = getFile(it.file).then(function (rec) {
-      if (rec.type === "mesh") return { geo: geoFromRec(rec), mat: makeMat(rec.mat, rec.id), J: rec.J, top: rec.top, CI: rec.CI, CW: rec.CW };
+      if (rec.type === "mesh") return { geo: geoFromRec(rec), mat: makeMat(rec.mat, rec.id), J: rec.J, top: rec.top, CI: rec.CI, CW: rec.CW, head: rec.head || null };
       return readUpload(it.file).then(function (U) {
         var o = U.meshes[it.mesh || 0]; if (!o) throw new Error("that part is not in the file");
         var mt = [].concat(o.material)[0], mat = mt ? mt.clone() : new THREE.MeshStandardMaterial({ color: 0xaaaaaa });
-        return { geo: U.geos[it.mesh || 0].clone(), mat: mat, J: U.J, top: U.top };
+        return { geo: U.geos[it.mesh || 0].clone(), mat: mat, J: U.J, top: U.top, head: U.head };
       });
     });
     srcCache[key].catch(function () { delete srcCache[key]; });
@@ -555,52 +566,332 @@ LVS.Inventory = (function () {
     Sf.body.parent.add(mesh); mesh.bind(Sf.body.skeleton, Sf.body.bindMatrix);
     return mesh;
   }
-  // hair and accessories: held by their bone, placed from where they were on their own body
-  var SUB_BONE = { hat: 2, glasses: 2, ear: 2, neck: 1, wrist: 13, hand: 13, bag: 1, belt: 0, other: 1 };
-  function anchorOf(J, top, sub, kind, side) {
-    if (!jointsOk(J)) return null;
-    var nk = V3(J.neck), h = V3(J.hips), tH = nk.y - h.y;
-    if (kind === "hair" || sub === "hat" || sub === "glasses" || sub === "ear") return { p: new THREE.Vector3(nk.x, top || nk.y + 0.27 * tH, nk.z), s: Math.max(0.05, (top || nk.y + 0.27 * tH) - nk.y) };
-    if (sub === "neck" || sub === "other" || sub === "bag") return { p: nk, s: tH };
-    if (sub === "wrist" || sub === "hand") return { p: V3(side < 0 ? J.wrsR : J.wrsL), s: tH };
-    return { p: h, s: tH };
-  }
-  function bodyTop(c) { var B = bodyParts(c.rig); return B ? boxOf(B.body.geometry).max.y : null; }
-  function attach(c, s, it) {
-    var B = bodyParts(c.rig); if (!B) throw new Error("no body");
-    var g = s.geo.clone(), bx = boxOf(g), cx = (bx.min.x + bx.max.x) / 2, Jt = jointsOf(c), topT = bodyTop(c);
-    var sub = it.kind === "hair" ? "hat" : it.sub || "other", side = cx < 0 ? -1 : 1;
-    var A0 = anchorOf(s.J, s.top, sub, it.kind, side), A1 = anchorOf(Jt, topT, sub, it.kind, side);
-    if (A1) {
-      if (A0) { var k = A1.s / A0.s; g.translate(-A0.p.x, -A0.p.y, -A0.p.z); g.scale(k, k, k); g.translate(A1.p.x, A1.p.y, A1.p.z); }
-      else {           // a file of its own (no body in it): sat on the head, round the neck, at the wrist …
-        var sz = bx.getSize(new THREE.Vector3()), c0 = bx.getCenter(new THREE.Vector3()), to = A1.p.clone();
-        if (it.kind === "hair") to.y = topT + 0.01 - sz.y / 2;
-        else if (sub === "hat") to.y = topT - 0.05 + sz.y / 2;
-        else if (sub === "glasses") { to.y = topT - 0.11; to.z += 0.09; }
-        else if (sub === "neck") to.y -= 0.05;
-        g.translate(to.x - c0.x, to.y - c0.y, to.z - c0.z);
+  /* ---------------- 📐 a body's own measure: which way it faces, its head, its parts ----------------
+     Everything here is in the body's bind space (the space its skin was made in), whatever the
+     rig's bones are like (game rig, Mixamo, Meshy …): bone axes are never used, only points. */
+  var UP = new THREE.Vector3(0, 1, 0);
+  var PARTS = [
+    ["head", "Top of the head"], ["face", "Face / eyes"], ["chin", "Chin / jaw"], ["earL", "Left ear"], ["earR", "Right ear"], ["neck", "Neck"],
+    ["chest", "Chest"], ["back", "Back"], ["shL", "Left shoulder"], ["shR", "Right shoulder"], ["uarmL", "Left upper arm"], ["uarmR", "Right upper arm"],
+    ["farmL", "Left forearm"], ["farmR", "Right forearm"], ["wrsL", "Left wrist"], ["wrsR", "Right wrist"], ["handL", "Left hand"], ["handR", "Right hand"],
+    ["hips", "Waist / hips"], ["thighL", "Left thigh"], ["thighR", "Right thigh"], ["shinL", "Left shin"], ["shinR", "Right shin"], ["footL", "Left foot"], ["footR", "Right foot"]];
+  function partLabel(p) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i][0] === p) return PARTS[i][1]; return "a body part"; }
+  var SUB_PART = { hat: "head", glasses: "face", ear: "earL", neck: "neck", wrist: "wrsL", hand: "handL", bag: "back", belt: "hips", other: "chest" };
+  var HEAD_RULE = { head: "hat", face: "glasses", chin: "beard", earL: "ear", earR: "ear" };
+  function pctl(a, q) { if (!a.length) return 0; var s = Float32Array.from(a).sort(); return s[Math.min(s.length - 1, Math.max(0, Math.floor(s.length * q)))]; }
+  function range(a) { var lo = 1e9, hi = -1e9; for (var i = 0; i < a.length; i++) { if (a[i] < lo) lo = a[i]; if (a[i] > hi) hi = a[i]; } return [lo, hi]; }
+  // which way a body faces (level): square to the shoulders, and the way its toes point
+  function fwdOf(J, P) {
+    var f = new THREE.Vector3(0, 0, 1), hasJ = !!(J && J.shL && J.shR);
+    if (hasJ) { var dx = J.shL[0] - J.shR[0], dz = J.shL[2] - J.shR[2]; if (dx * dx + dz * dz > 1e-4) f.set(-dz, 0, dx).normalize(); else hasJ = false; }
+    if (P) {
+      var lo = 1e9, hi = -1e9, n = P.count, st = Math.max(1, Math.floor(n / 40000)), i;
+      for (i = 0; i < n; i += st) { var y = P.getY(i); if (y < lo) lo = y; if (y > hi) hi = y; }
+      var H = hi - lo, a = [0, 0, 0], b = [0, 0, 0];
+      for (i = 0; i < n; i += st) { var yy = P.getY(i) - lo; if (yy < 0.03 * H) { a[0] += P.getX(i); a[1] += P.getZ(i); a[2]++; } else if (yy > 0.06 * H && yy < 0.1 * H) { b[0] += P.getX(i); b[1] += P.getZ(i); b[2]++; } }
+      if (a[2] > 10 && b[2] > 10) {
+        var tx = a[0] / a[2] - b[0] / b[2], tz = a[1] / a[2] - b[1] / b[2];
+        if (!hasJ) { if (tx * tx + tz * tz > 1e-4) f.set(tx, 0, tz).normalize(); }
+        else if (tx * f.x + tz * f.z < -0.005) f.negate();
       }
     }
-    var bi = SUB_BONE[sub] !== undefined ? SUB_BONE[sub] : 1;
-    if (bi === 13 && side < 0) bi = 14;
-    if (it.kind === "hair") bi = 2;
-    var bone = c.rig.skeleton.bones[bi] || c.rig.bones[bi] || c.rig.skeleton.bones[0];
-    var bix = c.rig.skeleton.bones.indexOf(bone);
-    var L = new THREE.Matrix4().multiplyMatrices(c.rig.skeleton.boneInverses[bix], B.body.bindMatrix);
-    g.applyMatrix4(L); g.computeBoundingSphere();
+    return f;
+  }
+  // points of the body that are not skin: its own hair cards, lashes (see-through, or named so)
+  function notSkin(Sf) {
+    var g = Sf.g, mats = [].concat(Sf.src.material || []), n = g.attributes.position.count, out = null;
+    if (Sf.src !== Sf.body || !g.groups || !g.groups.length || mats.length < 2) return null;
+    g.groups.forEach(function (gr) {
+      var q = mats[gr.materialIndex]; if (!q || !((q.alphaTest > 0 || q.transparent) || /opacity|hair|lash|brow|alpha|transp|cutout/i.test(q.name || ""))) return;
+      out = out || new Uint8Array(n);
+      for (var i = gr.start; i < gr.start + gr.count; i++) out[g.index ? g.index.getX(i) : i] = 1;
+    });
+    return out;
+  }
+  // the head: the bone its crown is skinned to, and the points that move with it
+  function headOf(Sf, skip) {
+    var P = Sf.P, n = P.count, SI = Sf.SI, SW = Sf.SW, sk = Sf.body.skeleton, top = -1e9, lo = 1e9, i, k, hb = -1;
+    for (i = 0; i < n; i++) { if (skip && skip[i]) continue; var y = P.getY(i); if (y > top) top = y; if (y < lo) lo = y; }
+    var H = Math.max(0.1, top - lo), idx = [];
+    if (SI && SW && sk) {
+      var acc = {};
+      for (i = 0; i < n; i++) if (P.getY(i) > top - 0.015 * H && !(skip && skip[i])) for (k = 0; k < 4; k++) { var w = SW.getComponent(i, k); if (w > 0) { var b = Math.round(SI.getComponent(i, k)); acc[b] = (acc[b] || 0) + w; } }
+      var best = 0; Object.keys(acc).forEach(function (b2) { if (acc[b2] > best) { best = acc[b2]; hb = +b2; } });
+      if (hb >= 0 && sk.bones[hb]) {
+        var set = {}; sk.bones[hb].traverse(function (o) { var j = sk.bones.indexOf(o); if (j >= 0) set[j] = 1; });
+        for (i = 0; i < n; i++) {
+          if (P.getY(i) < top - 0.2 * H || (skip && skip[i])) continue;
+          var s = 0; for (k = 0; k < 4; k++) { var w2 = SW.getComponent(i, k); if (w2 > 0 && set[Math.round(SI.getComponent(i, k))]) s += w2; }
+          if (s >= 0.5) idx.push(i);
+        }
+      } else hb = -1;
+    }
+    if (idx.length < 40) { idx = []; for (i = 0; i < n; i++) if (P.getY(i) > top - 0.13 * H && !(skip && skip[i])) idx.push(i); }
+    return { hb: hb, idx: idx, top: top, lo: lo, H: H };
+  }
+  // a head's measure, square to the way it faces: crown (top), chin, width, depth, centre (s0 across,
+  // f0 front-back), the front of the face at the eyes (fE) and at the mouth (fM)
+  function frameOf(P, idx, f) {
+    var lx = f.z, lz = -f.x, n = idx.length, Y = new Float32Array(n), S = new Float32Array(n), F = new Float32Array(n), top = -1e9, lo = 1e9, i;
+    for (i = 0; i < n; i++) { var j = idx[i], x = P.getX(j), z = P.getZ(j); Y[i] = P.getY(j); S[i] = x * lx + z * lz; F[i] = x * f.x + z * f.z; if (Y[i] > top) top = Y[i]; if (Y[i] < lo) lo = Y[i]; }
+    var H0 = Math.max(0.02, top - lo), cs = [], cf = [];
+    for (i = 0; i < n; i++) if (Y[i] > top - 0.4 * H0) { cs.push(S[i]); cf.push(F[i]); }
+    var s5 = pctl(cs, 0.03), s95 = pctl(cs, 0.97), f5 = pctl(cf, 0.03), f95 = pctl(cf, 0.97);
+    var W = Math.max(0.02, s95 - s5), D = Math.max(0.02, f95 - f5), s0 = (s5 + s95) / 2, f0 = (f5 + f95) / 2, chin = 1e9;
+    for (i = 0; i < n; i++) if (F[i] > f0 + 0.2 * D && Y[i] < chin) chin = Y[i];
+    if (chin > top) chin = lo;
+    var Hh = Math.min(2 * W, Math.max(W, top - chin)), eye = top - 0.5 * Hh, mouth = top - 0.8 * Hh, fE = -1e9, fM = -1e9;
+    for (i = 0; i < n; i++) { if (Math.abs(Y[i] - eye) < 0.06 * Hh && F[i] > fE) fE = F[i]; if (Math.abs(Y[i] - mouth) < 0.08 * Hh && F[i] > fM) fM = F[i]; }
+    if (fE < -1e8) fE = f0 + D / 2;
+    if (fM < -1e8) fM = fE;
+    // the crown: the middle of the top of the skull (where hair and hats are centred)
+    var cS = 0, cF = 0, cn = 0, band = Math.max(0.02, 0.12 * W);
+    for (i = 0; i < n; i++) if (Y[i] > top - band) { cS += S[i]; cF += F[i]; cn++; }
+    return { top: top, chin: top - Hh, Hh: Hh, W: W, D: D, s0: s0, f0: f0, fE: fE, fM: fM, cs: cn ? cS / cn : s0, cf: cn ? cF / cn : f0, f: [f.x, f.z] };
+  }
+  // a point given across (s), up (y) and front-back (fw) of a head frame
+  function hpt(T, s, y, fw) { return new THREE.Vector3(T.f[1] * s + T.f[0] * fw, y, -T.f[0] * s + T.f[1] * fw); }
+  // a body, measured once (made again when its body changes)
+  function bodyInfo(c) {
+    var Sf = surface(c.rig); if (!Sf) return null;
+    var I = c.rig._invBI; if (I && I.g === Sf.g) return I;
+    var J = jointsOf(c), ok = jointsOk(J), f = fwdOf(ok ? J : null, Sf.P), skip = notSkin(Sf), h = headOf(Sf, skip), sk = Sf.body.skeleton, jaw = -1;
+    if (h.hb >= 0) sk.bones[h.hb].traverse(function (o) { if (jaw < 0 && o !== sk.bones[h.hb] && o.isBone && /jaw|chin|mandible/i.test(o.name || "")) jaw = sk.bones.indexOf(o); });
+    I = c.rig._invBI = { g: Sf.g, Sf: Sf, J: ok ? J : null, f: f, hb: h.hb, jaw: jaw, head: frameOf(Sf.P, h.idx, f), top: h.top, lo: h.lo, H: h.H, hg: null, skip: skip };
+    return I;
+  }
+  // a finer grid of the head, neck and shoulders (for keeping hair, hats, beards out of the skin)
+  function headGrid(BI) {
+    if (BI.hg) return BI.hg;
+    var Sf = BI.Sf, P = Sf.P, n = P.count, cut = BI.top - 0.25 * BI.H, list = [], i;
+    for (i = 0; i < n; i++) if (P.getY(i) > cut && !(BI.skip && BI.skip[i])) list.push(i);
+    var st = Math.max(1, Math.floor(list.length / 40000)), cell = 0.02, map = new Map();
+    for (i = 0; i < list.length; i += st) { var q = list[i], k = Math.floor(P.getX(q) / cell) + "," + Math.floor(P.getY(q) / cell) + "," + Math.floor(P.getZ(q) / cell), L = map.get(k); if (L) L.push(q); else map.set(k, [q]); }
+    BI.hg = { P: P, N: Sf.N, cell: cell, map: map };
+    return BI.hg;
+  }
+  // points of a fitted item that ended up inside the skin: out along the skin's normal
+  function pushOut(g, G, OFF) {
+    var P = g.attributes.position, n = P.count, moved = 0;
+    for (var i = 0; i < n; i++) {
+      var x = P.getX(i), y = P.getY(i), z = P.getZ(i), nb = nearest(G, x, y, z, 4, 3); if (!nb.length) continue;
+      var dm = 1e9, nx = 0, ny = 0, nz = 0;
+      for (var j = 0; j < nb.length; j++) {
+        if (j && nb[j][0] > 4 * nb[0][0] + 1e-4) break;
+        var q = nb[j][1], ax = G.N.getX(q), ay = G.N.getY(q), az = G.N.getZ(q), d = (x - G.P.getX(q)) * ax + (y - G.P.getY(q)) * ay + (z - G.P.getZ(q)) * az;
+        if (d < dm) dm = d; nx += ax; ny += ay; nz += az;
+      }
+      var nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      if (dm < OFF) { x += nx * (OFF - dm); y += ny * (OFF - dm); z += nz * (OFF - dm); P.setXYZ(i, x, y, z); moved++; }
+      // then by the one nearest point of the skin, looked for wider
+      nb = nearest(G, x, y, z, 4, 8); if (!nb.length) continue;
+      var q2 = nb[0][1], bx = G.N.getX(q2), by = G.N.getY(q2), bz = G.N.getZ(q2), d2 = (x - G.P.getX(q2)) * bx + (y - G.P.getY(q2)) * by + (z - G.P.getZ(q2)) * bz;
+      if (d2 < OFF * 0.5) P.setXYZ(i, x + bx * (OFF - d2), y + by * (OFF - d2), z + bz * (OFF - d2));
+    }
+    P.needsUpdate = true;
+    return moved;
+  }
+  // the bone that moves the skin at a point the most
+  function domBone(Sf, p) {
+    var nb = nearest(Sf, p.x, p.y, p.z, 5, 12), acc = {}, best = -1, bw = 0;
+    if (!Sf.SI || !Sf.SW) return -1;
+    nb.forEach(function (e) { for (var k = 0; k < 4; k++) { var w = Sf.SW.getComponent(e[1], k); if (w > 0) { var b = Math.round(Sf.SI.getComponent(e[1], k)); acc[b] = (acc[b] || 0) + w; } } });
+    Object.keys(acc).forEach(function (b) { if (acc[b] > bw) { bw = acc[b]; best = +b; } });
+    return best;
+  }
+  // where the skin is, going out from a point inside the body
+  function surfPoint(Sf, A, out) {
+    var Q = new THREE.Vector3();
+    for (var t = 0; t <= 0.45; t += 0.01) {
+      Q.copy(A).addScaledVector(out, t);
+      var nb = nearest(Sf, Q.x, Q.y, Q.z, 2, 1); if (!nb.length) continue;
+      var q = nb[0][1], d = (Q.x - Sf.P.getX(q)) * Sf.N.getX(q) + (Q.y - Sf.P.getY(q)) * Sf.N.getY(q) + (Q.z - Sf.P.getZ(q)) * Sf.N.getZ(q);
+      if (d >= 0 && t > 0) return new THREE.Vector3(Sf.P.getX(q), Sf.P.getY(q), Sf.P.getZ(q));
+    }
+    return A.clone().addScaledVector(out, 0.05);
+  }
+  // a body part: a point inside it, the way out of it, and a sensible size for a thing worn there
+  function partAnchor(BI, part) {
+    var J = BI.J, f = BI.f, sc = BI.H / 1.75, lft = new THREE.Vector3(f.z, 0, -f.x), T = BI.head;
+    var side = /L$/.test(part) ? "L" : /R$/.test(part) ? "R" : "", base = part.replace(/[LR]$/, "");
+    if (HEAD_RULE[part] || part === "head") {
+      var p = part === "face" ? hpt(T, T.s0, T.top - 0.5 * T.Hh, T.fE) : part === "chin" ? hpt(T, T.s0, T.chin, T.fM) : part === "earL" || part === "earR" ? hpt(T, T.s0 + (part === "earL" ? 1 : -1) * T.W / 2, T.top - 0.55 * T.Hh, T.f0) : hpt(T, T.s0, T.top, T.f0);
+      return { A: p, out: UP.clone(), t: 0.2 * sc, S: p };
+    }
+    if (!J) { var c0 = new THREE.Vector3(0, BI.lo + 0.72 * BI.H, 0); return { A: c0, out: f.clone(), t: 0.25 * sc }; }
+    var g = function (k) { return V3(J[k]); }, mid = function (a, b) { return a.clone().add(b).multiplyScalar(0.5); }, nk = g("neck"), hp = g("hips"), A, out, t;
+    var lat = function (q) { var d = q.clone().sub(nk); d.y = 0; return d.lengthSq() > 1e-4 ? d.normalize() : lft.clone().multiplyScalar(side === "R" ? -1 : 1); };
+    if (base === "neck") { A = nk.clone().addScaledVector(UP, -0.02 * sc); out = f.clone(); t = 0.16; }
+    else if (base === "back") { A = hp.clone().lerp(nk, 0.72); out = f.clone().negate(); t = 0.35; }
+    else if (base === "hips") { A = hp.clone(); out = f.clone(); t = 0.3; }
+    else if (base === "sh") { A = g("sh" + side); out = UP.clone(); t = 0.15; }
+    else if (base === "uarm") { A = mid(g("sh" + side), g("elb" + side)); out = lat(A); t = 0.15; }
+    else if (base === "farm") { A = mid(g("elb" + side), g("wrs" + side)); out = lat(A); t = 0.15; }
+    else if (base === "wrs") { A = g("wrs" + side); out = lat(A); t = 0.08; }
+    else if (base === "hand") { var dh = g("wrs" + side).sub(g("elb" + side)).normalize(); A = g("wrs" + side).addScaledVector(dh, 0.08 * sc); out = dh; t = 0.1; }
+    else if (base === "thigh") { var kn = g("kn" + side); A = mid(new THREE.Vector3(kn.x, hp.y, kn.z), kn); out = lat(A); t = 0.18; }
+    else if (base === "shin") { A = mid(g("kn" + side), g("ank" + side)); out = f.clone(); t = 0.15; }
+    else if (base === "foot") { A = g("ank" + side).addScaledVector(f, 0.06 * sc).addScaledVector(UP, -0.03 * sc); out = UP.clone(); t = 0.15; }
+    else { A = hp.clone().lerp(nk, 0.72); out = f.clone(); t = 0.25; }
+    return { A: A, out: out, t: t * sc };
+  }
+  // how an item goes on: a rule on the head (hair, hat, glasses, beard, ear) or a body part
+  function placeOf(it) {
+    if (it.kind === "hair") return { head: "hair" };
+    if (it.kind === "beard") return { head: "beard" };
+    var part = it.part || (it.kind === "acc" ? SUB_PART[it.sub || "other"] : "chest");
+    if (HEAD_RULE[part]) return { head: HEAD_RULE[part], side: part === "earR" ? -1 : 1, part: part };
+    return { part: part };
+  }
+  // an item's points (and normals) in its own frame: across, up, front-back as it faced
+  function itemFrame(g, sf) {
+    var P = g.attributes.position, N = g.attributes.normal, n = P.count, lx = sf.z, lz = -sf.x, o = { n: n, S: new Float32Array(n), Y: new Float32Array(n), F: new Float32Array(n) };
+    if (N) { o.NS = new Float32Array(n); o.NY = new Float32Array(n); o.NF = new Float32Array(n); }
+    for (var i = 0; i < n; i++) {
+      var x = P.getX(i), z = P.getZ(i); o.S[i] = x * lx + z * lz; o.Y[i] = P.getY(i); o.F[i] = x * sf.x + z * sf.z;
+      if (N) { var a = N.getX(i), c = N.getZ(i); o.NS[i] = a * lx + c * lz; o.NY[i] = N.getY(i); o.NF[i] = a * sf.x + c * sf.z; }
+    }
+    return o;
+  }
+  // back into the body's space, turned to face the way the body faces
+  function itemPut(g, o, f, map) {
+    var P = g.attributes.position, N = g.attributes.normal, fx = f.x, fz = f.z, r = [0, 0, 0];
+    for (var i = 0; i < o.n; i++) {
+      map(o.S[i], o.Y[i], o.F[i], r);
+      P.setXYZ(i, fz * r[0] + fx * r[2], r[1], -fx * r[0] + fz * r[2]);
+      if (N && o.NS) N.setXYZ(i, fz * o.NS[i] + fx * o.NF[i], o.NY[i], -fx * o.NS[i] + fz * o.NF[i]);
+    }
+    P.needsUpdate = true; if (N) N.needsUpdate = true;
+  }
+  function srcFwd(s) { return s.head ? new THREE.Vector3(s.head.f[0], 0, s.head.f[1]) : fwdOf(jointsOk(s.J) ? s.J : null, null); }
+  // hair, a hat, glasses, a beard, earrings: on THIS head. From the head it came from (its measure
+  // kept), else from the item's own shape (a file of its own)
+  function fitHead(g, s, BI, rule, side) {
+    var T = BI.head, A = s.head, o = itemFrame(g, srcFwd(s)), f = BI.f, i;
+    var kx, ky, kz, as, ay, af, ts, ty, tf;
+    if (A && A.W > 0.02) {
+      kx = T.W / A.W; kz = T.D / A.D; var ka = (kx + kz) / 2; ky = rule === "beard" ? (ka + T.Hh / A.Hh) / 2 : ka;
+      var crown = (rule === "hair" || rule === "hat") && A.cs !== undefined && T.cs !== undefined;
+      as = crown ? A.cs : A.s0; ay = A.top; af = crown ? A.cf : A.f0; ts = crown ? T.cs : T.s0; ty = T.top; tf = crown ? T.cf : T.f0;
+    } else {
+      var bx = range(o.S), by = range(o.Y), bz = range(o.F), w = Math.max(1e-4, bx[1] - bx[0]), h = by[1] - by[0], k = 1;
+      as = (bx[0] + bx[1]) / 2; ay = by[1]; af = (bz[0] + bz[1]) / 2; ts = T.s0; ty = T.top; tf = T.f0;
+      if (rule === "hair") {             // its crown: the top of it, as wide as the head and a little more
+        var bs = [], bf = []; for (i = 0; i < o.n; i++) if (o.Y[i] > by[1] - 0.5 * w) { bs.push(o.S[i]); bf.push(o.F[i]); }
+        var c5 = pctl(bs, 0.03), c95 = pctl(bs, 0.97);
+        k = (T.W + 0.024) / Math.max(1e-4, c95 - c5); as = (c5 + c95) / 2; af = (pctl(bf, 0.03) + pctl(bf, 0.97)) / 2; ty = T.top + 0.012; ts = T.cs; tf = T.cf;
+      } else if (rule === "hat") {       // its crown's opening round the head, sat down over the forehead
+        var ls = [], lf = []; for (i = 0; i < o.n; i++) if (o.Y[i] > by[0] + 0.12 * h && o.Y[i] < by[0] + 0.35 * h) { ls.push(o.S[i]); lf.push(o.F[i]); }
+        if (ls.length < 8) { ls = Array.prototype.slice.call(o.S); lf = Array.prototype.slice.call(o.F); }
+        var l5 = pctl(ls, 0.03), l95 = pctl(ls, 0.97);
+        k = T.W * 1.1 / Math.max(1e-4, l95 - l5); as = (l5 + l95) / 2; af = (pctl(lf, 0.03) + pctl(lf, 0.97)) / 2; ay = by[0]; ty = T.top - 0.3 * T.Hh; ts = T.cs; tf = T.cf;
+      } else if (rule === "glasses") {   // as wide as the head, the lenses at the eyes, in front of the face
+        k = T.W / w; ay = (by[0] + by[1]) / 2; af = bz[1]; ty = T.top - 0.5 * T.Hh; tf = T.fE + 0.012;
+      } else if (rule === "beard") {     // as wide as the jaw, from the cheeks (or under the nose) down, on the front of the face
+        k = T.W * 0.95 / w; af = bz[1]; tf = T.fM + 0.01;
+        var bot = T.chin - 0.015, cheek = T.top - 0.5 * T.Hh + 0.02;
+        if (bot + h * k <= cheek) { ay = by[0]; ty = bot; } else ty = cheek;
+      } else {                           // earrings: a pair across the head, or one at an ear
+        if (w > T.W * 0.6) { k = (T.W + 0.02) / w; ty = T.top - 0.58 * T.Hh; }
+        else { var ext = Math.max(w, h, bz[1] - bz[0]); k = ext > 0.1 || ext < 0.004 ? 0.03 / ext : 1; ts = T.s0 + (side < 0 ? -1 : 1) * (T.W / 2 + 0.004); ty = T.top - 0.6 * T.Hh; }
+      }
+      kx = ky = kz = k;
+    }
+    itemPut(g, o, f, function (s2, y2, f2, r) { r[0] = (s2 - as) * kx + ts; r[1] = (y2 - ay) * ky + ty; r[2] = (f2 - af) * kz + tf; });
+  }
+  // anything else on a body part: turned to face as the body does, sized if it's far off a sensible
+  // size, on the skin there (or round the part if it goes round it: a bangle, a belt)
+  function fitPart(g, s, BI, part) {
+    var pa = partAnchor(BI, part), Sf = BI.Sf, o = itemFrame(g, srcFwd(s)), f = BI.f, lft = new THREE.Vector3(f.z, 0, -f.x);
+    var bx = range(o.S), by = range(o.Y), bz = range(o.F), wS = bx[1] - bx[0], wY = by[1] - by[0], wF = bz[1] - bz[0], ext = Math.max(1e-4, wS, wY, wF);
+    var k = ext > 2.5 * pa.t || ext < 0.2 * pa.t ? pa.t / ext : 1, cs = (bx[0] + bx[1]) / 2, cy = (by[0] + by[1]) / 2, cf = (bz[0] + bz[1]) / 2;
+    var S = pa.S || surfPoint(Sf, pa.A, pa.out), thick = S.clone().sub(pa.A).dot(pa.out);
+    var e = 0.5 * k * (Math.abs(pa.out.dot(lft)) * wS + Math.abs(pa.out.y) * wY + Math.abs(pa.out.dot(f)) * wF);
+    var round = /^(neck|wrs|farm|uarm|hips|thigh|shin)/.test(part) && ext * k >= 1.6 * Math.max(0.01, thick);
+    var held = /^hand/.test(part), C = round || held ? pa.A.clone() : S.clone().addScaledVector(pa.out, e + 0.003);
+    // the centre, in the item's frame turned to the body's: across, up, front-back
+    var cS = C.x * lft.x + C.z * lft.z, cF = C.x * f.x + C.z * f.z;
+    itemPut(g, o, f, function (s2, y2, f2, r) { r[0] = (s2 - cs) * k + cS; r[1] = (y2 - cy) * k + C.y; r[2] = (f2 - cf) * k + cF; });
+    return domBone(Sf, round || held ? pa.A : S);
+  }
+  // hair and accessories: held by the bone that moves that part of THIS body
+  function attach(c, s, it) {
+    var BI = bodyInfo(c); if (!BI) throw new Error("no body");
+    var Sf = BI.Sf, body = Sf.body, sk = body.skeleton, g = s.geo.clone(), pl = placeOf(it), bi = -1;
+    ["skinIndex", "skinWeight"].forEach(function (a) { if (g.attributes[a]) g.deleteAttribute(a); });
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (pl.head) {
+      fitHead(g, s, BI, pl.head, pl.side);
+      pushOut(g, headGrid(BI), pl.head === "hair" ? 0.002 : 0.003);
+      bi = pl.head === "beard" && BI.jaw >= 0 ? BI.jaw : BI.hb;
+      if (bi < 0) bi = domBone(Sf, hpt(BI.head, BI.head.s0, BI.head.top, BI.head.f0));
+    } else if (!it.part && s.CI && jointsOk(s.J) && BI.J) {     // from a body: moved with the bones it was on
+      var M = boneMoves(s.J, BI.J), P = g.attributes.position, v = new THREE.Vector3(), w = new THREE.Vector3(), a2 = new THREE.Vector3(), cen = new THREE.Vector3();
+      for (var i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i); a2.set(0, 0, 0); var tw = 0;
+        for (var q = 0; q < 4; q++) { var wt = s.CW[i * 4 + q]; if (wt <= 0) continue; M[s.CI[i * 4 + q]](v, w); a2.addScaledVector(w, wt); tw += wt; }
+        if (tw > 0) { a2.divideScalar(tw); P.setXYZ(i, a2.x, a2.y, a2.z); }
+        cen.add(tw > 0 ? a2 : v);
+      }
+      P.needsUpdate = true; cen.divideScalar(Math.max(1, P.count));
+      bi = domBone(Sf, cen);
+    } else bi = fitPart(g, s, BI, pl.part);
+    if (!(bi >= 0) || !sk.bones[bi]) bi = Math.max(0, BI.hb);
+    var bone = sk.bones[bi], L = new THREE.Matrix4().multiplyMatrices(sk.boneInverses[bi], body.bindMatrix);
+    g.computeBoundingBox(); g.computeBoundingSphere();
     var mesh = new THREE.Mesh(g, s.mat.clone());
+    mesh.matrixAutoUpdate = false; mesh.matrix.copy(L);
+    mesh.userData.invFit = { L: L, pivot: g.boundingBox.getCenter(new THREE.Vector3()), f: [BI.f.x, BI.f.z], bi: bi };
     mesh.userData.invForeign = it.id; mesh.userData.noFace = true; mesh.frustumCulled = false; mesh.castShadow = true;
     if (it.kind === "hair") mesh.userData.invHair = true;
     bone.add(mesh);
     return mesh;
   }
 
+  /* ---------------- ✋ adjusting a worn item by hand (kept with the item: it is this character's copy) ---------------- */
+  function adjMatrix(a, f, p) {
+    var fw = new THREE.Vector3(f[0], 0, f[1]).normalize(), lf = new THREE.Vector3(fw.z, 0, -fw.x), cm = 0.01, s = a.s || 1;
+    var B = new THREE.Matrix4().makeBasis(lf, UP, fw), Bi = B.clone().transpose();
+    var R = new THREE.Matrix4().makeRotationY((a.turn || 0) * Math.PI / 180).multiply(new THREE.Matrix4().makeRotationX((a.tilt || 0) * Math.PI / 180));
+    var Sc = new THREE.Matrix4().makeScale(s * (a.sw || 1), s * (a.sh || 1), s);
+    var off = p.clone().addScaledVector(lf, (a.l || 0) * cm).addScaledVector(UP, (a.u || 0) * cm).addScaledVector(fw, (a.f || 0) * cm);
+    return new THREE.Matrix4().makeTranslation(off.x, off.y, off.z).multiply(B).multiply(R).multiply(Sc).multiply(Bi).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
+  }
+  // the meshes an item is on a body: its own part, a fitted / held copy, or what 👗 made of it
+  function meshesOf(c, it) {
+    var out = [], rig = c.rig;
+    if (isOwn(it, c)) { var m = meshByKey(rig, it.own.key); if (m) out.push(m); }
+    var e = rig._invMeshes && rig._invMeshes[it.id]; if (e && e.mesh) out.push(e.mesh);
+    (rig._cloth || []).forEach(function (q) { if (q.userData && q.userData.item === "inv:" + it.id) out.push(q); });
+    return out;
+  }
+  function isAdj(a) { return !!(a && (a.u || a.f || a.l || a.turn || a.tilt || (a.s && a.s !== 1) || (a.sw && a.sw !== 1) || (a.sh && a.sh !== 1))); }
+  function applyAdj(c, it) {
+    var a = isAdj(it.adj) ? it.adj : null, sig = a ? JSON.stringify(a) : "", BI = null;
+    meshesOf(c, it).forEach(function (m) {
+      if ((m.userData.invAdj || "") === sig) return;
+      var fit = m.userData.invFit;
+      if (fit) { m.matrix.copy(fit.L); if (a) m.matrix.multiply(adjMatrix(a, fit.f, fit.pivot)); m.matrixWorldNeedsUpdate = true; }
+      else if (m.isSkinnedMesh) {
+        if (!m.userData.invB0) { m.userData.invB0 = m.bindMatrix.clone(); m.userData.invPivot = boxOf(m.geometry).getCenter(new THREE.Vector3()); }
+        BI = BI || bodyInfo(c);
+        var A = a ? adjMatrix(a, BI ? [BI.f.x, BI.f.z] : [0, 1], m.userData.invPivot) : null;
+        if (m.bindMode === "attached" || !m.bindMode) { m.bindMatrix.copy(m.userData.invB0); if (A) m.bindMatrix.multiply(A); }
+        else {          // a detached skin works its inverse out from the bind matrix: move the points instead
+          var P = m.geometry.attributes.position;
+          if (!m.userData.invP0) m.userData.invP0 = Float32Array.from(P.array);
+          P.array.set(m.userData.invP0); if (A) P.applyMatrix4(A); P.needsUpdate = true;
+        }
+      } else return;
+      m.userData.invAdj = sig;
+    });
+  }
+
   /* ---------------- slots: what swaps with what ---------------- */
   function slotsOf(it) {
     var k = it.kind;
     if (k === "top") return ["top"]; if (k === "bottom") return ["bottom"]; if (k === "dress" || k === "saree") return ["top", "bottom"];
-    if (k === "under") return ["under"]; if (k === "shoes") return ["shoes"]; if (k === "hair") return ["hair"];
+    if (k === "under") return ["under"]; if (k === "shoes") return ["shoes"]; if (k === "hair") return ["hair"]; if (k === "beard") return ["beard"];
     if (k === "acc") return it.sub && it.sub !== "other" && it.sub !== "neck" && it.sub !== "wrist" && it.sub !== "hand" ? ["acc:" + it.sub] : [];
     return [];
   }
@@ -610,6 +901,7 @@ LVS.Inventory = (function () {
     if (pc.kind === "top" || pc.kind === "bikiniTop" || pc.kind === "sash") return ["top"];
     if (pc.kind === "bottom" || pc.kind === "skirt" || pc.kind === "bikiniBottom") return ["bottom"];
     if (pc.kind === "shoes") return ["shoes"];
+    if (pc.kind === "saree") return ["top", "bottom"];       // 🥻 blouse, wrap and pallu (js/05i-saree.js)
     return [];
   }
   // how a foreign item goes on: fitted by 05d (shoes, uploaded clothes), moved with the bones (clothes from a body), held by a bone
@@ -634,7 +926,7 @@ LVS.Inventory = (function () {
   }
   function wornOn(c) {
     var list = itemsOf(c.id).filter(function (e) { return e.w.on; }), kid = childCtx(c);
-    return list.filter(function (e) { return !(kid && adultOnly(e.it)) && e.it.kind !== "body" && e.it.kind !== "ignore"; });
+    return list.filter(function (e) { return !(kid && (adultOnly(e.it) || K(e.it.kind).kidNo)) && e.it.kind !== "body" && e.it.kind !== "ignore"; });
   }
   function isOwn(it, c) { return !!(it.own && it.own.c === c.id); }
   function withItems(rig, outfit) {
@@ -671,7 +963,7 @@ LVS.Inventory = (function () {
   /* ---------------- applying a character's inventory to their body ---------------- */
   function sigOf(c) {
     var r = charRec(c.id); if (!r) return "";
-    return JSON.stringify([r.list.map(function (w) { var it = data().items[w.id]; return [w.id, !!w.on, it && it.kind, it && it.sub]; }), r.hide, childCtx(c)]);
+    return JSON.stringify([r.list.map(function (w) { var it = data().items[w.id]; return [w.id, !!w.on, it && it.kind, it && it.sub, it && it.part]; }), r.hide, childCtx(c)]);
   }
   function apply(c, force) {
     var rig = c.rig, sig = sigOf(c);
@@ -708,7 +1000,7 @@ LVS.Inventory = (function () {
       source(it).then(function (s) {
         var cur = mine[it.id]; if (!cur || !cur.pending || rig._invMeshes !== mine) return;
         cur.pending = false;
-        try { cur.mesh = wayOf(it) === "fit" ? fitCloth(c, s, it) : attach(c, s, it); } catch (er) { warn("couldn't put " + it.name + " on", er); }
+        try { cur.mesh = wayOf(it) === "fit" ? fitCloth(c, s, it) : attach(c, s, it); applyAdj(c, it); } catch (er) { warn("couldn't put " + it.name + " on", er); }
       }).catch(function (er) { warn("couldn't load " + it.name, er); delete mine[it.id]; });
     });
     // 3. the outfit without what the inventory covers, with the shoes and uploaded clothes it fits
@@ -727,7 +1019,7 @@ LVS.Inventory = (function () {
     }
     rig._invGen = rig._clothGen;
   }
-  function mkSig(it) { return it ? [it.kind, it.sub, it.file, it.mesh].join("|") : ""; }
+  function mkSig(it) { return it ? [it.kind, it.sub, it.part, it.file, it.mesh].join("|") : ""; }
   function needBase(c) {
     if (hasBase(c)) return;
     try { LVS.Wardrobe.dress(c.rig, c.joints, kidBase(c)); } catch (e) { warn("child's base outfit", e); }
@@ -738,7 +1030,11 @@ LVS.Inventory = (function () {
     hookDress();
     people().forEach(function (c) {
       var r = charRec(c.id);
-      if (r) { if (!r.name && c.name) { r.name = c.name; commit(); } try { apply(c); } catch (e) { warn("apply", e); } }
+      if (r) {
+        if (!r.name && c.name) { r.name = c.name; commit(); }
+        try { apply(c); } catch (e) { warn("apply", e); }
+        try { r.list.forEach(function (w) { var it = data().items[w.id]; if (it && w.on) applyAdj(c, it); }); } catch (e) { warn("adjust", e); }
+      }
       // "Ask me later": asked again once per visit
       if (r && !askedNow[c.id] && !dlg && r.asked && r.asked[sigModel(c)] === "later") { askedNow[c.id] = 1; setTimeout(function () { sortParts(c.id, true); }, 800); }
     });
@@ -757,7 +1053,9 @@ LVS.Inventory = (function () {
   var BTN = "min-height:40px;margin:3px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(60,56,84,0.95);color:#fff;font:600 13px system-ui;cursor:pointer;";
   var SEL = "min-height:40px;padding:6px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:#2a2638;color:#fff;font:13px system-ui;max-width:100%;";
   function kindOptions(cur, kid) {
-    return KINDS.filter(function (k) { return !(kid && k.adult); }).map(function (k) {
+    return KINDS.filter(function (k) { return !(kid && (k.adult || k.kidNo)); }).map(function (k) {
+      if (k.k === "place") return (cur.kind === "place" && !cur.part ? '<option value="place:" selected>📍 Where does it go? (choose)</option>' : "") +
+        PARTS.map(function (p) { return '<option value="place:' + p[0] + '"' + (cur.kind === "place" && cur.part === p[0] ? " selected" : "") + ">📍 On: " + p[1] + "</option>"; }).join("");
       if (k.k !== "acc") return '<option value="' + k.k + '"' + (cur.kind === k.k ? " selected" : "") + ">" + k.icon + " " + k.name + "</option>";
       return Object.keys(SUBS).map(function (s) { return '<option value="acc:' + s + '"' + (cur.kind === "acc" && (cur.sub || "other") === s ? " selected" : "") + ">👓 Accessory: " + SUBS[s].replace(/^\S+\s/, "") + "</option>"; }).join("");
     }).join("");
@@ -781,6 +1079,7 @@ LVS.Inventory = (function () {
       '<div style="opacity:.75;font-size:12px;margin:2px 0 4px">' + intro + "</div>" +
       '<div style="overflow:auto;flex:1;min-height:60px">' + main.map(row).join("") +
       (bodyRows.length ? '<details style="margin-top:4px"><summary style="cursor:pointer;padding:8px 0;font-weight:600">🧍 Looks like part of the body (' + bodyRows.length + ")</summary>" + bodyRows.map(row).join("") + "</details>" : "") + "</div>" +
+      '<div id="inv-where" style="display:none;color:#ffb347;font-weight:600;margin-top:4px">📍 Choose where each marked part goes on the body (you can move it later with ✋ Adjust).</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:2px;margin-top:6px;border-top:1px solid rgba(255,255,255,.15);padding-top:6px">' +
       '<button type="button" data-a="save" style="' + BTN + 'flex:1 1 120px;border:none;background:linear-gradient(90deg,#2a9d5c,#3cc47c)">✔ Save</button>' +
       '<button type="button" data-a="later" style="' + BTN + 'flex:1 1 100px">Ask me later</button>' +
@@ -788,10 +1087,18 @@ LVS.Inventory = (function () {
     card.innerHTML = h;
     var close = function (how) {
       if (!dlg || dlg.w !== w) return;
-      dlg = null; if (w.parentNode) w.parentNode.removeChild(w);
       if (how === "save") {
-        Array.prototype.forEach.call(card.querySelectorAll("select[data-i]"), function (s) { var r = rows[+s.dataset.i], v = s.value.split(":"); r.kind = v[0]; r.sub = v[1] || null; });
+        // 📍 never refused: anything not known yet is asked where it goes
+        var open1 = Array.prototype.filter.call(card.querySelectorAll("select[data-i]"), function (s) { return s.value === "place:"; });
+        if (open1.length) {
+          open1.forEach(function (s) { s.style.outline = "2px solid #ffb347"; var dt = s.closest("details"); if (dt) dt.open = true; });
+          open1[0].scrollIntoView({ block: "center" });
+          var nt = card.querySelector("#inv-where"); if (nt) nt.style.display = "block";
+          return;
+        }
+        Array.prototype.forEach.call(card.querySelectorAll("select[data-i]"), function (s) { var r = rows[+s.dataset.i], v = s.value.split(":"); r.kind = v[0]; r.sub = v[0] === "acc" ? v[1] || null : null; r.part = v[0] === "place" ? v[1] || null : null; });
       }
+      dlg = null; if (w.parentNode) w.parentNode.removeChild(w);
       done(how, rows);
     };
     card.addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (b) close(b.dataset.a); });
@@ -810,10 +1117,10 @@ LVS.Inventory = (function () {
     var list = auto ? all.filter(function (p) { return !known[p.key]; }) : all;
     if (!list.length) { if (!auto) toast("No separate parts: everything is " + (c.name || "this character") + "'s body", 2200); return false; }
     var kid = childCtx(c);
-    var cur = {}; r.list.forEach(function (w) { var it = d.items[w.id]; if (it && isOwn(it, c)) cur[it.own.key] = { kind: it.kind, sub: it.sub }; });
+    var cur = {}; r.list.forEach(function (w) { var it = d.items[w.id]; if (it && isOwn(it, c)) cur[it.own.key] = { kind: it.kind, sub: it.sub, part: it.part }; });
     r.hide.forEach(function (k) { cur[k] = { kind: "ignore" }; }); (r.body || []).forEach(function (k) { cur[k] = { kind: "body" }; });
     var rows = list.map(function (p) {
-      var g = cur[p.key] || p.guess; if (kid && K(g.kind).adult) g = { kind: "body" };
+      var g = cur[p.key] || p.guess; if (kid && (K(g.kind).adult || K(g.kind).kidNo)) g = { kind: "body" };
       return { name: p.name, full: meshWords(p.mesh), guess: g, pic: thumb(p.mesh.geometry, p.mesh.material), extra: (p.linked ? "skinned" : "separate") + " · " + p.n + " points", p: p };
     });
     dialog("🎒 Sort " + (c.name || "this model") + "'s parts", "These parts are not the body. What is each one? Clothes, shoes, hair and accessories go in " + esc(c.name || "their") + "'s 🎒 inventory, worn as they came.", rows, kid, function (how, rr) {
@@ -821,7 +1128,7 @@ LVS.Inventory = (function () {
       if (how === "later") { r.asked[sg] = "later"; askedNow[id] = 1; commit(); return; }
       if (how === "never") { r.asked[sg] = "never"; commit(); return; }
       r.asked[sg] = "done";
-      saveSorted(c, rr.map(function (x) { return { p: x.p, kind: x.kind, sub: x.sub, name: x.name, pic: x.pic }; }));
+      saveSorted(c, rr.map(function (x) { return { p: x.p, kind: x.kind, sub: x.sub, part: x.part, name: x.name, pic: x.pic }; }));
     });
     return true;
   }
@@ -835,8 +1142,8 @@ LVS.Inventory = (function () {
       r.hide = r.hide.filter(function (k) { return k !== key; }); r.body = r.body.filter(function (k) { return k !== key; });
       if (x.kind === "ignore") { r.hide.push(key); return; }
       if (x.kind === "body") { r.body.push(key); return; }
-      if (kid && K(x.kind).adult) { r.body.push(key); return; }
-      var it = { id: uid("i"), name: x.name, kind: x.kind, sub: x.kind === "acc" ? x.sub || "other" : null, own: { c: c.id, key: key }, from: c.id, at: Date.now(), thumb: x.pic || "", fname: meshWords(x.p.mesh) };
+      if (kid && (K(x.kind).adult || K(x.kind).kidNo)) { r.body.push(key); return; }
+      var it = { id: uid("i"), name: x.name, kind: x.kind, sub: x.kind === "acc" ? x.sub || "other" : null, part: x.kind === "place" ? x.part || "chest" : null, own: { c: c.id, key: key }, from: c.id, at: Date.now(), thumb: x.pic || "", fname: meshWords(x.p.mesh) };
       if (adultOnly(it)) it.adult = true;
       d.items[it.id] = it;
       // the same kind already worn: this one (as it came) wins, the other comes off
@@ -863,21 +1170,29 @@ LVS.Inventory = (function () {
         if (i === U.body) return;
         var w = meshWords(o), gs = null;
         if (U.body >= 0) { var fake = { geometry: U.geos[i], material: o.material, name: o.name, userData: o.userData }; gs = guess(fake, { geometry: U.geos[U.body], material: U.meshes[U.body].material }, w); }
-        else { var k = byName(w) || (U.meshes.length === 1 ? byName(words(base)) : null); gs = k === "acc" ? { kind: "acc", sub: accSub(w + " " + words(base)) } : { kind: k || opt.kind || "top", sub: null }; if (!k && opt.kind) gs.kind = opt.kind; }
-        if (kid && K(gs.kind).adult) gs = { kind: "ignore" };
+        else {
+          var k = byName(w) || (U.meshes.length === 1 ? byName(words(base)) : null);
+          if (k === "body") k = null;
+          gs = k === "acc" ? { kind: "acc", sub: accSub(w + " " + words(base)) } : k ? { kind: k, sub: null } : opt.kind ? { kind: opt.kind, sub: null } : { kind: "place", part: null };
+        }
+        if (kid && (K(gs.kind).adult || K(gs.kind).kidNo)) gs = { kind: "ignore" };
         var nm = (o.name || [].concat(o.material)[0] && [].concat(o.material)[0].name || "").replace(/_/g, " ").trim();
         if (!nm || /^(object|mesh|material|mat|obj|geometry|geom|node|primitive|untitled|default)?[\s\d]*$/i.test(nm)) nm = U.meshes.length - (U.body >= 0 ? 1 : 0) > 1 ? base + " " + (i + 1) : base;
         rows.push({ name: nm.slice(0, 28), full: w, guess: gs, pic: thumb(U.geos[i], o.material), extra: (o.isSkinnedMesh ? "rigged" : "plain") + " · " + U.geos[i].attributes.position.count + " points" + (o.morphTargetDictionary ? " · shape keys" : ""), mesh: i });
       });
-      if (!rows.length) throw new Error("only a body in the file: load it in 👥 Cast to play it");
+      if (!rows.length && U.body >= 0) {     // only a body: still yours to place (or 👥 Cast plays it as a character)
+        var ob = U.meshes[U.body];
+        rows.push({ name: base, full: meshWords(ob), guess: { kind: "place", part: null }, pic: thumb(U.geos[U.body], ob.material), extra: "a whole figure · " + U.geos[U.body].attributes.position.count + " points (👥 Cast plays it as a character)", mesh: U.body });
+      }
+      if (!rows.length) throw new Error("no 3D mesh in the file");
       var finish = function (rr) {
         var r = charRec(id, true), d = data(), n = 0, refused = 0;
         if (!r.name) r.name = nameOf(id);
         rr.forEach(function (x) {
           if (x.kind === "ignore" || x.kind === "body") return;
-          var it = { id: uid("i"), name: x.name, kind: x.kind, sub: x.kind === "acc" ? x.sub || "other" : null, file: fid, mesh: x.mesh, up: true, from: "upload", at: Date.now(), thumb: x.pic || "", fname: words(base) + " " + (x.full || "") };
+          var it = { id: uid("i"), name: x.name, kind: x.kind, sub: x.kind === "acc" ? x.sub || "other" : null, part: x.kind === "place" ? x.part || "chest" : null, file: fid, mesh: x.mesh, up: true, from: "upload", at: Date.now(), thumb: x.pic || "", fname: words(base) + " " + (x.full || "") };
           if (adultOnly(it)) it.adult = true;
-          if (kid && adultOnly(it)) { refused++; return; }
+          if (kid && (adultOnly(it) || K(it.kind).kidNo)) { refused++; return; }
           d.items[it.id] = it; n++;
           r.list.forEach(function (w) { var o = d.items[w.id]; if (w.on && o && clash(o, it)) w.on = false; });
           r.list.push({ id: it.id, on: true });
@@ -888,7 +1203,7 @@ LVS.Inventory = (function () {
         if (!n && !fileUsed(fid)) delFile(fid);
         return n;
       };
-      if (rows.length === 1 && opt.quick) return finish([{ kind: rows[0].guess.kind, sub: rows[0].guess.sub, name: rows[0].name, mesh: rows[0].mesh, pic: rows[0].pic, full: rows[0].full }]);
+      if (rows.length === 1 && opt.quick && !(rows[0].guess.kind === "place" && !rows[0].guess.part)) return finish([{ kind: rows[0].guess.kind, sub: rows[0].guess.sub, part: rows[0].guess.part, name: rows[0].name, mesh: rows[0].mesh, pic: rows[0].pic, full: rows[0].full }]);
       return new Promise(function (res) {
         dialog("🎒 Sort " + base, "What is each part of this file? It goes in " + esc(nameOf(id)) + "'s 🎒 inventory.", rows, kid, function (how, rr) {
           if (how !== "save") { if (!fileUsed(fid)) delFile(fid); res(0); return; }
@@ -903,6 +1218,7 @@ LVS.Inventory = (function () {
     var r = charRec(id), d = data(), it = d.items[itemId]; if (!r || !it) return false;
     var w = r.list.filter(function (x) { return x.id === itemId; })[0]; if (!w) return false;
     if (on && isChild(id) && adultOnly(it)) { toast("🛡 Only for grown-ups", 2000); return false; }
+    if (on && isChild(id) && K(it.kind).kidNo) { toast("Children don't have beards", 2000); return false; }
     if (on) r.list.forEach(function (x) { var o = d.items[x.id]; if (x !== w && x.on && o && clash(o, it)) x.on = false; });
     // 🛡 a child's own clothing comes off only over their base outfit
     if (!on && isChild(id) && K(it.kind).cloth && it.own && it.own.c === id) {
@@ -918,6 +1234,7 @@ LVS.Inventory = (function () {
   function giveTo(itemId, fromId, toId, move) {
     var d = data(), it = d.items[itemId]; if (!it || fromId === toId) return false;
     if (isChild(toId) && adultOnly(it)) { toast("🛡 " + esc(it.name) + " is only for grown-ups: it can't go to a child", 2600); return false; }
+    if (isChild(toId) && K(it.kind).kidNo) { toast("Children don't have beards", 2200); return false; }
     if (!it.file) { toast("Still keeping " + it.name + "… try again in a moment"); return false; }
     var n = copyItem(it); d.items[n.id] = n;
     var to = charRec(toId, true); if (!to.name) to.name = nameOf(toId);
@@ -1028,7 +1345,7 @@ LVS.Inventory = (function () {
         '<div style="display:flex;align-items:center;gap:8px">' +
         (it.thumb ? '<img src="' + it.thumb + '" width="48" height="48" style="flex:0 0 48px;border-radius:10px;background:#2a2638" alt="">' : '<span style="flex:0 0 48px;height:48px;border-radius:10px;background:#2a2638;display:flex;align-items:center;justify-content:center;font-size:22px">' + k.icon + "</span>") +
         '<span style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + k.icon + " " + esc(it.name) + "</b>" +
-        '<span style="opacity:.6;font-size:11px">' + (it.kind === "acc" ? esc((SUBS[it.sub] || "accessory").replace(/^\S+\s/, "")) : esc(k.name)) + (it.own && it.own.c === id ? " · its own" : it.from && it.from !== id ? " · from " + esc(it.from === "upload" ? "a file" : it.from === "shared" ? "the shared wardrobe" : nameOf(it.from)) : "") + (adultOnly(it) ? " · 🔞" : "") + "</span></span>" +
+        '<span style="opacity:.6;font-size:11px">' + (it.kind === "acc" ? esc((SUBS[it.sub] || "accessory").replace(/^\S+\s/, "")) : it.kind === "place" ? "on: " + esc(partLabel(it.part)) : esc(k.name)) + (it.own && it.own.c === id ? " · its own" : it.from && it.from !== id ? " · from " + esc(it.from === "upload" ? "a file" : it.from === "shared" ? "the shared wardrobe" : nameOf(it.from)) : "") + (adultOnly(it) ? " · 🔞" : "") + "</span></span>" +
         '<button type="button" data-a="wear" data-i="' + it.id + '" style="' + BTN + 'padding:6px 8px;display:flex;align-items:center;gap:6px"' + (lock ? " disabled" : "") + ' title="Wear on / off">' + sw(on && !lock) + '<span style="min-width:28px">' + (on && !lock ? "On" : "Off") + "</span></button>" +
         '<button type="button" data-a="menu" data-i="' + it.id + '" style="' + BTN + 'padding:6px 10px" title="More">⋯</button></div>';
       if (menuFor === it.id) {
@@ -1039,6 +1356,7 @@ LVS.Inventory = (function () {
           (others.length ? '<select data-a="give" data-i="' + it.id + '" style="' + SEL + 'flex:1 1 180px"><option value="">🎁 Give to…</option>' + others.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + "</option>"; }).join("") + "</select>" +
             '<label style="font-size:12px;display:flex;align-items:center;gap:4px;min-height:40px"><input type="checkbox" data-a="movechk"' + (moveMode ? " checked" : "") + '> move (not copy)</label>' : "") +
           ((k.cloth || it.kind === "shoes") ? '<button type="button" data-a="toshared" data-i="' + it.id + '" style="' + BTN + '">📤 To shared wardrobe</button>' : "") +
+          '<button type="button" data-a="adjust" data-i="' + it.id + '" style="' + BTN + '">✋ Adjust</button>' +
           '<button type="button" data-a="del" data-i="' + it.id + '" style="' + BTN + '">🗑 Remove</button></div>';
       }
       h += "</div>";
@@ -1070,6 +1388,7 @@ LVS.Inventory = (function () {
     if (a === "menu") { menuFor = menuFor === iid ? null : iid; render(); return; }
     if (a === "del") { var it = data().items[iid]; if (it && confirm("Remove " + it.name + " from this inventory?")) { drop(who, iid, false); var c = ctxById(who); if (c) apply(c, true); menuFor = null; render(); } return; }
     if (a === "toshared") { toShared(iid, who, moveMode); return; }
+    if (a === "adjust") { adjust(who, iid); return; }
     if (a === "add") { if (fileInp) fileInp.click(); return; }
     if (a === "sort") { sortParts(who, false); return; }
     if (a === "shared") { showShared = !showShared; render(); return; }
@@ -1083,12 +1402,174 @@ LVS.Inventory = (function () {
     var it = d.items[t.dataset.i]; if (!it) return;
     if (a === "kind") {
       var v = t.value.split(":");
-      if (isChild(who) && K(v[0]).adult) { toast("🛡 Only for grown-ups"); render(); return; }
-      it.kind = v[0]; it.sub = v[0] === "acc" ? v[1] || "other" : null; if (K(it.kind).adult) it.adult = true;
+      if (isChild(who) && (K(v[0]).adult || K(v[0]).kidNo)) { toast("🛡 Not for children"); render(); return; }
+      if (v[0] === "place" && !v[1]) { render(); return; }
+      it.kind = v[0]; it.sub = v[0] === "acc" ? v[1] || "other" : null; it.part = v[0] === "place" ? v[1] : null; delete it.adj; if (K(it.kind).adult) it.adult = true;
       commit(); var c = ctxById(who); if (c) apply(c, true); render(); return;
     }
     if (a === "name") { it.name = t.value.trim().slice(0, 28) || it.name; commit(); return; }
     if (a === "give" && t.value) { giveTo(it.id, who, t.value, moveMode); menuFor = null; render(); }
+  }
+
+  /* ---------------- ✋ the Adjust panel: sliders, live on the character, the camera on the part ---------------- */
+  var SL = [["u", "↕ Up / down", -20, 20, 0.2, " cm"], ["f", "⇅ Forward / back", -20, 20, 0.2, " cm"], ["l", "↔ Left / right", -20, 20, 0.2, " cm"],
+    ["turn", "⟳ Turn", -180, 180, 1, "°"], ["tilt", "⤵ Tilt", -90, 90, 1, "°"], ["s", "⤢ Size", 0.3, 3, 0.01, "×"], ["sw", "⬌ Width", 0.5, 2, 0.01, "×"], ["sh", "⬍ Height", 0.5, 2, 0.01, "×"]];
+  var adjP = null, adjOn = null, camOld = null, camMine = null;
+  function rigidKind(it) { return it.kind === "acc" || it.kind === "place"; }
+  function adjust(id, itemId) {
+    var c = ctxById(id), it = data().items[itemId];
+    if (!c || !it) { toast("That character isn't in the city right now"); return false; }
+    var w = (charRec(id) || { list: [] }).list.filter(function (x) { return x.id === itemId; })[0];
+    if (w && !w.on) wear(id, itemId, true);
+    adjOn = { id: id, item: itemId };
+    if (!adjP) {
+      adjP = document.createElement("div"); adjP.id = "inv-adjust";
+      ["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove", "wheel", "keydown", "keyup"].forEach(function (ev) { adjP.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+      adjP.addEventListener("input", onAdjInput);
+      adjP.addEventListener("change", onAdjChange);
+      adjP.addEventListener("click", onAdjClick);
+      document.body.appendChild(adjP);
+    }
+    if (panel) panel.style.display = "none";
+    adjP.style.display = "block";
+    renderAdj(); camOn();
+    return true;
+  }
+  function adjLayout() {
+    var port = innerHeight > innerWidth;
+    adjP.style.cssText = "position:fixed;z-index:2650;background:rgba(18,16,28,0.94);color:#fff;border:1px solid rgba(255,255,255,0.18);font:13px/1.3 system-ui;box-sizing:border-box;overflow:auto;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,0.45);" +
+      (port ? "left:0;right:0;bottom:0;max-height:46vh;border-radius:16px 16px 0 0;" : "top:8px;right:8px;bottom:8px;width:min(320px,46vw);border-radius:16px;");
+    return port;
+  }
+  function renderAdj() {
+    if (!adjP || !adjOn) return;
+    var it = data().items[adjOn.item]; if (!it) { closeAdj(); return; }
+    adjLayout();
+    var a = it.adj || {}, c = ctxById(adjOn.id), foreign = c && !isOwn(it, c);
+    var h = '<div style="display:flex;align-items:center;gap:6px"><b style="flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✋ Adjust ' + esc(it.name) + "</b>" +
+      '<button type="button" data-a="done" style="' + BTN + 'min-height:36px;padding:4px 12px;border:none;background:linear-gradient(90deg,#2a9d5c,#3cc47c)">✔ Done</button></div>';
+    if (foreign && rigidKind(it)) {
+      var cur = placeOf(it).part || it.part || "";
+      h += '<div style="display:flex;gap:4px;align-items:center;margin:4px 0"><select data-a="part" style="' + SEL + 'flex:1;min-width:0">' +
+        PARTS.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === cur ? " selected" : "") + ">📍 " + p[1] + "</option>"; }).join("") + "</select>" +
+        '<button type="button" data-a="tap" style="' + BTN + 'padding:6px 10px" title="Tap on the body where it goes">👆 Tap</button></div>';
+    }
+    SL.forEach(function (s) {
+      var v = a[s[0]] !== undefined ? a[s[0]] : (s[2] > 0 ? 1 : 0);
+      h += '<label style="display:block;margin:2px 0"><span style="display:flex;justify-content:space-between;font-size:12px"><span>' + s[1] + '</span><span data-v="' + s[0] + '" style="opacity:.75">' + (+v).toFixed(s[4] < 1 ? (s[4] < 0.1 ? 2 : 1) : 0) + s[5] + "</span></span>" +
+        '<input type="range" data-k="' + s[0] + '" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '" value="' + v + '" style="width:100%;min-height:28px;margin:0"></label>';
+    });
+    h += '<div style="display:flex;flex-wrap:wrap;gap:2px;margin-top:4px">' +
+      '<button type="button" data-a="reset" style="' + BTN + 'flex:1 1 90px">↺ Re-fit</button>' +
+      '<button type="button" data-a="done" style="' + BTN + 'flex:1 1 90px">✔ Done</button></div>' +
+      '<div style="font-size:11px;opacity:.65;margin-top:2px">Kept for ' + esc(nameOf(adjOn.id)) + ". ↺ Re-fit puts it back as it was fitted.</div>";
+    adjP.innerHTML = h;
+  }
+  function adjItem() { return adjOn && data().items[adjOn.item]; }
+  function liveAdj() { var it = adjItem(), c = adjOn && ctxById(adjOn.id); if (it && c) applyAdj(c, it); }
+  var adjT = 0;
+  function onAdjInput(e) {
+    var t = e.target, k = t.dataset && t.dataset.k, it = adjItem(); if (!k || !it) return;
+    it.adj = it.adj || {}; it.adj[k] = +t.value;
+    var s = SL.filter(function (x) { return x[0] === k; })[0], lab = adjP.querySelector('[data-v="' + k + '"]');
+    if (lab && s) lab.textContent = (+t.value).toFixed(s[4] < 1 ? (s[4] < 0.1 ? 2 : 1) : 0) + s[5];
+    liveAdj();
+    clearTimeout(adjT); adjT = setTimeout(commit, 400);
+  }
+  function onAdjChange(e) {
+    var t = e.target, it = adjItem(); if (!it) return;
+    if (t.dataset.k) { commit(); return; }
+    if (t.dataset.a === "part") setPart(it, t.value);
+  }
+  function setPart(it, part) {
+    if (!part) return;
+    if (it.kind === "acc" && HEAD_RULE[part] === undefined && part !== "head") { it.kind = "place"; it.sub = null; }
+    if (it.kind === "acc") { it.sub = part === "head" ? "hat" : part === "face" ? "glasses" : part === "earL" || part === "earR" ? "ear" : it.sub; }
+    it.part = part; delete it.adj; commit();
+    var c = ctxById(adjOn.id); if (c) apply(c, true);
+    renderAdj();
+  }
+  function onAdjClick(e) {
+    var b = e.target.closest("[data-a]"); if (!b || b.tagName === "SELECT") return;
+    var a = b.dataset.a, it = adjItem(); if (!it) { closeAdj(); return; }
+    if (a === "done") { commit(); closeAdj(); return; }
+    if (a === "reset") { refit(adjOn.id, it.id); renderAdj(); return; }
+    if (a === "tap") { var c = ctxById(adjOn.id); if (c) tapPart(c, function (p) { if (p) { setPart(it, p); toast("📍 " + partLabel(p), 1500); } }); }
+  }
+  // ↺ the automatic fit again (a held item is made again; a part of its own goes back as it came)
+  function refit(id, itemId) {
+    var it = data().items[itemId], c = ctxById(id); if (!it) return false;
+    delete it.adj; commit();
+    if (c) {
+      var e = c.rig._invMeshes && c.rig._invMeshes[itemId];
+      if (e) { if (e.mesh && e.mesh.parent) e.mesh.parent.remove(e.mesh); if (e.mesh && e.mesh.geometry) e.mesh.geometry.dispose(); delete c.rig._invMeshes[itemId]; }
+      c.rig._invBI = null;
+      applyAdj(c, it); apply(c, true);
+    }
+    return true;
+  }
+  function closeAdj() {
+    adjOn = null; if (adjP) adjP.style.display = "none";
+    camOff();
+    if (panel && who) { panel.style.display = "block"; render(); }
+  }
+  // the camera on the part (through the game camera's hook, as a conversation close-up does)
+  function adjView() {
+    var it = adjItem(), c = adjOn && ctxById(adjOn.id); if (!it || !c) return null;
+    var BI = bodyInfo(c), ms = meshesOf(c, it); if (!BI || !ms.length) return null;
+    var m = ms[0], fit = m.userData.invFit, g = m.geometry, piv = fit ? fit.pivot.clone() : boxOf(g).getCenter(new THREE.Vector3());
+    if (fit && isAdj(it.adj)) piv.applyMatrix4(adjMatrix(it.adj, fit.f, fit.pivot));
+    var sk = BI.Sf.body.skeleton, bi = fit ? fit.bi : domBone(BI.Sf, piv); if (!(bi >= 0)) bi = Math.max(0, BI.hb);
+    var M = new THREE.Matrix4().multiplyMatrices(sk.bones[bi].matrixWorld, sk.boneInverses[bi]).multiply(BI.Sf.body.bindMatrix);
+    var out = piv.clone(); out.x -= BI.J ? BI.J.neck[0] : 0; out.z -= BI.J ? BI.J.neck[2] : 0; out.y = 0;
+    if (out.length() < 0.03) out.set(0, 0, 0); else out.normalize();
+    out.addScaledVector(BI.f, 0.6).normalize();
+    var size = boxOf(g).getSize(new THREE.Vector3()).length() * ((it.adj && it.adj.s) || 1);
+    return { p: piv.applyMatrix4(M), d: out.transformDirection(M), r: Math.max(0.12, Math.min(1.2, size / 2)) };
+  }
+  function camOn() {
+    var s = S(); if (!s || camMine) return;
+    camOld = s.camHook || null;
+    camMine = function (cam) {
+      if (!adjOn) return camOld ? camOld(cam) : false;
+      var v = adjView(); if (!v) return camOld ? camOld(cam) : false;
+      var fov = (cam.fov || 50) * Math.PI / 360, tv = Math.tan(fov), dist = Math.max(0.55, Math.min(3, v.r * 2.2 / Math.min(tv, tv * (cam.aspect || 1))));
+      cam.position.copy(v.p).addScaledVector(v.d, dist); cam.position.y += 0.06;
+      cam.lookAt(v.p); cam.updateMatrixWorld();
+      var r = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), u = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      var hh = dist * Math.tan(fov), hw = hh * (cam.aspect || 1), box = adjP && adjP.getBoundingClientRect(), t = v.p.clone();
+      if (box && box.width) { if (innerHeight > innerWidth) t.addScaledVector(u, -(box.height / innerHeight) * hh); else t.addScaledVector(r, (box.width / innerWidth) * hw); }
+      cam.lookAt(t);
+      return true;
+    };
+    s.camHook = camMine;
+  }
+  function camOff() { var s = S(); if (s && camMine && s.camHook === camMine) s.camHook = camOld; camMine = null; camOld = null; }
+  // 👆 tap on the body: the part nearest the tap
+  function worldOf(BI, p) {
+    var sk = BI.Sf.body.skeleton, bi = domBone(BI.Sf, p); if (!(bi >= 0)) bi = Math.max(0, BI.hb);
+    return p.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(sk.bones[bi].matrixWorld, sk.boneInverses[bi]).multiply(BI.Sf.body.bindMatrix));
+  }
+  function partAt(c, wp) {
+    var BI = bodyInfo(c); if (!BI) return null;
+    var best = null, bd = 1e9;
+    PARTS.forEach(function (p) { var pa = partAnchor(BI, p[0]), q = worldOf(BI, pa.S || pa.A), d = q.distanceToSquared(wp); if (d < bd) { bd = d; best = p[0]; } });
+    return best;
+  }
+  function tapPart(c, done) {
+    var s = S(), R = s && s.renderer, cam = s && s.camera; if (!R || !cam) { done(null); return; }
+    toast("👆 Tap the body where it goes", 2600);
+    var el = R.domElement, h = function (e) {
+      window.removeEventListener("pointerdown", h, true);
+      if (e.target !== el) { done(null); return; }
+      e.stopPropagation(); e.preventDefault();
+      var r = el.getBoundingClientRect(), ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      var rc = new THREE.Raycaster(); rc.setFromCamera(ndc, cam);
+      var B = bodyParts(c.rig), hits = B ? rc.intersectObjects(B.parts, false) : [];
+      if (!hits.length) { toast("Missed: tap on the body"); done(null); return; }
+      done(partAt(c, hits[0].point));
+    };
+    setTimeout(function () { window.addEventListener("pointerdown", h, true); }, 50);
   }
 
   /* ---------------- 🎒 the button, hooks ---------------- */
@@ -1131,7 +1612,11 @@ LVS.Inventory = (function () {
     open: open, close: close, isOpen: isOpen, wear: wear, loaded: loaded, sortParts: sortParts, addUpload: addUpload, giveTo: giveTo, toShared: toShared, fromShared: fromShared,
     items: function (id) { return itemsOf(id).map(function (e) { return Object.assign({ on: !!e.w.on }, e.it); }); },
     worn: function (id, slot) { return itemsOf(id).filter(function (e) { return e.w.on && (!slot || slotsOf(e.it).indexOf(slot) >= 0 || e.it.kind === slot); }).map(function (e) { return e.it; }); },
-    charId: charId, isChild: isChild, adultOnly: adultOnly, clothSrc: clothSrc, guess: guess, KINDS: KINDS,
+    charId: charId, isChild: isChild, adultOnly: adultOnly, clothSrc: clothSrc, guess: guess, KINDS: KINDS, PARTS: PARTS,
+    adjust: adjust, closeAdjust: closeAdj, refit: refit,
+    setAdjust: function (id, itemId, a) { var it = data().items[itemId], c = ctxById(id); if (!it) return false; it.adj = a ? Object.assign({}, a) : undefined; if (!a) delete it.adj; commit(); if (c) applyAdj(c, it); return true; },
+    setPart: function (id, itemId, part) { var it = data().items[itemId]; if (!it) return false; it.kind = it.kind === "acc" || it.kind === "place" ? "place" : it.kind; it.part = part; delete it.adj; commit(); var c = ctxById(id); if (c) apply(c, true); return true; },
+    _body: bodyInfo, _partAt: partAt, _meshes: function (id, itemId) { var c = ctxById(id), it = data().items[itemId]; return c && it ? meshesOf(c, it) : []; },
     _people: people, _apply: apply, _candidates: candidates, _data: data, _scan: scan, _who: function () { return who; }
   };
 })();
