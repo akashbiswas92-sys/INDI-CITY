@@ -1029,6 +1029,7 @@ LVS.Main = (function () {
           if (LVS.SoftBody) LVS.SoftBody.update(dt);
           if (LVS.Look) LVS.Look.update(dt);               // 🪞 looks first (a body's new shape), then the objects on it
           if (LVS.ModelParts) LVS.ModelParts.update(dt);   // ➕ objects added to bodies: weight, swing, their bones and keys (js/09b-modelparts.js)
+          if (LVS.HairPhysics) LVS.HairPhysics.update(dt); // 💇 hair swings and lies over the clothes (js/05g-hairstudio.js)
           updateCamera();
           LVS.Controls.renderMinimap();
         } else {
