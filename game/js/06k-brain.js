@@ -74,6 +74,28 @@ LVS.Brain = (function () {
       });
     });
   }
+  /* 🧠 Newer Gemini models "think" before they answer, and the thinking counts against the
+     answer's length: a short answer can then come back empty ("MAX_TOKENS"). Text requests ask
+     for as little thinking as the model allows (none on Flash, the least on Pro); a model that
+     won't take that setting is asked again without it, and an answer used up by thinking is
+     asked once more with more room. */
+  var noThinkCfg = {};
+  function thinkLess(m, kind, body) {
+    if (kind !== "text" || noThinkCfg[m]) return call(m, body).then(function (j) { return roomy(m, body, j); });
+    var g = Object.assign({}, body.generationConfig || {});
+    g.thinkingConfig = /pro/i.test(m) ? { thinkingBudget: 128 } : { thinkingBudget: 0 };
+    return call(m, Object.assign({}, body, { generationConfig: g })).then(function (j) { return roomy(m, body, j); }, function (e) {
+      if (e.status === 400 && /think/i.test(e.message)) { noThinkCfg[m] = true; return call(m, body).then(function (j) { return roomy(m, body, j); }); }
+      throw e;
+    });
+  }
+  function roomy(m, body, j) {
+    var c = j && j.candidates && j.candidates[0], parts = c && c.content && c.content.parts || [];
+    var g = body.generationConfig || {};
+    if (!(c && c.finishReason === "MAX_TOKENS" && !parts.some(function (p) { return p.text; }) && isFinite(g.maxOutputTokens) && g.maxOutputTokens < 2048)) return j;
+    var more = Object.assign({}, g, { maxOutputTokens: Math.max(1024, g.maxOutputTokens * 8) });
+    return call(m, Object.assign({}, body, { generationConfig: more }));
+  }
   // the first model in the list that answers (a missing one is skipped)
   function callAny(kind, body, prio) {
     load();
@@ -87,7 +109,7 @@ LVS.Brain = (function () {
     function next(prevErr) {
       if (i >= list.length) return Promise.reject(prevErr || new Error("no model"));
       var m = list[i++];
-      return call(m, body).then(function (j) { working[kind] = m; return j; }, function (e) {
+      return thinkLess(m, kind, body).then(function (j) { working[kind] = m; return j; }, function (e) {
         if (e.status === 404 || e.status === 400 && /model|not found|not supported/i.test(e.message)) return next(e);
         throw e;
       });
@@ -280,7 +302,7 @@ LVS.Brain = (function () {
   function textOf(j) {
     var c = j && j.candidates && j.candidates[0], parts = c && c.content && c.content.parts || [];
     var why = (j && j.promptFeedback && j.promptFeedback.blockReason) || (c && !parts.length && c.finishReason);
-    if (why && !parts.length) throw new Error("Gemini gave no answer (" + why + ")" + (/SAFETY|BLOCK|PROHIBITED/.test(why) && free() ? " — this is one of Google's own limits, which can't be turned off" : /SAFETY|BLOCK/.test(why) ? " — the safety filter is on (🛡 in the AI settings)" : ""));
+    if (why && !parts.length) throw new Error("Gemini gave no answer (" + why + ")" + (why === "MAX_TOKENS" ? " — the model used all its room on thinking: pick another model in 📜 My models" : "") + (/SAFETY|BLOCK|PROHIBITED/.test(why) && free() ? " — this is one of Google's own limits, which can't be turned off" : /SAFETY|BLOCK/.test(why) ? " — the safety filter is on (🛡 in the AI settings)" : ""));
     return parts.map(function (p) { return p.text || ""; }).join("");
   }
   function parseJSON(t) {
@@ -1160,6 +1182,46 @@ LVS.Brain = (function () {
      js/06c-cast.js puts settingsHtml() above the residents and residentHtml() in an open
      resident's row; every button here has data-c="ai-…" and comes back through onClick(). */
   var setOpen = false, editFor = null, testMsg = "", busy = {};
+  /* 📜 every model this Gemini key may use, as Google lists them (only those that can write text
+     or speak): tap one to use it for the residents' words or their voices */
+  var myModels = null;        // null: not asked · "…": asking · an error message · a list
+  function listModels() {
+    var out = [];
+    function page(tok) {
+      return fetch(API.replace(/\/$/, "") + "?pageSize=1000" + (tok ? "&pageToken=" + encodeURIComponent(tok) : ""), { headers: { "x-goog-api-key": key() } })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) throw new Error((j && j.error && j.error.message) || ("Google answered " + r.status));
+            (j.models || []).forEach(function (m) { out.push(m); });
+            return j.nextPageToken && out.length < 5000 ? page(j.nextPageToken) : out;
+          });
+        });
+    }
+    return page("").then(function (all) {
+      return all.filter(function (m) { return (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0; }).map(function (m) {
+        var id = String(m.name || "").replace(/^models\//, "");
+        return { id: id, name: m.displayName || id, voice: /tts/i.test(id), inTok: m.inputTokenLimit || 0, outTok: m.outputTokenLimit || 0,
+          thinks: !!m.thinking, about: String(m.description || "").slice(0, 160) };
+      }).sort(function (a, b) { return (a.voice - b.voice) || (a.id < b.id ? 1 : -1); });
+    });
+  }
+  function modelListHtml(BTN) {
+    if (typeof myModels === "string") return '<div style="margin-top:4px;font-size:11px;' + (myModels === "…" ? 'opacity:.7">⏳ Asking Google which models your key can use…' : 'color:#ff9a9a">❌ ' + h(myModels)) + '</div>';
+    var tok = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + "M" : n >= 1000 ? Math.round(n / 1000) + "k" : String(n); };
+    var row = function (m) {
+      var used = m.voice ? (cfg.ttsModel || working.tts) === m.id : (cfg.textModel || working.text) === m.id;
+      return '<div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-top:1px solid rgba(255,255,255,.08)">' +
+        '<div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">' + (used ? '✅ ' : '') + h(m.name) + '</div>' +
+        '<div style="opacity:.6;font-size:10.5px;overflow-wrap:anywhere">' + h(m.id) + (m.inTok ? ' · reads ' + tok(m.inTok) + ', writes ' + tok(m.outTok) : '') + (m.thinks ? ' · 🧠 thinks first' : '') + '</div></div>' +
+        (used ? '<span style="opacity:.7;font-size:11px">in use</span>' : '<button type="button" data-c="ai-use-model" data-m="' + h(m.id) + '" data-v="' + (m.voice ? 1 : 0) + '" style="' + BTN + 'padding:2px 8px;white-space:nowrap">' + (m.voice ? 'Use for voices' : 'Use for words') + '</button>') + '</div>';
+    };
+    var words = myModels.filter(function (m) { return !m.voice; }), voices = myModels.filter(function (m) { return m.voice; });
+    return '<div style="margin-top:6px;max-height:42vh;overflow:auto;font-size:12px;padding:4px 6px;background:rgba(0,0,0,.22);border-radius:8px">' +
+      '<div style="font-weight:700">📜 Models your key can use: ' + myModels.length + ' <button type="button" data-c="ai-list-close" style="' + BTN + 'padding:0 8px">✕</button></div>' +
+      '<div style="opacity:.65;font-size:11px;margin:2px 0 4px">"Flash" and "Lite" answer fastest. A 🧠 model thinks before it answers: the game asks it to think as little as it can. 🧪 Test after choosing.</div>' +
+      '<div style="font-weight:600;margin-top:4px">💬 Words (' + words.length + ')</div>' + (words.map(row).join("") || '<div style="opacity:.6">none</div>') +
+      '<div style="font-weight:600;margin-top:6px">🔊 Voices (' + voices.length + ')</div>' + (voices.map(row).join("") || '<div style="opacity:.6">none</div>') + '</div>';
+  }
   function h(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var FIELD = "width:100%;box-sizing:border-box;margin:2px 0 6px;padding:5px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:12px system-ui;";
   function toggleBtn(BTN, c, label, onNow) {
@@ -1191,7 +1253,9 @@ LVS.Brain = (function () {
       '<input id="ai-tm" placeholder="text: ' + h(TEXT_MODELS[0]) + '" value="' + h(cfg.textModel) + '" style="' + FIELD + '">' +
       '<input id="ai-vm" placeholder="voice: ' + h(TTS_MODELS[0]) + '" value="' + h(cfg.ttsModel) + '" style="' + FIELD + '">' +
       '<button type="button" data-c="ai-models" style="' + BTN + '">💾 Save models</button>' +
-      (working.text ? ' <span style="opacity:.6;font-size:11px">using ' + h(working.text) + (working.tts ? ", " + h(working.tts) : "") + '</span>' : '');
+      (k ? ' <button type="button" data-c="ai-list" style="' + BTN + '">📜 My models</button>' : '') +
+      (working.text ? ' <span style="opacity:.6;font-size:11px">using ' + h(working.text) + (working.tts ? ", " + h(working.tts) : "") + '</span>' : '') +
+      (k && myModels ? modelListHtml(BTN) : '');
     if (lastErr) s += '<div style="margin-top:6px;font-size:11px;color:#ff9a9a">Last error: ' + h(lastErr) + '</div>';
     if (LVS.Log) s += '<button type="button" data-c="ai-log" style="' + BTN + 'margin-top:6px">📋 Error log</button>';
     s += '<div style="margin-top:6px;opacity:.65;font-size:11px">🛡 Whatever the model or setting, children are never part of anything romantic or sexual: the game checks every answer itself.</div>';
@@ -1315,14 +1379,14 @@ LVS.Brain = (function () {
     if (c === "ai-key-save") {
       var inp = panel && panel.querySelector("#ai-key"), k = inp ? inp.value.trim() : "";
       if (!k) { toast("Paste your Gemini API key first"); return true; }
-      setKey(k); testMsg = ""; lastErr = ""; toast("🔑 Key saved in this browser"); redo(); return true;
+      setKey(k); testMsg = ""; lastErr = ""; myModels = null; toast("🔑 Key saved in this browser"); redo(); return true;
     }
-    if (c === "ai-key-del") { if (confirm("Remove your Gemini API key from this browser?")) { setKey(""); testMsg = ""; redo(); } return true; }
+    if (c === "ai-key-del") { if (confirm("Remove your Gemini API key from this browser?")) { setKey(""); testMsg = ""; myModels = null; redo(); } return true; }
     if (c === "ai-log") { if (LVS.Log) LVS.Log.open(); return true; }
     if (c === "ai-test") {
       testMsg = "🧪 Testing…"; redo();
       var t0 = Date.now();
-      callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }], generationConfig: { maxOutputTokens: 24 } }, "high")
+      callAny("text", { contents: [{ role: "user", parts: [{ text: "Say OK." }] }], generationConfig: { maxOutputTokens: 64 } }, "high")
         .then(function (j) {
           var said = textOf(j);
           testMsg = queued() ? "✅ " + who() + " answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s: " + said.slice(0, 40) : "✅ The key works (" + working.text + ")";
@@ -1375,6 +1439,19 @@ LVS.Brain = (function () {
     if (c === "ai-voice") { cfg.voice = !cfg.voice; saveCfg(); if (!cfg.voice) stopVoice(); redo(); return true; }
     if (c === "ai-meta") { cfg.meta = !cfg.meta; saveCfg(); redo(); return true; }
     if (c === "ai-filter") { cfg.filter = cfg.filter === "off" ? "standard" : "off"; offLevel = "OFF"; saveCfg(); redo(); return true; }
+    if (c === "ai-list") {
+      myModels = "…"; redo();
+      listModels().then(function (l) { myModels = l; }, function (e) { myModels = "Couldn't get the list: " + (e.message || e); }).then(redo);
+      return true;
+    }
+    if (c === "ai-list-close") { myModels = null; redo(); return true; }
+    if (c === "ai-use-model") {
+      var um = btnEl && btnEl.dataset.m, uv = btnEl && btnEl.dataset.v === "1";
+      if (!um) return true;
+      if (uv) cfg.ttsModel = um; else cfg.textModel = um;
+      working.text = working.tts = null; testMsg = ""; lastErr = ""; saveCfg();
+      toast((uv ? "🔊 Voices: " : "💬 Words: ") + um + " · tap 🧪 Test"); redo(); return true;
+    }
     if (c === "ai-models") {
       var tm = panel && panel.querySelector("#ai-tm"), vm = panel && panel.querySelector("#ai-vm");
       cfg.textModel = tm ? tm.value.trim() : cfg.textModel; cfg.ttsModel = vm ? vm.value.trim() : cfg.ttsModel;
