@@ -307,8 +307,13 @@ Inside the app, **🤖 AI brains → 🧩 Your model** uses the app's own engine
 - **Use / ✕ Remove**, and a line with the space left on the phone. At least 300 MB
   must stay free; the biggest model it takes is 16 GB. Models in several files
   ("-00001-of-00003") and models that need a Hugging Face sign-in are not taken.
-- The panel says where it runs ("📱 runs in the app: CPU, 6 cores") and how fast the
-  last answer was. The 1-core note and Restart now are gone in the app.
+- The panel says where it runs ("📱 runs in the app: CPU, 4 threads · android_armv9.0_1
+  (dotprod i8mm sve sve2 fp16 repack openmp) · cache f16": the engine library the phone
+  picked and what it uses) and how the last answer went, for example "2,769 prompt tokens
+  (2,208 kept, 561 read in 24 s: 23/s), 159 written in 28 s (5.7/s)" (kept: what the model
+  still had from the answer before; read: what it had to read again). The same lines go into the 📋
+  error log ("Your model loaded: …", "Your model answered: …"). The 1-core note and Restart
+  now are gone in the app.
 
 What is the same: the child-safety checks stay in the game, above every AI,
 for everyone (admins too), and the voice only says the checked "say" text. The game
@@ -317,8 +322,16 @@ code still comes from the website (GitHub Pages); only the engine is in the app.
 Good to know:
 - The world description is read once: the next answers only read what is new, so
   they start much faster.
-- A loaded model uses about its file size in memory. When the game goes to the
-  background, the model is let go, and it loads again on the next answer.
+- A loaded model uses about its file size in memory, plus the talk's memory (about 0.7 GB
+  for a 1.7B model on phones with 8 GB or more, less on smaller phones). When the game has
+  been in the background for 2 minutes (or at once when Android runs short of memory), the
+  model is let go, and it loads again on the next answer.
+- The engine uses at most 4 threads (2 cores always stay for the game itself), and its
+  memory of the talk is kept in a form a phone's CPU reads fast (f16 from 8 GB of memory
+  on; q8_0 + f16 below that).
+- A model file is never deleted because the app's list of models was lost or damaged:
+  when the app starts, every whole model file in its folder is put back on the list (with
+  its old name when the old list still has it, otherwise "Recovered model 1.1 GB").
 - Models from the website's 🧩 (inside the app's browser storage) can't be used by
   the app's engine: the panel says so once and can delete those old copies.
 - The app is now about 7 MB (it was under 1 MB): the engine has one version for each

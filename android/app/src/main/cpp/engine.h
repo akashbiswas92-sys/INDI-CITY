@@ -41,9 +41,26 @@ using LogFn = std::function<void(int level, const std::string & line)>;
 bool engine_init(const std::string & backend_dir, LogFn log);
 // What engine_init() found, e.g. "CPU" (empty before it ran).
 std::string engine_backends();
+// The CPU library the loader chose and what it uses, e.g. "armv9.0_1 (dotprod i8mm sve sve2 fp16 repack openmp)".
+std::string engine_cpu();
 
-// The phone's fast cores: the cores of the fastest clusters (by cpuinfo_max_freq) until at
-// least half of all cores are counted, at most 8; without that information max(2, n / 2).
+// How many threads read the prompt and write the answer, from each core's cpuinfo_max_freq
+// (kHz, 0 = unknown) and the number of cores, at most 4 for both (as llama.cpp's own Android
+// example: the game draws the city on the same cores at the same time):
+//  - prompt: the cores of the fastest clusters until at least half of all cores are counted
+//    (1 + 3 + 4: 4; 1 + 4 + 3 like the Snapdragon 8 Gen 2: 5, so 4; 2 + 6: 8, so 4);
+//  - answer: the cores outside the slowest ("little") cluster, but at least 4 when the prompt
+//    uses that many, never more than the prompt.
+//  Without frequencies: max(2, n / 2), at most 4, for both.
+struct CoreChoice { int prompt = 2; int answer = 2; };
+// (on top: never more than n - 2 when there are more than 2 cores: the game keeps two)
+// The conversation memory's settings to try, in order, for a phone with mem_total_kb of RAM
+// (/proc/meminfo; 0 = unknown): f16 (fastest, most memory) only from about 8 GB on, then
+// q8_0 K + f16 V, then q8_0 K and V with flash attention (least memory, slowest on a CPU).
+struct KvChoice { const char * name; bool k_q8; bool v_q8; bool flash; };
+std::vector<KvChoice> choose_kv(long mem_total_kb);
+CoreChoice choose_cores(const std::vector<long> & khz_per_core, int n_cores);
+// choose_cores() for this device: the prompt's thread count.
 int fast_core_count();
 
 class Engine {
@@ -61,6 +78,7 @@ class Engine {
     const std::string & loaded_path() const { return path_; }
     int n_ctx() const;
     int n_threads() const { return n_threads_; }
+    int n_threads_answer() const { return n_threads_answer_; }
 
     // Answers one llama-server style chat request (see LlmEngine.java). Returns the timings
     // as JSON. A stopped answer returns normally.
@@ -77,7 +95,8 @@ class Engine {
     llama_context *         ctx_   = nullptr;
     common_chat_templates * tmpls_ = nullptr;
     std::string             path_;
-    int                     n_threads_ = 2;
+    int                     n_threads_ = 2;           // reading the prompt
+    int                     n_threads_answer_ = 2;    // writing the answer
     std::vector<int>        cache_;   // the tokens now in the context's memory, in order
 };
 

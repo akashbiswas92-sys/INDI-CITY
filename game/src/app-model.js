@@ -91,10 +91,16 @@ function ready() {
 
 const enc = new TextEncoder();
 // only what the app's engine reads (llama-server's names)
-const KEYS = ["messages", "temperature", "max_tokens", "top_p", "top_k", "min_p", "repeat_penalty", "stop", "response_format", "chat_template_kwargs", "cache_prompt"];
+const KEYS = ["messages", "temperature", "max_tokens", "top_p", "top_k", "min_p", "repeat_penalty", "repeat_last_n", "presence_penalty", "frequency_penalty",
+  "dry_multiplier", "dry_base", "dry_allowed_length", "dry_penalty_last_n", "seed", "stop", "response_format", "chat_template_kwargs", "cache_prompt"];
 let seq = 1 + Math.floor(Math.random() * 1e9);    // request ids (a new page doesn't mix with the last one's)
 const jobs = new Map();
 let tail = Promise.resolve();                       // one request at a time: the next goes to the app once the last has ended
+let hideTimer = 0, HIDE_MS = 120000;
+function letGoLater() {
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { hideTimer = 0; if (document.hidden && !jobs.size && (st.loaded || st.loading)) call("llmUnload"); }, HIDE_MS);
+}
 function plainError(m) {
   m = String(m == null ? "" : m).trim();
   if (/^busy$/i.test(m)) return "still finishing another answer. Try again in a moment.";
@@ -122,7 +128,7 @@ function chat(req, signal) {
     if (job.loading) { job.loading = false; if (jobLoad === x) jobLoad = null; setState(); changed(); }
     try { job.ctl.close(); } catch (e) { /* already closed */ }
     doneRes();
-    if (document.hidden && !jobs.size) call("llmUnload");   // 📴 the game was left while it answered
+    if (document.hidden && !jobs.size) letGoLater();          // 📴 the game was left while it answered
   }
   function stop() {
     if (job.over || job.stopping) return;
@@ -133,7 +139,7 @@ function chat(req, signal) {
   }
   job.on = (d) => {
     if (d.ev === "load-start") {
-      job.loading = true; jobLoad = x; setState(); changed();
+      job.loading = true; jobLoad = x; job.t0 = Date.now(); setState(); changed();
       // reading a model from storage can take a while: tell 🤖 talk it's still working (a comment line: no data)
       const t0 = Date.now();
       job.beat = setInterval(() => { if (Date.now() - t0 > 300000) clearInterval(job.beat); else raw(": loading\n\n"); }, 15000);
@@ -141,13 +147,15 @@ function chat(req, signal) {
       clearInterval(job.beat);
       job.loading = false; if (jobLoad === x) jobLoad = null;
       if (d.how) st = Object.assign({}, st, { how: String(d.how) });
+      note("Your model loaded: " + x.name + " · " + String(d.how || st.how || "") + " · " + Math.round((Date.now() - job.t0) / 100) / 10 + " s");
       refresh(); setState(); changed();
     } else if (d.ev === "progress") {
       if (!job.stopping) send({ prompt_progress: { processed: +d.processed || 0, total: +d.total || 0, cache: +d.cached || 0 } });
     } else if (d.ev === "delta") {
       if (!job.stopping && typeof d.text === "string" && d.text) send({ choices: [{ index: 0, delta: { content: d.text } }] });
     } else if (d.ev === "done") {
-      if (d.timings && typeof d.timings === "object") lastSpeed = d.timings;
+      // the speed of real answers only (a read-ahead writes 1 token: its numbers say little)
+      if (d.timings && typeof d.timings === "object" && (+d.timings.predicted_n || 0) > 1) { lastSpeed = d.timings; logAnswer(x, d.timings); }
       if (!job.stopping) { send({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], timings: d.timings || {} }); raw("data: [DONE]\n\n"); }
       end();
     } else if (d.ev === "error") {
@@ -172,10 +180,23 @@ function chat(req, signal) {
   });
   return Promise.resolve(new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } }));
 }
-function speed() {
-  const t = lastSpeed || st.speed; if (!t) return "";
-  return "last answer: read " + Math.round(t.prompt_per_second || 0) + ", wrote " + (+t.predicted_per_second || 0).toFixed(1) + " tokens a second";
+/* 📋 how the last answer went, in numbers that say where the time went: the whole prompt, how much
+   of it the model still had from the answer before (kept) and how much it read again, and the
+   answer. (A rate alone misleads: reading 19 new tokens may take a second, which is no speed.) */
+const n0 = (v) => Math.max(0, Math.round(+v || 0)).toLocaleString("en-US");
+const sec = (ms) => ((+ms || 0) / 1000).toFixed((+ms || 0) < 10000 ? 1 : 0) + " s";
+function timingText(t) {
+  const read = +t.prompt_n || 0, kept = +t.cache_n || 0, wrote = +t.predicted_n || 0;
+  return n0(read + kept) + " prompt tokens (" + n0(kept) + " kept, " + n0(read) + " read in " + sec(t.prompt_ms) +
+    (read >= 64 ? ": " + Math.round(+t.prompt_per_second || 0) + "/s" : "") + "), " +
+    n0(wrote) + " written in " + sec(t.predicted_ms) + " (" + (+t.predicted_per_second || 0).toFixed(1) + "/s)";
 }
+function speed() {
+  const t = lastSpeed || st.speed; if (!t || !((+t.predicted_n || 0) > 1)) return "";
+  return "last answer: " + timingText(t);
+}
+function note(m) { try { if (window.LVS && LVS.Log && LVS.Log.add) LVS.Log.add("info", m); } catch (e) { /* no log */ } }
+function logAnswer(x, t) { note("Your model answered (" + x.name + "): " + timingText(t)); }
 
 /* ---------- 🤖 AI brains → 🧩 Your model (in the app) ---------- */
 const listeners = [];
@@ -342,16 +363,19 @@ if (ON) {
     } catch (err) { /* news the game doesn't understand */ }
   });
   /* 📴 switching to another app: a loaded model is 1–3 GB, and Android closes apps that hold
-     a lot of memory in the background. So it is let go (unless it is answering right now),
-     and loads again with the next answer. */
+     a lot of memory in the background. So it is let go after 2 minutes away (unless it is
+     answering), and loads again with the next answer. Not at once: loading it again costs
+     seconds, and so does reading the whole talk again (what it kept in memory goes with it).
+     When Android itself runs short of memory, the app lets it go at once (MainActivity). */
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && !jobs.size && (st.loaded || st.loading)) call("llmUnload");
+    if (document.hidden) { if (!jobs.size) letGoLater(); } else { clearTimeout(hideTimer); hideTimer = 0; }
   });
   // the app's engine needs no "all the cores" mode: the browser engine's choice, if made before, is dropped
   try { if (localStorage.getItem("lvs-coi") && web && web.fast) web.fast(false); } catch (e) { /* none */ }
   window.LVS.OwnModel = {
     supported: () => true, list, active, ready, chat, unload, fast: () => Promise.resolve(true), speed, state: () => state, loadedHow,
     settingsHtml, onClick, picked() {}, editing, onChange: (f) => listeners.push(f),
-    _native: true, _web: web, _cleanUrl: cleanUrl, _state: () => st          // (tests)
+    _native: true, _web: web, _cleanUrl: cleanUrl, _state: () => st,          // (tests)
+    _hideMs: (ms) => { HIDE_MS = +ms || 0; }
   };
 }

@@ -35,3 +35,9 @@ add_subdirectory(${LLAMA_DIR} build-llama EXCLUDE_FROM_ALL)
 add_executable(llm_host_test main.cpp ${ENGINE_DIR}/engine.cpp)
 target_include_directories(llm_host_test PRIVATE ${ENGINE_DIR})
 target_link_libraries(llm_host_test PRIVATE llama-common llama)
+
+# The same engine core behind a line protocol on stdin/stdout (serve.cpp), for tests that drive
+# it as the app does (e.g. the real game in a browser with a fake window.IndiApp).
+add_executable(llm_host_serve serve.cpp ${ENGINE_DIR}/engine.cpp)
+target_include_directories(llm_host_serve PRIVATE ${ENGINE_DIR})
+target_link_libraries(llm_host_serve PRIVATE llama-common llama)

@@ -98,6 +98,36 @@ static void test_text_helpers() {
     CHECK(utf16_to_utf8(lone, 3) == "a\xEF\xBF\xBD" "b", "a lone surrogate becomes U+FFFD");
 }
 
+static void test_cores() {
+    std::printf("thread counts\n");
+    using indi::choose_cores;
+    auto c = choose_cores({}, 8);                                                   // no frequencies
+    CHECK(c.prompt == 4 && c.answer == 4, "unknown 8 cores: %d/%d", c.prompt, c.answer);
+    c = choose_cores({}, 1);
+    CHECK(c.prompt == 1 && c.answer == 1, "1 core: %d/%d", c.prompt, c.answer);
+    c = choose_cores({3200000, 2800000, 2800000, 2800000, 2000000, 2000000, 2000000, 2000000}, 8);   // 1 + 3 + 4
+    CHECK(c.prompt == 4 && c.answer == 4, "1+3+4: %d/%d", c.prompt, c.answer);
+    c = choose_cores({2400000, 2400000, 1800000, 1800000, 1800000, 1800000, 1800000, 1800000}, 8);   // 2 + 6
+    CHECK(c.prompt == 4 && c.answer == 4, "2+6: %d/%d", c.prompt, c.answer);
+    c = choose_cores({2800000, 2800000, 2800000, 2800000, 1800000, 1800000, 1800000, 1800000}, 8);   // 4 + 4
+    CHECK(c.prompt == 4 && c.answer == 4, "4+4: %d/%d", c.prompt, c.answer);
+    c = choose_cores({3360000, 2800000, 2800000, 2800000, 2800000, 2016000, 2016000, 2016000}, 8);   // 1 + 4 + 3 (S23 Ultra)
+    CHECK(c.prompt == 4 && c.answer == 4, "1+4+3: %d/%d", c.prompt, c.answer);
+    c = choose_cores({2000000, 2000000}, 2);
+    CHECK(c.prompt == 2 && c.answer == 2, "2 alike: %d/%d", c.prompt, c.answer);
+    c = choose_cores({2000000, 2000000, 2000000, 2000000}, 4);                     // one cluster of 4: 2 stay for the game
+    CHECK(c.prompt == 2 && c.answer == 2, "4 alike: %d/%d", c.prompt, c.answer);
+    c = choose_cores({2400000, 2400000, 1800000, 1800000, 1800000, 1800000}, 6);   // 2 + 4
+    CHECK(c.prompt == 4 && c.answer == 4, "2+4: %d/%d", c.prompt, c.answer);
+    std::printf("cache settings\n");
+    auto kv = indi::choose_kv(12L * 1024 * 1024);
+    CHECK(kv.size() == 3 && std::string(kv[0].name) == "f16" && !kv[0].flash && !kv[0].k_q8 && !kv[0].v_q8, "12 GB: f16 first");
+    CHECK(kv.back().k_q8 && kv.back().v_q8 && kv.back().flash, "the smallest last");
+    kv = indi::choose_kv(6L * 1024 * 1024);
+    CHECK(kv.size() == 2 && kv[0].k_q8 && !kv[0].v_q8 && !kv[0].flash, "6 GB: q8_0 K + f16 V first");
+    CHECK(indi::choose_kv(0).size() == 2, "unknown memory: the smaller ones");
+}
+
 static void test_loading(indi::Engine & e, const std::string & scratch) {
     std::printf("loading errors\n");
     try { e.load(scratch + "/no-such-file.gguf", 512); CHECK(false, "a missing file loaded"); }
@@ -121,7 +151,9 @@ static void test_tiny_model(const std::string & path) {
     const std::string how = e.load(path, 2048);
     std::printf("  how: %s, context %d, %.0f ms\n", how.c_str(), e.n_ctx(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     CHECK(e.loaded() && e.loaded_path() == path, "loaded");
-    CHECK(how.rfind("CPU, ", 0) == 0, "how: %s", how.c_str());
+    CHECK(how.rfind("CPU, ", 0) == 0 && how.find("threads") != std::string::npos, "how: %s", how.c_str());
+    std::printf("  cpu: %s\n", indi::engine_cpu().c_str());
+    CHECK(!indi::engine_cpu().empty(), "the CPU library is named");
 
     const std::string sys = world_prompt();
 
@@ -338,6 +370,23 @@ static void test_thinking_model(const std::string & path) {
     json t2 = run_chat(e, rq, s2);
     std::printf("  again: %s\n", t2.dump().c_str());
     CHECK(t2["prompt_n"].get<int>() <= 2, "the same prompt is reused");
+
+    // DRY sees the whole conversation, as in llama-server: asked to repeat a long line exactly,
+    // the greedy answer copies it; with DRY it may not copy it whole
+    const std::string line = "The quick brown fox jumps over the lazy dog near the old bakery on street seven every single morning.";
+    json rr = {
+        {"messages", json::array({ {{"role", "user"}, {"content", "Repeat this sentence exactly, nothing else: " + line}} })},
+        {"temperature", 0}, {"max_tokens", 40}, {"chat_template_kwargs", {{"enable_thinking", false}}}
+    };
+    TestSink c1;
+    run_chat(e, rr, c1);
+    std::printf("  copy: %s\n", c1.text().c_str());
+    rr["dry_multiplier"] = 1.0;
+    TestSink c2;
+    run_chat(e, rr, c2);
+    std::printf("  copy with DRY: %s\n", c2.text().c_str());
+    CHECK(c1.text().find("lazy dog near the old bakery") != std::string::npos, "without DRY the line is copied");
+    CHECK(c2.text().find("lazy dog near the old bakery") == std::string::npos, "with DRY it is not copied whole");
 }
 
 int main(int argc, char ** argv) {
@@ -353,6 +402,7 @@ int main(int argc, char ** argv) {
     CHECK(ok, "a CPU backend");
 
     test_text_helpers();
+    test_cores();
     std::string scratch = std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp";
     {
         indi::Engine e;

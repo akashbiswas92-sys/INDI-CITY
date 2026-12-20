@@ -232,6 +232,19 @@ public class ChatRunnerTest {
     }
 
     @Test
+    public void aReadAheadDoesNotReplaceTheLastAnswersSpeed() throws Exception {
+        runner.chat(1, REQ, "m1aaaa", path, null);
+        runEngine();
+        String real = runner.engineState().speed;
+        assertTrue(real.contains("\"predicted_n\":12"));
+        engine.timings = "{\"prompt_n\":19,\"predicted_n\":1,\"prompt_per_second\":11}";
+        runner.chat(2, REQ, "m1aaaa", path, null);
+        runEngine();
+        assertEquals("the page still hears the read-ahead's own numbers", 1, last(2, "done").getJSONObject("timings").getInt("predicted_n"));
+        assertEquals(real, runner.engineState().speed);
+    }
+
+    @Test
     public void brokenTimingsStillGiveDone() throws Exception {
         engine.timings = "not json";
         runner.chat(1, REQ, "m1aaaa", path, null);

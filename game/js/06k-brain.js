@@ -127,7 +127,7 @@ LVS.Brain = (function () {
      been idle for 20 s, and are turned away otherwise (the game then uses its
      scripted lines). Day plans are not asked for at all. */
   var LOCAL_URL = "http://127.0.0.1:8080", LOW_GAP = 20000, QUIET = 120000;
-  var lq = [], lBusy = false, lLast = 0, lNow = null, warmed = "", ownFail = "";
+  var lq = [], lBusy = false, lLast = 0, lNow = null, warmed = "", warmUsed = false, ownFail = "";
   /* 🔀 🧩 your model and the phone's voices (Supertonic) share this tab's memory: they take turns.
      A voice waits for the model's answer (and stops the world read-ahead); the model's next job
      waits while a voice is being made (voiceTurn). */
@@ -284,7 +284,10 @@ LVS.Brain = (function () {
     return o;
   }
   /* 📱 the world everyone shares, read once ahead of time: every request starts with it
-     (askJSON), llama-server keeps what it has read, so your first talk doesn't wait for it */
+     (askJSON), llama-server keeps what it has read, so your first talk doesn't wait for it.
+     Only once: the model keeps ONE conversation in memory, so a read-ahead between two
+     answers would push out the talk it holds (the resident's own part, read again at the next
+     answer). A request that already carried this world counts as read (warmUsed). */
   function worldHead() { var W = worldStatic(); return W ? "The world you live in:" + W + "\n\n" : ""; }
   function warm() {
     if (!(local() || own()) || !on() || lBusy || lq.length || (own() && voiceBusy)) return;
@@ -294,9 +297,9 @@ LVS.Brain = (function () {
     warmed = head;
     var body = { systemInstruction: { parts: [{ text: head + "Answer OK." }] }, contents: [{ role: "user", parts: [{ text: "OK?" }] }],
       generationConfig: { temperature: 0, maxOutputTokens: 1 } };
-    lBusy = true; var j = lNow = { high: false, st: { phase: "read", t0: Date.now(), warm: true } };
-    localFetch(body, j.st).then(function () { ownFail = ""; if (j.st.cancelled) warmed = ""; },
-      function () { warmed = ""; if (own() && !j.st.cancelled) ownFail = (LVS.OwnModel.active() || {}).id; }).then(freed);
+    lBusy = true; warmUsed = false; var j = lNow = { high: false, st: { phase: "read", t0: Date.now(), warm: true } };
+    localFetch(body, j.st).then(function () { ownFail = ""; if (j.st.cancelled && !warmUsed) warmed = ""; },
+      function () { if (!warmUsed) warmed = ""; if (own() && !j.st.cancelled) ownFail = (LVS.OwnModel.active() || {}).id; }).then(freed);
   }
   setInterval(warm, 5000);
   function textOf(j) {
@@ -324,7 +327,7 @@ LVS.Brain = (function () {
   function askJSON(system, prompt, history, prio) {
     if (queued()) {         // 📱🌐 the world everyone shares goes first, in every request: llama-server keeps what it already read and only reads what's new
       var W = worldStatic();
-      if (W) { if (prompt.indexOf(W) >= 0) prompt = prompt.replace(W, ""); system = worldHead() + system; }
+      if (W) { if (prompt.indexOf(W) >= 0) prompt = prompt.replace(W, ""); system = worldHead() + system; warmed = worldHead(); warmUsed = true; }
     }
     var contents = (history || []).concat([{ role: "user", parts: [{ text: prompt }] }]);
     var body = { systemInstruction: { parts: [{ text: system }] }, contents: contents,
@@ -1067,7 +1070,16 @@ LVS.Brain = (function () {
     var now = situation(R) + "\n" + selfNow(R) + "\n" + senses(R) + "\nThe person talking to you: " + whoIsTalking(R) + ". " + talkerSeen(R) + "\n" +
       (said ? "They say: \"" + said + "\"" : "They have just walked up to you. Greet them in your own way.");
     var hist = (b.history || []).slice(-12).map(function (h) { return { role: h.r === "me" ? "model" : "user", parts: [{ text: h.t }] }; });
+    /* 🔁 a small model sometimes says one of its earlier lines again, word for word, instead of
+       answering: then it is asked once more (only the note at the end is new to it) */
+    var said0 = (b.history || []).slice(-8).filter(function (h) { return h.r === "me"; }).map(function (h) { return same(h.t); });
+    function same(t) { return String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
+    function again(o) { var t = same(o && o.say); return t.length > 3 && said0.indexOf(t) >= 0; }
     return askJSON(sys, now, hist, "high").then(function (o) {
+      if (!again(o)) return o;
+      var note = "\n(You already said \"" + String(o.say).slice(0, 200) + "\" earlier. Don't say it again: answer what they just said" + (said ? " (\"" + said + "\")" : "") + ", in new words.)";
+      return askJSON(sys, now + note, hist, "high").then(function (o2) { return o2 && o2.say ? o2 : o; }, function () { return o; });
+    }).then(function (o) {
       var out = { say: String(o.say || "…").slice(0, 400), mood: String(o.mood || ""), action: ACTIONS.indexOf(o.action) >= 0 ? o.action : "none",
         voice: voiceOf(o.voice, o.say),
         replies: (o.replies || []).slice(0, 3).map(function (x) { return String(x).slice(0, 80); }),
@@ -1079,7 +1091,7 @@ LVS.Brain = (function () {
       guardAnswer(R, out, "player");                                       // 🛡 CHILD-SAFETY HARD CHECK (1, 2): before it is said or kept
       if (out.guarded) o.feelings = null;
       if (o.feelings) setFeel(R, talkerKey(), st.player.resident || "player", o.feelings.affection, o.feelings.attraction, st.player.resident ? st.player.resident.name : LVS.Brain.playerTag());
-      if (out.thought) { (b.thoughts = b.thoughts || []).push({ at: absMin(), t: out.thought }); b.thoughts = b.thoughts.slice(-6); }
+      if (out.thought && !(b.thoughts || []).some(function (x) { return x.t === out.thought; })) { (b.thoughts = b.thoughts || []).push({ at: absMin(), t: out.thought }); b.thoughts = b.thoughts.slice(-6); }   // (a thought said again isn't kept twice: it would be copied more and more)
       if (said) b.history.push({ r: "you", t: said });
       b.history.push({ r: "me", t: out.say });
       b.history = b.history.slice(-16);

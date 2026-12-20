@@ -225,8 +225,10 @@ public final class MainActivity extends Activity {
 
     /**
      * Android is short of memory: free the model (it loads again for the next answer). Android 10
-     * to 13 send these levels; newer ones only say UI_HIDDEN and BACKGROUND, and the game frees
-     * the model by itself when it is hidden.
+     * to 13 send these levels; newer ones only say UI_HIDDEN and BACKGROUND. BACKGROUND (the app
+     * is in the background and Android has started to look for memory) frees it too; otherwise
+     * the game frees it by itself 2 minutes after it was hidden (src/app-model.js), so a quick
+     * look at another app does not cost a new load and a new reading of the whole talk.
      */
     // The levels are deprecated from Android 15 on because newer Androids no longer send them;
     // the older ones the app runs on still do.
@@ -234,7 +236,7 @@ public final class MainActivity extends Activity {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) {
+        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) {
             Log.i(TAG, "short of memory (" + level + "): the model is unloaded");
             llm.onLowMemory(level >= TRIM_MEMORY_COMPLETE);
         }

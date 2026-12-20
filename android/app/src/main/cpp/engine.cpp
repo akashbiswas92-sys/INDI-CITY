@@ -33,6 +33,7 @@ namespace {
 constexpr int DEFAULT_CTX = 6144;   // the game's CTX
 constexpr int N_BATCH     = 512;
 constexpr int N_UBATCH    = 256;
+constexpr int MAX_THREADS = 4;      // see choose_cores()
 
 // ---- the log: to the app's sink, and the last problems kept to explain a failed load ----
 
@@ -42,6 +43,8 @@ std::deque<std::string> g_problems;     // the last warning and error lines
 int               g_last_level = GGML_LOG_LEVEL_INFO;
 std::string       g_line;               // a line that came in pieces
 std::string       g_backends;
+std::string       g_cpu;                // which CPU library and what it uses, e.g. "armv9.0 (dotprod i8mm sve2 fp16 repack)"
+std::string       g_variant;            // from the loader's line "loaded CPU backend from …/libggml-cpu-android_armv9.0_1.so"
 bool              g_inited = false;
 
 void on_log(ggml_log_level level, const char * text, void * /*user*/) {
@@ -54,6 +57,18 @@ void on_log(ggml_log_level level, const char * text, void * /*user*/) {
     g_line += text;
     if (g_line.empty() || g_line.back() != '\n') return;     // wait for the end of the line
     g_line.pop_back();
+    {
+        const size_t at = g_line.find("loaded CPU backend from ");
+        if (at != std::string::npos) {
+            std::string f = g_line.substr(g_line.find_last_of('/') == std::string::npos ? at + 24 : g_line.find_last_of('/') + 1);
+            for (const char * pre : {"libggml-cpu-android_", "libggml-cpu-", "libggml-"}) {
+                if (f.rfind(pre, 0) == 0) { f = f.substr(strlen(pre)); break; }
+            }
+            const size_t so = f.find(".so");
+            if (so != std::string::npos) f.resize(so);
+            g_variant = f;
+        }
+    }
     if (lv >= GGML_LOG_LEVEL_WARN) {
         g_problems.push_back(g_line);
         if (g_problems.size() > 24) g_problems.pop_front();
@@ -131,6 +146,37 @@ double ms_since(std::chrono::steady_clock::time_point t0) {
 
 // ---- once per process ----
 
+// "armv9.0_1 (dotprod i8mm sve2 fp16 repack openmp)": the CPU library the loader chose for this
+// phone and the features it uses (what decides how fast the model runs)
+static std::string cpu_features(ggml_backend_reg_t reg) {
+    std::string variant;
+    {
+        std::lock_guard<std::mutex> lock(g_log_mutex);
+        variant = g_variant;
+    }
+    std::string feats;
+    if (reg) {
+        auto get = (ggml_backend_get_features_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_get_features");
+        if (get) {
+            static const std::pair<const char *, const char *> wanted[] = {
+                {"DOTPROD", "dotprod"}, {"MATMUL_INT8", "i8mm"}, {"SVE", "sve"}, {"SVE2", "sve2"}, {"SME", "sme"},
+                {"FP16_VA", "fp16"}, {"AVX2", "avx2"}, {"AVX512", "avx512"}, {"REPACK", "repack"}, {"OPENMP", "openmp"},
+            };
+            for (ggml_backend_feature * f = get(reg); f && f->name; ++f) {
+                for (const auto & w : wanted) {
+                    if (std::strcmp(f->name, w.first) == 0 && f->value && std::strcmp(f->value, "0") != 0) {
+                        if (!feats.empty()) feats += ' ';
+                        feats += w.second;
+                    }
+                }
+            }
+        }
+    }
+    std::string out = variant.empty() ? std::string("built-in") : variant;
+    if (!feats.empty()) out += " (" + feats + ")";
+    return out;
+}
+
 bool engine_init(const std::string & backend_dir, LogFn log) {
     {
         std::lock_guard<std::mutex> lock(g_log_mutex);
@@ -149,6 +195,7 @@ bool engine_init(const std::string & backend_dir, LogFn log) {
         if (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
             names = "CPU";
             ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+            g_cpu = cpu_features(reg);
             log_line(GGML_LOG_LEVEL_INFO, std::string("CPU backend: ") + (reg ? ggml_backend_reg_name(reg) : "?") +
                                               ", " + ggml_backend_dev_description(dev));
         }
@@ -160,27 +207,90 @@ bool engine_init(const std::string & backend_dir, LogFn log) {
 
 std::string engine_backends() { return g_backends; }
 
-int fast_core_count() {
-    const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
-    const int n = (int) hw;
-    const int fallback = std::max(2, n / 2);
+std::string engine_cpu() { return g_cpu; }
+
+namespace {
+// each core's cpuinfo_max_freq (kHz); 0 for a core that does not say
+std::vector<long> core_freqs() {
+    std::vector<long> f;
+    for (int i = 0; i < 64; ++i) {
+        std::ifstream in("/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpufreq/cpuinfo_max_freq");
+        if (!in) {
+            if (i >= (int) std::thread::hardware_concurrency()) break;
+            f.push_back(0);
+            continue;
+        }
+        long khz = 0;
+        if (!(in >> khz) || khz < 0) khz = 0;
+        f.push_back(khz);
+    }
+    return f;
+}
+}  // namespace
+
+std::vector<KvChoice> choose_kv(long mem_total_kb) {
+    const KvChoice f16  = {"f16", false, false, false};
+    const KvChoice q8k  = {"q8_0 K + f16 V", true, false, false};
+    const KvChoice q8   = {"q8_0", true, true, true};
+    if (mem_total_kb >= 7L * 1024 * 1024) return {f16, q8k, q8};     // 8 GB phones and up
+    return {q8k, q8};
+}
+
+namespace {
+long mem_total_kb() {
+    std::ifstream f("/proc/meminfo");
+    std::string key;
+    long kb = 0;
+    while (f >> key >> kb) {
+        if (key == "MemTotal:") return kb;
+        f.ignore(256, '\n');
+    }
+    return 0;
+}
+}  // namespace
+
+// two cores stay for the game (its drawing and its page) on phones with more than 2
+static int headroom(int n) { return n > 2 ? n - 2 : n; }
+
+CoreChoice choose_cores(const std::vector<long> & khz, int n_cores) {
+    const int n = std::max(1, n_cores);
     std::map<long, int, std::greater<long>> per_freq;   // fastest first
     int counted = 0;
-    for (int i = 0; i < 64; ++i) {
-        std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpufreq/cpuinfo_max_freq");
-        long khz = 0;
-        if (!(f >> khz) || khz <= 0) continue;
-        per_freq[khz]++;
-        counted++;
+    for (long k : khz) {
+        if (k > 0) { per_freq[k]++; counted++; }
     }
-    if (counted == 0 || per_freq.size() < 1) return std::min(8, fallback);
+    CoreChoice c;
+    if (counted == 0) {
+        c.prompt = c.answer = std::min({MAX_THREADS, std::max(2, n / 2), headroom(n)});
+        if (n == 1) c.prompt = c.answer = 1;
+        return c;
+    }
     const int all = std::max(counted, n);
+    // reading the prompt (all the cores' sums at once): the fastest clusters until at least half
+    // of all cores are counted
     int take = 0;
     for (const auto & kv : per_freq) {
         take += kv.second;
         if (take * 2 >= all) break;
     }
-    return std::max(1, std::min(8, take));
+    // at most 4, as llama.cpp's own Android example: the game draws the city on the same phone at
+    // the same time, and a thread that has to wait for a core holds up all the others
+    c.prompt = std::max(1, std::min({MAX_THREADS, take, headroom(n)}));
+    // writing the answer (one token at a time: each step waits for the slowest thread): the
+    // cores outside the slowest ("little") cluster, but at least 4 when the prompt uses that
+    // many, and never more than the prompt uses
+    int big = 0;
+    if (per_freq.size() >= 2) {
+        const long slowest = per_freq.rbegin()->first;
+        for (const auto & kv : per_freq) if (kv.first != slowest) big += kv.second;
+    }
+    c.answer = std::min(c.prompt, std::max(big, std::min(4, c.prompt)));
+    c.answer = std::max(1, std::min(MAX_THREADS, c.answer));
+    return c;
+}
+
+int fast_core_count() {
+    return choose_cores(core_freqs(), (int) std::max(1u, std::thread::hardware_concurrency())).prompt;
 }
 
 // ---- the engine ----
@@ -229,28 +339,34 @@ std::string Engine::load(const std::string & path, int n_ctx) {
     if (n_ctx <= 0) n_ctx = DEFAULT_CTX;
     const int trained = llama_model_n_ctx_train(model_);
     if (trained > 0 && n_ctx > trained) n_ctx = trained;
-    n_threads_ = fast_core_count();
+    const CoreChoice cores = choose_cores(core_freqs(), (int) std::max(1u, std::thread::hardware_concurrency()));
+    n_threads_ = cores.prompt;
+    n_threads_answer_ = cores.answer;
 
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx           = (uint32_t) n_ctx;
     cp.n_batch         = N_BATCH;
     cp.n_ubatch        = N_UBATCH;
     cp.n_seq_max       = 1;
-    cp.n_threads       = n_threads_;
-    cp.n_threads_batch = n_threads_;
-    cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
-    cp.type_k          = GGML_TYPE_Q8_0;      // half the memory of f16 for the conversation
-    cp.type_v          = GGML_TYPE_Q8_0;
-    try {
-        ctx_ = llama_init_from_model(model_, cp);
-        if (!ctx_) {
-            log_line(GGML_LOG_LEVEL_WARN, "the context with a q8_0 cache could not be made: trying f16");
-            cp.type_k = GGML_TYPE_F16;
-            cp.type_v = GGML_TYPE_F16;
+    cp.n_threads       = n_threads_answer_;    // one token at a time
+    cp.n_threads_batch = n_threads_;           // the prompt, 512 tokens at a time
+    // The conversation's memory (KV cache), fastest first, as far as the phone's memory allows
+    // (choose_kv). Measured with the game's own talks (Qwen3-1.7B, 2,769-token prompt, 2 threads):
+    // q8_0 K and V with flash attention, as before: reading 48, writing 5.6 tokens a second;
+    // q8_0 K + f16 V: 84 and 8.5; f16 K and V: 89 and 10.5. (On a CPU the flash-attention path
+    // turns each quantized V row back into numbers for every token it reads: slow.)
+    const char * kv_name = "";
+    for (const KvChoice & kv : choose_kv(mem_total_kb())) {
+        cp.flash_attn_type = kv.flash ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_DISABLED;
+        cp.type_k = kv.k_q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
+        cp.type_v = kv.v_q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
+        try {
             ctx_ = llama_init_from_model(model_, cp);
+        } catch (const std::bad_alloc &) {
+            ctx_ = nullptr;
         }
-    } catch (const std::bad_alloc &) {
-        ctx_ = nullptr;
+        if (ctx_) { kv_name = kv.name; break; }
+        log_line(GGML_LOG_LEVEL_WARN, std::string("the context with the ") + kv.name + " cache could not be made: trying a smaller one");
     }
     if (!ctx_) {
         unload();
@@ -273,9 +389,11 @@ std::string Engine::load(const std::string & path, int n_ctx) {
     char desc[128] = {0};
     llama_model_desc(model_, desc, sizeof(desc));
     log_line(GGML_LOG_LEVEL_INFO, std::string("loaded ") + desc + ", context " + std::to_string(llama_n_ctx(ctx_)) +
-                                      ", threads " + std::to_string(n_threads_) +
-                                      ", cache " + (cp.type_k == GGML_TYPE_Q8_0 ? "q8_0" : "f16"));
-    return "CPU, " + std::to_string(n_threads_) + (n_threads_ == 1 ? " core" : " cores");
+                                      ", threads " + std::to_string(n_threads_) + " (prompt) / " + std::to_string(n_threads_answer_) + " (answer)" +
+                                      ", cache " + kv_name);
+    return "CPU, " + std::to_string(n_threads_) + (n_threads_ == 1 ? " thread" : " threads") +
+           (n_threads_answer_ != n_threads_ ? " (" + std::to_string(n_threads_answer_) + " writing)" : std::string()) +
+           (g_cpu.empty() ? std::string() : " · " + g_cpu) + " · cache " + kv_name;
 }
 
 // One try at an answer: with the JSON grammar, or (after a grammar failure) without.
@@ -289,6 +407,8 @@ struct Engine::Attempt {
     std::vector<std::string> stops;
     int         max_tokens = -1;           // <= 0: until the end
     bool        cache_prompt = true;
+    int         repeat_last_n = 64;        // -1: the whole context
+    int         dry_last_n = -1;           // -1: the whole context
 };
 
 std::string Engine::chat(const std::string & request_json, Sink & sink) {
@@ -343,6 +463,15 @@ std::string Engine::chat(const std::string & request_json, Sink & sink) {
     if (sp.penalty_repeat <= 0.0f) sp.penalty_repeat = 1.0f;
     sp.penalty_freq    = (float) num(req, "frequency_penalty", 0.0);
     sp.penalty_present = (float) num(req, "presence_penalty", 0.0);
+    // how far back the penalties look (llama-server's names; -1: the whole context, as there)
+    a.repeat_last_n    = (int) num(req, "repeat_last_n", 64);
+    // DRY ("don't repeat yourself"): longer and longer copies of what is already in the
+    // conversation cost more and more (off unless asked, as in llama-server)
+    sp.dry_multiplier     = (float) num(req, "dry_multiplier", 0.0);
+    sp.dry_base           = (float) num(req, "dry_base", 1.75);
+    sp.dry_allowed_length = (int32_t) num(req, "dry_allowed_length", 2);
+    a.dry_last_n          = (int) num(req, "dry_penalty_last_n", -1);
+    if (!std::isfinite(sp.dry_multiplier) || sp.dry_multiplier < 0.0f) sp.dry_multiplier = 0.0f;
     const double seed = num(req, "seed", -1);
     sp.seed = (seed >= 0 && seed < 4294967295.0) ? (uint32_t) seed : LLAMA_DEFAULT_SEED;   // default: random
 
@@ -394,6 +523,8 @@ std::string Engine::run(const Attempt & a, Sink & sink, bool & grammar_failed) {
     const std::string prompt = session->prompt().str();
 
     common_params_sampling sp = a.sampling;
+    sp.penalty_last_n     = a.repeat_last_n < 0 ? n_ctx : a.repeat_last_n;
+    sp.dry_penalty_last_n = a.dry_last_n < 0 ? n_ctx : a.dry_last_n;
     session->apply_sampling(sp);
     if (a.json_object) {
         // the answer is exactly one JSON value of the schema (an object), nothing around it
@@ -429,6 +560,10 @@ std::string Engine::run(const Attempt & a, Sink & sink, bool & grammar_failed) {
         throw EngineError("The conversation is too long for this model's memory (" + std::to_string(tokens.size()) +
                           " pieces, room for " + std::to_string(n_ctx) + ")");
     }
+
+    // as llama-server does: the sampler knows the whole prompt (not only the answer), so the
+    // penalties and DRY also count what was said before in the conversation
+    for (const llama_token t : tokens) common_sampler_accept(smpl.get(), t, false);
 
     // reuse the longest common start with what is already in memory; at least one token is read again
     llama_memory_t mem = llama_get_memory(ctx_);

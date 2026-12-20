@@ -238,8 +238,8 @@ final class ChatRunner {
         } else {
             Object t = ModelState.speedJson(timings);
             JSONObject done = t instanceof JSONObject ? (JSONObject) t : new JSONObject();
-            if (done.length() > 0) {
-                speed = done.toString();
+            if (done.optInt("predicted_n", 0) > 1) {
+                speed = done.toString();        // a real answer's (a read-ahead writes one token: its numbers say little)
             }
             send(chat.id, "done", "timings", done);
         }

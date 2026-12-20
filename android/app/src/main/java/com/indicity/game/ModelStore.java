@@ -10,6 +10,7 @@ import android.provider.OpenableColumns;
 import android.util.Log;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,7 +19,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,12 +43,10 @@ final class ModelStore {
 
     private static final String TAG = MainActivity.TAG;
     private static final String DIR = "models";
-    private static final String INDEX = "index.json";
-    private static final String IMPORT_PREFIX = "imp-";
-    private static final String PART = ".part";
-    private static final String META = ".json";
-    /** A half-done download nobody went on with is deleted after this long. */
-    private static final long OLD_PART_MS = 7L * 24 * 60 * 60 * 1000;
+    private static final String INDEX = ModelState.Tidy.INDEX;
+    private static final String IMPORT_PREFIX = ModelState.Tidy.IMPORT_PREFIX;
+    private static final String PART = ModelState.Tidy.PART;
+    private static final String META = ModelState.Tidy.META;
     /** A download that was cut off is tried again by itself this often, waiting this long between. */
     private static final long[] RETRY_WAIT_MS = {2_000, 5_000, 15_000};
 
@@ -85,6 +86,10 @@ final class ModelStore {
 
     // guarded by this
     private ModelState.Index index;
+    /** What could be read of the kept list at the start (for the names of models found again); null after tidy. */
+    private List<ModelState.Model> remembered;
+    /** The kept list was missing or damaged at the start: tidy saves it again. */
+    private boolean rewriteIndex;
     private ModelState.Task task;
     private ModelDownload running;
     private int job;
@@ -533,16 +538,34 @@ final class ModelStore {
 
     // ---- the kept list ----
 
+    /**
+     * The kept list as the app left it. When it is missing or damaged, the copy that was being
+     * saved (index.json.tmp) is tried; what can still be read of either is kept in
+     * {@link #remembered} for the names of models that {@link #tidy} finds again.
+     */
     private ModelState.Index readIndex() {
-        File f = new File(dir, INDEX);
+        String main = readSmall(new File(dir, INDEX));
+        String tmp = readSmall(new File(dir, INDEX + ".tmp"));
+        remembered = ModelState.Index.remembered(main, tmp);
+        ModelState.Index i = ModelState.Index.pick(main, tmp);
+        if (ModelState.Index.parseOrNull(main) == null && (main != null || tmp != null)) {
+            rewriteIndex = true;
+            Log.w(TAG, "the model list was " + (main == null ? "missing" : "damaged")
+                    + (i != null ? ": its last saved copy is used" : ": the models are found again by their files"));
+        }
+        return i == null ? ModelState.Index.EMPTY : i;
+    }
+
+    /** A small text file, or null when it is missing, too big or cannot be read. */
+    private static String readSmall(File f) {
         if (!f.isFile() || f.length() > 4L * 1024 * 1024) {
-            return ModelState.Index.EMPTY;
+            return null;
         }
         try {
-            return ModelState.Index.parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            Log.w(TAG, "model list could not be read: " + e);
-            return ModelState.Index.EMPTY;
+            Log.w(TAG, "could not read " + f.getName() + ": " + e);
+            return null;
         }
     }
 
@@ -567,16 +590,25 @@ final class ModelStore {
     }
 
     /**
-     * After a start: models whose file is gone leave the list, sizes are corrected, and files nobody
-     * knows are deleted (a copy cut off by the app being closed, a download not gone on with for a
-     * week). Half-done downloads stay, so the same link goes on from there.
+     * After a start: models whose file is gone leave the list, sizes are corrected, model files the
+     * list does not name are put back on it ({@link ModelState.Tidy}: a lost or damaged list never
+     * costs the player a model), and only half-done copies and downloads nobody went on with for a
+     * week are deleted. Half-done downloads stay otherwise, so the same link goes on from there.
      */
     private void tidy() {
         File[] files = dir.listFiles();
         if (files == null) {
             return;
         }
+        // the first bytes of model files, read before taking the lock (the page may ask meanwhile)
+        Map<String, Boolean> magic = new HashMap<>();
+        for (File f : files) {
+            if (ModelState.Tidy.modelId(f.getName()) != null && f.isFile()) {
+                magic.put(f.getName(), startsLikeGguf(f));
+            }
+        }
         boolean changedList = false;
+        int found = 0;
         synchronized (this) {
             List<ModelState.Model> keep = new ArrayList<>();
             for (ModelState.Model m : index.models) {
@@ -590,26 +622,56 @@ final class ModelStore {
                     keep.add(m);
                 }
             }
-            if (changedList) {
-                setIndex(index.replacing(keep));
-            }
+            ModelState.Index next = index.replacing(keep);
+            changedList |= rewriteIndex;
+            rewriteIndex = false;
             long now = System.currentTimeMillis();
+            boolean busy = task != null && task.isRunning();
             for (File f : files) {
                 String n = f.getName();
-                if (n.equals(INDEX)) {
-                    continue;
-                }
-                boolean known = n.endsWith(".gguf") && index.find(n.substring(0, n.length() - 5)) != null;
-                boolean download = n.startsWith("dl-") && (n.endsWith(PART) || n.endsWith(META));
-                boolean fresh = now - f.lastModified() < OLD_PART_MS;
-                boolean busy = task != null && task.isRunning();
-                if (!known && !(download && (fresh || busy))) {
-                    ModelDownload.deleteFile(f);
+                String id = ModelState.Tidy.modelId(n);
+                boolean known = id != null && next.find(id) != null;
+                switch (ModelState.Tidy.fate(n, known, magic.get(n), now - f.lastModified(), busy)) {
+                    case RECOVER:
+                        next = next.plus(ModelState.Tidy.recovered(id, f.length(), f.lastModified(), remembered));
+                        changedList = true;
+                        found++;
+                        break;
+                    case DELETE:
+                        ModelDownload.deleteFile(f);
+                        break;
+                    default:
+                        break;
                 }
             }
+            remembered = null;
+            if (changedList) {
+                setIndex(next);
+            }
+        }
+        if (found > 0) {
+            Log.w(TAG, found + (found == 1 ? " model was" : " models were") + " not on the list: put back on it");
         }
         if (changedList) {
             changed();
+        }
+    }
+
+    /** TRUE: the file starts with "GGUF"; FALSE: it does not; null: it could not be read. */
+    private static Boolean startsLikeGguf(File f) {
+        byte[] head = new byte[4];
+        try (InputStream in = new FileInputStream(f)) {
+            int got = 0;
+            while (got < head.length) {
+                int r = in.read(head, got, head.length - got);
+                if (r < 0) {
+                    break;
+                }
+                got += r;
+            }
+            return ModelRules.ggufMagic(head, got);
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
     }
 }

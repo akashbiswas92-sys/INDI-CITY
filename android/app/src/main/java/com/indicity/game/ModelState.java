@@ -169,8 +169,14 @@ final class ModelState {
 
         /** Reads the kept list; anything broken in it is left out (never throws). */
         static Index parse(String text) {
-            if (text == null || text.isEmpty()) {
-                return EMPTY;
+            Index i = parseOrNull(text);
+            return i == null ? EMPTY : i;
+        }
+
+        /** Like {@link #parse}, but null when the text is not a kept list at all (empty, cut off, not JSON). */
+        static Index parseOrNull(String text) {
+            if (text == null || text.trim().isEmpty()) {
+                return null;
             }
             try {
                 JSONObject o = new JSONObject(text);
@@ -184,8 +190,69 @@ final class ModelState {
                 }
                 return new Index(models, o.optString("active", ""));
             } catch (JSONException e) {
-                return EMPTY;
+                return null;
             }
+        }
+
+        /**
+         * The kept list from the file and from the copy that was being saved when the app last
+         * wrote it (index.json, index.json.tmp): the file when it can be read, else that copy,
+         * else null.
+         */
+        static Index pick(String file, String saving) {
+            Index i = parseOrNull(file);
+            return i != null ? i : parseOrNull(saving);
+        }
+
+        /** Every model entry still readable in either text (the file's first), for {@link Tidy#recovered}. */
+        static List<Model> remembered(String file, String saving) {
+            List<Model> all = salvage(file);
+            for (Model m : salvage(saving)) {
+                if (find(all, m.id) == null) {
+                    all.add(m);
+                }
+            }
+            return all;
+        }
+
+        /**
+         * Every model entry that can still be read in a damaged kept list (cut off in the middle,
+         * a broken character): each model is a flat JSON object, so each {…} without braces inside
+         * is tried on its own. For the names of models found again ({@link Tidy#recovered}).
+         */
+        static List<Model> salvage(String text) {
+            List<Model> found = new ArrayList<>();
+            if (text == null) {
+                return found;
+            }
+            int from = 0;
+            while (true) {
+                int a = text.indexOf('{', from);
+                if (a < 0) {
+                    break;
+                }
+                int b = a + 1;
+                while (b < text.length() && text.charAt(b) != '{' && text.charAt(b) != '}') {
+                    b++;
+                }
+                if (b >= text.length()) {
+                    break;
+                }
+                if (text.charAt(b) == '}') {
+                    try {
+                        Model m = Model.fromJson(new JSONObject(text.substring(a, b + 1)));
+                        if (m != null && find(found, m.id) == null) {
+                            found.add(m);
+                        }
+                    } catch (JSONException ignored) {
+                        // not a model entry
+                    }
+                    from = b + 1;
+                } else {
+                    from = b;               // a '{' inside: start again there
+                }
+            }
+            return found;
         }
 
         String toJson() {
@@ -247,6 +314,102 @@ final class ModelState {
                 }
             }
             return null;
+        }
+    }
+
+    /**
+     * What the store does with each file of its folder when the app starts ({@code ModelStore.tidy}).
+     *
+     * A whole model is never deleted only because the kept list does not name it (the list may
+     * have been lost or damaged, or the app may have been closed between saving the file and
+     * saving the list): a file "&lt;id&gt;.gguf" that starts like a GGUF file is put back on the list.
+     * Only what is certainly not a model is deleted: half-done copies and downloads (as before),
+     * and a "&lt;id&gt;.gguf" that does not start like a GGUF file. A file that could not be read,
+     * or that the store did not make, is left alone.
+     */
+    static final class Tidy {
+
+        enum Fate { KEEP, DELETE, RECOVER }
+
+        static final String INDEX = "index.json";
+        static final String INDEX_TMP = INDEX + ".tmp";
+        static final String GGUF = ".gguf";
+        static final String PART = ".part";
+        static final String META = ".json";
+        static final String DOWNLOAD_PREFIX = "dl-";
+        static final String IMPORT_PREFIX = "imp-";
+        /** A half-done download nobody went on with is deleted after this long. */
+        static final long OLD_PART_MS = 7L * 24 * 60 * 60 * 1000;
+
+        private Tidy() {
+        }
+
+        /** The model id of a file "&lt;id&gt;.gguf", or null when the name is not one the store makes. */
+        static String modelId(String fileName) {
+            if (fileName == null || !fileName.endsWith(GGUF)) {
+                return null;
+            }
+            String id = fileName.substring(0, fileName.length() - GGUF.length());
+            return ModelRules.validId(id) ? id : null;
+        }
+
+        /**
+         * @param name   the file's name
+         * @param known  the kept list has a model with this file
+         * @param magic  TRUE: it starts with "GGUF"; FALSE: it was read and does not; null: not read
+         *               (not a model name, or the read failed)
+         * @param ageMs  since the file was last changed
+         * @param busy   an import or download runs now
+         */
+        static Fate fate(String name, boolean known, Boolean magic, long ageMs, boolean busy) {
+            if (name == null || name.equals(INDEX)) {
+                return Fate.KEEP;
+            }
+            if (name.equals(INDEX_TMP)) {
+                return busy ? Fate.KEEP : Fate.DELETE;          // the list was being saved: the store read it already
+            }
+            if (modelId(name) != null) {
+                if (known) {
+                    return Fate.KEEP;
+                }
+                if (Boolean.TRUE.equals(magic)) {
+                    return Fate.RECOVER;
+                }
+                return Boolean.FALSE.equals(magic) ? Fate.DELETE : Fate.KEEP;
+            }
+            boolean download = name.startsWith(DOWNLOAD_PREFIX) && (name.endsWith(PART) || name.endsWith(META));
+            if (download) {
+                return busy || ageMs < OLD_PART_MS ? Fate.KEEP : Fate.DELETE;   // the same link goes on from there
+            }
+            boolean copy = name.startsWith(IMPORT_PREFIX) && name.endsWith(PART);
+            if (copy) {
+                return busy ? Fate.KEEP : Fate.DELETE;          // a copy cut off by the app being closed
+            }
+            return Fate.KEEP;
+        }
+
+        /**
+         * The entry for a model file found again: what an old copy of the list says about it when
+         * there is one (its name, link, date), otherwise "Recovered model 1.1 GB".
+         */
+        static Model recovered(String id, long size, long lastModified, List<Model> remembered) {
+            if (remembered != null) {
+                for (Model m : remembered) {
+                    if (m.id.equals(id)) {
+                        return m.withSize(size);
+                    }
+                }
+            }
+            return new Model(id, "Recovered model " + sizeWords(size), size, FROM_FILE, "", Math.max(0, lastModified));
+        }
+
+        /** "1.1 GB", "350 MB" (as the page shows sizes). */
+        static String sizeWords(long bytes) {
+            long gb = 1024L * 1024 * 1024;
+            if (bytes >= gb) {
+                return String.format(java.util.Locale.ROOT, "%.1f GB", bytes / (double) gb);
+            }
+            return Math.max(1, Math.round(bytes / (1024.0 * 1024))) + " MB";
         }
     }
 
