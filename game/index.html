@@ -100,13 +100,12 @@
   <div id="rig-studio" class="studio-overlay" style="display:none;">
     <div class="studio-hdr">
       <div class="studio-top">
-        <div class="studio-title">🦴 360° Body-Part Rigging Studio</div>
-        <span style="display:flex;align-items:center;gap:6px"><div class="studio-tip">Drag bg 360° • Tap parts</div><button id="rig-info" class="tbtn" type="button" data-model-info="1" title="Model details and your notes (.txt)">ℹ Info</button><button id="rig-inv" class="tbtn" type="button" title="🎒 Inventory: this character's clothes, shoes, hair and accessories">🎒</button></span>
-      </div>
-      <div class="step-tabs">
-        <button id="rig-tab-1" class="stab active" type="button">1️⃣ Fix Bones to Parts</button>
-        <button id="rig-tab-2" class="stab" type="button">2️⃣ Default Rest Pose</button>
-        <button id="rig-tab-3" class="stab" type="button" title="Merge any 3D object into the model: horns, a tail, wings, arms, armour, a prop…">3️⃣ ➕ Add object</button>
+        <div class="studio-title" title="360° Body-Part Rigging Studio">🦴<span class="st-long"> 360° Body-Part Rigging Studio</span></div>
+        <div class="step-tabs">
+          <button id="rig-tab-1" class="stab active" type="button" title="Step 1: fix the bones to the body parts">1 🦴 Bones</button>
+          <button id="rig-tab-2" class="stab" type="button" title="Step 2: the default rest pose">2 🧍 Rest pose</button>
+          <button id="rig-tab-3" class="stab" type="button" title="Step 3: merge any 3D object into the model: horns, a tail, wings, arms, armour, a prop…">3 ➕ Object</button>
+        </div>
       </div>
       <div id="rig-step1-tools" class="tool-row">
         <button id="rig-flip" class="tbtn" type="button">↻ Flip 180°</button>
@@ -132,10 +131,12 @@
       </div>
       <div class="stage-bar-r">
         <button id="rig-move" class="vbtn" type="button" title="One finger moves the view">✋ Move</button>
-        <button id="rig-zout" class="vbtn" type="button">−</button>
-        <button id="rig-zfit" class="vbtn" type="button">Fit</button>
-        <button id="rig-zin" class="vbtn" type="button">+</button>
+        <button id="rig-zout" class="vbtn" type="button" title="Zoom out">−</button>
+        <button id="rig-zfit" class="vbtn" type="button" title="Fit the whole model in the view">Fit</button>
+        <button id="rig-zin" class="vbtn" type="button" title="Zoom in">+</button>
       </div>
+      <!-- ℹ and 🎒 sit on the view (top right), out of the header row -->
+      <div class="stage-bar-r rig-acts"><button id="rig-info" class="tbtn" type="button" data-model-info="1" title="Model details and your notes (.txt)">ℹ<span class="tb-lbl"> Info</span></button><button id="rig-inv" class="tbtn" type="button" title="🎒 Inventory: this character's clothes, shoes, hair and accessories">🎒</button></div>
       <svg id="rig-svg"></svg>
       <div id="rig-pins"></div>
     </div>
@@ -185,7 +186,7 @@
           <div class="sl-row"><span style="width:42px;" title="Turns the part about its own length">Twist</span><input id="rp-ry" type="range" min="-120" max="120" step="1" value="0" /><span id="rp-ry-val" style="width:36px;text-align:right;">0°</span></div>
           <div class="sl-row"><span style="width:42px;" title="Swings the part out to the side (+) or in (-); up for an arm held out">Side</span><input id="rp-rz" type="range" min="-120" max="120" step="1" value="0" /><span id="rp-rz-val" style="width:36px;text-align:right;">0°</span></div>
         </div>
-        <div id="rp-hint" style="font-size:10px;opacity:.7;margin:2px 0 4px">Bend + = towards the front · Side + = outwards (up, for an arm held out) · Twist = about the part itself</div>
+        <div id="rp-hint" tabindex="0" title="Tap to read it all" style="font-size:10px;opacity:.7;margin:2px 0 4px">Bend + = towards the front · Side + = outwards (up, for an arm held out) · Twist = about the part itself</div>
         <div class="tool-row">
           <button id="rp-mirror" class="tbtn on" type="button">🪞 Mirror L↔R: ON</button>
           <button id="rp-reset-part" class="tbtn" type="button">↺ Reset Part</button>

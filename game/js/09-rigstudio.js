@@ -87,7 +87,7 @@ LVS.RigStudio = (function () {
     var paintMode = null, selBone = -1, rpSel = 4, brushR = 0.036, brushStr = 0.5, xMirror = true;
     var undoStack = [], stroke = null, meshCache = [], visPending = false;
     var poseView = true, poseGrp = null, poseSig = "", poseTimer = 0, editVer = 0;
-    var srcGrp = null, cloneGrp = null, poseRig = null, charH = 1.75, charMidY = 0.88;
+    var srcGrp = null, cloneGrp = null, poseRig = null, charH = 1.75, charMidY = 0.88, charHalfW = 0.9;
     var joints = LVS.AutoRigger.defaultJoints(), extraBones = [], coreImpact = {}, coreEdits = {}, restPose = {}, flipped = false;
     var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
     var dragMode = null, dragKey = null;
@@ -133,10 +133,32 @@ LVS.RigStudio = (function () {
       projectPins();
     }
 
+    /* 📐 what Fit frames: the model as it is drawn (skinned, visible meshes), from a sample of
+       its points, so a hidden mesh or a loose bounding box does not leave it small or off centre */
+    function frameBox(box0) {
+      var b = new THREE.Box3(), v = new THREE.Vector3(), n = 0;
+      cloneGrp.traverse(function (o) {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+        for (var q = o; q; q = q.parent) if (!q.visible) return;
+        var cnt = o.geometry.attributes.position.count, stp = Math.max(1, Math.floor(cnt / 1500));
+        for (var i = 0; i < cnt; i += stp) {
+          if (o.getVertexPosition) o.getVertexPosition(i, v); else v.fromBufferAttribute(o.geometry.attributes.position, i);
+          b.expandByPoint(v.applyMatrix4(o.matrixWorld)); n++;
+        }
+      });
+      if (n < 20 || b.isEmpty() || !(b.max.y - b.min.y > 0.05)) b = box0;
+      charH = Math.max(0.3, b.max.y - b.min.y);
+      charMidY = (b.min.y + b.max.y) * 0.5;
+      charHalfW = Math.max(0.1, Math.abs(b.min.x), Math.abs(b.max.x));
+    }
+
     function halfExtents(z) {
       var stg = $("rig-stage");
       var w = stg ? Math.max(100, stg.clientWidth) : 400, h = stg ? Math.max(100, stg.clientHeight) : 600;
-      var halfH = (charH * 0.62) / z;
+      // Fit (z = 1) shows the whole model: its height in ~80% of the view, and its width (arms
+      // out) between the view buttons on the view's left and right edges, in a tall view too
+      var side = Math.max(0.5, Math.min(0.86, (w - 120) / w));
+      var halfH = Math.max(charH * 0.62, (charHalfW / side) * h / w) / z;
       return { w: halfH * w / h, h: halfH };
     }
 
@@ -1376,6 +1398,8 @@ LVS.RigStudio = (function () {
       var box = new THREE.Box3().setFromObject(cloneGrp);
       charH = Math.max(0.8, box.max.y - box.min.y);
       charMidY = (box.min.y + box.max.y) * 0.5;
+      charHalfW = Math.max(0.2, Math.abs(box.min.x), Math.abs(box.max.x));
+      frameBox(box);
       floorDisc.position.y = box.min.y;
       ring.position.y = box.min.y + 0.005;
       // Deep-copy everything from the live player rig config: the previous code

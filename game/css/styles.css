@@ -424,3 +424,91 @@ body:not([data-mode="game"]) .mind-bubble { display: none !important; }
     #login-box .login-who .login-link { display: inline; }
     #login-box .login-msg { margin-top: 8px; font-size: 12px; color: #ffd9a8; text-align: center; }
     #btn-install { margin-top: 8px; }
+
+/* 🦴 Rig Studio (all three steps): the 3D view comes first. One thin row of step tabs, the
+   tools as one sideways-scrolling chip row, the view buttons as small see-through columns on
+   the view's edges, and the sliders and Save in a panel that scrolls by itself: beside the view
+   on a wide screen (a phone sideways, a computer), under it on a tall one. Only #rig-studio:
+   MoCap and the other studios keep their own layout. */
+#rig-studio .studio-hdr { padding: 5px 8px; gap: 5px; }
+#rig-studio .studio-top { gap: 6px; justify-content: flex-start; }
+#rig-studio .studio-title { flex: 0 0 auto; font-size: 18px; line-height: 1; cursor: default; }
+#rig-studio .st-long, #rig-studio .tb-lbl { display: none; }
+#rig-studio .step-tabs { display: flex; flex: 1 1 auto; min-width: 0; gap: 4px; }
+#rig-studio .stab { flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 4px 6px; border-radius: 10px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rig-studio .tool-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 5px; }
+#rig-studio .tool-row::-webkit-scrollbar, #rp-parts-bar::-webkit-scrollbar { display: none; }
+#rig-studio .tool-row .tbtn { flex: 0 0 auto; min-height: 36px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+
+/* the view: buttons on its edges, not in a bar over it */
+#rig-stage .stage-bar-l, #rig-stage .stage-bar-r {
+  top: 6px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 3px; max-width: none;
+  max-height: calc(100% - 12px); overflow-y: auto; scrollbar-width: none; padding: 3px; border-radius: 12px;
+  background: rgba(14, 9, 30, 0.34); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+#rig-stage .stage-bar-l::-webkit-scrollbar, #rig-stage .stage-bar-r::-webkit-scrollbar { display: none; }
+#rig-stage .stage-bar-l { left: 6px; }
+#rig-stage .stage-bar-r { right: 6px; top: auto; bottom: 6px; flex-direction: column-reverse; max-height: calc(100% - 110px); }
+#rig-stage .stage-bar-r.rig-acts { top: 6px; bottom: auto; flex-direction: column; max-height: none; }
+#rig-stage .vbtn, #rig-stage .rig-acts .tbtn {
+  min-width: 44px; min-height: 36px; padding: 2px 6px; border-radius: 9px; font-size: 11px;
+  background: rgba(20, 14, 40, 0.5); border: none; color: #e6dff7; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+#rig-stage .rig-acts .tbtn { font-size: 15px; }
+#rig-stage .vbtn.on { background: rgba(56, 224, 255, 0.45); color: #fff; }
+#rig-stage .deg-lbl { text-align: center; padding: 1px 0; font-size: 10px; text-shadow: 0 1px 2px #000; }
+#rig-stage .stage-hint {
+  bottom: 8px; max-width: calc(100% - 130px); white-space: normal; text-align: center; font-size: 10px;
+  animation: rig-hint-fade 8s ease forwards;   /* starts again each time the studio opens */
+}
+@keyframes rig-hint-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* the panel: compact rows, Save always at the bottom */
+#rig-studio .studio-ftr { padding: 6px 8px 0; gap: 6px; max-height: none; min-height: 0; }
+#rig-studio .ftr-btns {
+  position: sticky; bottom: 0; z-index: 3; margin-top: auto; gap: 5px;
+  padding: 5px 0 calc(6px + env(safe-area-inset-bottom, 0px)); background: rgba(18, 10, 36, 0.98);
+}
+#rig-studio .ftr-btns button { min-height: 40px; padding: 5px 6px; font-size: 11px; line-height: 1.15; }
+#rig-studio #bone-edit-drawer { padding: 5px 6px; border-radius: 12px; }
+#rig-studio #bone-drawer-head { flex-wrap: wrap; gap: 5px; }
+#rig-studio #bone-drawer-head select.bone-all { flex: 1 1 140px; max-width: none; min-width: 0; }
+#rig-studio #bone-tabs { order: 5; flex: 1 1 100%; gap: 4px; }
+#rig-studio #bone-tabs .tbtn, #rp-parts-bar .tbtn { flex: 0 0 auto; min-height: 36px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+#rig-studio #bone-drawer-toggle { height: 36px; }
+#rig-studio select.bone-all { min-height: 36px; max-width: 100%; }
+#rp-parts-bar { scrollbar-width: none; gap: 4px; }
+#rig-studio #rp-panel { gap: 5px; }
+#rig-studio .sl-grid { grid-template-columns: 1fr; gap: 2px; }
+#rig-studio .sl-row { min-height: 34px; font-size: 11px; gap: 6px; }
+#rig-studio .sl-row > span:first-child { flex: 0 0 auto; }
+#rig-studio .sl-row input[type="range"] { min-width: 60px; height: 30px; margin: 0; }
+#rig-studio .mini-sq { width: 34px; height: 32px; flex: 0 0 auto; }
+#rp-hint:not(:focus) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+#rp-hint { font-size: 9.5px !important; margin: 0 !important; outline: none; }
+#rig-studio .rp-keys summary { min-height: 30px; display: flex; align-items: center; }
+
+/* a tall screen (a phone upright): the view on top, at least ~55% of the height */
+#rig-studio .studio-stage { flex: 1 0 55vh; flex-basis: 55dvh; min-height: 55vh; min-height: 55dvh; }
+#rig-studio .studio-ftr { flex: 0 1 auto; }
+
+/* a wide screen (a phone sideways, a computer): the view takes the whole height on the left,
+   the tabs, tools, sliders and Save are a panel on the right */
+@media (min-aspect-ratio: 5/4) {
+  #rig-studio { --rig-side: clamp(272px, 38vw, 420px); padding-left: calc(100vw - var(--rig-side)); }
+  #rig-studio .studio-stage { position: absolute; left: 0; top: 0; bottom: 0; width: calc(100vw - var(--rig-side)); min-height: 0; }
+  #rig-studio .studio-hdr { border-left: 1px solid rgba(255, 255, 255, 0.12); padding-top: calc(5px + env(safe-area-inset-top, 0px)); padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
+  #rig-studio .studio-ftr { flex: 1 1 auto; border-top: none; border-left: 1px solid rgba(255, 255, 255, 0.12); padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
+  #rig-studio #ob-panel, #rig-studio #map-panel { max-height: none; overflow: visible; }
+}
+/* a big computer screen: room for the studio's whole name and "ℹ Info" */
+@media (min-width: 1000px) and (min-height: 640px) {
+  #rig-studio .studio-top { flex-wrap: wrap; }
+  #rig-studio .studio-title { flex: 1 1 100%; font-size: 15px; }
+  #rig-studio .st-long, #rig-studio .tb-lbl { display: inline; }
+  #rig-studio .stab { font-size: 12px; }
+}
+/* with a mouse, rows that scroll sideways are awkward: the part chips and tools wrap instead */
+@media (hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 600px) {
+  #rig-studio .studio-ftr .tool-row, #rig-studio #rp-parts-bar, #rig-studio #bone-tabs { flex-wrap: wrap; overflow-x: visible; }
+}
