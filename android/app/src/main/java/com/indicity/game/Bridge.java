@@ -1,0 +1,330 @@
+package com.indicity.game;
+
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * What the game's page can ask the app: the object {@code window.IndiApp}.
+ *
+ * Rules that keep it harmless:
+ * - Every method first checks that the page in the view is the game ({@link Host#pageAllowed()}).
+ *   If it is not, the method does nothing and answers "" / 0 / false.
+ * - No method takes an address, a path, or anything that reaches a shell or an intent. The update
+ *   addresses are constants in {@link GameUrls}; a saved file gets a cleaned name and always lands
+ *   in Downloads.
+ * - A voice speaks exactly the text it is handed. The child-safety checks live in the game, above
+ *   every voice and every AI: nothing here adds, changes or invents words.
+ *
+ * The page calls these methods on a background thread. Commands (the void methods) are passed on
+ * to the main thread before they reach {@link Updates} or {@link Voice}; questions (the methods
+ * that answer) are answered at once on the calling thread, so the answers must be thread-safe.
+ *
+ * This class uses no Android view classes, so the unit tests run it on any computer.
+ */
+final class Bridge {
+
+    /** The name of the object in the page. */
+    static final String NAME = "IndiApp";
+
+    /** What the bridge needs from the app around it. Implemented by {@link MainActivity}. */
+    interface Host {
+        /** True while the page in the view is the game. Any thread. */
+        boolean pageAllowed();
+
+        /** Runs {@code r} on the main thread, later. Any thread. */
+        void onMain(Runnable r);
+
+        int versionCode();
+
+        String versionName();
+
+        /** BuildConfig.SELF_UPDATE: false in a build that must not update itself (Play Store). */
+        boolean selfUpdate();
+
+        /** Version name of the phone's WebView, "" when unknown. */
+        String webViewVersion();
+
+        /** Android API level of the phone (34 = Android 14). */
+        int androidApi();
+
+        /** The phone's model name. */
+        String model();
+
+        /**
+         * Writes a text file into Downloads and tells the player. The name is already cleaned.
+         * Called on the bridge's thread.
+         *
+         * @return true when the file is saved
+         */
+        boolean saveText(String safeName, String mime, String text);
+
+        /** The note about the last rebuild after Android closed the page, once; then "". */
+        String takeLastCrash();
+    }
+
+    /**
+     * The updater, as the bridge sees it. Implemented by {@link Updater}.
+     * {@link #available()} and {@link #stateJson()} are called on the bridge's thread and must be
+     * thread-safe; {@link #check(boolean)} and {@link #install()} are called on the main thread.
+     */
+    interface Updates {
+        /** True when the app can really update itself on this phone: the "update" capability. */
+        boolean available();
+
+        /**
+         * {"state":"idle|checking|none|available|downloading|ready|confirm|error","versionCode":13,
+         * "versionName":"1.0.13","size":123456,"progress":0.42,"notes":"…","error":"plain words"}
+         */
+        String stateJson();
+
+        /** Ask GitHub now. {@code askedByPlayer} is true when the page asked (no 6 hour wait). */
+        void check(boolean askedByPlayer);
+
+        /** Download, check, and hand the new app to Android, which asks the player. */
+        void install();
+    }
+
+    /**
+     * The phone's voice and its ears, as the bridge sees them. Implemented by {@link Speech}.
+     * {@link #ttsAvailable()}, {@link #listenAvailable()} and {@link #voicesJson()} are called on
+     * the bridge's thread and must be thread-safe; everything else is called on the main thread.
+     */
+    interface Voice {
+        /** True once a TextToSpeech engine came up: the "tts" capability. */
+        boolean ttsAvailable();
+
+        /** True when SpeechRecognizer.isRecognitionAvailable: the "listen" capability. */
+        boolean listenAvailable();
+
+        /** [{"name":"hi-in-x-hia-local","lang":"hi-IN","local":true,"def":false}, …]; "[]" until ready. */
+        String voicesJson();
+
+        /** Speaks exactly {@code text}. Rate and pitch as in the Web Speech API (1 = normal). */
+        void speak(int id, String text, String voiceName, String lang, float rate, float pitch, float volume);
+
+        /** Stops speaking and clears the queue. */
+        void stopSpeaking();
+
+        /** Starts listening (asks for the microphone the first time). One session at a time. */
+        void listenStart(int id, String lang, boolean interim);
+
+        /** Finish and give the result. */
+        void listenStop();
+
+        /** Cancel, no result. */
+        void listenAbort();
+    }
+
+    private static final String IDLE = "{\"state\":\"idle\"}";
+
+    private final Host host;
+    private final Updates updates;
+    private final Voice voice;
+
+    Bridge(Host host, Updates updates, Voice voice) {
+        this.host = host;
+        this.updates = updates;
+        this.voice = voice;
+    }
+
+    // ---------------------------------------------------------------- the app itself
+
+    /** versionCode of the app. */
+    @JavascriptInterface
+    public int version() {
+        return host.pageAllowed() ? host.versionCode() : 0;
+    }
+
+    /**
+     * {"versionCode":12,"versionName":"1.0.12","caps":["update","saveText","tts","listen"],
+     * "webview":"143.0.7499.34","android":34,"model":"SM-S911B"}.
+     * "caps" lists only what really works on this phone.
+     */
+    @JavascriptInterface
+    public String info() {
+        if (!host.pageAllowed()) {
+            return "";
+        }
+        try {
+            JSONArray caps = new JSONArray();
+            if (updateOn()) {
+                caps.put("update");
+            }
+            caps.put("saveText");
+            if (ttsOn()) {
+                caps.put("tts");
+            }
+            if (listenOn()) {
+                caps.put("listen");
+            }
+            JSONObject o = new JSONObject();
+            o.put("versionCode", host.versionCode());
+            o.put("versionName", text(host.versionName()));
+            o.put("caps", caps);
+            o.put("webview", text(host.webViewVersion()));
+            o.put("android", host.androidApi());
+            o.put("model", text(host.model()));
+            return o.toString();
+        } catch (JSONException e) {
+            return "";
+        }
+    }
+
+    /** Once after the page was rebuilt because Android closed it; then "" again. */
+    @JavascriptInterface
+    public String lastCrash() {
+        return host.pageAllowed() ? text(host.takeLastCrash()) : "";
+    }
+
+    /**
+     * Writes {@code text} into the phone's Downloads. The name is cleaned ({@link FileTypes#safeName});
+     * the kind follows the name's ending, {@code mime} is only the page's wish.
+     *
+     * @return true when saved
+     */
+    @JavascriptInterface
+    public boolean saveText(String name, String mime, String text) {
+        if (!host.pageAllowed() || text == null || text.length() > FileTypes.MAX_SAVE_CHARS) {
+            return false;
+        }
+        String safe = FileTypes.safeName(name);
+        try {
+            return host.saveText(safe, FileTypes.mimeForName(safe), text);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- the updater
+
+    @JavascriptInterface
+    public String updateState() {
+        if (!host.pageAllowed()) {
+            return "";
+        }
+        if (!updateOn()) {
+            return IDLE;
+        }
+        try {
+            String s = updates.stateJson();
+            return s == null || s.isEmpty() ? IDLE : s;
+        } catch (RuntimeException e) {
+            return IDLE;
+        }
+    }
+
+    @JavascriptInterface
+    public void checkUpdate() {
+        if (host.pageAllowed() && host.selfUpdate()) {
+            host.onMain(() -> updates.check(true));
+        }
+    }
+
+    @JavascriptInterface
+    public void installUpdate() {
+        if (host.pageAllowed() && host.selfUpdate()) {
+            host.onMain(updates::install);
+        }
+    }
+
+    // ---------------------------------------------------------------- the phone's voice
+
+    @JavascriptInterface
+    public String ttsVoices() {
+        if (!host.pageAllowed()) {
+            return "";
+        }
+        try {
+            String s = voice.voicesJson();
+            return s == null || s.isEmpty() ? "[]" : s;
+        } catch (RuntimeException e) {
+            return "[]";
+        }
+    }
+
+    /** Speaks exactly {@code text}: it is handed on untouched. */
+    @JavascriptInterface
+    public void ttsSpeak(int id, String text, String voiceName, String lang,
+            float rate, float pitch, float volume) {
+        if (!host.pageAllowed() || text == null) {
+            return;
+        }
+        final String v = text(voiceName);
+        final String l = text(lang);
+        final float r = finite(rate);
+        final float p = finite(pitch);
+        final float vol = finite(volume);
+        host.onMain(() -> voice.speak(id, text, v, l, r, p, vol));
+    }
+
+    @JavascriptInterface
+    public void ttsStop() {
+        if (host.pageAllowed()) {
+            host.onMain(voice::stopSpeaking);
+        }
+    }
+
+    // ---------------------------------------------------------------- the phone's ears
+
+    @JavascriptInterface
+    public void listenStart(int id, String lang, boolean interim) {
+        if (!host.pageAllowed()) {
+            return;
+        }
+        final String l = text(lang);
+        host.onMain(() -> voice.listenStart(id, l, interim));
+    }
+
+    @JavascriptInterface
+    public void listenStop() {
+        if (host.pageAllowed()) {
+            host.onMain(voice::listenStop);
+        }
+    }
+
+    @JavascriptInterface
+    public void listenAbort() {
+        if (host.pageAllowed()) {
+            host.onMain(voice::listenAbort);
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private boolean updateOn() {
+        try {
+            return host.selfUpdate() && updates.available();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private boolean ttsOn() {
+        try {
+            return voice.ttsAvailable();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private boolean listenOn() {
+        try {
+            return voice.listenAvailable();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** JavaScript's null and undefined both become "". */
+    private static String text(String s) {
+        return s == null || s.equals("undefined") ? "" : s;
+    }
+
+    /** A number the page left out or got wrong becomes 1 (normal speed, pitch, loudness). */
+    private static float finite(float f) {
+        return Float.isNaN(f) || Float.isInfinite(f) ? 1f : f;
+    }
+}

@@ -1,0 +1,428 @@
+name: Build the Android app
+
+# android/: the app around the game (ANDROID.md). On every change it is checked (lint,
+# unit tests) and a debug app is built. On main, and when run by hand, the real app is
+# also built and signed; on main it is then published as a GitHub Release "app-v<number>"
+# with two files, indi-city.apk and version.json. The installed app reads the latest
+# version.json and offers ⬆ Update app.
+#
+# Needs, in the repository's Settings → Secrets and variables → Actions:
+#   secret ANDROID_KEY_PASSPHRASE   one line, at least 16 characters. It IS the app's signing
+#                                   key: android/tools/signing_key.py makes the same key from
+#                                   it on every run. Keep a copy somewhere safe and never
+#                                   change it (android/signing/README.md).
+# Until the secret is set, and for pull requests, only the debug app is built and
+# nothing is published.
+#
+# DO NOT RENAME THIS FILE (or delete it and make it again). The app's version number is
+# this workflow's run number. A renamed workflow counts from 1 again, and Android refuses
+# an app with a lower number than the one installed: updates would stop working.
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "One plain line about this version, shown with ⬆ Update app (empty: the last commit's first line)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}     # on main: never stop a release half way
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # checks and the debug app, always; the signed app too when the key is there (main, or run by hand)
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # only the words "true" or "false" reach the steps: the passphrase itself is handed
+      # to one single step further down, and never to a pull request
+      HAS_SIGNING_KEY: ${{ secrets.ANDROID_KEY_PASSPHRASE != '' }}
+    outputs:
+      signed: ${{ steps.done.outputs.signed }}
+      publish: ${{ steps.done.outputs.publish }}
+      version_code: ${{ steps.plan.outputs.version_code }}
+      version_name: ${{ steps.plan.outputs.version_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The key tool's own needs, pinned exactly (cryptography 50.0.1)
+        # pinned with file hashes: another version could make another key
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r android/tools/requirements.txt
+          python3 -c 'import cryptography; print("cryptography", cryptography.__version__)'
+      - name: Check the build tools (the key recipe must still give the expected key)
+        run: |
+          set -euo pipefail
+          python3 android/tools/signing_key.py --self-test
+          python3 android/tools/check_pin.py --self-test
+          python3 android/tools/test_tools.py
+
+      - name: What this run will do
+        id: plan
+        run: |
+          set -euo pipefail
+          sign=false
+          publish=false
+          if [ "$HAS_SIGNING_KEY" = "true" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then sign=true; fi
+            if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then sign=true; fi
+          fi
+          if [ "$sign" = "true" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then publish=true; fi
+          {
+            echo "sign=$sign"
+            echo "publish=$publish"
+            echo "version_code=$GITHUB_RUN_NUMBER"
+            echo "version_name=1.0.$GITHUB_RUN_NUMBER"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$publish" = "true" ]; then
+            say="The app is built, signed and published as version 1.0.$GITHUB_RUN_NUMBER."
+          elif [ "$sign" = "true" ]; then
+            say="Run by hand on a branch other than main: the app is built and signed as version 1.0.$GITHUB_RUN_NUMBER and kept with this run (indi-city-release), but it is not published."
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            say="Pull request: the debug app is built and tested. Nothing is signed and nothing is published."
+          elif [ "$HAS_SIGNING_KEY" != "true" ]; then
+            say="The secret ANDROID_KEY_PASSPHRASE is not set, so only the debug app is built and tested and nothing is published. For the real app: add the secret (Settings → Secrets and variables → Actions; one line, at least 16 characters; keep a copy, it is the signing key) and run this workflow again."
+          else
+            say="Only the debug app is built and tested. The real app is made on main, or when this workflow is run by hand."
+          fi
+          echo "::notice title=Android app::$say"
+          echo "$say" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: gradle/actions/setup-gradle@v4
+      - name: The Android SDK on this machine
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$sdk" ] || [ ! -d "$sdk" ]; then
+            echo "::error title=Android SDK::No Android SDK was found on this machine (ANDROID_HOME is not set)."
+            exit 1
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "SDK: $sdk"
+          ls "$sdk/platforms" "$sdk/build-tools" || true
+          # the build fetches what is missing by itself; this only does it earlier, with a clear log
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$manager" ]; then
+            if [ ! -d "$sdk/platforms/android-36" ] || [ ! -d "$sdk/build-tools/36.0.0" ]; then
+              (yes || true) | "$manager" --licenses > /dev/null || true
+              "$manager" "platforms;android-36" "build-tools;36.0.0" || echo "::warning title=Android SDK::Platform 36 could not be fetched here; the build will try again."
+            fi
+          fi
+
+      - name: Lint, unit tests, debug app
+        working-directory: android
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          tasks=(lint testDebugUnitTest assembleDebug)
+          # the tests that need a phone are only built here (the emulator job runs them)
+          if [ -d app/src/androidTest ]; then tasks+=(assembleDebugAndroidTest); fi
+          ./gradlew "${tasks[@]}"
+      - name: Keep the debug app
+        uses: actions/upload-artifact@v4
+        with:
+          name: indi-city-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # ---- from here on: only with the key, on main or when run by hand ----
+
+      - name: Make the signing key from the passphrase (a private file, gone again below)
+        id: key
+        if: steps.plan.outputs.sign == 'true'
+        env:
+          ANDROID_KEY_PASSPHRASE: ${{ secrets.ANDROID_KEY_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_dir="$RUNNER_TEMP/indi-signing"
+          rm -rf "$key_dir"
+          mkdir -p "$key_dir"
+          # a password for this one run only: it guards the temporary keystore file, nothing else
+          ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          export ANDROID_KEYSTORE_PASSWORD
+          printf '%s' "$ANDROID_KEYSTORE_PASSWORD" > "$key_dir/store-password"
+          if ! cert="$(python3 android/tools/signing_key.py --out "$key_dir/release.p12")"; then
+            echo "::error title=Signing key::The signing key could not be made from the secret ANDROID_KEY_PASSPHRASE. The reason is in the log line just above this one. Nothing was signed."
+            exit 1
+          fi
+          if ! [[ "$cert" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error title=Signing key::The key tool did not print a fingerprint. Nothing was signed."
+            exit 1
+          fi
+          echo "cert=$cert" >> "$GITHUB_OUTPUT"
+          echo "The key's public fingerprint (certificate SHA-256): $cert"
+      - name: Same key as before? (stops here when the secret was changed)
+        if: steps.plan.outputs.sign == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CERT: ${{ steps.key.outputs.cert }}
+        run: |
+          set -euo pipefail
+          python3 android/tools/check_pin.py --cert "$CERT" --repo "$GITHUB_REPOSITORY"
+      - name: Build the real app, signed
+        if: steps.plan.outputs.sign == 'true'
+        working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ steps.plan.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.plan.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/indi-signing/release.p12"
+          ANDROID_KEYSTORE_PASSWORD="$(cat "$RUNNER_TEMP/indi-signing/store-password")"
+          export ANDROID_KEYSTORE_PASSWORD
+          # no caches for this one: nothing about the key is to be kept anywhere
+          ./gradlew assembleRelease --no-build-cache --no-configuration-cache
+      - name: Remove the signing key file
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/indi-signing"
+      - name: Check the signed app and write version.json
+        if: steps.plan.outputs.sign == 'true'
+        env:
+          CERT: ${{ steps.key.outputs.cert }}
+          VERSION_CODE: ${{ steps.plan.outputs.version_code }}
+          VERSION_NAME: ${{ steps.plan.outputs.version_name }}
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          apk_dir="android/app/build/outputs/apk/release"
+          apk="$apk_dir/app-release.apk"
+          if [ ! -f "$apk" ]; then
+            if [ -f "$apk_dir/app-release-unsigned.apk" ]; then
+              echo "::error title=Signing::The app came out unsigned: the build did not use the key. Nothing is published."
+            else
+              echo "::error title=Signing::The built app was not found at $apk. Nothing is published."
+            fi
+            exit 1
+          fi
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [ ! -x "$tools/apksigner" ]; then
+            tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          fi
+          # the app must be signed by exactly one key, and it must be the key made above
+          if ! report="$("$tools/apksigner" verify --verbose --print-certs "$apk")"; then
+            echo "::error title=Signing::The signed app does not pass Android's signature check (apksigner verify). Nothing is published."
+            exit 1
+          fi
+          printf '%s\n' "$report"
+          signers="$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest:' <<<"$report" || true)"
+          signed_by="$(sed -n 's/^Signer #1 certificate SHA-256 digest: *//p' <<<"$report" | tr -d '[:space:]')"
+          if [ "$signers" != "1" ] || [ "$signed_by" != "$CERT" ]; then
+            echo "::error title=Signing::The app is signed with $signed_by ($signers signer(s)), expected the one key $CERT. Nothing is published."
+            exit 1
+          fi
+          mkdir -p release-out
+          cp "$apk" release-out/indi-city.apk
+          notes="$NOTES_INPUT"
+          if [ -z "$notes" ]; then notes="$(git log -1 --pretty=%s)"; fi
+          # also checks that the app really is com.indicity.game with this run's version number
+          APP_NOTES="$notes" python3 android/tools/write_version_json.py \
+            --apk release-out/indi-city.apk --out release-out/version.json \
+            --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
+            --cert-sha256 "$CERT" --aapt2 "$tools/aapt2"
+          {
+            echo "Signed app: version $VERSION_NAME (number $VERSION_CODE)."
+            echo
+            echo "Signing certificate SHA-256: \`$CERT\`"
+            if [ ! -f android/signing/cert-sha256.txt ]; then
+              echo
+              echo "Tip: save that one line as android/signing/cert-sha256.txt (android/signing/README.md)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the signed app and version.json
+        if: steps.plan.outputs.sign == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: indi-city-release
+          path: release-out/
+          if-no-files-found: error
+          retention-days: 30
+      - name: The signed app is ready
+        id: done
+        if: steps.plan.outputs.sign == 'true'
+        env:
+          PUBLISH: ${{ steps.plan.outputs.publish }}
+        run: |
+          set -euo pipefail
+          {
+            echo "signed=true"
+            echo "publish=$PUBLISH"
+          } >> "$GITHUB_OUTPUT"
+      - name: Keep the reports when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-reports
+          path: android/app/build/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # the debug app on a pretend phone: good to look at, but it never holds up a release
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: indi-city-debug-apk
+          path: debug-apk
+      - name: Let the emulator run at full speed (KVM)
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the app, start it, wait for the game page, take a picture
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          DEBUG_APK: ${{ github.workspace }}/debug-apk/app-debug.apk
+          SMOKE_OUT: ${{ github.workspace }}/emulator-out
+        with:
+          # Android 15: the oldest emulator whose built-in WebView (about 124) is new enough
+          # for the app, which asks for WebView 120 or newer. Android 14's has 113.
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          disable-animations: true
+          # each line here is run on its own, so the steps live in one script file
+          script: bash android/tools/emulator_smoke.sh
+      - name: Keep the picture and the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-screenshot
+          path: emulator-out/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # main only, and only when the build above made a signed app
+  release:
+    needs: build
+    if: needs.build.outputs.publish == 'true' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: indi-city-release
+          path: release
+      - name: Publish as a GitHub Release (the app's ⬆ Update app reads the latest one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          tag="app-v$VERSION_CODE"
+          apk="release/indi-city.apk"
+          json="release/version.json"
+          if [ ! -s "$apk" ] || [ ! -s "$json" ]; then
+            echo "::error title=Release::The signed app or version.json is missing from the build. Nothing is published."
+            exit 1
+          fi
+          # the two files must still belong together
+          sha="$(sha256sum "$apk" | cut -d ' ' -f 1)"
+          if [ "$(jq -r '.sha256' "$json")" != "$sha" ] || [ "$(jq -r '.versionCode' "$json")" != "$VERSION_CODE" ]; then
+            echo "::error title=Release::version.json does not describe this indi-city.apk. Nothing is published."
+            exit 1
+          fi
+
+          releases="$(gh api "repos/$GH_REPO/releases?per_page=100")"
+          # this run was already published (the run was started again): leave it exactly as it is
+          state="$(jq -r --arg tag "$tag" '
+            [.[] | select((.draft | not) and .tag_name == $tag)]
+            | if length == 0 then "new"
+              else ([.[0].assets[]?.name]) as $names
+                | if ($names | index("indi-city.apk")) != null and ($names | index("version.json")) != null
+                  then "complete" else "incomplete" end
+              end' <<<"$releases")"
+          if [ "$state" = "complete" ]; then
+            say="Version $VERSION_NAME is already published as $tag. It is left exactly as it is."
+            echo "::notice title=Release::$say"
+            echo "$say" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$state" != "new" ]; then
+            echo "::error title=Release::$tag exists on GitHub but indi-city.apk or version.json is missing from it. Delete that release and its tag on the Releases page, then run this again."
+            exit 1
+          fi
+          # an older run started again after a newer app went out: it must not become the latest
+          newest="$(jq -r '[.[] | select(.draft | not) | .tag_name | select(test("^app-v[0-9]+$")) | ltrimstr("app-v") | tonumber] | max // 0' <<<"$releases")"
+          if [ "$newest" -gt "$VERSION_CODE" ]; then
+            say="A newer app (app-v$newest) is already published, so this older build ($tag) is not published."
+            echo "::warning title=Release::$say"
+            echo "$say" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            jq -r '.notes' "$json"
+            echo
+            echo "To install on an Android phone: open this page on the phone, tap **indi-city.apk** below and allow the install when Android asks. If the app is already on the phone, open it and tap **⬆ Update app** instead."
+            echo
+            echo "Version $VERSION_NAME (number $VERSION_CODE), made from commit ${GITHUB_SHA:0:7}."
+            echo
+            echo "SHA-256 of indi-city.apk: \`$sha\`"
+            echo
+            echo "Signing certificate SHA-256: \`$(jq -r '.certSha256' "$json")\`"
+          } > release-notes.md
+          gh release create "$tag" "$apk" "$json" \
+            --target "$GITHUB_SHA" \
+            --title "INDI CITY for Android $VERSION_NAME" \
+            --notes-file release-notes.md \
+            --latest
+
+          latest="$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' || true)"
+          if [ "$latest" != "$tag" ]; then
+            echo "::warning title=Release::$tag was published, but GitHub names '$latest' as the latest release. The app looks at the latest one: check the Releases page."
+          fi
+          {
+            echo "Published **INDI CITY for Android $VERSION_NAME** as \`$tag\`."
+            echo
+            echo "Download: https://github.com/$GH_REPO/releases/latest/download/indi-city.apk"
+          } >> "$GITHUB_STEP_SUMMARY"

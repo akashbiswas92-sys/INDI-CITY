@@ -1,0 +1,13 @@
+# What signing_key.py needs, pinned exactly: a different "cryptography" could make a
+# different signing key (the self-test would say so). The hashes are the Linux x86_64
+# files on PyPI for Python 3.13, the machine GitHub builds on. Install with
+#   pip install --require-hashes --only-binary=:all: -r android/tools/requirements.txt
+# On another kind of computer: pip install cryptography==50.0.1, then --self-test.
+cryptography==50.0.1 \
+    --hash=sha256:51afcfceb15597cf2635068e4ac9a56b2abde622edde17f37d85fd7b5306497a \
+    --hash=sha256:51593d180cf6d179bde5c5d065bed81386b1f381656ae7d042b7ffc87a9895ad \
+    --hash=sha256:ff838d62ec1bfce4f9ba7fa16f4a7b554cd8d0c299e6be37502161a660c84eef
+cffi==2.1.1 \
+    --hash=sha256:a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2
+pycparser==3.0 \
+    --hash=sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992

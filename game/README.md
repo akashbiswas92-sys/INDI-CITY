@@ -25,8 +25,10 @@ npm run preview      # play the built game: http://localhost:4173/
   visit: 57.6 MB → 41.2 MB. Every GLTF loader in the game decodes them (`src/three-global.js`).
   `LVS_NO_COMPRESS=1 npm run build` skips it. `npm run dev` serves the originals.
 - MediaPipe (MoCap), the AI (Gemini) and the sample soldier model still come from the internet.
-- 📱 **Project Android** (parked, [`../ANDROID.md`](../ANDROID.md)): a native Android app so the AI model
-  and the voices run outside the browser tab (less memory, faster). Planned, not built yet.
+- 📱 **Android app** ([`../ANDROID.md`](../ANDROID.md), `../android/`): step 1 is built, an app around this
+  same website that GitHub builds, signs and publishes, with ⬆ Update app. Not tested on a phone yet.
+  The game side is `src/app.js` (below, after the checks). Steps 2 and 3 (the model and the voices as
+  native code, outside the browser tab) are still to come.
 - ☁️ **Online** (optional, [`../ONLINE.md`](../ONLINE.md)): player accounts, cloud saves of everything the
   studios make, and the 🌐 online AI (no Gemini key needed), through Supabase and the AI server in
   `../server/`. The build turns it on when the GitHub variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`
@@ -35,7 +37,8 @@ npm run preview      # play the built game: http://localhost:4173/
   players to sign in first (📴 Play offline when there's no network), and 🛠 admins are marked in Supabase
   (ONLINE.md §5–6). Without one, the Supabase library is never loaded.
 - 📲 **App**: `manifest.webmanifest` + `icons/` + `sw.js` make the game installable (Chrome → Install
-  app / Add to Home screen; the title card shows a 📲 Install app button when Chrome offers it).
+  app / Add to Home screen; the title card shows a 📲 Install app button when Chrome offers it). This
+  is still a Chrome tab; the real Android app is the 📱 one above.
 - The built game needs a web server; it doesn't open from `file://`.
 
 ### Moving from three.js r128 to r187 (`src/three-global.js`)
@@ -103,7 +106,7 @@ whole frame on High is 1,405 / 1.89 M.
   cut-outs, soft parts, faces, island plants and more. WebGL2 runs on every phone, and
   the savings above came without it.
 
-### Checks (run automatically on every push)
+### Checks (run automatically on every push that changes the game)
 
 ```powershell
 npm run lint         # undeclared names, duplicate keys, unreachable code
@@ -111,8 +114,38 @@ npm test             # the auto-rigger's weight regression test
 npm run smoke        # plays the built game headless: needs `npm run preview` running and Playwright
 ```
 
-GitHub Actions (`.github/workflows/pages.yml`) runs all three on every push and pull request.
-The game goes live on GitHub Pages only when they pass.
+GitHub Actions (`.github/workflows/pages.yml`) runs all three on every push and pull request that
+changes something in `game/` (or the workflow itself). The game goes live on GitHub Pages only when
+they pass. A push that changes only the Android app, the server or the docs outside `game/` does not
+redeploy the game; **Actions → the Pages workflow → Run workflow** deploys it by hand.
+
+### 📱 Inside the Android app (`src/app.js`)
+
+The Android app (`../android/`, [`../ANDROID.md`](../ANDROID.md)) opens this same website in its own
+view and hands the page one object, `window.IndiApp`. `src/app.js` is imported first and is all the
+game does differently there. On the website it does nothing at all, except one small link.
+
+- **Title card:** a line **📱 Android app v1.0.N** (tap it to look for a newer app now) and, when
+  there is one, **⬆ Update app to v1.0.N (… MB)**, then **⬇ Downloading 42%**, then Android's own
+  confirm. Problems are said in plain words under the button; tapping again retries. During a game
+  a short message says once that a newer app is out.
+- **The phone's voices and the 🎤:** the app's view has no `speechSynthesis` and no speech
+  recognition, so the game gets stand-ins for both on top of Android's own engines, only inside the
+  app and only when the view really lacks them. A voice speaks exactly the text it is handed.
+- **Saving files:** 📋 Error log → Save as file and the 🏗 World Studio export go into the phone's
+  Downloads through the app ("Saved in Downloads: …"); a browser still downloads them as before.
+- **Sign-in:** an e-mail link opens the phone's browser, not the app, so the app has no
+  ✉️ Email me a link, and a new account is confirmed in the browser, then signed in with its password.
+- **🧩 Your model:** the app's view is expected to give it one core only. There the "Restart now"
+  offer is made once; after that the panel just says the model is slower in the app.
+- **The phone's Back button** closes the top-most panel or menu (📋 Error log, 🗺 map, 💬 talk,
+  🎛 Studios, the studios beside the game, panels with a ✕). With nothing open, the app says
+  "Press back again to leave".
+- **📋 Error log:** a line with the app's, WebView's and Android's versions, and a line when Android
+  had to start the game's page again.
+- **On an Android phone's browser:** a small **📱 Get the Android app** link on the title card, only
+  once a release of the app exists (GitHub is asked at most once a day, the answer kept on the
+  device; offline it stays quiet).
 
 ## Controls
 

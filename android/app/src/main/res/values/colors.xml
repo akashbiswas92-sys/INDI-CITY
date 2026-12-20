@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The night sky at the top of the game's icon. -->
+    <color name="ic_launcher_background">#0E0625</color>
+    <!-- The sunset orange of the icon: buttons on the app's own screens. -->
+    <color name="accent">#FF8C5A</color>
+</resources>

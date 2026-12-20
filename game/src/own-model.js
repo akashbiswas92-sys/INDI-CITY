@@ -222,7 +222,7 @@ function speed() {
 /* ⚡ all the CPU's cores need the page to be "cross-origin isolated": sw.js adds the two
    headers that do it, only for players who use their own model, from the next start */
 function fast(on) {
-  try { if (on) localStorage.setItem(FLAG, "1"); else localStorage.removeItem(FLAG); } catch (e) {}
+  try { if (on) localStorage.setItem(FLAG, "1"); else { localStorage.removeItem(FLAG); localStorage.removeItem(TRIED); } } catch (e) {}
   if (!navigator.serviceWorker) return Promise.resolve(false);
   // resolves once the service worker has kept the choice (or after 3 s, whatever happens)
   const told = navigator.serviceWorker.ready.then((r) => new Promise((res) => {
@@ -231,8 +231,18 @@ function fast(on) {
     ch.port1.onmessage = () => res(true);
     r.active.postMessage({ lvsCoi: !!on }, [ch.port2]);
   }));
-  return Promise.race([told, new Promise((res) => setTimeout(() => res(false), 3000))]).catch(() => false);
+  return Promise.race([told, new Promise((res) => setTimeout(() => res(false), 3000))]).catch(() => false)
+    .then((ok) => { if (ok && on && inApp) try { localStorage.setItem(TRIED, "1"); } catch (e) {} return ok; });
 }
+/* 📱 The Android app's view (src/app.js) may never give the page all the cores, whatever the
+   service worker sends. There the "Restart now" offer is made once: when the game has started
+   again with the choice kept and still has 1 core, it says so plainly and stops asking. */
+const TRIED = "lvs-coi-app", inApp = !!(window.LVS && window.LVS.App && window.LVS.App.inApp);
+let appOneCore = false;
+try {
+  if (self.crossOriginIsolated) localStorage.removeItem(TRIED);
+  else appOneCore = inApp && !!localStorage.getItem(FLAG) && !!localStorage.getItem(TRIED);
+} catch (e) {}
 /* 📴 switching to another app: Android closes apps that hold a lot of memory in the background,
    and a loaded model is 1–3 GB. So it is let go when the game is hidden, and loads again
    (a few seconds, from the phone's storage) with the next answer. */
@@ -295,7 +305,9 @@ function settingsHtml(BTN) {
   }
   if (free) s += '<div style="opacity:.6;font-size:11px;margin-top:4px">Space for models on this phone: ' + gb(free.free) + ' free · ' + gb(free.used) + ' used by the game.</div>';
   const cores = Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2));
-  if (!self.crossOriginIsolated && !gpuOn()) s += '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,200,90,.12);font-size:11px">⚡ The model uses only 1 core until the game restarts once; then it uses ' + cores +
+  if (!self.crossOriginIsolated && !gpuOn()) s += appOneCore
+    ? '<div style="margin-top:6px;opacity:.7;font-size:11px">⚡ Inside the Android app the model uses 1 core, so its answers take longer than in Chrome.</div>'
+    : '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,200,90,.12);font-size:11px">⚡ The model uses only 1 core until the game restarts once; then it uses ' + cores +
     ' (the rest keep the game running). <button type="button" data-c="ai-om-restart" style="' + BTN + 'padding:2px 8px">🔄 Restart now</button></div>';
   if (navigator.gpu) s += '<div style="margin-top:6px"><button type="button" data-c="ai-om-gpu" style="' + BTN + 'padding:2px 8px">🎮 Graphics chip: ' + (gpuOn() ? 'on' : 'off') + '</button> <span style="opacity:.65;font-size:11px">' +
     (gpuOn() ? 'Faster, but on a phone the game\'s picture can flicker or go black (restart the game if it does).' : 'Off: the CPU thinks, the graphics chip draws the city.') + '</span></div>';

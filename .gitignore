@@ -37,3 +37,11 @@ dist/
 
 # the two women's bodies and their hair (supplied models, prepared by tools/prepare-women.mjs)
 !game/assets/people/women/*.glb
+
+# 📱 Android app: signing keys never go into the repository. The key is made again on
+# each build from one GitHub secret (android/signing/README.md)
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties

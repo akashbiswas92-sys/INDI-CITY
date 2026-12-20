@@ -1,8 +1,17 @@
-# 📱 Project Android (parked)
+# 📱 Project Android
 
-A real Android app around the game, so the AI model and the voices run natively,
-outside the browser tab. **Parked**: to be started after more changes to the game.
-Nothing here is built yet.
+A real Android app around the game, so that later the AI model and the voices run
+natively, outside the browser tab.
+
+**Step 1 is built: the app around the current game.** GitHub builds it, signs it and
+publishes it, and the app offers **⬆ Update app** by itself. It has been built and
+checked by automatic tests on a computer only. **It has not run on a phone or an
+emulator yet**, so the first install is its real test. Steps 2 and 3 (the model and
+the voices as native code) are still to come.
+
+The code: `android/` (the app), `game/src/app.js` (what the game does inside the
+app), `.github/workflows/android.yml` (the build), `android/signing/README.md` (the
+signing key in more detail).
 
 ## Why
 
@@ -20,7 +29,7 @@ resident is thinking. The browser also copies the whole model into memory and ru
 it slowly (WebAssembly). An installed web app ("📲 Install app") is still a Chrome
 tab, so it doesn't help.
 
-A native app:
+A native app (steps 2 and 3):
 - runs the model (llama.cpp) and the voices (ONNX Runtime) as native code in the
   app's own process, apart from the game's view;
 - reads the model straight from its file instead of copying it into memory, and
@@ -29,44 +38,270 @@ A native app:
   notification), so switching apps doesn't restart the game;
 - replaces the separate Termux setup (LOCAL-AI.md) with one install.
 
+Step 1 does **not** solve the memory problem yet: the game still runs in Android's
+web view, the same engine as Chrome, with the same memory. It is the base the next
+two steps build on.
+
 The child-safety checks don't change: they sit in the game's code (js/06k-brain.js)
-above every AI provider, and the app's model would be one more provider.
-
-## How it would work
-
-- **The game** is opened from the website (GitHub Pages) inside the app's view, so
-  game updates reach the app exactly as they reach the website (push → deploy →
-  reopen). The service worker keeps it working offline.
-- **Native parts** (the model engine, the voice engine, permissions) change rarely.
-  GitHub Actions builds a signed APK on each change; the app checks for a newer one
-  and shows **⬆ Update app** (Android asks the player to confirm the install).
-- **Older apps keep working**: the game asks the app what it can do (a version
-  number) and falls back to the browser's engines when the app is older.
-- Downloaded models and voices, saves and settings stay across app updates.
-
-### The signing key
-
-Android installs an update only if it is signed with the same key. The key is made
-once by GitHub Actions and kept as a GitHub secret: never in the repository, never in
-chat. Keep a backup: without it the app must be uninstalled and installed again,
-which removes downloaded models and voices (online saves are kept). On the Play Store
-(later, the censored version), Google signs and updates the app. Play rules allow the
-game's web code to load from the website, not native code from outside the store.
+above every AI provider, and the app's model will be one more provider. A voice in
+the app speaks exactly the text the game hands it, nothing else.
 
 ## Steps
 
 | Step | What it gives | Estimate | Tested by the player |
 |------|---------------|----------|----------------------|
-| 1. The app around the current game | APK built by GitHub, opens the game, ⬆ Update app, signing key | about half a day | install, works like the website |
+| 1. The app around the current game | APK built by GitHub, opens the game, ⬆ Update app, signing key | **built: to be tested on the phone** | install, works like the website |
 | 2. The model in the app | native llama.cpp (arm64), model import / download, streamed answers, background service, a provider in 🤖 AI brains | 1–2 days | talks, 📋 Error log files |
 | 3. Supertonic in the app | native ONNX Runtime: the same voices (Hindi from Devanagari, children's voices) | about 1 day | listen and confirm |
 
-About 3–5 days in all, mostly test rounds on the phone: an Android emulator can be
-used here, but memory, speed and Samsung's background rules only show on the phone.
-The website keeps working throughout.
+Mostly test rounds on the phone: an Android emulator can be used, but memory, speed
+and Samsung's background rules only show on the phone. The website keeps working
+throughout.
+
+## How it works
+
+- **The game** is opened from the website (GitHub Pages) inside the app's view, so
+  game updates reach the app exactly as they reach the website (push → deploy →
+  open the game again). No app update is needed for a change to the game. The
+  service worker keeps it working offline after the first start.
+- **The app itself** (the `android/` folder) changes rarely. Each change pushed to
+  main, and each time the Android workflow is run by hand, GitHub builds a new
+  signed app and publishes it as a GitHub Release. The app looks for a newer one
+  and shows **⬆ Update app**; Android asks the player to confirm the install.
+- **Older apps keep working**: the game asks the app what it can do (its version and
+  a list of what works on this phone) and falls back to the browser's way when the
+  app is older or something is missing.
+- Saves, settings, downloaded models and voices stay across app updates (not across
+  an uninstall).
+- On the website nothing changes. The one exception: in a phone's browser the title
+  card shows a small **📱 Get the Android app** link, once a release really exists.
+
+## 1. Add the one secret (once)
+
+The app's signing key is made from one passphrase that only you know. GitHub keeps it
+as a secret. Do this in a browser (the GitHub app can't do it). On a phone, if you
+don't see **Settings**, scroll the row of tabs sideways, or switch the browser to
+**Desktop site**.
+
+1. **Choose the passphrase.** At least 16 characters, on one line, with no space at
+   the start or the end. Five or six random words are good, for example the kind
+   of thing a dice word list gives. Don't use a sentence anyone could guess, your
+   name, or a password you use anywhere else.
+2. **Keep a copy somewhere safe**, now, before anything else: a password manager, or
+   written on paper kept at home. GitHub never shows a secret again once it is saved.
+   **This passphrase is the backup of the signing key.** There is no other copy.
+3. Open the repository on GitHub → **Settings** → **Secrets and variables** →
+   **Actions** → **New repository secret**.
+4. **Name:** `ANDROID_KEY_PASSPHRASE` (exactly like that).
+   **Secret:** the passphrase. Then **Add secret**.
+
+Three rules:
+- **Never change it.** A different passphrase is a different key, and Android
+  refuses an update signed with another key. Every phone would have to uninstall the
+  app and install it again, which removes what the app has downloaded (online saves
+  are kept). The build checks this and refuses to sign with a changed passphrase
+  (section 7).
+- **Never type it into a chat**, an issue, a commit or a file. Only into the GitHub
+  secret box (and your safe copy).
+- If you lose it, the app can still be rebuilt with a new passphrase, but only as
+  "uninstall and install again" for every phone (section 7).
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEY_PASSPHRASE` | your passphrase: one line, 16 characters or more |
+
+Without the secret, the build still runs: it checks the app and builds a test copy,
+but signs and publishes nothing, and says so in the run's summary.
+
+## 2. The first build
+
+The build starts by itself when a change under `android/` reaches main. If that
+happened before the secret was there, start it by hand:
+
+1. On GitHub: **Actions** → **Build the Android app** (in the list on the left; on a
+   phone it may be behind a menu button).
+2. **Run workflow** → Branch: **main** → (optional) a line about this version →
+   the green **Run workflow** button.
+3. Wait until the run has a green tick. The first run is the slowest. The job
+   **emulator** may show a warning: it is a try-out on a pretend phone and never
+   stops a release.
+4. The app is now on the repository's **Releases** page (the main page, on the right,
+   or near the bottom on a phone): **INDI CITY for Android 1.0.N** → **Assets** →
+   **indi-city.apk**.
+
+The direct link always points at the newest one:
+`https://github.com/akashbiswas92-sys/INDI-CITY/releases/latest/download/indi-city.apk`
+
+The version number is the workflow's run number (1.0.1, 1.0.2, …). **Never rename or
+remove the file `.github/workflows/android.yml`**: GitHub would count from 1 again, and
+Android refuses a version lower than the one installed.
+
+A run started by hand on another branch than main signs the app but publishes
+nothing. A pull request only builds the test copy.
+
+## 3. Install it on the phone
+
+1. On the phone, open the Releases page (or the direct link above) and tap
+   **indi-city.apk**. If Chrome warns that this kind of file can be harmful, choose
+   **Download anyway**.
+2. Open the downloaded file (from Chrome's download message, or **My Files** →
+   **Downloads**).
+3. Android says the browser is not allowed to install unknown apps: tap **Settings**,
+   turn on **Allow from this source**, go back, then tap **Install**.
+4. **Play Protect** may say it doesn't know this app, or offer to scan it. Scanning
+   is fine. If it blocks the install, tap **More details** → **Install anyway**.
+5. On a Samsung phone, if it says the app is blocked by **Auto Blocker**: Settings →
+   **Security and privacy** → **Auto Blocker**, turn it off for the install, then on
+   again afterwards.
+6. Open **INDI CITY**. The title card shows **📱 Android app v1.0.N** at the bottom.
+
+You can switch "Install unknown apps" off again for the browser afterwards.
+
+## 4. How updates work
+
+- **Changes to the game** arrive by themselves, as on the website: the next time the
+  game is opened after a deploy.
+- **A new app** (after a change under `android/`): the app looks on GitHub when it
+  starts and when it comes back to the front, at most every 6 hours. Tap the
+  **📱 Android app v…** line on the title card to look right now.
+- When there is one, the title card shows **⬆ Update app to v1.0.N (… MB)**. During a
+  game a short message says so once.
+- Tap it. **The first time**, Android opens the "Install unknown apps" page for
+  **INDI CITY**: turn on **Allow from this source** and go back. The update goes on
+  by itself. This is needed only once.
+- The button shows **⬇ Downloading 42%**, then Android asks whether to update the
+  app: tap **Update**. Android closes the app while it installs: open it again.
+- Before Android is asked, the app checks that the file is complete and unchanged,
+  that it really is INDI CITY, that it is newer, and that it is signed with the same
+  key as the app on the phone. If not, nothing is installed and the title card says
+  why in plain words. Tap the button again to retry.
+
+## 5. The same as the website, and what differs
+
+The same: the whole game, from the same address, with the same updates, saves through
+☁️ Account, 🌐 online AI, Supertonic voices, 📋 Error log.
+
+Different in the app:
+- **Its own storage, apart from Chrome.** Sign in again in the app. Creations saved
+  only in Chrome are not in the app: use ☁️ **Save to cloud** in Chrome, then
+  ☁️ **Load from cloud** in the app. Models for 🧩 your model and the downloaded
+  voices are downloaded again (they then take space twice if Chrome keeps its copy).
+- **Sign-in by e-mail link finishes in the browser**, not in the app. So the app
+  has no **✉️ Email me a link**: sign in with your password. A new account: open
+  the confirmation e-mail (it opens in the browser), then come back and sign in with
+  the password. An account that was only ever used with e-mail links has no password
+  yet, and the game has no "set a password" button yet.
+- **The phone's own voices and the 🎤** work through the app (Android's text to
+  speech and speech recognition). The first time you tap 🎤, Android asks for the
+  microphone.
+- **🧩 Your model may be slower in the app** than in Chrome until step 2: the app's
+  view is expected to give it one core only. The game then says so once, instead of
+  asking to restart again and again.
+- **The memory limit is not solved by step 1.** If Android closes the game's page,
+  the app starts it again ("The game was restarted") and the 📋 Error log gets a
+  line about it. If it keeps happening, the app shows "The game keeps stopping".
+- **Saving files** (📋 Error log → Save as file, 🏗 World Studio export) puts them in
+  the phone's **Downloads** ("Saved in Downloads: …").
+- **The Back button** closes the open panel or menu first. With nothing open, it says
+  "Press back again to leave"; a second press puts the game in the background (it
+  is not closed).
+- Always full screen (swipe from the edge to see the phone's bars for a moment). The
+  game's ⛶ Full screen button turns the picture sideways, as on the website.
+- The very first start needs the internet ("No connection" with **Try again**
+  otherwise). An old phone may first ask to **update Android System WebView** in the
+  Play Store.
+- There is no 📲 Install app button in the app (it is already an app).
+
+## 6. What to test on the phone, and what to send
+
+Please try these and say for each one: works, or what happened instead.
+
+1. It installs, opens, and the title card shows **📱 Android app v…**.
+2. Sign in with your password. ☁️ Load from cloud brings your creations.
+3. Turn the phone; open the keyboard in a typing box (is the box still visible?).
+4. The Back button: with a panel open, with nothing open, twice quickly.
+5. ⛶ Full screen, and back out of it.
+6. Pick a file somewhere (an outfit photo, a model to import, a world to load).
+7. 📋 Error log → **Save as file**, and a 🏗 World Studio export: are they in
+   Downloads?
+8. The phone's voices speak; the 🎤 hears you.
+9. 🧩 your model: does it load and answer, and how fast? (Also 📱 Termux / PC, if
+   you use it.)
+10. Switch to another app and back; start once with no internet.
+11. Updating: run the Android workflow once more (section 2), then on the title card
+    tap the **📱 Android app** line and **⬆ Update app**.
+
+Send: the 📋 Error log file (it names the app version, the WebView version and the
+Android version), screenshots of anything odd, and the exact words of any message.
+
+## 7. The signing key, simply
+
+Android installs an update only if it is signed with the same key as the app on the
+phone. Here the key is never stored anywhere:
+
+- Each build works the key out again from the passphrase (a slow, fixed recipe:
+  `android/tools/signing_key.py`). The same passphrase always gives the same key.
+  The key file exists only during that one run and is deleted at its end. The
+  passphrase is never printed, logged or uploaded.
+- Each key has a public **fingerprint** (64 letters and digits). It is not a secret:
+  it is shown in the run's summary and at the bottom of each release page.
+- Before signing, the build compares the fingerprint with the one the app had before
+  (the pin file `android/signing/cert-sha256.txt` if it exists, else the latest
+  release's `version.json`). If they differ, it stops and signs nothing: the secret
+  was changed or typed differently. Put the first passphrase back and run it again.
+  After signing, the finished app is checked once more.
+- Optional, after the first signed build: save that fingerprint as the pin file, so
+  the check never depends on GitHub's release list. On GitHub: open `android/signing`
+  → **Add file** → **Create new file**, name it `cert-sha256.txt`, paste the 64
+  characters as the only line, **Commit changes**. Details: `android/signing/README.md`.
+
+If the passphrase is ever lost: a new one makes a new key, and the build stops at
+the check above. To go on anyway, the pin file must hold the new key's fingerprint
+(the stopped run's log shows it), and every phone must uninstall the app and install
+the new one (online saves are kept; what the app downloaded is lost).
+
+## 8. Known limits, and what could not be tested without a phone
+
+Everything was built here and checked with automatic tests on a computer: the app
+builds, Android's code check (lint) finds no issues, the app's unit tests pass, and
+the game's own checks (lint, tests) pass. Nothing has run on a phone or an emulator,
+and the GitHub workflow has not run on GitHub yet. Not tried, so possibly not working yet:
+
+- The workflow itself: the first run on GitHub is its test, and its emulator job (a
+  pretend phone that starts the app and takes a picture) has never run.
+- The on-device bridge test (`BridgePageTest`): it builds, but has never run.
+- Full screen and the space kept free for the camera cut-out and the keyboard; the
+  Back button; file pickers; the ⛶ Full screen button and its sideways lock.
+- Restarting the page after Android closes it; the "No connection" and "update
+  Android System WebView" screens; saving into Downloads; opening outside links and
+  downloads in the browser.
+- The whole update path against a real release (none exists yet): download, the
+  checks, Android's install screen, the "Install unknown apps" round trip.
+- The phone's voices and the 🎤 through the app.
+- That 🧩 your model gets only one core in the app: expected, not seen. The 📋 Error
+  log's first line says ", all-cores mode" when it does get all of them.
+- A test copy from a pull request or a run without the secret is a separate app
+  ("INDI CITY" too, a second icon). It cannot update itself and does not share the
+  real app's saves. Use the release from section 2.
+
+## 9. Later: Google's rules and the Play Store
+
+- **Verified developers.** Google has announced that from 2026 to 2027, apps on
+  certified Android phones may have to come from a developer registered with Google,
+  also when they are installed from a file like this one. Whether and when this
+  applies to this app and this phone is not certain: check it when it comes up (a
+  warning on install, or news about it). The app's package name `com.indicity.game`
+  stays the same either way.
+- **A Play Store version** (later, the censored version) must not update itself:
+  Google Play updates it. Its build will have to switch the updater off
+  (`BuildConfig.SELF_UPDATE = false` in `android/app/build.gradle`) and drop the
+  permission to install apps (`REQUEST_INSTALL_PACKAGES`). On the Play Store, Google
+  signs and updates the app. Play rules allow the game's web code to load from the
+  website, not native code from outside the store.
 
 ## Until then
 
-- 📱 Termux / PC (LOCAL-AI.md) already runs the model outside the browser tab.
+- 📱 Termux / PC (LOCAL-AI.md) already runs the model outside the browser tab. The
+  app allows it (the game may talk to `http://127.0.0.1:8080`), still to be tried.
 - 📋 Error log (title card, 🤖 AI brains) records what the game was doing when it
   stopped: send the saved file when it crashes.

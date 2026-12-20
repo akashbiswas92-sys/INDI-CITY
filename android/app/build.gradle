@@ -1,0 +1,111 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ---- Build inputs (environment variables; see the design, "Build inputs") ----
+// APP_VERSION_CODE          whole number, default 1 (CI passes the run number)
+// APP_VERSION_NAME          default "1.0.0-dev"
+// ANDROID_KEYSTORE_FILE     path to a PKCS12 file; when unset the release build stays UNSIGNED
+// ANDROID_KEYSTORE_PASSWORD password of that file and of its key (alias is always "indicity")
+def envText = { String name ->
+    def v = providers.environmentVariable(name).orNull
+    (v == null || v.trim().isEmpty()) ? null : v.trim()
+}
+def codeText = envText('APP_VERSION_CODE') ?: '1'
+if (!(codeText ==~ /[1-9][0-9]{0,8}/)) {
+    throw new GradleException("APP_VERSION_CODE must be a whole number from 1 to 999999999, got '${codeText}'")
+}
+def appVersionCode = codeText as int
+def appVersionName = envText('APP_VERSION_NAME') ?: '1.0.0-dev'
+def keystoreFile = envText('ANDROID_KEYSTORE_FILE')
+def keystorePassword = providers.environmentVariable('ANDROID_KEYSTORE_PASSWORD').orNull
+
+android {
+    namespace = 'com.indicity.game'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.indicity.game'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = appVersionCode
+        versionName = appVersionName
+        // A later Play Store build can switch the app's own updater off here.
+        buildConfigField 'boolean', 'SELF_UPDATE', 'true'
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile != null) {
+                storeFile = file(keystoreFile)
+                storeType = 'pkcs12'
+                storePassword = keystorePassword
+                keyAlias = 'indicity'
+                keyPassword = keystorePassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // A debug build can never clash with (or replace) the real app.
+            applicationIdSuffix = '.debug'
+        }
+        release {
+            // No keystore: leave the release UNSIGNED. Never fall back to the debug key.
+            signingConfig = keystoreFile != null ? signingConfigs.release : null
+            // No shrinking in step 1: the page calls the bridge methods by name.
+            minifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // Do not add Google's encrypted list of libraries to the APK: there are none, and the app is not on Play.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        textReport = true
+        htmlReport = true
+        xmlReport = false
+    }
+}
+
+// The app is plain Java. Android Gradle Plugin 9 adds the Kotlin library to every app by itself,
+// which would put about 2 MB into the APK for nothing: keep it out of the app (the tests that run
+// on a phone may still use it in their own APK).
+configurations.matching { it.name in ['debugRuntimeClasspath', 'releaseRuntimeClasspath'] }.configureEach {
+    exclude group: 'org.jetbrains.kotlin'
+    exclude group: 'org.jetbrains', module: 'annotations'
+}
+
+// Show every use of an old Android call when compiling (each one is deliberate and marked).
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-Xlint:deprecation', '-Xlint:unchecked']
+}
+
+dependencies {
+    // The app itself uses only android.* and android.webkit: NO runtime libraries.
+
+    // JVM unit tests. org.json is part of Android but is only a stub on the plain JVM.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20261213'
+
+    // Tests that run on a phone or an emulator (the bridge, from a real page).
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test:core:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+}

@@ -195,7 +195,8 @@ They are public values, which end up in the game's code.
 | `SUPABASE_ANON_KEY` | the anon / publishable key |
 | `AI_SERVER_URL` | `https://ai.yourdomain.com` (leave it out to have accounts and saves without the online AI) |
 
-Then **Actions → the Pages workflow → Run workflow**, or push anything to main.
+Then **Actions → the Pages workflow → Run workflow**. (Saving the variables changes no file, so
+nothing deploys by itself; later, every push that changes something in `game/` deploys again.)
 
 - Players with no Gemini key start on 🌐 Online by themselves.
 - Anyone can point their own copy of the game at another project: ☁️ Account →
@@ -220,7 +221,8 @@ server on every request.
 **📲 Install as an app (Android):** open the game in Chrome, then use the title
 card's **📲 Install app** button, or ⋮ → **Install app** / **Add to Home screen**.
 It opens full-screen with its own icon. Updates arrive by themselves: every push
-to main updates the app the next time it is opened.
+to main that changes the game updates it the next time it is opened. (This is still
+Chrome. The real Android app, 📱 INDI CITY, is in ANDROID.md.)
 
 ## 6. Admin account (you, the developer)
 

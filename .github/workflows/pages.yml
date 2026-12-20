@@ -3,7 +3,9 @@ name: Test and deploy the game to GitHub Pages
 on:
   push:
     branches: [main]
+    paths: ["game/**", ".github/workflows/pages.yml"]
   pull_request:
+    paths: ["game/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

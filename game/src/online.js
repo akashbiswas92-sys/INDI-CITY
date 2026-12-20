@@ -28,7 +28,7 @@ const ENV = {
 const AUTH_KEY = "sb-indi-city-auth";            // not "lvs-…": the sign-in is never part of a save
 const DBS = ["lvs-fashion", "lvs-hair", "lvs-cast", "lvs-world"];
 // this device's own settings, secrets and caches: never saved to the cloud, never replaced by a load
-const NOT_SAVED = [/^lvs-ai-key$/, /^lvs-ai$/, /^lvs-quality$/, /^lvs-voices$/, /^lvs-voice-/, /^lvs-reflect$/, /^lvs-online$/, /^lvs-own-models$/, /^lvs-coi$/, /^lvs-log/];   // (📋 the error log stays on the device: errlog.js)
+const NOT_SAVED = [/^lvs-ai-key$/, /^lvs-ai$/, /^lvs-quality$/, /^lvs-voices$/, /^lvs-voice-/, /^lvs-reflect$/, /^lvs-online$/, /^lvs-own-models$/, /^lvs-coi/, /^lvs-log/, /^lvs-app-/];   // (📋 the error log stays on the device: errlog.js; 📱 lvs-app-…: src/app.js)
 const SAVE_FILE = "save.json";
 
 function own() { try { return JSON.parse(localStorage.getItem("lvs-online") || "null") || {}; } catch (e) { return {}; } }
@@ -327,7 +327,7 @@ function settingsHtml(BTN) {
       '<input id="ol-pass" type="password" autocomplete="current-password" placeholder="Password (8 or more letters)" style="' + FIELD + '">' +
       '<button type="button" data-c="ol-in" style="' + BTN + 'margin:2px 4px 2px 0">🔓 Sign in</button>' +
       '<button type="button" data-c="ol-up" style="' + BTN + 'margin:2px 4px 2px 0">✨ Create account</button>' +
-      '<button type="button" data-c="ol-link" style="' + BTN + 'margin:2px 4px 2px 0">✉️ Email me a link</button>';
+      (inApp() ? '' : '<button type="button" data-c="ol-link" style="' + BTN + 'margin:2px 4px 2px 0">✉️ Email me a link</button>');
   } else {
     s += '<div style="margin-bottom:6px">Signed in as <b>' + h(me.email || me.id) + '</b>' + (isAdmin() ? ' 🛠 Admin' : '') + ' <button type="button" data-c="ol-out" style="' + BTN + 'padding:2px 8px">Sign out</button></div>' +
       '<button type="button" data-c="ol-save" style="' + BTN + 'margin:2px 4px 2px 0">☁️ Save to cloud</button>' +
@@ -340,12 +340,17 @@ function settingsHtml(BTN) {
   if (ok) s += '<div style="margin-top:6px"><button type="button" data-c="ol-own" style="' + BTN + 'padding:2px 8px;font-weight:400;opacity:.8">⚙ Server' + (own2 ? ' ▴' : ' ▾') + '</button></div>' + (own2 ? serverHtml(BTN) : '');
   return s + '</div>';
 }
+/* 📱 Inside the Android app (src/app.js) a link in an email opens the phone's browser, not the app,
+   so it can't sign the app in. There: no "Email me a link", and a new account is confirmed in the
+   browser, then signed in here with its password. */
+function inApp() { return !!(window.LVS && window.LVS.App && window.LVS.App.inApp); }
+const CONFIRM_APP = "✉️ Check your email and open the link. It opens in your browser: then come back here and sign in with your password";
 function val(panel, id) { const e = panel && panel.querySelector("#" + id); return e ? e.value.trim() : ""; }
 function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 2400); }
 function why(e) {
   const m = (e && (e.message || e.error_description)) || String(e);
   if (/Invalid login credentials/i.test(m)) return "That email and password don't match an account";
-  if (/Email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you";
+  if (/Email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you" + (inApp() ? " (it opens in your browser), then sign in here" : "");
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Can't reach the online server: are you offline?";
   return m;
 }
@@ -369,7 +374,7 @@ function onClick(c, panel, rerender) {
     if (!/^\S+@\S+\.\S+$/.test(email)) { msg = "❌ Type your email"; redo(); return true; }
     if (pass.length < 8) { msg = "❌ The password needs 8 or more letters"; redo(); return true; }
     if (c === "ol-in") return work("Signing in…", signIn(email, pass).then(() => lastSave().catch(() => null)), () => "✅ Signed in");
-    return work("Creating your account…", signUp(email, pass), (r) => r.confirm ? "✉️ Check your email and open the link to finish" : "✅ Account made: you're signed in");
+    return work("Creating your account…", signUp(email, pass), (r) => r.confirm ? (inApp() ? CONFIRM_APP : "✉️ Check your email and open the link to finish") : "✅ Account made: you're signed in");
   }
   if (c === "ol-link") {
     const email = val(panel, "ol-email");
@@ -423,7 +428,7 @@ function gateShow() {
       '<input id="lg-pass" type="password" autocomplete="current-password" placeholder="Password (8 or more letters)" class="login-in">' +
       '<button type="button" data-g="in" class="btn-pri" style="margin:4px 0 6px">🔓 SIGN IN</button>' +
       '<div style="display:flex;gap:6px"><button type="button" data-g="up" ' + BTN + '>✨ Create account</button>' +
-      '<button type="button" data-g="link" ' + BTN + '>✉️ Email me a link</button></div>' +
+      (inApp() ? '' : '<button type="button" data-g="link" ' + BTN + '>✉️ Email me a link</button>') + '</div>' +
       (gateNet ? '<button type="button" data-g="off" class="login-link" style="margin-top:8px">📴 Play offline (saved in this browser only)</button>' : '');
   }
   if (gateMsg && !gateBusy) s += '<div class="login-msg">' + h(gateMsg) + '</div>';
@@ -455,7 +460,7 @@ function gateClick(e) {
   if (g === "link") return run("Sending…", sendLink(email), () => "✉️ Open the link we sent to " + email + " on this device");
   if (pass.length < 8) { gateMsg = "❌ The password needs 8 or more letters"; return gateShow(); }
   if (g === "in") return run("Signing in…", signIn(email, pass));
-  if (g === "up") return run("Creating your account…", signUp(email, pass), (r) => r.confirm ? "✉️ Check your email and open the link to finish, then come back here" : "");
+  if (g === "up") return run("Creating your account…", signUp(email, pass), (r) => r.confirm ? (inApp() ? CONFIRM_APP : "✉️ Check your email and open the link to finish, then come back here") : "");
 }
 function gate() {
   if (!configured()) return;

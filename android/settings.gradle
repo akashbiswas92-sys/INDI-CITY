@@ -1,0 +1,22 @@
+// INDI CITY for Android: the app around the game (Project Android, step 1).
+// Always build with ./gradlew: the wrapper pins the Gradle version and its checksum.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+plugins {
+    // Exact version on purpose: never a dynamic one.
+    id 'com.android.application' version '9.5.3' apply false
+}
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'indi-city'
+include ':app'

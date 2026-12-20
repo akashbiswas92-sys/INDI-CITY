@@ -764,9 +764,15 @@ LVS.WorldStudio = (function () {
     if (a === "same" && sel) { var n = 0; items.forEach(function (it) { if (it.lib === sel.lib && it !== sel) { it.solid = sel.solid; it.reflect = sel.reflect; realize(it); n++; } }); save(); toast("Done for " + n + " more"); render(); return; }
     if (a === "wexport") {
       var data = { game: "leonida-vice-sunset", kind: "world", v: 1, saved: new Date().toISOString(), items: JSON.parse(localStorage.getItem(STORE) || "[]"), land: landOps(), roads: roads(), files: myFiles() };
-      var url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" })), aa = document.createElement("a");
-      aa.href = url; aa.download = "vice-world-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(aa); aa.click(); aa.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      var wname = "vice-world-" + new Date().toISOString().slice(0, 10) + ".json", wapp = !!(LVS.App && LVS.App.inApp);
+      // 📱 the Android app writes the file into the phone's Downloads itself (src/app.js); a browser downloads it
+      var wsaved = wapp && LVS.App.saveText(wname, "application/json", JSON.stringify(data));
+      if (!wsaved) {
+        var url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" })), aa = document.createElement("a");
+        aa.href = url; aa.download = wname; document.body.appendChild(aa); aa.click(); aa.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+      if (wapp && !wsaved) { toast("❌ The world file couldn't be saved"); return; }
       toast("World saved: " + items.length + " things, " + landOps().length + " land changes"); return;
     }
     if (a === "fl+" || a === "fl-") { change(function (it) { var L = libItem(it.lib); it.floors = Math.max(1, Math.min(40, (it.floors || L.floors || 4) + (a === "fl+" ? 1 : -1))); }); return; }

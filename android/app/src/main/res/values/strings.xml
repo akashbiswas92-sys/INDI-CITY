@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">INDI CITY</string>
+
+    <!-- Back button -->
+    <string name="back_again">Press back again to leave</string>
+
+    <!-- The game's view was closed by Android and built again -->
+    <string name="game_restarted">The game was restarted</string>
+    <string name="crash_loop_title">The game keeps stopping</string>
+    <string name="crash_loop_text">Your phone may be short of memory. Close other apps, then try again.</string>
+
+    <!-- No internet at the first start -->
+    <string name="offline_title">No connection</string>
+    <string name="offline_text">The game could not be loaded. Check your internet, then try again.</string>
+    <string name="try_again">Try again</string>
+    <string name="trying">Trying again…</string>
+
+    <!-- Android System WebView is missing or too old -->
+    <string name="webview_title">Please update Android System WebView</string>
+    <string name="webview_text">INDI CITY needs a newer version of it to run. Update it in the Play Store, then open the game again.</string>
+    <string name="webview_button">Open the Play Store</string>
+
+    <!-- Saving a file from the game -->
+    <string name="saved_in_downloads">Saved in Downloads: %1$s</string>
+    <string name="save_failed">The file could not be saved</string>
+
+    <!-- Links and file pickers -->
+    <string name="no_app_for_link">No app on this phone can open that link</string>
+    <string name="no_file_app">No app on this phone can pick a file</string>
+</resources>

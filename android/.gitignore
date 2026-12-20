@@ -1,0 +1,26 @@
+# Gradle and build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+
+# This machine's SDK path
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+
+# Signing keys must never be in the repository
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Built apps
+*.apk
+*.aab
+*.idsig

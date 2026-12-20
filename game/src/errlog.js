@@ -14,6 +14,7 @@ const KEY = "lvs-log", LIVE = "lvs-log-live", MAX = 400;
 let log = [];
 try { log = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(log)) log = []; } catch (e) { log = []; }
 let timer = null, busy = "", crashedLast = false;
+function app() { const A = window.LVS && window.LVS.App; return A && A.inApp ? A : null; }      // 📱 inside the Android app (src/app.js)
 function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); }
 function save() { clearTimeout(timer); timer = null; try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e) { log.splice(0, log.length >> 1); } }
 function text(x) {
@@ -60,7 +61,7 @@ try {
     crashedLast = !prev.hidden;
     add(prev.hidden ? "closed" : "crash", (prev.hidden
       ? "The game was closed while in the background (Android frees the memory of apps you aren't using)"
-      : "The game stopped unexpectedly (Chrome's \"Aw, Snap!\", or the phone ran out of memory)") +
+      : "The game stopped unexpectedly (" + (app() ? "its page crashed" : "Chrome's \"Aw, Snap!\"") + ", or the phone ran out of memory)") +
       ", last seen " + prev.at + ". It was doing: " + prev.doing + (prev.mem ? ". " + prev.mem : "") + ".");
   }
 } catch (e) { /* none */ }
@@ -120,9 +121,13 @@ function open() {
         (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error("no clipboard")))
           .then(() => { b.textContent = "✅ Copied"; }, () => { b.textContent = "❌ Couldn't copy: use Save as file"; });
       } else if (c === "file") {
+        const t = asText(), name = "indi-city-log-" + stamp().replace(/[: ]/g, "-") + ".txt";
+        // 📱 the Android app writes the file into the phone's Downloads itself (a browser's download does nothing there)
+        if (app() && app().saveText(name, "text/plain", t)) { b.textContent = "✅ Saved in Downloads"; return; }
+        if (app()) b.textContent = "❌ Couldn't save: use 📋 Copy";
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([asText()], { type: "text/plain" }));
-        a.download = "indi-city-log-" + stamp().replace(/[: ]/g, "-") + ".txt";
+        a.href = URL.createObjectURL(new Blob([t], { type: "text/plain" }));
+        a.download = name;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       } else if (c === "clear") { log = []; save(); draw(); }
@@ -147,4 +152,5 @@ function titleButton() {
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", titleButton); else titleButton();
 
 window.LVS = window.LVS || {};
-window.LVS.Log = { add: (k, m) => add(k, text(m)), doing: (t) => { busy = String(t || ""); beat(false); }, open, text: asText, list: () => log.slice() };
+window.LVS.Log = { add: (k, m) => add(k, text(m)), doing: (t) => { busy = String(t || ""); beat(false); }, open, text: asText, list: () => log.slice(),
+  close: () => { if (!panel) return false; panel.remove(); panel = null; return true; } };      // (the phone's Back button: src/app.js)

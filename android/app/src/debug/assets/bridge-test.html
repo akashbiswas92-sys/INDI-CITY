@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<!--
+  Debug builds only: a page that tests window.IndiApp from JavaScript, the way the game uses it.
+  MainActivity loads it instead of the game when started with the extra
+  com.indicity.game.TEST_PAGE = true (BuildConfig.DEBUG only). Release builds do not contain it.
+
+  It reports through document.title, which the instrumented test (BridgePageTest) reads:
+    "RUNNING"            checks are still running
+    "READY"              its own checks passed; now waiting for the test to send the event
+                         {"type":"selftest","text":...} through PageEvents
+    "READY crash"        the same, and lastCrash() reported a rebuild (once)
+    "PASS" / "PASS crash"  everything passed
+    "FAIL: <what>"       a check failed (the first failure is kept)
+
+  How to add checks (for the updater and speech parts):
+    T.check("name", function () { ... return true or a Promise of true; throw or false = fail });
+    T.wantEvent("name", function (detail) { return true when this event is the one });
+  Checks run in order; every wanted event must arrive before PASS.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RUNNING</title>
+<style>
+  body { background: #000; color: #eee; font: 15px/1.4 sans-serif; margin: 16px; }
+  .ok { color: #7f7; } .bad { color: #f77; }
+</style>
+</head>
+<body>
+<h1>IndiApp bridge test</h1>
+<ul id="out"></ul>
+<script>
+(function () {
+  "use strict";
+  var out = document.getElementById("out");
+  var checks = [];
+  var wanted = [];
+  var failed = null;
+  var crashNoted = false;
+  var events = [];
+
+  function line(text, ok) {
+    var li = document.createElement("li");
+    li.textContent = text;
+    li.className = ok ? "ok" : "bad";
+    out.appendChild(li);
+  }
+  function fail(what) {
+    if (failed === null) {
+      failed = what;
+      document.title = "FAIL: " + what;
+    }
+    line("FAIL " + what, false);
+  }
+  function suffix() { return crashNoted ? " crash" : ""; }
+
+  var T = window.T = {
+    check: function (name, fn) { checks.push({ name: name, fn: fn }); },
+    wantEvent: function (name, test) { wanted.push({ name: name, test: test, seen: false }); },
+    events: events
+  };
+
+  window.addEventListener("indiapp", function (e) {
+    var d = e && e.detail;
+    events.push(d);
+    if (!d || typeof d !== "object" || typeof d.type !== "string") {
+      fail("event without a type: " + JSON.stringify(d));
+      return;
+    }
+    wanted.forEach(function (w) {
+      if (!w.seen) {
+        try { if (w.test(d)) { w.seen = true; line("ok event " + w.name, true); } }
+        catch (err) { fail("event " + w.name + ": " + err); }
+      }
+    });
+    finish();
+  });
+
+  function finish() {
+    if (failed !== null || document.title === "RUNNING") return;
+    for (var i = 0; i < wanted.length; i++) if (!wanted[i].seen) return;
+    document.title = "PASS" + suffix();
+  }
+
+  function isJson(text) {
+    try { return JSON.parse(text); } catch (e) { return undefined; }
+  }
+
+  // ---------------------------------------------------------------- the checks
+
+  T.check("IndiApp is there", function () {
+    return typeof window.IndiApp === "object" && window.IndiApp !== null;
+  });
+
+  T.check("version() is a whole number above 0", function () {
+    var v = IndiApp.version();
+    return typeof v === "number" && v >= 1 && Math.floor(v) === v;
+  });
+
+  T.check("info() has the design's fields", function () {
+    var i = isJson(IndiApp.info());
+    if (!i) throw "not JSON";
+    if (i.versionCode !== IndiApp.version()) throw "versionCode " + i.versionCode;
+    if (typeof i.versionName !== "string" || !i.versionName) throw "versionName";
+    if (!Array.isArray(i.caps)) throw "caps";
+    if (i.caps.indexOf("saveText") < 0) throw "caps without saveText";
+    var known = ["update", "saveText", "tts", "listen"];
+    i.caps.forEach(function (c) { if (known.indexOf(c) < 0) throw "unknown cap " + c; });
+    if (typeof i.webview !== "string") throw "webview";
+    if (typeof i.android !== "number" || i.android < 29) throw "android " + i.android;
+    if (typeof i.model !== "string") throw "model";
+    return true;
+  });
+
+  var UPDATE_STATES = ["idle", "checking", "none", "available", "downloading", "ready", "confirm", "error"];
+  // The fields of updateState() and of an "update" event, with the kinds the game reads.
+  function updateShapeProblem(s) {
+    if (!s || typeof s !== "object") return "not an object";
+    if (UPDATE_STATES.indexOf(s.state) < 0) return "state " + s.state;
+    var kinds = { versionCode: "number", versionName: "string", size: "number", progress: "number",
+                  notes: "string", error: "string" };
+    for (var k in kinds) if (k in s && typeof s[k] !== kinds[k]) return k + " is " + typeof s[k];
+    if ("progress" in s && !(s.progress >= 0 && s.progress <= 1)) return "progress " + s.progress;
+    if (s.state === "error" && !s.error) return "an error without words";
+    if (s.state !== "error" && "error" in s) return "words without an error";
+    if ((s.state === "available" || s.state === "downloading" || s.state === "ready") &&
+        !(s.versionCode > IndiApp.version())) return "not a newer version: " + s.versionCode;
+    return "";
+  }
+
+  T.check("updateState() is JSON with a state", function () {
+    var p = updateShapeProblem(isJson(IndiApp.updateState()));
+    if (p) throw p;
+    return true;
+  });
+
+  T.check("the updater is offered exactly when it is there", function () {
+    var caps = isJson(IndiApp.info()).caps;
+    // BuildConfig.SELF_UPDATE is true in this build, so the page is offered "update".
+    if (caps.indexOf("update") < 0) throw "caps without update";
+    return true;
+  });
+
+  T.check("checkUpdate() is answered with an update event", function () {
+    var before = T.events.length;
+    IndiApp.checkUpdate();
+    return new Promise(function (ok, no) {
+      var tries = 0;
+      (function look() {
+        for (var i = before; i < T.events.length; i++) {
+          var d = T.events[i];
+          if (d && d.type === "update") {
+            var p = updateShapeProblem(d);
+            if (p) { no("event: " + p); return; }
+            var now = updateShapeProblem(isJson(IndiApp.updateState()));
+            if (now) { no("state after the event: " + now); return; }
+            ok(true);
+            return;
+          }
+        }
+        if (++tries > 100) { no("no update event within 5 seconds"); return; }
+        setTimeout(look, 50);
+      })();
+    });
+  });
+
+  // The fields of one voice in ttsVoices(), with the kinds the game's stand-in reads.
+  function voiceProblem(v) {
+    if (!v || typeof v !== "object") return "a voice that is not an object";
+    if (typeof v.name !== "string" || !v.name) return "a voice without a name";
+    if (typeof v.lang !== "string") return v.name + ": lang is " + typeof v.lang;
+    if (v.lang && !/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/.test(v.lang)) return v.name + ": lang " + v.lang;
+    if (typeof v.local !== "boolean") return v.name + ": local is " + typeof v.local;
+    if (typeof v.def !== "boolean") return v.name + ": def is " + typeof v.def;
+    return "";
+  }
+  function voicesProblem(text) {
+    var a = isJson(text);
+    if (!Array.isArray(a)) return "not a JSON list: " + text;
+    var names = {}, defs = 0;
+    for (var i = 0; i < a.length; i++) {
+      var p = voiceProblem(a[i]);
+      if (p) return p;
+      if (names[a[i].name]) return "listed twice: " + a[i].name;
+      names[a[i].name] = true;
+      if (a[i].def) defs++;
+    }
+    if (defs > 1) return defs + " default voices";
+    return "";
+  }
+
+  T.check("ttsVoices() is a JSON list of voices with the design's fields", function () {
+    var p = voicesProblem(IndiApp.ttsVoices());
+    if (p) throw p;
+    return true;
+  });
+
+  T.check("ttsVoices() is still valid once the voice engine had time to start", function () {
+    // the engine starts by itself; its "voices" event (or 3 seconds) is enough
+    return new Promise(function (ok, no) {
+      var tries = 0;
+      (function look() {
+        var seen = T.events.some(function (d) { return d && d.type === "voices"; });
+        if (seen || ++tries > 60) {
+          var p = voicesProblem(IndiApp.ttsVoices());
+          if (p) { no(p); return; }
+          var caps = isJson(IndiApp.info()).caps;
+          if (seen && caps.indexOf("tts") < 0) { no("a voices event, but caps without tts"); return; }
+          ok(true);
+          return;
+        }
+        setTimeout(look, 50);
+      })();
+    });
+  });
+
+  T.check("ttsSpeak() of nothing to say ends at once, without a start", function () {
+    var id = 900001, before = T.events.length;
+    IndiApp.ttsSpeak(id, "   ", "", "en-IN", 1, 1, 1);
+    return new Promise(function (ok, no) {
+      var tries = 0;
+      (function look() {
+        var mine = T.events.slice(before).filter(function (d) { return d && d.type === "tts" && d.id === id; });
+        if (mine.length) {
+          if (mine.length !== 1 || mine[0].ev !== "end") { no("events " + JSON.stringify(mine)); return; }
+          ok(true);
+          return;
+        }
+        if (++tries > 100) { no("no end within 5 seconds"); return; }
+        setTimeout(look, 50);
+      })();
+    });
+  });
+
+  T.check("saveText() saves a file into Downloads", function () {
+    return IndiApp.saveText("bridge-test.txt", "text/plain", "INDI CITY bridge test " + Date.now()) === true;
+  });
+
+  T.check("saveText() turns a bad name into a harmless one", function () {
+    return IndiApp.saveText("../../evil.apk", "application/vnd.android.package-archive", "x") === true;
+  });
+
+  T.check("lastCrash() is empty or the crash note, then empty", function () {
+    var first = IndiApp.lastCrash();
+    if (typeof first !== "string") throw "not a string";
+    if (first !== "") {
+      var c = isJson(first);
+      if (!c) throw "not JSON: " + first;
+      if (typeof c.time !== "number" || c.time <= 0) throw "time";
+      if (typeof c.crashed !== "boolean") throw "crashed";
+      if (typeof c.webview !== "string") throw "webview";
+      crashNoted = true;
+    }
+    if (IndiApp.lastCrash() !== "") throw "given twice";
+    return true;
+  });
+
+  T.check("commands answer nothing and do not throw", function () {
+    // Harmless: nothing is being said or heard. (listenStart is not called here: it would ask
+    // the player for the microphone.)
+    // (installUpdate is not called here: in a debug build it only says that it cannot update.)
+    if (IndiApp.checkUpdate() !== undefined) throw "checkUpdate answered";
+    IndiApp.ttsStop();
+    IndiApp.listenAbort();
+    return true;
+  });
+
+  // Every "update" event, whenever it comes, has the design's shape.
+  window.addEventListener("indiapp", function (e) {
+    var d = e && e.detail;
+    if (d && d.type === "update") {
+      var p = updateShapeProblem(d);
+      if (p) fail("update event: " + p + " " + JSON.stringify(d));
+    }
+  });
+
+  // Every speech event, whenever it comes, has the design's shape.
+  var LISTEN_ERRORS = ["not-allowed", "no-speech", "network", "aborted", "service-not-allowed", "audio-capture"];
+  window.addEventListener("indiapp", function (e) {
+    var d = e && e.detail;
+    if (!d) return;
+    if (d.type === "voices") {
+      var p = voicesProblem(IndiApp.ttsVoices());
+      if (p) fail("voices event, then ttsVoices(): " + p);
+    } else if (d.type === "tts") {
+      if (typeof d.id !== "number" || ["start", "end", "error"].indexOf(d.ev) < 0) fail("tts event " + JSON.stringify(d));
+      else if (d.ev === "error" && (typeof d.error !== "string" || !d.error)) fail("tts error without a name");
+    } else if (d.type === "listen") {
+      if (typeof d.id !== "number" || ["start", "result", "end", "error"].indexOf(d.ev) < 0) fail("listen event " + JSON.stringify(d));
+      else if (d.ev === "result" && (typeof d.text !== "string" || typeof d.final !== "boolean")) fail("listen result " + JSON.stringify(d));
+      else if (d.ev === "error" && LISTEN_ERRORS.indexOf(d.error) < 0) fail("listen error " + JSON.stringify(d));
+    }
+  });
+
+  // The test sends this one through PageEvents: text that would break a script built by gluing.
+  T.wantEvent("selftest arrives whole", function (d) {
+    if (d.type !== "selftest") return false;
+    // "<\/script>" is the closing script tag; the backslash only keeps this HTML page whole.
+    var expect = "quote \" apostrophe ' backslash \\ <\/script> \u2028 \u2029 line\nbreak \u0000 \ud83c\udf06 ${x} `tick`";
+    if (d.text !== expect) throw "text changed: " + JSON.stringify(d.text);
+    if (d.n !== 7 || d.yes !== true) throw "fields";
+    return true;
+  });
+
+  // ---------------------------------------------------------------- run them in order
+
+  function run(i) {
+    if (failed !== null) return;
+    if (i >= checks.length) {
+      line("own checks done; waiting for events", true);
+      document.title = "READY" + suffix();
+      finish();
+      return;
+    }
+    var c = checks[i];
+    Promise.resolve().then(c.fn).then(function (ok) {
+      if (ok !== true) { fail(c.name); return; }
+      line("ok " + c.name, true);
+      run(i + 1);
+    }, function (err) {
+      fail(c.name + ": " + err);
+    });
+  }
+
+  window.addEventListener("load", function () { setTimeout(function () { run(0); }, 0); });
+})();
+</script>
+</body>
+</html>
