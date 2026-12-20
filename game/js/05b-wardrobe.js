@@ -146,15 +146,185 @@ LVS.Wardrobe = (function () {
   ];
 
   /* ------------------------------------------------------------ body map */
-  function bodyOf(rig) {
-    var body = null;
+  /* Which mesh is the body. A loaded model often has several skinned meshes:
+     the body (sometimes split by material into torso, arms, legs …), hair,
+     eyes, lashes, teeth. "Skin" (the game's own bodies) wins as before; else
+     the body is the mesh whose skin weights span the trunk, the arms AND the
+     legs. (The biggest mesh was taken before: a loaded woman's long hair has
+     more vertices than her body, so the outfit was built on her hair — a
+     ragged white "top" round the chest, a strip of "jeans" at the hair tips,
+     her body bare — and the foot grounding measured her hair tips.) */
+  var NOT_BODY = /hair|strand|\bbun|pony|braid|fringe|bangs|plait|wig|eye|lash|brow|teeth|tooth|tongue|nail|cornea|iris|pupil|\bgum|cloth|shirt|pant|jean|skirt|dress|shoe|boot|sock|\bhat\b|\bcap\b|glass/i;
+  var REGS = new WeakMap();
+  function mnameOf(o) { return (o.name || "") + " " + ((o.userData && o.userData.meshName) || "") + " " + [].concat(o.material || []).map(function (m) { return (m && m.name) || ""; }).join(" "); }
+  function coreBone(g, b) { var bcm = g.userData && g.userData.boneCore; return bcm && bcm[b] !== undefined ? bcm[b] : (LVS.AutoRigger && LVS.AutoRigger.coreOf ? LVS.AutoRigger.coreOf(b) : b); }
+  // vertices per region by their main bone: trunk (hips, spine), head, arms, legs (once per skin)
+  function regionsOf(o) {
+    var g = o.geometry, si = g && g.attributes.skinIndex, sw = g && g.attributes.skinWeight;
+    if (!si || !sw) return null;
+    var R = REGS.get(si); if (R) return R;
+    R = { n: si.count, trunk: 0, head: 0, arm: 0, leg: 0 };
+    for (var i = 0; i < si.count; i++) {
+      var best = 0, bw = -1;
+      for (var k = 0; k < 4; k++) { var w = sw.getComponent(i, k); if (w > bw) { bw = w; best = Math.round(si.getComponent(i, k)); } }
+      var c = coreBone(g, best);
+      if (c === 2) R.head++; else if (c >= 3 && c <= 8) R.arm++; else if (c >= 9 && c <= 12) R.leg++; else if (c <= 1) R.trunk++;
+    }
+    REGS.set(si, R);
+    return R;
+  }
+  function minReg(R) { return Math.max(30, R.n * 0.02); }
+  function bodyScore(o) {
+    var R = regionsOf(o); if (!R || !R.n) return 0;
+    var m = minReg(R), s = R.trunk + R.arm + R.leg + 1;
+    if (R.leg < m) s *= 0.15; if (R.arm < m) s *= 0.4; if (R.trunk < m) s *= 0.4;
+    if (NOT_BODY.test(mnameOf(o))) s *= 0.05;
+    return s;
+  }
+  function skinMeshes(rig) {
+    var out = [];
     rig.root.traverse(function (o) {
-      if (!o.isSkinnedMesh || o.userData.isCloth || o.userData.mpart) return;
-      var isSkin = o.material && o.material.name === "Skin";
-      if (isSkin) { body = o; return; }
-      if (!body || (body.material.name !== "Skin" && o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o;
+      if (!o.isSkinnedMesh || o.userData.isCloth || o.userData.mpart || o.userData.hairItem || o.userData.isWeightOverlay) return;
+      if (!o.geometry || !o.geometry.attributes.position) return;
+      out.push(o);
     });
-    return body;
+    return out;
+  }
+  function bodyOf(rig) {
+    var body = null, bs = -1, skin = null;
+    skinMeshes(rig).forEach(function (o) {
+      if (!skin && o.material && o.material.name === "Skin") { var R = regionsOf(o); if (!R || R.leg >= minReg(R)) skin = o; }
+      var s = bodyScore(o);
+      if (s > bs || (s === bs && body && o.geometry.attributes.position.count > body.geometry.attributes.position.count)) { bs = s; body = o; }
+    });
+    return skin || body;
+  }
+
+  /* The surface the clothes are made from (js/05d-glbcloth.js fits to it too): the body, or, when
+     the body is split into several meshes (torso, arms, legs by material, as many exported models
+     are), one merged copy of those parts, made once per set of parts. It is never drawn: what it
+     hides under the clothes goes back to each part (spreadHide). Other skin pieces that touch the
+     body (a separate face, anatomy pieces, …) are its satellites: hidden where the skin they lie on
+     is hidden, so nothing pokes through. Hair, eyes, teeth, lashes and the like are never hidden. */
+  function dressSource(rig, body) {
+    var R0 = regionsOf(body), m0 = R0 ? minReg(R0) : 0, need = R0 ? { trunk: R0.trunk < m0, arm: R0.arm < m0, leg: R0.leg < m0 } : {};
+    var parts = [body], sats = [];
+    skinMeshes(rig).forEach(function (o) {
+      if (o === body || o.skeleton !== body.skeleton || NOT_BODY.test(mnameOf(o))) return;
+      var R = regionsOf(o); if (!R) return;
+      // hair under a plain name: on the head bone, or cut-out strands (alpha mask) — never hidden
+      if (R.head > R.n * 0.3 || [].concat(o.material || []).some(function (mt) { return mt && mt.alphaTest > 0; })) return;
+      var m = minReg(R);
+      if ((need.leg && R.leg >= m) || (need.arm && R.arm >= m) || (need.trunk && R.trunk >= m)) parts.push(o); else sats.push(o);
+    });
+    var D = { body: body, src: body, parts: null, sats: sats };
+    if (parts.length < 2) return D;
+    var key = parts.map(function (o) { return o.geometry.uuid; }).join("|");
+    if (rig._dressProxy && rig._dressProxy.key === key) { D.src = rig._dressProxy.mesh; D.parts = rig._dressProxy.parts; return D; }
+    var tot = 0, ti = 0; parts.forEach(function (o) { tot += o.geometry.attributes.position.count; ti += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; });
+    var P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), SI = new Float32Array(tot * 4), SW = new Float32Array(tot * 4), I = new Uint32Array(ti);
+    // (bindMatrixInverse follows the mesh round the world in three's "attached" mode: the inverse of bindMatrix is the bind space)
+    var inv = new THREE.Matrix4().copy(body.bindMatrix).invert(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), off = 0, io = 0, list = [];
+    parts.forEach(function (o) {
+      var g = o.geometry, pos = g.attributes.position, n = pos.count;
+      if (!g.attributes.normal) g.computeVertexNormals();
+      var M = new THREE.Matrix4().multiplyMatrices(inv, o.bindMatrix); nm.getNormalMatrix(M);
+      var si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nr = g.attributes.normal;
+      for (var i = 0; i < n; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(M); P[(off + i) * 3] = v.x; P[(off + i) * 3 + 1] = v.y; P[(off + i) * 3 + 2] = v.z;
+        v.fromBufferAttribute(nr, i).applyMatrix3(nm).normalize(); N[(off + i) * 3] = v.x; N[(off + i) * 3 + 1] = v.y; N[(off + i) * 3 + 2] = v.z;
+        for (var k = 0; k < 4; k++) { SI[(off + i) * 4 + k] = si.getComponent(i, k); SW[(off + i) * 4 + k] = sw.getComponent(i, k); }
+      }
+      if (g.index) for (var t = 0; t < g.index.count; t++) I[io++] = g.index.getX(t) + off;
+      else for (var t2 = 0; t2 < n; t2++) I[io++] = t2 + off;
+      list.push({ m: o, off: off, n: n });
+      off += n;
+    });
+    var mg = new THREE.BufferGeometry();
+    mg.setAttribute("position", new THREE.BufferAttribute(P, 3)); mg.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+    mg.setAttribute("skinIndex", new THREE.BufferAttribute(SI, 4)); mg.setAttribute("skinWeight", new THREE.BufferAttribute(SW, 4));
+    mg.setIndex(new THREE.BufferAttribute(I, 1));
+    mg.userData = { boneCore: body.geometry.userData && body.geometry.userData.boneCore };
+    var px = new THREE.SkinnedMesh(mg, body.material);
+    px.skeleton = body.skeleton; px.bindMatrix.copy(body.bindMatrix); px.bindMatrixInverse.copy(inv);
+    px.parent = body.parent;          // (not in the scene: only so clothes made from it go where the body is)
+    px.userData.dressProxy = true;
+    if (rig._dressProxy) rig._dressProxy.mesh.geometry.dispose();
+    rig._dressProxy = { key: key, mesh: px, parts: list };
+    D.src = px; D.parts = list;
+    return D;
+  }
+  // per satellite vertex: the body-surface vertex it lies on (within 2.5 cm), or -1; null if it
+  // mostly stands off the skin (hair, a hat …). Once per satellite and body surface.
+  var SATS = new WeakMap(), GRIDS = new WeakMap();
+  function bodyGrid(src) {
+    var g = src.geometry, G = GRIDS.get(g); if (G) return G;
+    var P = g.attributes.position, cell = 0.025, map = new Map();
+    for (var i = 0; i < P.count; i++) {
+      var k = Math.floor(P.getX(i) / cell) * 73856093 ^ Math.floor(P.getY(i) / cell) * 19349663 ^ Math.floor(P.getZ(i) / cell) * 83492791;
+      var L = map.get(k); if (L) L.push(i); else map.set(k, [i]);
+    }
+    G = { cell: cell, map: map, P: P }; GRIDS.set(g, G);
+    return G;
+  }
+  function satMap(src, o) {
+    var g = o.geometry, c = SATS.get(g);
+    if (c && c.src === src.geometry) return c.map;
+    var G = bodyGrid(src), P = G.P, pos = g.attributes.position, n = pos.count, out = new Int32Array(n).fill(-1), v = new THREE.Vector3(), dists = [];
+    var M = new THREE.Matrix4().copy(src.bindMatrix).invert().multiply(o.bindMatrix);
+    for (var i = 0; i < n; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(M);
+      var cx = Math.floor(v.x / G.cell), cy = Math.floor(v.y / G.cell), cz = Math.floor(v.z / G.cell), bd = 0.025 * 0.025, bi = -1;
+      for (var ox = -1; ox <= 1; ox++) for (var oy = -1; oy <= 1; oy++) for (var oz = -1; oz <= 1; oz++) {
+        var L = G.map.get((cx + ox) * 73856093 ^ (cy + oy) * 19349663 ^ (cz + oz) * 83492791); if (!L) continue;
+        for (var l = 0; l < L.length; l++) { var q = L[l], dx = v.x - P.getX(q), dy = v.y - P.getY(q), dz = v.z - P.getZ(q), d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = q; } }
+      }
+      out[i] = bi; if (i % 7 === 0) dists.push(bi < 0 ? 1 : Math.sqrt(bd));
+    }
+    dists.sort(function (a, b) { return a - b; });
+    var map = dists.length && dists[dists.length >> 1] < 0.012 ? out : insertOf(src, o, M);
+    SATS.set(g, { src: src.geometry, map: map });
+    return map;
+  }
+  /* a piece that fills a gap in her skin (anatomy made as its own mesh, the body open under it) is
+     too far from the surface to follow it vertex by vertex: it goes with the skin round its rim,
+     hidden when (nearly) all of that is. Small, on the hips / legs / trunk, never on the head. */
+  function insertOf(src, o, M) {
+    var R = regionsOf(o); if (!R || R.head > R.n * 0.05 || R.arm > R.n * 0.05 || R.trunk + R.leg < R.n * 0.4) return null;   // (some of it may hang on its own bones, a "Pelvis")
+    var pos = o.geometry.attributes.position, bb = new THREE.Box3(), v = new THREE.Vector3(), i;
+    for (i = 0; i < pos.count; i++) bb.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(M));
+    if (bb.isEmpty() || bb.getSize(v).length() > 0.35) return null;
+    var G = bodyGrid(src), P = G.P, near = [], miss = 0, step = Math.max(1, Math.floor(pos.count / 600));
+    for (i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(M);
+      var cx = Math.floor(v.x / G.cell), cy = Math.floor(v.y / G.cell), cz = Math.floor(v.z / G.cell), bd = 0.1 * 0.1, bi = -1;
+      for (var ox = -4; ox <= 4; ox++) for (var oy = -4; oy <= 4; oy++) for (var oz = -4; oz <= 4; oz++) {
+        var L = G.map.get((cx + ox) * 73856093 ^ (cy + oy) * 19349663 ^ (cz + oz) * 83492791); if (!L) continue;
+        for (var l = 0; l < L.length; l++) { var q = L[l], dx = v.x - P.getX(q), dy = v.y - P.getY(q), dz = v.z - P.getZ(q), d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = q; } }
+      }
+      if (bi < 0) miss++; else near.push(bi);
+    }
+    // (its inner parts can lie deeper than 10 cm: most of it must be near her skin)
+    return near.length >= 20 && miss <= (near.length + miss) * 0.4 ? { rim: new Int32Array(near) } : null;
+  }
+  function setHide(o, arr) {
+    var g = o.geometry, n = g.attributes.position.count, any = false;
+    for (var i = 0; i < n && !any; i++) if (arr[i] > 0.5) any = true;
+    if (!any && !g.attributes.aHide) return;
+    if (!g.attributes.aHide) g.setAttribute("aHide", new THREE.BufferAttribute(new Float32Array(n), 1));
+    g.attributes.aHide.array.set(arr.subarray ? arr.subarray(0, n) : arr); g.attributes.aHide.needsUpdate = true;
+    if (any) patchBodyMaterial(o);
+  }
+  // what the clothes hide on the dressing surface, onto the parts and satellites as drawn
+  function spreadHide(D) {
+    var h = D.src.geometry.attributes.aHide; if (!h) return;
+    if (D.parts) D.parts.forEach(function (e) { if (e.m.geometry.attributes.position.count === e.n) setHide(e.m, h.array.subarray(e.off, e.off + e.n)); });
+    D.sats.forEach(function (o) {
+      var map = satMap(D.src, o), n = o.geometry.attributes.position.count, arr = new Float32Array(n);
+      if (map && map.rim) { var hid = 0; for (var k = 0; k < map.rim.length; k++) if (h.array[map.rim[k]] > 0.5) hid++; if (hid >= map.rim.length * 0.9) arr.fill(1); }
+      else if (map) for (var i = 0; i < n; i++) arr[i] = map[i] >= 0 && h.array[map[i]] > 0.5 ? 1 : 0;
+      setHide(o, arr);
+    });
   }
 
   function segParam(p, a, b) {
@@ -733,19 +903,25 @@ LVS.Wardrobe = (function () {
   function removeCloth(rig) {
     if (rig._cloth) rig._cloth.forEach(function (c) {
       if (c.parent) c.parent.remove(c);
+      // the body's own skin weights and normals, which a garment made from her surface shares:
+      // never freed with the garment (dispose() deletes the GPU buffers of every attribute it holds,
+      // and the body still draws from them)
+      (c.geometry.userData.lvsShared || []).forEach(function (k) { c.geometry.deleteAttribute(k); });
       c.geometry.dispose(); c.material.dispose();
     });
     rig._cloth = [];
     rig._outfit = null;      // she wears nothing now ("None"): nothing may put the last outfit back
     if (LVS.GlbCloth) LVS.GlbCloth.clear(rig);
-    var body = rig.root ? bodyOf(rig) : null;
-    if (body && body.geometry.attributes.aHide) {
-      body.geometry.attributes.aHide.array.fill(0);
-      body.geometry.attributes.aHide.needsUpdate = true;
-    }
+    // nothing hidden any more: the body, its parts and the skin pieces round it
+    if (rig.root) skinMeshes(rig).forEach(function (o) {
+      var ah = o.geometry.attributes.aHide; if (!ah) return;
+      ah.array.fill(0); ah.needsUpdate = true;
+    });
+    if (rig._dressProxy && rig._dressProxy.mesh.geometry.attributes.aHide) rig._dressProxy.mesh.geometry.attributes.aHide.array.fill(0);
   }
 
   function addCloth(rig, body, geo, mat) {
+    geo.userData.lvsShared = Object.keys(geo.attributes).filter(function (k) { return geo.attributes[k] === body.geometry.attributes[k]; });
     var cloth = new THREE.SkinnedMesh(geo, mat);
     cloth.userData.isCloth = true;
     cloth.castShadow = true;
@@ -989,18 +1165,20 @@ LVS.Wardrobe = (function () {
   }
 
   function dress(rig, j, outfit) {
-    var body = bodyOf(rig);
-    if (!body || !outfit) return;
+    var body0 = bodyOf(rig);
+    if (!body0 || !outfit) return;
     if (LVS.Look && LVS.Look.joints) j = LVS.Look.joints(rig, j);   // 🪞 a body reshaped in the Look Studio: its joints where they are now (js/09c-look.js)
     removeCloth(rig);
     rig._outfit = outfit;
+    // the surface to dress: the body, or its parts merged when it is split into several meshes
+    var D = dressSource(rig, body0), body = D.src;
     var geo = body.geometry;
     if (!geo.attributes.normal) geo.computeVertexNormals();
     var mp = mapBody(body, j);
     if (!geo.attributes.aHide) geo.setAttribute("aHide", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
     var hide = { arr: geo.attributes.aHide.array };
     hide.arr.fill(0);
-    patchBodyMaterial(body);
+    if (D.parts) D.parts.forEach(function (e) { patchBodyMaterial(e.m); }); else patchBodyMaterial(body);
     (outfit.pieces || []).forEach(function (pc, pi) {
       var n0 = rig._cloth.length;
       var field = null;
@@ -1014,7 +1192,7 @@ LVS.Wardrobe = (function () {
       var free = hasXf(pc) || (pc.phys && pc.phys.sim);
       if (field) shellPiece(rig, body, j, mp, pc, field, (pc.kind === "shoes" && pc.style === "sandal") || free ? null : { arr: hide.arr });
       else if (pc.kind === "skirt") skirtPiece(rig, body, j, mp, pc);
-      else if (pc.kind === "glb" && LVS.GlbCloth) { pc._pi = pi; LVS.GlbCloth.add(rig, body, j, mp, pc, hide.arr); }   // a garment or shoes from a 3D file (js/05d-glbcloth.js)
+      else if (pc.kind === "glb" && LVS.GlbCloth) { pc._pi = pi; LVS.GlbCloth.add(rig, body, j, mp, pc, hide.arr, function () { spreadHide(D); }); }   // a garment or shoes from a 3D file (js/05d-glbcloth.js)
       for (var c = n0; c < rig._cloth.length; c++) { rig._cloth[c].userData.piece = pi; rig._cloth[c].userData.item = pc._item; }
       if (pc.kind !== "glb") {
         var made = rig._cloth.slice(n0);
@@ -1024,8 +1202,9 @@ LVS.Wardrobe = (function () {
       }
     });
     geo.attributes.aHide.needsUpdate = true;
+    spreadHide(D);
     if (LVS.FashionStudio) LVS.FashionStudio.onDress(rig);   // her saved nails and makeup (js/05e-fashionstudio.js)
   }
 
-  return { OUTFITS: OUTFITS, dress: dress, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
+  return { OUTFITS: OUTFITS, dress: dress, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
 })();

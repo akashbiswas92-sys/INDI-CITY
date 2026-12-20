@@ -96,7 +96,11 @@ LVS.SoftBody = (function () {
     root.traverse(function (o) { if (o.isSkinnedMesh && o.skeleton === skeleton && o.geometry && o.geometry.attributes.position) out.push(o); });
     return out;
   }
-  function bodyOf(meshes) { var b = null; meshes.forEach(function (m) { if (!m.userData.isCloth && (!b || m.geometry.attributes.position.count > b.geometry.attributes.position.count)) b = m; }); return b || meshes[0]; }
+  function bodyOf(meshes) {
+    // the wardrobe's body (js/05b-wardrobe.js: the mesh spanning trunk, arms and legs, never a long hair mesh), else the biggest
+    var W = LVS.Wardrobe, root = meshes[0] && meshes[0].parent, wb = W && W.bodyOf && root ? W.bodyOf({ root: root }) : null;
+    if (wb && meshes.indexOf(wb) >= 0) return wb;
+    var b = null; meshes.forEach(function (m) { if (!m.userData.isCloth && (!b || m.geometry.attributes.position.count > b.geometry.attributes.position.count)) b = m; }); return b || meshes[0]; }
   // in the skeleton's bind space (bindMatrix * geometry position)
   function measure(body) {
     tmp();

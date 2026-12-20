@@ -966,8 +966,18 @@ LVS.Look = (function () {
         if (o.isSkinnedMesh && kind === "soft" && !hair) { var cnt = o.geometry.attributes.position.count; if (cnt > nb) { nb = cnt; biggest = { m: o, i: i, mn: mn }; } }
       });
     });
-    // nothing named skin: the biggest mesh is (a loaded model's one material)
-    if (!anySkin && biggest) out.forEach(function (e) { if (e.m === biggest.m && ticks[e.name] !== false && !/hair|eye|teeth|tongue|nail/i.test(e.name)) e.kind = "skin"; });
+    // nothing named skin: her body is (a loaded model's one material). Not simply the biggest mesh: long
+    // hair under a plain name ("Object_7") can outnumber her body, and painted skin-coloured she'd look bald.
+    // The wardrobe's choice goes by the bones each mesh is skinned to (js/05b-wardrobe.js), with the rest
+    // of a body split into torso / arms / legs.
+    var bodyMs = biggest ? [biggest.m] : [];
+    if (!anySkin && LVS.Wardrobe && LVS.Wardrobe.dressSource) {
+      try {
+        var wb = LVS.Wardrobe.bodyOf(rig), D = wb && wb.isSkinnedMesh && out.some(function (e) { return e.m === wb && e.kind !== "hair"; }) ? LVS.Wardrobe.dressSource(rig, wb) : null;
+        if (D) bodyMs = D.parts ? D.parts.map(function (p) { return p.m; }) : [wb];
+      } catch (e) {}
+    }
+    if (!anySkin && bodyMs.length) out.forEach(function (e) { if (bodyMs.indexOf(e.m) >= 0 && e.kind !== "hair" && ticks[e.name] !== false && !/hair|eye|teeth|tongue|nail/i.test(e.name)) e.kind = "skin"; });
     return out;
   }
 
