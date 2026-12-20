@@ -42,6 +42,19 @@ evidence_saved=0
 # adb with a time limit: under the game's load the emulator can stop answering
 adb_t() { timeout "${ADB_T:-30}" adb "$@"; }
 
+# true while the emulator is still there and answering
+device_ok() { [ "$(adb_t get-state 2>/dev/null | tr -d '\r')" = "device" ]; }
+
+# The log is also written to a file as it comes, so it is kept even if the emulator dies
+live_log_pid=""
+start_live_log() {
+  adb logcat -v time > "$out/logcat-live.txt" 2>/dev/null &
+  live_log_pid=$!
+}
+stop_live_log() {
+  if [ -n "$live_log_pid" ]; then kill "$live_log_pid" 2>/dev/null || true; live_log_pid=""; fi
+}
+
 say() { printf '%s\n' "emulator: $*"; }
 
 problem() {
@@ -64,13 +77,15 @@ save_evidence() {
   adb_t exec-out screencap -p > "$out/screen.png" 2>/dev/null || true
   if [ ! -s "$out/screen.png" ]; then rm -f "$out/screen.png"; say "no screenshot could be taken"; fi
   ADB_T=60 adb_t logcat -d -v time > "$out/logcat.txt" 2>/dev/null || true
+  # the emulator is gone: the log written as it came is all there is
+  if [ ! -s "$out/logcat.txt" ] && [ -s "$out/logcat-live.txt" ]; then cp "$out/logcat-live.txt" "$out/logcat.txt"; fi
   adb_t shell dumpsys webviewupdate > "$out/webview.txt" 2>/dev/null || true
   ls -la "$out" || true
   # the app's own lines and the page's console, also in the run's log (artifacts are not always at hand)
   say "the app's log lines and the page's console messages (last 150):"
-  grep -E '/(INDI_APP|INDI_LLM|chromium|cr_[A-Za-z]+) *\(|/AndroidRuntime *\(' "$out/logcat.txt" | tail -n 150 || true
+  grep -E '/(INDI_APP|INDI_LLM|chromium|cr_[A-Za-z]+|DEBUG|libc|lmkd|lowmemorykiller) *\(|/AndroidRuntime *\(|ActivityManager.*(Kill|died|ANR)' "$out/logcat.txt" | tail -n 150 || true
 }
-trap save_evidence EXIT
+trap 'save_evidence; stop_live_log' EXIT
 
 # The tiny model for the engine's on-device test: download (https only, size-capped), check,
 # push. Returns 1 (the test is then skipped, which is not a problem) when it can't be had.
@@ -134,6 +149,7 @@ for _ in $(seq 1 30); do
 done
 
 adb_t logcat -c || true
+start_live_log
 # start the app the way a tap on its icon does, without naming the screen's class here
 activity="$(adb_t shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$package" 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
 case "$activity" in
@@ -148,14 +164,19 @@ case "$activity" in
 esac
 
 say "waiting up to ${wait_seconds}s for the log line  INDI_APP: page ready"
-waited=0
+# counted by the clock: an adb call that hangs can't stretch the wait
+started=$SECONDS
 ready=0
-while [ "$waited" -lt "$wait_seconds" ]; do
+gone=0
+while [ $((SECONDS - started)) -lt "$wait_seconds" ]; do
   if page_is_ready; then ready=1; break; fi
+  if ! device_ok; then gone=1; break; fi
   sleep 5
-  waited=$((waited + 5))
 done
-if [ "$ready" = "1" ]; then
+waited=$((SECONDS - started))
+if [ "$gone" = "1" ]; then
+  problem "the emulator stopped answering after about ${waited}s (it crashed or ran out of memory): the last log lines it sent are below"
+elif [ "$ready" = "1" ]; then
   say "page ready after about ${waited}s"
   sleep 8        # let the title card draw before the picture is taken
 else
@@ -172,7 +193,9 @@ save_evidence
 
 # The tests that need a phone. Gradle installs its own debug build, signed on this machine,
 # which cannot replace the one installed above (another debug key): remove that one first.
-if [ -d "$project/app/src/androidTest" ]; then
+if ! device_ok; then
+  problem "the emulator is gone: the on-device tests could not run"
+elif [ -d "$project/app/src/androidTest" ]; then
   test_args=()
   # build the native engine only for this emulator's kind of processor (as Android Studio does)
   device_abi="$(adb_t shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' || true)"
