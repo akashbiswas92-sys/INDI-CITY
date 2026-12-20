@@ -139,7 +139,7 @@ LVS.Scenes = (function () {
   function free(A, mine) {
     var r = A.ref;
     if (A.kind === "player") { var p = st.player; return !!(p.rig && !p.rig.isProcedural && !p.inVehicle); }
-    if (A.kind === "ped") return !!(r.cust && r.cust.rig && !r.off && r.mesh && r.mesh.visible && !r.bareGo && (!r.scene || r.scene === mine));
+    if (A.kind === "ped") return !!(r.cust && r.cust.rig && !r.off && r.mesh && (r.mesh.visible || r.mesh.userData.ksHid) && !r.bareGo && (!r.scene || r.scene === mine));
     var C = LVS.City, here = C && C.indoor ? C.indoor() : null, inB = r.inside && C && C.buildingAt ? C.buildingAt(r.x, r.z) : null;   // (not someone inside another building)
     return !!(r.root && r.rig && (!inB || inB === here) && !r.played && !r.inCar && !r.driving && !r.ride && r.state !== "ride" && !(r.lie && r.state === "stay") &&
       !r.bathing && !r.ctl && !r.grabbed && !r.gone && !r.swim && !r.seatH && (!(r.gest && r.gest.ext) || r.gest.ext === mine));
@@ -165,6 +165,41 @@ LVS.Scenes = (function () {
     if (m && LVS.Population && LVS.Population.all) { var R = LVS.Population.all().filter(function (q) { return String(q.id) === m[1]; })[0]; return R ? actor(R) : null; }
     if (c) { var q = (st.peds || []).filter(function (p) { return p.cast === c[1] && p.cust; })[0]; return q ? actor(q) : null; }
     return null;
+  }
+  /* 🎭 the 3D characters of the 👥 Cast (js/06c-cast.js), wherever they are: the ones you loaded,
+     Zia, Ria, Anya, and Naina / Zara (loaded when asked). state: "here" (walking about), "living"
+     (in a resident's life: that resident is the one to pick), "notloaded" (Naina, Zara: not yet). */
+  function castList() {
+    var C = LVS.Cast, out = [], p = st.player; if (!C || !C.recs) return out;
+    var me = C.active && C.active(), R = C.recs;
+    Object.keys(R).forEach(function (id) {
+      var r = R[id]; if (!r || (id === me && !p.resident)) return;           // (that's you)
+      var q = r.ped, A = q && q.cust && !q.off ? actor(q) : null;
+      var o = { castId: id, name: r.name || id, A: A, state: r.inResident ? "living" : A ? "here" : "notloaded", busy: !!(A && !free(A)), living: r.inResident ? r.inResident.first : "" };
+      if (A) { o.d = Math.hypot(q.x - p.x, q.z - p.z); o.kid = isChild(A); }
+      out.push(o);
+    });
+    (C.defs ? C.defs() : []).forEach(function (d) {
+      if (R[d.id] || !d.onDemand) return;
+      out.push({ castId: d.id, name: d.name, A: null, state: d.status === "loading" ? "loading" : "notloaded", load: true });
+    });
+    return out;
+  }
+  // bring a 3D character of the cast in beside you (loading Naina / Zara first): → Promise(actor | null)
+  function summon(castId, side) {
+    var C = LVS.Cast, p = st.player; if (!C || !C.recs) return Promise.resolve(null);
+    function bring() {
+      var r = C.recs[castId], q = r && r.ped; if (!q || !q.cust || q.off || r.inResident) return null;
+      var A = actor(q); if (!free(A)) return null;
+      var a = (p.yaw || 0) + (side === undefined ? 0.9 : side), d = 1.8;
+      q.x = p.x + Math.sin(a) * d; q.z = p.z + Math.cos(a) * d; q.vx = q.vz = 0; q.wd = null;
+      if (q.mesh) { q.mesh.position.set(q.x, LVS.Physics.groundY(q.x, q.z), q.z); q.mesh.rotation.y = Math.atan2(p.x - q.x, p.z - q.z); }
+      return A;
+    }
+    if (C.recs[castId]) return Promise.resolve(bring());
+    var L = C.loadDef ? C.loadDef(castId) : null;
+    if (!L) return Promise.resolve(null);
+    return Promise.resolve(L).then(bring, function () { return null; });
   }
   // tap someone on screen: the person whose body is nearest the tap
   function pickAt(cx, cy, rad) {
@@ -596,7 +631,7 @@ LVS.Scenes = (function () {
   return {
     init: init, update: update, plan: plan, begin: begin, stop: stop, stopAll: stopAll, fire: fire, who: who, memberOf: memberOf, reactOn: reactOn, knock: knock,
     playNpc: playNpc, playerPose: playerPose, byMove: byMove, moves: moves, moveName: moveName, list: list,
-    isChild: isChild, romantic: romantic, contact: contact, actor: actor, pos: pos, people: people, byId: byId, pickAt: pickAt, ageText: ageText, free: free, inScene: inScene,
+    isChild: isChild, romantic: romantic, contact: contact, actor: actor, pos: pos, people: people, byId: byId, pickAt: pickAt, castList: castList, summon: summon, ageText: ageText, free: free, inScene: inScene,
     evalEntry: evalEntry, worldOf: worldOf, placeOf: placeOf, interp: interp, hold: hold, release: release, reactOptions: reactOptions, kidSafe: kidSafe,
     REACTS: REACTS, KID_OK: KID_OK, running: function () { return runs; }, _holds: function () { return holds; }
   };

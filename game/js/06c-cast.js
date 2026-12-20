@@ -1254,5 +1254,8 @@ LVS.Cast = (function () {
     openLoad: openLoad, addCharacter: addCharacter, removeCharacter: removeCharacter, animate: animate, wander: wander, playerPose: playerPose,
     active: function () { return active; }, recs: recs, needsOwnBody: needsOwnBody, ensureOwnBody: ensureOwnBody, playerRebuilt: playerRebuilt,
     giveOwnBody: giveOwnBody, forgetOwn: forgetOwn, open: function () { showPanel(); renderPanel(); },
-    closeRelations: function () { lastHtml = ""; renderPanel(); } };
+    closeRelations: function () { lastHtml = ""; renderPanel(); },
+    // 👥 the built-in characters loaded only when asked (Naina, Zara), for the 🎞 Keyframe Studio's scenes (js/06x-scenes.js)
+    defs: function () { return DEFS.map(function (d) { return { id: d.id, name: d.name, onDemand: !!d.onDemand, status: status[d.id] || null }; }); },
+    loadDef: function (id) { var d = DEFS.filter(function (x) { return x.id === id; })[0]; return d && !recs[id] && status[id] !== "loading" ? tryLoad(d) : null; } };
 })();

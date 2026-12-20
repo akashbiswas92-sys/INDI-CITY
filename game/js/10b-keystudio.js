@@ -27,6 +27,14 @@
    🛡 A child is never a Receiver and never gets keys of their own: only a
    harmless reaction (look, hands to face, step back, flinch, run away),
    and never any part in a romantic scene.
+   Where: 🏙 City — pose them where you are, in the live city; ＋ Add people
+   lists the people near you and every 3D character of the 👥 Cast (the ones
+   you loaded, Naina, Zara …), wherever they are: picking one who isn't here
+   brings them in beside you. 🎬 Studio — the same, on a studio backdrop (as
+   in 🪞 Look / 👗 Fashion): the city is hidden and waits, the camera turns
+   round the stage (drag) and zooms (pinch / wheel); anyone of the cast can
+   be picked. The scene is saved the same way (places round the Doer), so it
+   plays in the city later with whoever is there (the saved people first).
    Saved as before, with a "scene" added (old key animations open as they were).
    ===================================================================== */
 window.LVS = window.LVS || {};
@@ -83,7 +91,7 @@ LVS.KeyStudio = (function () {
   function rest() { var o = {}; CHS.forEach(function (k) { o[k] = REST[k] || 0; }); return o; }
   // the timeline (keys / cur: the Doer's, you; S.cast: the others in the scene, each with keys / cur of their own)
   var S = { keys: [], dur: 2, t: 0, play: false, loop: true, cur: rest(), editId: null, name: "", openG: { "💪 Right arm": true, "📍 Place": true },
-    cast: [], sel: -1, markers: [], events: [], crowd: { on: false, r: 8, m: "" }, romantic: false, npc: true, auto: false, adding: false, tap: false };
+    cast: [], sel: -1, markers: [], events: [], crowd: { on: false, r: 8, m: "" }, romantic: false, npc: true, auto: false, adding: false, tap: false, where: "city" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
@@ -138,7 +146,26 @@ LVS.KeyStudio = (function () {
   function inCast(A) { return S.cast.some(function (m) { return m.ref && m.ref.id === A.id; }); }
   function nearby() {
     var Z = SC(), p = st.player; if (!Z) return [];
-    return Z.people(p.x, p.z, 12).filter(function (A) { return !inCast(A); });
+    return Z.people(p.x, p.z, S.where === "studio" ? 25 : 12).filter(function (A) { return !inCast(A); });
+  }
+  // the 3D characters of the cast who aren't in that list (far off, or not loaded yet)
+  function castOthers(L) {
+    var Z = SC(); if (!Z || !Z.castList) return [];
+    return Z.castList().filter(function (o) { return !(o.A && (inCast(o.A) || L.some(function (A) { return A.id === o.A.id; }))); });
+  }
+  // ＋ one of them: brought in beside you first if they aren't here
+  function addCast(castId, role) {
+    var Z = SC(); if (!Z) return;
+    var o = Z.castList().filter(function (q) { return q.castId === castId; })[0]; if (!o) return;
+    if (o.state === "living") { toast(o.name + " is living as " + o.living + " now: add " + o.living + " instead", 2400); return; }
+    if (o.state !== "here") toast("⏳ " + o.name + " is on the way…", 2200);
+    var side = role === "receiver" ? 0 : (S.cast.length % 2 ? -0.9 : 0.9);
+    Z.summon(castId, side).then(function (A) {
+      if (!open) return;
+      if (!A) { toast("Couldn't bring " + o.name + " (busy, or not loaded)", 2400); return; }
+      if (addMember(A, role)) { S.adding = false; toast("👥 " + A.name + " — " + (role === "receiver" && !Z.isChild(A) ? "🎯 Receiver" : "👀 Onlooker")); }
+      render();
+    });
   }
   function addMember(A, role, into) {
     var Z = SC(); if (!Z || !A || A.kind === "player") return null;
@@ -148,6 +175,7 @@ LVS.KeyStudio = (function () {
     var P0 = Z.pos(A), pl = Z.placeOf(anchor(), P0.x, P0.z);
     var m = into || { id: "", keys: [], react: [], face: "to" };
     m.id = A.id; m.ref = A; m.name = A.name; m.kid = kid; m.age = Z.ageText(A); m.role = role; m.home = { x: P0.x, z: P0.z, yaw: P0.yaw };
+    if (S.where === "studio") onStage(m);
     if (!into) {
       m.cur = rest();
       if (role === "receiver") { m.cur["@d"] = 0.75; m.cur["@a"] = 0; }       // 🤝 face to face, at arm's length
@@ -177,6 +205,96 @@ LVS.KeyStudio = (function () {
       } else m.ref = null;
     });
   }
+  /* ---------------- 🎬 the studio stage (as 🪞 Look / 👗 Fashion do it: js/09c-look.js) ---------------- */
+  var stageEl = null, nav = null, backdrop = null, hid = [], keep = null, fogWas;
+  // a child stays on their own spot: on the stage, that spot is pulled in near you
+  function onStage(m) {
+    var an = anchor(); if (!m.home) return;
+    var dx = m.home.x - an.x, dz = m.home.z - an.z, d = Math.hypot(dx, dz);
+    if (d > 5 || d < 0.6) { var a = d > 0.01 ? Math.atan2(dx, dz) : an.yaw + 1.2; m.home = { x: an.x + Math.sin(a) * 2.4, z: an.z + Math.cos(a) * 2.4, yaw: a + Math.PI }; }
+  }
+  function buildBackdrop() {
+    var g = new THREE.Group(), p = st.player, R = 16;
+    var sg = new THREE.SphereGeometry(R, 32, 16), cols = [];
+    for (var i = 0; i < sg.attributes.position.count; i++) { var y = sg.attributes.position.getY(i) / R, c = 0.52 + 0.26 * Math.max(0, y); cols.push(c * 0.98, c * 0.97, c * 1.04); }
+    sg.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    g.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
+    var fl = new THREE.Mesh(new THREE.CircleGeometry(15, 64), new THREE.MeshStandardMaterial({ color: 0x8f8c96, roughness: 0.9 }));
+    fl.rotation.x = -Math.PI / 2; fl.position.y = 0.002; fl.receiveShadow = true; g.add(fl);
+    var ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 40), new THREE.MeshBasicMaterial({ color: 0xff4fa3, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; g.add(ring);                       // where the Doer (you) stands
+    g.add(new THREE.HemisphereLight(0xffffff, 0x777777, 0.6 * Math.PI));
+    var key = new THREE.DirectionalLight(0xffffff, 0.55 * Math.PI); key.position.set(2, 4, 3); g.add(key); g.add(key.target);
+    g.position.set(p.x, (p.y || LVS.Physics.groundY(p.x, p.z)) || 0, p.z); g.userData.studio = true; g.name = "ks-stage";
+    return g;
+  }
+  function rootOfM(m) { var A = m.ref; return !A ? null : A.kind === "ped" ? A.ref.mesh : A.ref.root; }
+  // only the stage, you and the people in the scene are seen (run just before the frame is drawn)
+  function stageVis() {
+    var sc = st.scene, p = st.player, show = [backdrop, p.root];
+    S.cast.forEach(function (m) { if (m.h && !m.h.done) { var r = rootOfM(m); if (r) show.push(r); } });
+    sc.children.forEach(function (c) {
+      if (show.indexOf(c) >= 0) { if (c.userData.ksHid) { c.userData.ksHid = false; c.visible = true; } return; }
+      if (c.isLight || !c.visible) return;
+      c.visible = false; c.userData.ksHid = true; if (hid.indexOf(c) < 0) hid.push(c);
+    });
+  }
+  function camHook(cam) {
+    if (!open || S.where !== "studio" || !keep) return false;
+    var p = st.player; p.x = keep.x; p.z = keep.z; p.yaw = keep.yaw; if (p.vx !== undefined) { p.vx = 0; p.vz = 0; }
+    stageVis();
+    // round the middle of everyone on the stage
+    var xs = [p.x], zs = [p.z];
+    S.cast.forEach(function (m) { if (m.h && m.h.now) { xs.push(m.h.now.x); zs.push(m.h.now.z); } });
+    var cx = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length, cz = zs.reduce(function (a, b) { return a + b; }, 0) / zs.length, spread = 0;
+    xs.forEach(function (x, i) { spread = Math.max(spread, Math.hypot(x - cx, zs[i] - cz)); });
+    var y0 = backdrop ? backdrop.position.y : (p.y || 0), dist = (3.4 + spread * 1.6) / nav.zoom;
+    LVS.StudioNav.aim(cam, nav, y0 + 0.95, dist);
+    if (window.innerWidth < 700 && panel) { var up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), lift = Math.min(0.45, panel.offsetHeight / Math.max(1, innerHeight)); cam.position.addScaledVector(up, -lift * Math.tan(cam.fov * Math.PI / 360) * dist); }
+    else if (panel) {                                                   // the panel on the right: the stage in the space left of it
+      var rt = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), frac = Math.min(0.5, (panel.offsetWidth + 8) / Math.max(1, innerWidth));
+      cam.position.addScaledVector(rt, frac * Math.tan(cam.fov * Math.PI / 360) * dist * (cam.aspect || 1));
+    }
+    cam.position.x += cx; cam.position.z += cz;
+    cam.updateMatrixWorld(true);
+    return true;
+  }
+  function showStage(on) {
+    var sc = st && st.scene; if (!sc) return;
+    if (on) {
+      if (backdrop) return;
+      var p = st.player;
+      keep = { x: p.x, z: p.z, yaw: p.yaw || 0 };
+      backdrop = buildBackdrop(); sc.add(backdrop); fogWas = sc.fog; sc.fog = null; hid = [];
+      if (!stageEl) {
+        stageEl = document.createElement("div"); stageEl.id = "ks-stage";
+        stageEl.style.cssText = "position:fixed;inset:0;z-index:2140;touch-action:none;background:transparent;display:none;";
+        document.body.appendChild(stageEl);
+        nav = LVS.StudioNav.create(stageEl, { zoomMin: 0.4, zoomMax: 5, isActive: function () { return open && S.where === "studio"; }, halfExtents: function (z) { return { w: 2 / z, h: 1.6 / z }; } });
+      }
+      homeView();
+      if (!document.getElementById("ks-stage-css")) {
+        var c = document.createElement("style"); c.id = "ks-stage-css";
+        c.textContent = "body.lvs-ks-stage > *:not(#webgl-canvas):not(#ks-stage):not(#key-studio):not(#toast):not(#model-info):not(#inv-panel):not(#inv-overlay):not(script):not(style){visibility:hidden!important}";
+        document.head.appendChild(c);
+      }
+      document.body.classList.add("lvs-ks-stage");
+      stageEl.style.display = "block";
+      st.studioCam = camHook;
+      S.tap = false;
+      S.cast.forEach(onStage);
+    } else {
+      if (!backdrop) return;
+      hid.forEach(function (c) { if (c.userData.ksHid) { c.userData.ksHid = false; c.visible = true; } }); hid = [];
+      sc.fog = fogWas; sc.remove(backdrop); backdrop = null; keep = null;
+      if (stageEl) stageEl.style.display = "none";
+      document.body.classList.remove("lvs-ks-stage");
+      if (st.studioCam === camHook) st.studioCam = null;
+    }
+  }
+  // 🎥 the stage from the side, everyone in view
+  function homeView() { if (nav && keep) { nav.yaw = keep.yaw * 180 / Math.PI + 70; nav.pitch = 10; nav.zoom = 1; nav.panX = 0; nav.panY = 0; } }
+  function setWhere(w) { S.where = w === "studio" ? "studio" : "city"; showStage(open && S.where === "studio"); }
   // the scene's people, posed and placed, every frame while the studio is open
   function studioTick(dt) {
     var Z = SC(); if (!Z || !S.cast.length) return;
@@ -208,7 +326,7 @@ LVS.KeyStudio = (function () {
     if (!S.cast.length) return null;
     var Z = SC(), an = anchor();
     return {
-      v: 1, dur: S.dur, romantic: !!S.romantic, npc: S.npc !== false, auto: !!S.auto,
+      v: 1, dur: S.dur, romantic: !!S.romantic, npc: S.npc !== false, auto: !!S.auto, where: S.where,
       markers: S.markers.map(function (q) { return { id: q.id, name: q.name, t: +(+q.t).toFixed(3) }; }),
       crowd: { on: !!S.crowd.on, r: +S.crowd.r || 8, m: S.crowd.m || (S.markers[0] ? S.markers[0].id : "") },
       cast: S.cast.map(function (m) {
@@ -230,6 +348,7 @@ LVS.KeyStudio = (function () {
     S.markers = (sc.markers || []).map(function (q) { return { id: q.id, name: q.name, t: +q.t }; });
     S.crowd = Object.assign({ on: false, r: 8, m: "" }, sc.crowd || {});
     S.romantic = !!sc.romantic; S.npc = sc.npc !== false; S.auto = !!sc.auto;
+    if (sc.where) setWhere(sc.where);
     S.cast = (sc.cast || []).map(function (c) {
       var keys = JSON.parse(JSON.stringify(c.keys || []));
       return { id: c.rid || "", ref: null, name: c.label || "Someone", role: c.role === "receiver" ? "receiver" : "onlooker", face: c.face || "to", keys: keys, react: JSON.parse(JSON.stringify(c.react || [])),
@@ -239,10 +358,20 @@ LVS.KeyStudio = (function () {
     // the same people if they are still about, else whoever is near (🛡 a grown-up for a Receiver)
     var Z = SC(); if (!Z) return;
     relink();
-    S.cast.forEach(function (m) {
-      if (m.h) { var P0 = Z.pos(m.ref); m.home = { x: P0.x, z: P0.z, yaw: P0.yaw }; m.age = Z.ageText(m.ref); return; }
-      var A2 = nearby().filter(function (q) { return !(m.role === "receiver" && Z.isChild(q)) && !(S.romantic && Z.isChild(q)); })[0];
-      if (A2) addMember(A2, m.role, m);
+    S.cast.forEach(function (m, i) {
+      if (m.h) { var P0 = Z.pos(m.ref); m.home = { x: P0.x, z: P0.z, yaw: P0.yaw }; m.age = Z.ageText(m.ref); if (S.where === "studio") onStage(m); return; }
+      function fallback() {
+        if (m.h || S.cast.indexOf(m) < 0) return;
+        var A2 = nearby().filter(function (q) { return !(m.role === "receiver" && Z.isChild(q)) && !(S.romantic && Z.isChild(q)); })[0];
+        if (A2) addMember(A2, m.role, m);
+      }
+      // a 🎭 3D character of the cast: brought in beside you (the saved one first)
+      var c = /^c:(.+)$/.exec(m.id || "");
+      if (c && Z.summon) Z.summon(c[1], m.role === "receiver" ? 0 : (i % 2 ? -0.9 : 0.9)).then(function (A) {
+        if (A && !m.h && open && !(m.role === "receiver" && Z.isChild(A)) && !(S.romantic && Z.isChild(A))) addMember(A, m.role, m); else fallback();
+        render();
+      });
+      else fallback();
     });
   }
 
@@ -270,21 +399,35 @@ LVS.KeyStudio = (function () {
   function sceneHtml() {
     var Z = SC(); if (!Z) return "";
     var h = '<div style="' + BOX + '"><div style="display:flex;justify-content:space-between;align-items:center"><b>👥 Scene</b><span style="font-size:11px;opacity:.65">' + (S.cast.length ? S.cast.length + 1 + " people" : "just you") + "</span></div>";
+    // 🏙 / 🎬 where you pose them
+    h += '<div style="display:flex;align-items:center;gap:2px;margin-top:4px;font-size:12px">Where: ' + [["city", "🏙 City"], ["studio", "🎬 Studio"]].map(function (w) {
+      return '<button data-a="where" data-w="' + w[0] + '" style="' + BIG + (S.where === w[0] ? "background:rgba(224,69,123,0.85);" : "") + '">' + w[1] + "</button>";
+    }).join("") + (S.where === "studio" ? '<button data-a="view" style="' + BIG + '">🎥 View</button>' : "") + "</div>" +
+      (S.where === "studio" ? '<div style="font-size:11px;opacity:.7">🎬 On the stage: the city waits. Drag to turn round, pinch or wheel to zoom, 🎥 to see everyone again.</div>' : "");
     // whose track the sliders pose
     h += '<div style="display:flex;flex-wrap:wrap;gap:2px;margin-top:4px"><button data-a="pick" data-i="-1" style="' + BIG + (S.sel < 0 ? "background:rgba(224,69,123,0.85);" : "") + '">🧍 You · Doer</button>' +
       S.cast.map(function (m, i) {
         return '<button data-a="pick" data-i="' + i + '" style="' + BIG + (S.sel === i ? "background:rgba(224,69,123,0.85);" : "") + (m.ref ? "" : "opacity:.55;") + '">' + roleIcon(m.role) + " " + esc(m.name) + (m.kid ? " 🛡" : "") + "</button>";
       }).join("") + "</div>";
     h += '<div style="font-size:12px;margin-top:3px">Posing: <b>' + (M() ? esc(M().name) + " (" + (M().role === "receiver" ? "Receiver" : "Onlooker") + ")" : "You (Doer)") + "</b></div>";
-    h += '<div><button data-a="adding" style="' + BIG + (S.adding ? "background:rgba(39,120,90,0.95);" : "") + '">＋ Add people</button><button data-a="tap" style="' + BIG + (S.tap ? "background:rgba(39,120,90,0.95);" : "") + '">👆 ' + (S.tap ? "Tap a person…" : "Tap a person") + "</button></div>";
+    h += '<div><button data-a="adding" style="' + BIG + (S.adding ? "background:rgba(39,120,90,0.95);" : "") + '">＋ Add people</button>' +
+      (S.where === "studio" ? "" : '<button data-a="tap" style="' + BIG + (S.tap ? "background:rgba(39,120,90,0.95);" : "") + '">👆 ' + (S.tap ? "Tap a person…" : "Tap a person") + "</button>") + "</div>";
     if (S.adding) {
-      var L = nearby();
+      var L = nearby(), L2 = castOthers(L);
       h += '<div style="font-size:12px;margin-top:4px">' + (L.length ? L.slice(0, 10).map(function (A) {
         var kid = Z.isChild(A), off = kid && S.romantic;
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 0;border-top:1px solid rgba(255,255,255,0.08)"><span>' + esc(A.name) + ' <span style="opacity:.6">· ' + esc(Z.ageText(A)) + " · " + A.d.toFixed(1) + " m</span>" + (kid ? " 🛡" : "") + "</span><span>" +
           (kid ? "" : '<button data-a="addp" data-id="' + esc(A.id) + '" data-role="receiver" style="' + BIG + '">🎯 Receiver</button>') +
           (off ? '<span style="opacity:.6">🛡 not here</span>' : '<button data-a="addp" data-id="' + esc(A.id) + '" data-role="onlooker" style="' + BIG + '">👀 Onlooker</button>') + "</span></div>";
-      }).join("") : '<div style="opacity:.65">Nobody within 12 m. Walk up to some people first.</div>') + "</div>";
+      }).join("") : '<div style="opacity:.65">' + (S.where === "studio" ? "Nobody near you." : "Nobody within 12 m.") + "</div>") +
+        // 🎭 the cast's 3D characters who aren't here
+        (L2.length ? '<div style="margin-top:5px;font-weight:700">🎭 Your 3D characters</div>' + L2.map(function (o) {
+          var tag = o.state === "living" ? "living as " + o.living : o.state === "loading" ? "⏳ loading…" : o.state === "notloaded" ? "not in the city" : (o.busy ? "busy · " : "") + "not here · " + Math.round(o.d) + " m";
+          var age = o.A ? Z.ageText(o.A) : "3D character", kid = !!o.kid, off = kid && S.romantic, can = o.state !== "living" && o.state !== "loading" && !o.busy;
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 0;border-top:1px solid rgba(255,255,255,0.08)"><span>' + esc(o.name) + ' <span style="opacity:.6">· ' + esc(age) + " · " + esc(tag) + "</span>" + (kid ? " 🛡" : "") + "</span><span>" +
+            (!can ? "" : (kid ? "" : '<button data-a="addc" data-c="' + esc(o.castId) + '" data-role="receiver" style="' + BIG + '">🎯 Receiver</button>') +
+              (off ? '<span style="opacity:.6">🛡 not here</span>' : '<button data-a="addc" data-c="' + esc(o.castId) + '" data-role="onlooker" style="' + BIG + '">👀 Onlooker</button>')) + "</span></div>";
+        }).join("") : "") + "</div>";
     }
     var m = M();
     if (m) {
@@ -426,6 +569,9 @@ LVS.KeyStudio = (function () {
     if (a === "adding") { S.adding = !S.adding; render(); return; }
     if (a === "tap") { S.tap = !S.tap; if (S.tap) toast("👆 Tap a person in the city", 2200); render(); return; }
     if (a === "addp") { var A = Z.byId(b.dataset.id); if (A && addMember(A, b.dataset.role)) { S.adding = false; } render(); return; }
+    if (a === "addc") { addCast(b.dataset.c, b.dataset.role); return; }
+    if (a === "where") { setWhere(b.dataset.w); render(); return; }
+    if (a === "view") { homeView(); return; }
     if (a === "drop") { if (S.sel >= 0) dropMember(S.sel); render(); return; }
     if (a === "role" && m) { if (b.dataset.role === "receiver" && m.kid) { toast("🛡 A child can only watch"); return; } m.role = b.dataset.role; if (m.role === "receiver" && !m.keys.length && (m.cur["@d"] || 0) > 2) { m.cur["@d"] = 0.75; m.cur["@a"] = 0; } render(); return; }
     if (a === "face" && m) { m.face = b.dataset.f; render(); return; }
@@ -535,10 +681,10 @@ LVS.KeyStudio = (function () {
       window.addEventListener("pointerdown", onTap, true);
     }
     if (panel) { panel.style.cssText = css(); panel.style.display = open ? "block" : "none"; }
-    if (open) { relink(); render(); }
-    else { releaseAll(); S.tap = false; }
+    if (open) { relink(); showStage(S.where === "studio"); render(); }
+    else { showStage(false); releaseAll(); S.tap = false; }
   }
   function init(state) { st = state; (function loop() { tick(); requestAnimationFrame(loop); })(); }
   return { init: init, toggle: toggle, isOpen: function () { return open; }, pose: pose, bake: bake, state: function () { return S; }, _at: at, _save: saveAction,
-    _add: function (x, role) { var Z = SC(), A = Z && Z.actor(x); var m = A ? addMember(A, role) : null; render(); return m; }, _open: openSaved, _render: render };
+    _add: function (x, role) { var Z = SC(), A = Z && Z.actor(x); var m = A ? addMember(A, role) : null; render(); return m; }, _open: openSaved, _render: render, _where: function (w) { setWhere(w); render(); }, _addCast: addCast };
 })();
