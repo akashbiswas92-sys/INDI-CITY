@@ -162,19 +162,24 @@ You can switch "Install unknown apps" off again for the browser afterwards.
 - **Changes to the game** arrive by themselves, as on the website: the next time the
   game is opened after a deploy.
 - **A new app** (after a change under `android/`): the app looks on GitHub when it
-  starts and when it comes back to the front, at most every 6 hours. Tap the
-  **📱 Android app v…** line on the title card to look right now.
-- When there is one, the title card shows **⬆ Update app to v1.0.N (… MB)**. During a
-  game a short message says so once.
-- Tap it. **The first time**, Android opens the "Install unknown apps" page for
+  starts and when it comes back to the front, at most every 6 hours.
+- **To look right now**, in two places:
+  - on the title card: **🔄 Check for app update**;
+  - during the game: the **📱 App v1.0.N** button on the right (with the other side
+    buttons; on a small screen inside the ☰ menu). It says **✅ The app is up to
+    date**, or that a newer one is out.
+- When there is one, the button becomes **⬆ Update app to v1.0.N (… MB)** on the title
+  card, and **⬆ Update app v1.0.N** (pink) on the right during the game. During a
+  game a short message also says so once.
+- Tap it (either one). **The first time**, Android opens the "Install unknown apps" page for
   **INDI CITY**: turn on **Allow from this source** and go back. The update goes on
   by itself. This is needed only once.
 - The button shows **⬇ Downloading 42%**, then Android asks whether to update the
   app: tap **Update**. Android closes the app while it installs: open it again.
 - Before Android is asked, the app checks that the file is complete and unchanged,
   that it really is INDI CITY, that it is newer, and that it is signed with the same
-  key as the app on the phone. If not, nothing is installed and the title card says
-  why in plain words. Tap the button again to retry.
+  key as the app on the phone. If not, nothing is installed and the app says why in
+  plain words. Tap the button again to retry.
 
 ## 5. The same as the website, and what differs
 

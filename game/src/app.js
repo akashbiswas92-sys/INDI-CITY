@@ -213,14 +213,60 @@ let upd = null, asked = false, known = false, told = false;
 function updState() { const s = json("updateState"); if (s && typeof s === "object") upd = s; return upd || { state: "idle" }; }
 function mbOf(n) { return n > 0 ? " (" + Math.max(1, Math.round(n / 1048576)) + " MB)" : ""; }
 function card() { return document.querySelector("#title-screen .title-card"); }
+function pct(s) { return Math.max(0, Math.min(100, Math.round((+s.progress || 0) * 100))); }
+// one tap for both places (start screen and 📱 in the game): update when a newer app is known, else look for one
+function tapUpdate() {
+  const s = upd || { state: "idle" }, now = s.state || "idle";
+  if (now === "downloading" || now === "checking") return;
+  asked = true;
+  if (now === "available" || now === "ready" || now === "confirm" || (now === "error" && known)) call("installUpdate");
+  else { checking = true; call("checkUpdate"); }
+}
+let checking = false;
+/* 📱 in the game's side buttons: always there in the app */
+let side = null;
+function sideBtn() {
+  if (side || !has("update") || !window.LVS.State || !window.LVS.State.sideButton) return side;
+  side = document.createElement("button");
+  side.id = "btn-app"; side.type = "button";
+  side.style.cssText = "background:rgba(27,30,39,0.85);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:18px;padding:7px 14px;font:600 13px system-ui;cursor:pointer;";
+  side.onclick = (e) => { e.stopPropagation(); tapUpdate(); };
+  window.LVS.State.sideButton(side, 7);
+  return side;
+}
+function drawSide() {
+  const b = sideBtn(); if (!b) return;
+  const s = upd || { state: "idle" }, st = s.state || "idle", i = info() || {};
+  const hot = st === "available" || st === "ready" || st === "confirm" || (st === "error" && known);
+  b.style.background = hot ? "rgba(224,69,123,0.9)" : "rgba(27,30,39,0.85)";
+  b.textContent = st === "available" ? "⬆ Update app" + (s.versionName ? " v" + s.versionName : "")
+    : st === "downloading" ? "⬇ " + pct(s) + "%"
+    : st === "ready" ? "⬆ Install update"
+    : st === "confirm" ? "⬆ Tap Update"
+    : st === "checking" ? "📱 Checking…"
+    : st === "error" && known ? "⬆ Try again"
+    : "📱 App" + (i.versionName ? " v" + i.versionName : "");
+  b.title = hot ? "A newer Android app is out: tap to update" : "The Android app: tap to look for a newer version";
+}
+// what a check the player asked for found, said once (the side button is small)
+function tellResult(st) {
+  if (!checking || !window.showToast) return;
+  if (st === "checking" || st === "downloading") return;
+  checking = false;
+  const s = upd || {};
+  if (st === "none") window.showToast("✅ The app is up to date" + (info() && info().versionName ? " (v" + info().versionName + ")" : ""), 2500);
+  else if (st === "available" && (told = true)) window.showToast("⬆ A newer app is out" + (s.versionName ? ": v" + s.versionName : "") + ". Tap ⬆ Update app.", 3500);
+  else if (st === "error") window.showToast("❌ " + (s.error ? String(s.error).trim().replace(/[.!\s]+$/, "") : "Couldn't look for a newer app"), 3500);
+}
 function draw() {
+  if (upd && +upd.versionCode > version()) known = true;
+  try { drawSide(); tellResult((upd && upd.state) || "idle"); } catch (e) { /* never in the game's way */ }
   const c = card(); if (!c) return;
   const i = info() || {}, s = upd || { state: "idle" }, st = s.state || "idle";
   let line = document.getElementById("app-line");
   if (!line) {
     line = document.createElement("p");
     line.id = "app-line"; line.className = "foot-note";
-    line.onclick = () => { if (has("update")) call("checkUpdate"); };
     c.appendChild(line);
   }
   line.textContent = "📱 Android app" + (i.versionName ? " v" + i.versionName : version() ? " v" + version() : "") +
@@ -231,33 +277,29 @@ function draw() {
     const at = document.getElementById("btn-install");
     b = document.createElement("button");
     b.id = "btn-app-update"; b.type = "button"; b.className = "btn-sec"; b.style.display = "none";
-    b.onclick = () => {
-      const now = (upd && upd.state) || "idle";
-      if (now === "downloading") return;
-      asked = true;
-      call(now === "error" && !known ? "checkUpdate" : "installUpdate");
-    };
+    b.onclick = tapUpdate;
     m = document.createElement("p");
     m.id = "app-update-msg"; m.className = "foot-note"; m.style.cssText = "color:#ffb3b3;margin:-4px 0 8px;display:none";
     if (at) { at.parentNode.insertBefore(b, at.nextSibling); b.parentNode.insertBefore(m, b.nextSibling); } else { c.insertBefore(m, line); c.insertBefore(b, m); }
   }
   if (+s.versionCode > version()) known = true;
   const v = s.versionName ? " to v" + s.versionName : "";
-  const show = st === "available" || st === "downloading" || st === "ready" || st === "confirm" || (st === "error" && (asked || known));
-  b.style.display = show ? "block" : "none";
-  b.disabled = st === "downloading";
-  b.style.opacity = st === "downloading" ? "0.75" : "";
+  b.style.display = "block";              // in the app the button is always there: check, or update
+  b.disabled = st === "downloading" || st === "checking";
+  b.style.opacity = b.disabled ? "0.75" : "";
   b.textContent = st === "available" ? "⬆ Update app" + v + mbOf(+s.size)
-    : st === "downloading" ? "⬇ Downloading " + Math.max(0, Math.min(100, Math.round((+s.progress || 0) * 100))) + "%"
+    : st === "downloading" ? "⬇ Downloading " + pct(s) + "%"
     : st === "ready" ? "⬆ The update is ready: tap to install"
     : st === "confirm" ? "⬆ Android is asking you: tap Update there"
-    : "⬆ Update app: try again";
-  m.style.display = show && st === "error" ? "block" : "none";
+    : st === "checking" ? "🔄 Looking for a newer app…"
+    : st === "error" && (asked || known) ? (known ? "⬆ Update app: try again" : "🔄 Check for app update: try again")
+    : "🔄 Check for app update";
+  m.style.display = st === "error" && (asked || known) ? "block" : "none";
   m.textContent = "❌ " + (s.error ? String(s.error).trim().replace(/[.!\s]+$/, "") : "The update didn't work") + ". Tap to try again.";
   // already in the city: say it once (the button is on the start screen)
   if (st === "available" && !told && window._worldReady && window.LVSOnTitle && !window.LVSOnTitle() && window.showToast) {
     told = true;
-    window.showToast("⬆ A newer Android app is out. Next time you start the game, tap ⬆ Update app.", 5000);
+    window.showToast("⬆ A newer Android app is out: tap ⬆ Update app on the right.", 5000);
   }
 }
 
@@ -352,6 +394,7 @@ later(() => {
     if (!inApp) { offer(); return; }
     standIns();
     updState(); draw();
+    if (has("update")) { const t = setInterval(() => { if (window._worldReady && sideBtn()) { clearInterval(t); drawSide(); } }, 1000); }
     const i = info() || {}, Log = window.LVS.Log;
     if (Log) {
       Log.add("info", "Android app" + (i.versionName ? " v" + i.versionName : "") + " (" + version() + ")" + (i.webview ? ", WebView " + i.webview : "") + (i.android ? ", Android " + i.android : "") +
