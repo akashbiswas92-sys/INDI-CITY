@@ -16,6 +16,9 @@
      🎭 Their reaction what the other person does (flinch, stagger, fall,
                        struggle, dangle, any built-in move, or one of your actions)
      💥 Hit            damage and knock-back
+   👥 Scene actions (made in 🎞 Keyframe Studio, js/06x-scenes.js) have more
+   people in them: Receivers and onlookers with tracks of their own, placed
+   around the Doer; events can sit on a 📍 marker and be for a role.
    Actions are played from the 🎬 Actions menu (G on a keyboard). What you
    hold stays in your hand after the move until an action drops it or you
    tap ✋ Let go / drop.
@@ -180,6 +183,7 @@ LVS.ActionStudio = (function () {
     if (grip && grip.act === a.id && !run) { release(1.4, false); return true; }
     if (!a.clip || !a.clip.frames) { toast("“" + a.name + "” has no animation yet: capture it in 🎬 MoCap"); return false; }
     var p = st.player; if (!p.rig || p.rig.isProcedural || p.inVehicle) { toast("Play a rigged character on foot first"); return false; }
+    if (a.scene && LVS.Scenes) return startScene(a);
     var tgt = null;
     if (a.target === "person") {
       tgt = grip ? grip.R : nearestPerson(a.reach || 1.6);
@@ -194,10 +198,48 @@ LVS.ActionStudio = (function () {
     if (LVS.Actions && LVS.Actions.stop) LVS.Actions.stop();
     return true;
   }
-  function stop() { run = null; }
+  // 👥 a scene action, you the Doer: the Receiver is the grown-up you face (or the nearest one), onlookers are the people around
+  function startScene(a) {
+    var S = LVS.Scenes, p = st.player, P = S.plan(a, "player", {});
+    if (!P.ok) { toast(P.child ? "🛡 Not for a child" : P.why); return false; }
+    if (run && run.scene) S.stop(run.scene);
+    var tgt = P.target;
+    if (P.contact && !tgt) toast("No grown-up within " + (Math.max(1.6, +a.reach || 2.5)).toFixed(1) + " m — the move plays on its own");
+    if (tgt) { var q = S.pos(tgt); p.yaw = Math.atan2(q.x - p.x, q.z - p.z); }
+    var sc = S.begin(P, { x: p.x, z: p.z, yaw: p.yaw || 0 });
+    run = { a: a, t0: sc.t0, fired: {}, target: tgt && tgt.kind === "res" ? tgt.ref : null, scene: sc };
+    if (LVS.Actions && LVS.Actions.stop) LVS.Actions.stop();
+    return true;
+  }
+  // someone else is the Doer (a resident or a 3D character of the cast); the player plays it with start()
+  function playScene(id, doer, opts) {
+    var a = typeof id === "object" ? id : get(id); if (!a || !a.scene || !LVS.Scenes) return false;
+    if (!doer || doer === "player" || doer.played) return start(a.id);
+    return LVS.Scenes.playNpc(a, doer, opts || {});
+  }
+  // 🎞 Keyframe Studio saves the scene: its people, places, markers, and the events it made (ks)
+  function setScene(id, scene, evs) {
+    var a = get(id); if (!a) return null;
+    var keep = (a.events || []).filter(function (e) { return !e.ks; });
+    if (scene) {
+      var mk = {}; (scene.markers || []).forEach(function (m) { mk[m.id] = +m.t; });
+      a.scene = scene;
+      a.events = keep.concat((evs || []).map(function (e) { var o = JSON.parse(JSON.stringify(e)); o.ks = true; if (o.marker && mk[o.marker] !== undefined) o.t = mk[o.marker]; return o; }));
+      if ((scene.cast || []).some(function (c) { return c.role === "receiver"; })) { a.target = "person"; a.reach = Math.max(+a.reach || 1.6, 2.5); }
+    } else { delete a.scene; a.events = keep; }
+    put(a); if (cur && cur.id === id) cur = a;
+    return a;
+  }
+  function evT(a, ev) {
+    if (ev.marker && a.scene) { var m = (a.scene.markers || []).filter(function (q) { return q.id === ev.marker; })[0]; if (m) return +m.t; }
+    return ev.t;
+  }
+  function stop() { if (run && run.scene && LVS.Scenes) LVS.Scenes.stop(run.scene); run = null; }
   // the player's pose while an action plays (js/12-main.js); moving ends the move, not what you hold
   function playerAnim(moving) {
     if (preview) return { clips: { pose: preview.clip }, t: preview.t };
+    var sp = !run && LVS.Scenes && LVS.Scenes.playerPose ? LVS.Scenes.playerPose(moving) : null;   // 👥 in someone else's scene
+    if (sp) return sp;
     if (!run && grip && grip.hold) {                             // keep hold of them: the last pose, walking legs if you move
       var a0 = get(grip.act); if (!a0 || !a0.clip) return null;
       if (a0.clip.native) return { native: a0.clip.native, t: a0.clip.duration * 0.999, held: true };     // the model's own clip: held on its last frame
@@ -215,7 +257,11 @@ LVS.ActionStudio = (function () {
     return { clips: { pose: run.a.clip }, t: t };
   }
   function fire(a, ev) {
-    var p = st.player, rig = p.rig, T = run && run.target;
+    var p = st.player, rig = p.rig, T = run && run.target, sc = run && run.scene;
+    if (sc && LVS.Scenes) {                                     // 👥 a scene: reactions and hits on its people, for the role named
+      if (LVS.Scenes.fire(sc, ev)) return;
+      if (ev.who && /^(grab|release|react|hit)$/.test(ev.type)) { var L = LVS.Scenes.who(sc, ev.who, ev.type); T = L[0] && L[0].A.kind === "res" ? L[0].A.ref : null; if (!T) return; }
+    }
     if (ev.type === "pin") {
       var o = nearestObj(ev.obj || "near", (a.reach || 1.6) + 0.6);
       if (!o && ev.obj && ev.obj !== "near") o = spawn(ev.obj);
@@ -240,7 +286,7 @@ LVS.ActionStudio = (function () {
       else toast("🗨 " + line, 2400);
     } else if (ev.type === "hit") {
       var R2 = T || (grip && grip.R); if (!R2 || !adult(R2)) return;
-      if (LVS.Fight && LVS.Fight._hitResident && ev.damage > 0) { try { LVS.Fight._hitResident(R2, ev.damage, p.x, p.z); } catch (e) {} }
+      if (LVS.Fight && LVS.Fight._hitResident && ev.damage > 0) { try { LVS.Fight._hitResident(R2, ev.damage, 0, 0); } catch (e) {} }   // (the knock-back is the slide below)
       if (ev.knock > 0 && !(grip && grip.R === R2)) { var dx = R2.x - p.x, dz = R2.z - p.z, d = Math.hypot(dx, dz) || 1; slides.push({ R: R2, vx: dx / d * ev.knock * 2, vz: dz / d * ev.knock * 2, t: 0.45 }); }
       if (LVS.SoftBody && R2.rig) LVS.SoftBody.poke(R2.rig, 1.2);
     }
@@ -296,7 +342,7 @@ LVS.ActionStudio = (function () {
     // the action's events, as their time comes
     if (run) {
       var a = run.a, t = (st.elapsed - run.t0) * (a.speed || 1);
-      (a.events || []).forEach(function (ev) { if (!run.fired[ev.id] && t >= ev.t) { run.fired[ev.id] = true; try { fire(a, ev); } catch (e) { if (window.console) console.warn("Action:", e); } } });
+      (a.events || []).forEach(function (ev) { if (!run.fired[ev.id] && t >= evT(a, ev)) { run.fired[ev.id] = true; try { fire(a, ev); } catch (e) { if (window.console) console.warn("Action:", e); } } });
       if (run && t >= a.clip.duration) run = null;
     }
     // held things follow the palm (they're on the hand bone); a new body drops them
@@ -358,6 +404,7 @@ LVS.ActionStudio = (function () {
     // the scrubbed preview pose
     if (preview && !open) preview = null;
     syncBtn(); syncHud(); autoStart(dt);
+    if (LVS.Scenes) LVS.Scenes.update(dt);                       // 👥 the people of scene actions (js/06x-scenes.js)
   }
   var loaded = false;
 
@@ -386,6 +433,7 @@ LVS.ActionStudio = (function () {
   function rng(f, v, a, b, s, id, unit) { return '<label style="display:block;font-size:12px">' + "<span>" + (unit || "") + "</span> <b>" + (+v).toFixed(s < 0.1 ? 2 : 1) + '</b><input type="range" data-f="' + f + '"' + (id ? ' data-ev="' + id + '"' : "") + ' min="' + a + '" max="' + b + '" step="' + s + '" value="' + v + '" style="width:100%"></label>'; }
   function reactOptions() {
     var o = [["r_flinch", "Flinch"], ["r_stagger", "Stagger back"], ["r_fall", "Fall down"], ["r_struggle", "Struggle"], ["r_dangle", "Dangle (lifted)"]];
+    if (cur && cur.scene && LVS.Scenes) LVS.Scenes.reactOptions(false).forEach(function (q) { o.push([q[0], "Onlooker: " + q[1]]); });
     var G = LVS.Gestures; if (G && G.names) G.names().forEach(function (n) { if (!/^(r_|act_)/.test(n) && n !== "kiss") o.push([n, "Move: " + n.replace(/_/g, " ")]); });
     all().forEach(function (a) { o.push(["act_" + a.id, "Your action: " + a.name]); });
     return o;
@@ -398,7 +446,7 @@ LVS.ActionStudio = (function () {
       var L = all();
       h += '<div style="opacity:.75;font-size:11px;margin-bottom:6px">Make an animation do things: pin objects to a palm and drop them, grab a person (all of them or one part), and set how they react.</div>';
       h += "<b>Your actions</b>" + (L.length ? L.map(function (a) {
-        return '<div style="margin:4px 0;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.06)"><b>' + esc(a.name) + '</b> <span style="opacity:.6;font-size:11px">' + (a.clip ? a.clip.duration.toFixed(1) + "s" : "⚠ no animation yet") + " · " + ({ none: "alone", object: "on an object", person: "on a person" }[a.target || "none"]) + " · " + (a.events || []).length + " events</span><div>" +
+        return '<div style="margin:4px 0;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.06)"><b>' + (a.scene ? "👥 " : "") + esc(a.name) + '</b> <span style="opacity:.6;font-size:11px">' + (a.clip ? a.clip.duration.toFixed(1) + "s" : "⚠ no animation yet") + " · " + (a.scene ? (a.scene.cast || []).length + 1 + " people" : { none: "alone", object: "on an object", person: "on a person" }[a.target || "none"]) + " · " + (a.events || []).length + " events</span><div>" +
           '<button data-run="' + a.id + '" style="' + BTN + GO + '">▶ Do it</button><button data-edit="' + a.id + '" style="' + BTN + '">✏ Edit</button><button data-del="' + a.id + '" style="' + BTN + '">🗑</button></div></div>';
       }).join("") : '<div style="opacity:.6;font-size:12px">None yet.</div>');
       var mc = st.mocapClips || {}, caps = Object.keys(mc).filter(function (k) { return mc[k] && mc[k].frames; });
@@ -427,8 +475,10 @@ LVS.ActionStudio = (function () {
       h += '<div style="margin-top:6px"><b>Events</b>' + ((a.events || []).length ? "" : ' <span style="opacity:.6;font-size:12px">none yet — scrub to a moment and add one</span>');
       (a.events || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (ev) {
         var E = EV[ev.type];
-        h += '<div style="margin:4px 0;padding:6px 8px;border-radius:10px;background:rgba(92,225,255,0.08);border:1px solid rgba(92,225,255,0.25)"><div style="display:flex;justify-content:space-between"><b>' + E.icon + " " + E.label + '</b><span><button data-goto="' + ev.id + '" style="' + BTN + '">⏱ ' + ev.t.toFixed(2) + 's</button><button data-delev="' + ev.id + '" style="' + BTN + '">🗑</button></span></div>' +
-          rng("t", ev.t, 0, D, 0.01, ev.id, "At (s)");
+        h += '<div style="margin:4px 0;padding:6px 8px;border-radius:10px;background:rgba(92,225,255,0.08);border:1px solid rgba(92,225,255,0.25)"><div style="display:flex;justify-content:space-between"><b>' + E.icon + " " + E.label + '</b><span><button data-goto="' + ev.id + '" style="' + BTN + '">⏱ ' + evT(a, ev).toFixed(2) + 's</button><button data-delev="' + ev.id + '" style="' + BTN + '">🗑</button></span></div>' +
+          (a.scene && (a.scene.markers || []).length ? '<div style="font-size:12px">📍 ' + sel("marker", ev.marker || "", [["", "Its own time"]].concat(a.scene.markers.map(function (m) { return [m.id, m.name + " (" + (+m.t).toFixed(2) + " s)"]; })), ev.id) + "</div>" : "") +
+          (ev.marker && a.scene ? "" : rng("t", ev.t, 0, D, 0.01, ev.id, "At (s)")) +
+          (a.scene && /^(hit|grab|release|react)$/.test(ev.type) ? '<div style="font-size:12px">On ' + sel("who", ev.who || "", whoOpts(ev.type), ev.id) + "</div>" : "");
         if (ev.type === "pin") h += sel("hand", ev.hand, [["R", "Right palm"], ["L", "Left palm"]], ev.id) + " " + sel("obj", ev.obj, [["near", "the nearest object"]].concat(Object.keys(OBJ).map(function (k) { return [k, OBJ[k].label + " (nearest, or a new one)"]; })), ev.id);
         if (ev.type === "drop") h += sel("hand", ev.hand, [["R", "Right hand"], ["L", "Left hand"], ["both", "Both hands"]], ev.id) + " " + sel("how", ev.how, [["drop", "Drop it"], ["place", "Place it down"], ["throw", "Throw it"]], ev.id) + (ev.how === "throw" ? rng("force", ev.force || 6, 1, 20, 0.5, ev.id, "Throw force") : "");
         if (ev.type === "grab") h += sel("hand", ev.hand, [["R", "With the right hand"], ["L", "With the left hand"]], ev.id) + " " + sel("part", ev.part, Object.keys(PARTS).map(function (k) { return [k, PARTS[k].label]; }), ev.id) + " " + sel("from", ev.from || "front", [["front", "facing you"], ["back", "from behind (their back to you)"]], ev.id) + rng("lift", ev.lift || 0, 0, 0.8, 0.02, ev.id, "Lift off the ground (m)") + ' <button data-hl="' + ev.id + '" style="' + BTN + '">✨ Show</button>';
@@ -442,6 +492,10 @@ LVS.ActionStudio = (function () {
         (a.target !== "person" ? '<div style="font-size:11px;opacity:.6">Grab, Let go, Their reaction and Hit come with "Works on: A person".</div>' : '<div style="font-size:11px;opacity:.6">A person is the nearest grown-up in front of you, within reach. Never a child.</div>') + "</div>";
     }
     panel.innerHTML = h;
+  }
+  function whoOpts(type) {
+    var o = [["", "🎯 Receiver"], ["r2", "🎯 Receiver 2"], ["rall", "🎯 All receivers"]];
+    return /^(hit|grab|release)$/.test(type) ? o : o.concat([["onl", "👀 Onlookers"], ["all", "Everyone"]]);   // 🛡 hands on a Receiver only (never a child)
   }
   function evById(id) { return (cur.events || []).filter(function (e) { return e.id === id; })[0]; }
   function commit() { if (cur) { put(cur); if (onChange) try { onChange(); } catch (e) {} } }
@@ -498,7 +552,7 @@ LVS.ActionStudio = (function () {
     if (!cur) return;
     var v = t.type === "checkbox" ? t.checked : t.type === "range" ? +t.value : t.value;
     if (f === "scrub") { scrub = v; preview = { clip: cur.clip, t: scrub, play: false }; var lb = panel.querySelector("#as-t"); if (lb) lb.textContent = scrub.toFixed(2) + " / " + cur.clip.duration.toFixed(2) + " s"; if (e.type === "change") render(); return; }
-    if (t.dataset.ev) { var ev = evById(t.dataset.ev); if (!ev) return; ev[f] = v; if (f === "part" && e.type === "change") highlight(v); if (f === "text") { commit(); return; } }
+    if (t.dataset.ev) { var ev = evById(t.dataset.ev); if (!ev) return; ev[f] = v; if (f === "part" && e.type === "change") highlight(v); if (f === "text") { commit(); return; } if (f === "marker" && v) ev.t = evT(cur, ev); }
     else cur[f] = v;
     commit();
     if (t.type === "range") { var b = t.parentNode.querySelector("b"); if (b) b.textContent = (+v).toFixed(+t.step < 0.1 ? 2 : 1); if (e.type === "change" && f === "t") render(); }
@@ -606,11 +660,12 @@ LVS.ActionStudio = (function () {
     btn.style.display = "block";
   }
 
-  function init(state) { st = state; seedStarters(); }
+  function init(state) { st = state; seedStarters(); if (LVS.Scenes) LVS.Scenes.init(state); }
   return {
     init: init, update: function (dt) { tick(dt); update(dt); }, toggle: toggle, isOpen: function () { return open; }, start: start, stop: stop, playerAnim: playerAnim,
     list: all, get: get, fromCapture: fromCapture, create: create, setClip: setClip, rename: rename, remove: remove, edit: edit, previewPose: previewPose, previewTick: function (dt) { tick(dt); syncBtn(); syncHud(); }, reflow: reflow,
     onChange: function (fn) { onChange = fn; }, STARTS: STARTS, linked: linked, holding: holding, letGoAll: letGoAll, running: function () { return run; },
+    playScene: playScene, setScene: setScene, reactOptions: reactOptions, evT: evT,
     PARTS: PARTS, OBJ: OBJ, _held: function () { return held; }, _near: function (r) { return nearestPerson(r); }, _grip: function () { return grip; }, _objs: function () { return objs; }, _spawn: spawn
   };
 })();

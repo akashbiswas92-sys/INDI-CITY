@@ -14,6 +14,20 @@
    changed (lvs-keyanims).
    🔑 On a body with its own shape keys (Naina, Zara: js/06t-women.js) all of
    them are sliders as well: moods, brows, eyes, mouth, speech shapes, breath.
+
+   👥 Scene: more people in the same action (js/06x-scenes.js). Add people
+   standing near you (from a list, or 👆 tap one) as 🎯 Receiver(s) or
+   👀 Onlookers. Each has their own track on the one timeline: "Posing"
+   picks whose keys the sliders set (their own body's shape keys too), and
+   📍 Place sets where they stand round you (distance, side, turn; keyed
+   with the pose), so it plays anywhere, round whoever does it. 📍 Markers
+   name moments ("impact" at 0.6 s): events (💥 hit, ✊ grab, 👐 let go,
+   🎭 reaction) sit on a marker and are for a role; onlookers can get a
+   ready reaction there, and everyone nearby can react too.
+   🛡 A child is never a Receiver and never gets keys of their own: only a
+   harmless reaction (look, hands to face, step back, flinch, run away),
+   and never any part in a romantic scene.
+   Saved as before, with a "scene" added (old key animations open as they were).
    ===================================================================== */
 window.LVS = window.LVS || {};
 
@@ -31,6 +45,8 @@ LVS.KeyStudio = (function () {
     ["🦵 Left leg", [["thLX", "Thigh forward / back", -2.2, 1.2], ["thLZ", "Thigh out", -1.0, 1.0], ["shLX", "Knee", 0, 2.6], ["footLX", "Ankle", -0.8, 0.8], ["sLegL", "🫳 Stretch", -0.4, 2.0]]],
     ["🦵 Right leg", [["thRX", "Thigh forward / back", -2.2, 1.2], ["thRZ", "Thigh out", -1.0, 1.0], ["shRX", "Knee", 0, 2.6], ["footRX", "Ankle", -0.8, 0.8], ["sLegR", "🫳 Stretch", -0.4, 2.0]]]
   ];
+  // 👥 where someone else in the scene stands, round the Doer (keyed with their pose)
+  var PLACE = ["📍 Place", [["@d", "Distance (m)", 0.3, 8], ["@a", "Side (° round you)", -180, 180], ["@f", "Turn (°)", -180, 180]]];
   var CHS = []; GROUPS.forEach(function (g) { g[1].forEach(function (c) { CHS.push(c[0]); }); });
   /* 🔑 a body with its own shape keys (the women's bodies, js/06t-women.js): every
      key is a slider too ("k:<key>", 0…1), keyed on the timeline with the bones */
@@ -41,8 +57,8 @@ LVS.KeyStudio = (function () {
     ["🔑 Speech shapes", /^V_/],
     ["🔑 Other keys", /./]
   ];
-  function keyGroups() {
-    var p = st && st.player, root = p && p.rig && p.rig.root;
+  function keyGroupsOf(rig) {
+    var root = rig && rig.root;
     var names = root && LVS.Women ? LVS.Women.names(root) : [];
     if (!names.length) return [];
     var left = names.slice();
@@ -53,21 +69,40 @@ LVS.KeyStudio = (function () {
       return [G[0], mine.map(function (n) { return ["k:" + n, LVS.Women.label(root, n).replace(/[<>&"]/g, ""), 0, 1]; })];
     }).filter(function (g) { return g[1].length; });
   }
+  function keyGroups() { var p = st && st.player; return keyGroupsOf(p && p.rig); }
   // ➕ objects added to the body (horns, a tail…): their bones and shape keys too (js/09b-modelparts.js)
-  function partGroups() { var p = st && st.player; return p && p.rig && LVS.ModelParts ? LVS.ModelParts.keyGroups(p.rig) : []; }
-  function allGroups() { return GROUPS.concat(keyGroups(), partGroups()); }
+  function partGroupsOf(rig) { return rig && LVS.ModelParts ? LVS.ModelParts.keyGroups(rig) : []; }
+  function partGroups() { var p = st && st.player; return partGroupsOf(p && p.rig); }
+  function allGroups() {
+    var m = M(); if (!m) return GROUPS.concat(keyGroups(), partGroups());
+    if (m.kid) return [];                                                // 🛡 a child: no keys of their own, only a harmless reaction
+    var rig = rigOfM(m);
+    return [PLACE].concat(GROUPS, keyGroupsOf(rig), partGroupsOf(rig));
+  }
   var REST = { fArmLX: -0.15, fArmRX: -0.15, fingL: 0.3, fingR: 0.3, handL: 0.12, handR: 0.12 };
   function rest() { var o = {}; CHS.forEach(function (k) { o[k] = REST[k] || 0; }); return o; }
-  // the timeline
-  var S = { keys: [], dur: 2, t: 0, play: false, loop: true, cur: rest(), editId: null, name: "", openG: { "💪 Right arm": true } };
+  // the timeline (keys / cur: the Doer's, you; S.cast: the others in the scene, each with keys / cur of their own)
+  var S = { keys: [], dur: 2, t: 0, play: false, loop: true, cur: rest(), editId: null, name: "", openG: { "💪 Right arm": true, "📍 Place": true },
+    cast: [], sel: -1, markers: [], events: [], crowd: { on: false, r: 8, m: "" }, romantic: false, npc: true, auto: false, adding: false, tap: false };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
   function store() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   function setStore(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { toast("Couldn't save: storage full"); } }
+  function uid(p) { return (p || "m") + Date.now().toString(36) + Math.floor(Math.random() * 1e4); }
+  function SC() { return LVS.Scenes || null; }
+
+  /* ---------------- whose track: you (the Doer) or someone in the scene ---------------- */
+  function M() { return S.sel >= 0 ? S.cast[S.sel] || null : null; }
+  function K() { var m = M(); return m ? m.keys : S.keys; }
+  function C() { var m = M(); return m ? m.cur : S.cur; }
+  function setK(k) { var m = M(); if (m) m.keys = k; else S.keys = k; }
+  function rigOfM(m) { var A = m && m.ref; return !A ? null : A.kind === "ped" ? A.ref.cust && A.ref.cust.rig : A.ref.rig; }
+  function mkMap() { var o = {}; S.markers.forEach(function (q) { o[q.id] = q.t; }); return o; }
+  function receivers() { return S.cast.filter(function (m) { return m.role === "receiver"; }); }
 
   /* ---------------- in between the keys ---------------- */
-  function sorted() { return S.keys.slice().sort(function (a, b) { return a.t - b.t; }); }
+  function sorted(keys) { return (keys || S.keys).slice().sort(function (a, b) { return a.t - b.t; }); }
   function at(t) {
     var K = sorted(); if (!K.length) return Object.assign({}, S.cur);
     if (t <= K[0].t) return Object.assign({}, K[0].v);
@@ -81,6 +116,8 @@ LVS.KeyStudio = (function () {
     }
     return Object.assign({}, S.cur);
   }
+  // someone else's track (every channel they have, the place too)
+  function atM(m, t) { return m.keys.length && SC() ? SC().interp(m.keys, t) : Object.assign({}, m.cur); }
   // the clip the game plays: frames at 24 a second
   function bake() {
     var n = Math.max(2, Math.round(S.dur * 24) + 1), frames = [];
@@ -96,97 +133,365 @@ LVS.KeyStudio = (function () {
   var baked = null, bakedSig = "";
   function bakeCache() { var sg = JSON.stringify([S.keys, S.dur]); if (sg !== bakedSig) { bakedSig = sg; baked = bake().frames; } return baked; }
 
+  /* ---------------- 👥 the people in the scene ---------------- */
+  function anchor() { var p = st.player; return { x: p.x, z: p.z, yaw: p.yaw || 0 }; }
+  function inCast(A) { return S.cast.some(function (m) { return m.ref && m.ref.id === A.id; }); }
+  function nearby() {
+    var Z = SC(), p = st.player; if (!Z) return [];
+    return Z.people(p.x, p.z, 12).filter(function (A) { return !inCast(A); });
+  }
+  function addMember(A, role, into) {
+    var Z = SC(); if (!Z || !A || A.kind === "player") return null;
+    var kid = Z.isChild(A);
+    if (kid && S.romantic) { toast("🛡 Not with a child: this is romantic"); return null; }
+    if (kid && role === "receiver") { toast("🛡 A child can only watch (a harmless reaction)"); role = "onlooker"; }
+    var P0 = Z.pos(A), pl = Z.placeOf(anchor(), P0.x, P0.z);
+    var m = into || { id: "", keys: [], react: [], face: "to" };
+    m.id = A.id; m.ref = A; m.name = A.name; m.kid = kid; m.age = Z.ageText(A); m.role = role; m.home = { x: P0.x, z: P0.z, yaw: P0.yaw };
+    if (!into) {
+      m.cur = rest();
+      if (role === "receiver") { m.cur["@d"] = 0.75; m.cur["@a"] = 0; }       // 🤝 face to face, at arm's length
+      else { m.cur["@d"] = +Math.max(1.4, Math.min(6, pl.d)).toFixed(2); m.cur["@a"] = Math.round(pl.a); }
+      m.cur["@f"] = 0;
+      if (kid) { m.keys = []; if (!m.react.length) m.react.push({ m: S.markers[0] ? S.markers[0].id : "", kind: "look" }); }
+      S.cast.push(m);
+      S.sel = S.cast.length - 1;
+    } else if (kid) { m.keys = []; m.react = m.react.map(function (r) { return { m: r.m, kind: Z.kidSafe(r.kind) }; }); if (m.role === "receiver") m.role = "onlooker"; }
+    m.h = Z.hold(A);
+    return m;
+  }
+  function dropMember(i) { var m = S.cast[i]; if (!m) return; if (m.h && SC()) SC().release(m.h); m.h = null; S.cast.splice(i, 1); S.sel = -1; }
+  function releaseAll() { var Z = SC(); S.cast.forEach(function (m) { if (m.h && Z) Z.release(m.h); m.h = null; }); }
+  // hold them again (studio opened again): the same person if still about
+  function relink() {
+    var Z = SC(); if (!Z) return;
+    S.cast.forEach(function (m) {
+      if (m.h && !m.h.done) return;
+      m.h = null;
+      var A = m.ref && Z.byId(m.ref.id) || (m.id ? Z.byId(m.id) : null);
+      var p = st.player;
+      if (A && A.kind !== "player" && Z.free(A) && Math.hypot(Z.pos(A).x - p.x, Z.pos(A).z - p.z) < 25 && !(m.role === "receiver" && Z.isChild(A))) {
+        m.ref = A; m.kid = Z.isChild(A); if (m.kid) m.keys = [];
+        if (!m.home) { var P0 = Z.pos(A); m.home = { x: P0.x, z: P0.z, yaw: P0.yaw }; }
+        m.h = Z.hold(A);
+      } else m.ref = null;
+    });
+  }
+  // the scene's people, posed and placed, every frame while the studio is open
+  function studioTick(dt) {
+    var Z = SC(); if (!Z || !S.cast.length) return;
+    var an = anchor(), mk = mkMap(), k = Math.min(1, dt * 12);
+    S.cast.forEach(function (m) {
+      if (!m.h || m.h.done) return;
+      var ev = Z.evalEntry({ keys: m.keys, cur: m.cur, react: m.react }, S.t, mk, { kid: m.kid, cur: S.play && m.keys.length ? null : m.cur });
+      var W = Z.worldOf(an, ev, m.face, m.kid ? m.home : null), o = m.h.now;
+      if (!o || Math.hypot(o.x - W.x, o.z - W.z) > 6) o = { x: W.x, z: W.z };
+      m.h.now = { x: o.x + (W.x - o.x) * k, z: o.z + (W.z - o.z) * k, yaw: W.yaw, frame: ev.frame, moving: false };
+      if (m.ref && Math.hypot(Z.pos(m.ref).x - an.x, Z.pos(m.ref).z - an.z) > 30) { Z.release(m.h); m.h = null; }      // you walked far off: let them go
+    });
+  }
+  // 👆 tap a person in the world
+  function onTap(e) {
+    if (!S.tap || !open || (panel && panel.contains(e.target))) return;
+    var Z = SC(); if (!Z) return;
+    var A = Z.pickAt(e.clientX, e.clientY, 70);
+    if (!A || inCast(A)) { toast(A ? "Already in the scene" : "Nobody there — tap a person"); return; }
+    e.preventDefault(); e.stopPropagation();
+    var m = M(), into = m && !m.ref ? m : null;
+    S.tap = false;
+    var role = into ? into.role : receivers().length ? "onlooker" : "receiver";
+    if (Z.isChild(A) && role === "receiver") role = "onlooker";
+    if (addMember(A, role, into)) toast("👥 " + A.name + " — " + (role === "receiver" ? "🎯 Receiver" : "👀 Onlooker"));
+    render();
+  }
+  function sceneOf() {
+    if (!S.cast.length) return null;
+    var Z = SC(), an = anchor();
+    return {
+      v: 1, dur: S.dur, romantic: !!S.romantic, npc: S.npc !== false, auto: !!S.auto,
+      markers: S.markers.map(function (q) { return { id: q.id, name: q.name, t: +(+q.t).toFixed(3) }; }),
+      crowd: { on: !!S.crowd.on, r: +S.crowd.r || 8, m: S.crowd.m || (S.markers[0] ? S.markers[0].id : "") },
+      cast: S.cast.map(function (m) {
+        var keys = m.kid ? [] : JSON.parse(JSON.stringify(m.keys));
+        if (!keys.length) {
+          var v = m.kid ? { "@d": 2, "@a": 0, "@f": 0 } : Object.assign({}, m.cur);
+          if (m.kid && Z && m.home) { var pl = Z.placeOf(an, m.home.x, m.home.z); v["@d"] = +Math.max(1.5, pl.d).toFixed(2); v["@a"] = Math.round(pl.a); }
+          if (m.kid) Object.assign(v, rest());
+          keys = [{ t: 0, v: v }];
+        }
+        return { role: m.role, rid: m.id, label: m.name, face: m.face || "to", keys: keys, react: (m.react || []).map(function (r) { return { m: r.m, kind: m.kid && Z ? Z.kidSafe(r.kind) : r.kind }; }) };
+      })
+    };
+  }
+  function loadScene(sc, A) {
+    releaseAll();
+    S.cast = []; S.sel = -1; S.markers = []; S.events = []; S.crowd = { on: false, r: 8, m: "" }; S.romantic = false; S.npc = true; S.auto = false;
+    if (!sc) return;
+    S.markers = (sc.markers || []).map(function (q) { return { id: q.id, name: q.name, t: +q.t }; });
+    S.crowd = Object.assign({ on: false, r: 8, m: "" }, sc.crowd || {});
+    S.romantic = !!sc.romantic; S.npc = sc.npc !== false; S.auto = !!sc.auto;
+    S.cast = (sc.cast || []).map(function (c) {
+      var keys = JSON.parse(JSON.stringify(c.keys || []));
+      return { id: c.rid || "", ref: null, name: c.label || "Someone", role: c.role === "receiver" ? "receiver" : "onlooker", face: c.face || "to", keys: keys, react: JSON.parse(JSON.stringify(c.react || [])),
+        cur: keys.length ? Object.assign({}, keys.slice().sort(function (a, b) { return a.t - b.t; })[0].v) : rest(), kid: false, age: "" };
+    });
+    S.events = ((A && A.events) || []).filter(function (e) { return e.ks; }).map(function (e) { return JSON.parse(JSON.stringify(e)); });
+    // the same people if they are still about, else whoever is near (🛡 a grown-up for a Receiver)
+    var Z = SC(); if (!Z) return;
+    relink();
+    S.cast.forEach(function (m) {
+      if (m.h) { var P0 = Z.pos(m.ref); m.home = { x: P0.x, z: P0.z, yaw: P0.yaw }; m.age = Z.ageText(m.ref); return; }
+      var A2 = nearby().filter(function (q) { return !(m.role === "receiver" && Z.isChild(q)) && !(S.romantic && Z.isChild(q)); })[0];
+      if (A2) addMember(A2, m.role, m);
+    });
+  }
+
   /* ---------------- the panel ---------------- */
   var BTN = "margin:2px;padding:5px 8px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(60,56,84,0.9);color:#fff;font:600 12px system-ui;cursor:pointer;";
+  var BIG = BTN + "min-height:34px;padding:6px 10px;";
+  var BOX = "margin-top:6px;padding:7px 8px;border-radius:12px;background:rgba(255,255,255,0.06)";
   function css() {
     var narrow = window.innerWidth < 700;
     return (narrow ? "position:fixed;left:6px;right:6px;bottom:6px;max-height:46vh;" : "position:fixed;right:8px;top:8px;bottom:8px;width:340px;") +
       "z-index:4005;overflow:auto;padding:10px 12px 14px;border-radius:16px;background:rgba(18,16,28,0.95);border:1px solid rgba(255,255,255,0.18);color:#fff;font:13px system-ui;box-shadow:0 8px 24px rgba(0,0,0,0.5);";
   }
+  function sel(a2, v, opts, extra) { return '<select data-a2="' + a2 + '"' + (extra || "") + ' style="padding:5px;border-radius:8px;max-width:100%;font-size:12px">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>"; }
+  function mkOpts(none) { return (none ? [["", none]] : []).concat(S.markers.map(function (q) { return [q.id, "📍 " + q.name + " " + (+q.t).toFixed(2) + " s"]; })); }
+  function roleIcon(r) { return r === "receiver" ? "🎯" : r === "doer" ? "🧍" : "👀"; }
+  var EVL = { hit: "💥 Hit", grab: "✊ Grab", release: "👐 Let go", react: "🎭 Reaction" };
+  function whoOpts(type) {
+    var o = [["", "🎯 Receiver"], ["r2", "🎯 Receiver 2"], ["rall", "🎯 All receivers"]];
+    return /^(hit|grab|release)$/.test(type) ? o : o.concat([["onl", "👀 Onlookers"], ["all", "Everyone"]]);
+  }
+  function reactOpts(kid) {
+    var Z = SC(), o = [["r_flinch", "Flinch"], ["r_stagger", "Stagger back"], ["r_fall", "Fall down"]];
+    return (kid ? [] : o).concat(Z ? Z.reactOptions(kid) : []);
+  }
+  function sceneHtml() {
+    var Z = SC(); if (!Z) return "";
+    var h = '<div style="' + BOX + '"><div style="display:flex;justify-content:space-between;align-items:center"><b>👥 Scene</b><span style="font-size:11px;opacity:.65">' + (S.cast.length ? S.cast.length + 1 + " people" : "just you") + "</span></div>";
+    // whose track the sliders pose
+    h += '<div style="display:flex;flex-wrap:wrap;gap:2px;margin-top:4px"><button data-a="pick" data-i="-1" style="' + BIG + (S.sel < 0 ? "background:rgba(224,69,123,0.85);" : "") + '">🧍 You · Doer</button>' +
+      S.cast.map(function (m, i) {
+        return '<button data-a="pick" data-i="' + i + '" style="' + BIG + (S.sel === i ? "background:rgba(224,69,123,0.85);" : "") + (m.ref ? "" : "opacity:.55;") + '">' + roleIcon(m.role) + " " + esc(m.name) + (m.kid ? " 🛡" : "") + "</button>";
+      }).join("") + "</div>";
+    h += '<div style="font-size:12px;margin-top:3px">Posing: <b>' + (M() ? esc(M().name) + " (" + (M().role === "receiver" ? "Receiver" : "Onlooker") + ")" : "You (Doer)") + "</b></div>";
+    h += '<div><button data-a="adding" style="' + BIG + (S.adding ? "background:rgba(39,120,90,0.95);" : "") + '">＋ Add people</button><button data-a="tap" style="' + BIG + (S.tap ? "background:rgba(39,120,90,0.95);" : "") + '">👆 ' + (S.tap ? "Tap a person…" : "Tap a person") + "</button></div>";
+    if (S.adding) {
+      var L = nearby();
+      h += '<div style="font-size:12px;margin-top:4px">' + (L.length ? L.slice(0, 10).map(function (A) {
+        var kid = Z.isChild(A), off = kid && S.romantic;
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 0;border-top:1px solid rgba(255,255,255,0.08)"><span>' + esc(A.name) + ' <span style="opacity:.6">· ' + esc(Z.ageText(A)) + " · " + A.d.toFixed(1) + " m</span>" + (kid ? " 🛡" : "") + "</span><span>" +
+          (kid ? "" : '<button data-a="addp" data-id="' + esc(A.id) + '" data-role="receiver" style="' + BIG + '">🎯 Receiver</button>') +
+          (off ? '<span style="opacity:.6">🛡 not here</span>' : '<button data-a="addp" data-id="' + esc(A.id) + '" data-role="onlooker" style="' + BIG + '">👀 Onlooker</button>') + "</span></div>";
+      }).join("") : '<div style="opacity:.65">Nobody within 12 m. Walk up to some people first.</div>') + "</div>";
+    }
+    var m = M();
+    if (m) {
+      h += '<div style="margin-top:6px;padding:6px;border-radius:10px;background:rgba(92,225,255,0.08);border:1px solid rgba(92,225,255,0.25)">';
+      h += "<div><b>" + roleIcon(m.role) + " " + esc(m.name) + '</b> <span style="opacity:.6;font-size:11px">' + esc(m.age || "") + (m.ref ? "" : " · nobody here: 👆 tap someone for this part") + "</span></div>";
+      h += "<div>" + (m.kid ? "" : '<button data-a="role" data-role="receiver" style="' + BIG + (m.role === "receiver" ? "background:rgba(224,69,123,0.85);" : "") + '">🎯 Receiver</button>') +
+        '<button data-a="role" data-role="onlooker" style="' + BIG + (m.role === "onlooker" ? "background:rgba(224,69,123,0.85);" : "") + '">👀 Onlooker</button><button data-a="drop" style="' + BIG + '">✖ Remove</button></div>';
+      if (m.kid) h += '<div style="font-size:11px;opacity:.8;margin-top:3px">🛡 A child: stays where they are, and only reacts (look, hands to face, step back, flinch, run away). Never a Receiver.</div>';
+      else {
+        h += '<div style="font-size:12px;margin-top:3px">Faces: ' + [["to", "the Doer"], ["away", "away"], ["same", "same way"]].map(function (f) { return '<button data-a="face" data-f="' + f[0] + '" style="' + BIG + ((m.face || "to") === f[0] ? "background:rgba(224,69,123,0.85);" : "") + '">' + f[1] + "</button>"; }).join("") + "</div>" +
+          '<div><button data-a="arm" style="' + BIG + '">🤝 Face each other, arm\'s length</button></div>';
+      }
+      if (m.role === "onlooker") {
+        h += '<div style="font-size:12px;margin-top:4px"><b>🎭 Ready reaction</b>' + (m.react || []).map(function (r, ri) {
+          var q = S.markers.filter(function (x) { return x.id === r.m; })[0], R = Z.REACTS[m.kid ? Z.kidSafe(r.kind) : r.kind];
+          return '<div style="display:flex;justify-content:space-between;align-items:center">' + (R ? R.label : esc(r.kind)) + " at " + (q ? "📍 " + esc(q.name) : "the start") + '<button data-a="unreact" data-ri="' + ri + '" style="' + BTN + '">🗑</button></div>';
+        }).join("") +
+          '<div>' + sel("rmk", "", mkOpts("the start")) + " " + sel("rkind", "", reactOpts(m.kid).filter(function (q) { return !/^r_/.test(q[0]); })) + '<button data-a="addreact" style="' + BIG + '">＋ Add</button></div></div>';
+      }
+      h += "</div>";
+    }
+    return h + "</div>";
+  }
+  function markersHtml() {
+    if (!S.cast.length && !S.markers.length) return "";
+    var hasR = receivers().length > 0;
+    var h = '<div style="' + BOX + '"><b>📍 Markers & events</b> <span style="font-size:11px;opacity:.65">named moments on the timeline</span>';
+    S.markers.forEach(function (q) {
+      h += '<div style="margin-top:5px;padding:6px;border-radius:10px;background:rgba(255,210,74,0.08);border:1px solid rgba(255,210,74,0.3)">' +
+        '<div style="display:flex;gap:4px;align-items:center"><input data-a2="mkname" data-id="' + q.id + '" value="' + esc(q.name) + '" maxlength="20" style="width:90px;padding:5px;border-radius:8px;border:0">' +
+        '<button data-a="gomk" data-id="' + q.id + '" style="' + BIG + '">⏱ ' + (+q.t).toFixed(2) + ' s</button><button data-a="mkhere" data-id="' + q.id + '" style="' + BIG + '" title="Move it to the time now">⇥ Here</button><button data-a="delmk" data-id="' + q.id + '" style="' + BIG + '">🗑</button></div>';
+      S.events.filter(function (ev) { return ev.marker === q.id; }).forEach(function (ev) {
+        h += '<div style="font-size:12px;margin-top:4px;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,0.06)"><div style="display:flex;justify-content:space-between;align-items:center"><b>' + EVL[ev.type] + "</b>" +
+          sel("evwho", ev.who || "", whoOpts(ev.type), ' data-ev="' + ev.id + '"') + '<button data-a="delev" data-ev="' + ev.id + '" style="' + BTN + '">🗑</button></div>';
+        if (ev.type === "hit") h += '<label style="display:block">Knock back <b>' + (+ev.knock || 0).toFixed(1) + '</b><input type="range" data-a2="evnum" data-f="knock" data-ev="' + ev.id + '" min="0" max="4" step="0.1" value="' + (+ev.knock || 0) + '" style="width:100%"></label>' +
+          '<label style="display:block">Damage <b>' + (+ev.damage || 0).toFixed(0) + '</b><input type="range" data-a2="evnum" data-f="damage" data-ev="' + ev.id + '" min="0" max="50" step="1" value="' + (+ev.damage || 0) + '" style="width:100%"></label>';
+        if (ev.type === "grab") h += sel("evsel", ev.part || "whole", Object.keys((LVS.ActionStudio && LVS.ActionStudio.PARTS) || { whole: { label: "Whole body" } }).map(function (k) { return [k, LVS.ActionStudio.PARTS[k].label]; }), ' data-f="part" data-ev="' + ev.id + '"') +
+          " " + sel("evsel", ev.hand || "R", [["R", "Right hand"], ["L", "Left hand"]], ' data-f="hand" data-ev="' + ev.id + '"');
+        if (ev.type === "release") h += '<label style="display:block">Push <b>' + (+ev.push || 0).toFixed(1) + '</b><input type="range" data-a2="evnum" data-f="push" data-ev="' + ev.id + '" min="0" max="8" step="0.1" value="' + (+ev.push || 0) + '" style="width:100%"></label>';
+        if (ev.type === "react") h += sel("evsel", ev.clip || "r_flinch", reactOpts(false), ' data-f="clip" data-ev="' + ev.id + '"');
+        h += "</div>";
+      });
+      h += '<div>' + ["hit", "grab", "release", "react"].filter(function (k) { return hasR || k === "react"; }).map(function (k) { return '<button data-a="addev" data-type="' + k + '" data-id="' + q.id + '" style="' + BIG + '">' + EVL[k] + "</button>"; }).join("") + "</div></div>";
+    });
+    h += '<div><button data-a="addmk" style="' + BIG + 'background:rgba(255,210,74,0.85);color:#111">📍 Marker at ' + S.t.toFixed(2) + " s</button></div>";
+    if (S.cast.length) {
+      h += '<div style="font-size:12px;margin-top:6px"><label><input type="checkbox" data-a2="crowd"' + (S.crowd.on ? " checked" : "") + "> 👥 Everyone nearby reacts</label>" +
+        (S.crowd.on ? '<div>at ' + sel("crowdm", S.crowd.m || "", mkOpts("the start")) + '<label style="display:block">within <b>' + (+S.crowd.r).toFixed(0) + ' m</b><input type="range" data-a2="crowdr" min="2" max="20" step="1" value="' + S.crowd.r + '" style="width:100%"></label></div>' : "") +
+        '<label style="display:block;margin-top:3px"><input type="checkbox" data-a2="romantic"' + (S.romantic ? " checked" : "") + "> 💞 Romantic (never with children)</label>" +
+        '<label style="display:block"><input type="checkbox" data-a2="npc"' + (S.npc ? " checked" : "") + "> 🤖 Others may do it too (AI people)</label>" +
+        '<label style="display:block"><input type="checkbox" data-a2="auto"' + (S.auto ? " checked" : "") + "> 🎲 People do it by themselves now and then</label></div>";
+    }
+    return h + "</div>";
+  }
   function render() {
     if (!panel || !open) return;
-    var K = sorted(), sc = panel.scrollTop;
+    var KK = sorted(K()), sc = panel.scrollTop, m = M();
     var h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">🎞 Keyframe Studio</b><span><button data-a="info" data-model-info="1" title="Model details and your notes (.txt)" style="' + BTN + '">ℹ Info</button><button data-a="close" style="' + BTN + '">✕</button></span></div>' +
       '<div style="opacity:.7;font-size:11px;margin-bottom:6px">Pose with the sliders, ◆ set a key, move along the timeline, pose again, ◆ again. ▶ plays it. 🫳 Stretch makes a limb elastic.' +
       (keyGroups().length ? ' 🔑 This model\'s own shape keys (all of them, by their own names) are sliders too, keyed with the pose.' : '') + '</div>';
+    h += sceneHtml();
     // timeline
-    h += '<div style="padding:7px 8px;border-radius:12px;background:rgba(255,255,255,0.06)">' +
+    h += '<div style="margin-top:6px;padding:7px 8px;border-radius:12px;background:rgba(255,255,255,0.06)">' +
       '<div style="display:flex;align-items:center;gap:6px;font-size:12px">Length <input data-a2="dur" type="number" min="0.3" max="12" step="0.1" value="' + S.dur + '" style="width:60px;padding:3px;border-radius:6px"> s' +
       ' <label><input type="checkbox" data-a2="loop"' + (S.loop ? " checked" : "") + '> loop</label></div>' +
-      '<div style="position:relative;height:16px;margin:6px 2px 0">' + K.map(function (k) {
+      (S.markers.length ? '<div style="position:relative;height:14px;margin:4px 2px 0">' + S.markers.map(function (q) {
+        return '<span data-a="gomk" data-id="' + q.id + '" title="' + esc(q.name) + '" style="position:absolute;left:calc(' + (q.t / S.dur * 100) + '% - 5px);top:0;cursor:pointer;color:#ffd24a;font-size:11px;white-space:nowrap">▼<span style="font-size:9px">' + esc(q.name.slice(0, 8)) + "</span></span>";
+      }).join("") + "</div>" : "") +
+      '<div style="position:relative;height:16px;margin:6px 2px 0">' + KK.map(function (k) {
         return '<span data-a="goto" data-t="' + k.t + '" title="' + k.t.toFixed(2) + ' s" style="position:absolute;left:calc(' + (k.t / S.dur * 100) + '% - 6px);top:0;cursor:pointer;color:' + (Math.abs(k.t - S.t) < 0.02 ? "#ffd24a" : "#ff4fa3") + '">◆</span>';
       }).join("") + '</div>' +
       '<input data-a2="time" type="range" min="0" max="' + S.dur + '" step="0.01" value="' + S.t + '" style="width:100%">' +
-      '<div style="font-size:12px;display:flex;justify-content:space-between"><span>⏱ <b data-tnow>' + S.t.toFixed(2) + '</b> s · ' + K.length + ' key' + (K.length === 1 ? "" : "s") + '</span></div>' +
-      '<div><button data-a="key" style="' + BTN + 'background:rgba(255,79,163,0.85)">◆ Set key here</button>' +
-      '<button data-a="unkey" style="' + BTN + '">✖ Key</button>' +
-      '<button data-a="play" style="' + BTN + (S.play ? "background:rgba(39,120,90,0.95);" : "") + '">' + (S.play ? "⏸ Pause" : "▶ Play") + '</button></div>' +
-      '<div><button data-a="restpose" style="' + BTN + '">⟲ Stand</button><button data-a="mirror" style="' + BTN + '">🪞 Left → right</button><button data-a="new" style="' + BTN + '">🆕 New</button></div></div>';
-    // sliders
+      '<div style="font-size:12px;display:flex;justify-content:space-between"><span>⏱ <b data-tnow>' + S.t.toFixed(2) + '</b> s · ' + KK.length + ' key' + (KK.length === 1 ? "" : "s") + (m ? " · " + esc(m.name) : "") + '</span></div>' +
+      (m && m.kid ? "" : '<div><button data-a="key" style="' + BTN + 'background:rgba(255,79,163,0.85)">◆ Set key here</button>' +
+      '<button data-a="unkey" style="' + BTN + '">✖ Key</button>') +
+      '<button data-a="play" style="' + BTN + (S.play ? "background:rgba(39,120,90,0.95);" : "") + '">' + (S.play ? "⏸ Pause" : "▶ Play") + '</button>' + (m && m.kid ? "" : '</div>') +
+      (m && m.kid ? "" : '<div><button data-a="restpose" style="' + BTN + '">⟲ Stand</button><button data-a="mirror" style="' + BTN + '">🪞 Left → right</button><button data-a="new" style="' + BTN + '">' + (m ? "🆕 Clear track" : "🆕 New") + "</button></div>") + "</div>";
+    // sliders (of whoever is being posed)
+    var cur = C();
     allGroups().forEach(function (g) {
       var on = !!S.openG[g[0]];
       h += '<div style="margin-top:6px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,0.05)"><div data-a="grp" data-g="' + esc(g[0]) + '" style="cursor:pointer;font-weight:700">' + (on ? "▾ " : "▸ ") + g[0] + '</div>';
       if (on) g[1].forEach(function (c) {
-        var v = S.cur[c[0]] || 0;
-        h += '<label style="display:block;font-size:12px;margin-top:3px">' + c[1] + ' <b>' + v.toFixed(2) + '</b><input type="range" data-ch="' + c[0] + '" min="' + c[2] + '" max="' + c[3] + '" step="0.01" value="' + v + '" style="width:100%"></label>';
+        var v = cur[c[0]] || 0, big = c[0].charAt(0) === "@";
+        h += '<label style="display:block;font-size:12px;margin-top:3px">' + c[1] + ' <b>' + v.toFixed(big ? (c[0] === "@d" ? 2 : 0) : 2) + '</b><input type="range" data-ch="' + c[0] + '" min="' + c[2] + '" max="' + c[3] + '" step="' + (big && c[0] !== "@d" ? 1 : 0.01) + '" value="' + v + '" style="width:100%"></label>';
       });
       h += '</div>';
     });
+    h += markersHtml();
     // save / open
     var saved = store(), ids = Object.keys(saved);
     h += '<div style="margin-top:8px;padding:7px 8px;border-radius:12px;background:rgba(255,255,255,0.06)">' +
       '<input data-a2="name" placeholder="Name (e.g. Elastic punch)" value="' + esc(S.name) + '" maxlength="40" style="width:100%;box-sizing:border-box;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#24202f;color:#fff">' +
-      '<button data-a="save" style="' + BTN + 'width:100%;margin-top:6px;background:#5ce1ff;color:#111;border:none">💾 ' + (S.editId ? "Save changes to the action" : "Save as an action") + '</button>' +
+      '<button data-a="save" style="' + BTN + 'width:100%;margin-top:6px;background:#5ce1ff;color:#111;border:none;min-height:36px">💾 ' + (S.editId ? "Save changes to the action" : S.cast.length ? "Save as a scene action" : "Save as an action") + '</button>' +
       (ids.length ? '<div style="font-size:12px;margin-top:6px">📂 Open <select data-a2="openid" style="max-width:200px"><option value="">—</option>' + ids.map(function (id) {
         var A = LVS.ActionStudio && LVS.ActionStudio.get ? LVS.ActionStudio.get(id) : null;
-        return '<option value="' + esc(id) + '">' + esc(A ? A.name : saved[id].name || id) + '</option>';
+        return '<option value="' + esc(id) + '">' + (saved[id].scene ? "👥 " : "") + esc(A ? A.name : saved[id].name || id) + '</option>';
       }).join("") + '</select></div>' : '') +
       '<div style="font-size:11px;opacity:.65;margin-top:4px">Saved actions are in 🤝 Action Studio: put them on A / B / X / Y, add pins, grabs and hits.</div></div>';
     panel.innerHTML = h; panel.scrollTop = sc;
   }
-  function setT(t) { S.t = Math.max(0, Math.min(S.dur, t)); if (!S.play) S.cur = at(S.t); }
+  function setT(t) {
+    S.t = Math.max(0, Math.min(S.dur, t));
+    if (!S.play) { S.cur = at(S.t); S.cast.forEach(function (m) { if (m.keys.length) m.cur = atM(m, S.t); }); }
+  }
   function onClick(e) {
     var b = e.target.closest("[data-a]"); if (!b) return;
-    var a = b.dataset.a;
+    var a = b.dataset.a, m = M();
     if (a === "close") { toggle(false); return; }
     if (a === "info") { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.player()); return; }
     if (a === "grp") { S.openG[b.dataset.g] = !S.openG[b.dataset.g]; render(); return; }
     if (a === "goto") { S.play = false; setT(+b.dataset.t); render(); return; }
     if (a === "key") {
-      S.keys = S.keys.filter(function (k) { return Math.abs(k.t - S.t) > 0.02; });
-      S.keys.push({ t: +S.t.toFixed(3), v: Object.assign({}, S.cur) });
-      toast("◆ Key at " + S.t.toFixed(2) + " s"); render(); return;
+      if (m && m.kid) return;
+      var cur = C();
+      setK(K().filter(function (k) { return Math.abs(k.t - S.t) > 0.02; }));
+      K().push({ t: +S.t.toFixed(3), v: Object.assign({}, cur) });
+      toast("◆ Key at " + S.t.toFixed(2) + " s" + (m ? " · " + m.name : "")); render(); return;
     }
-    if (a === "unkey") { var n0 = S.keys.length; S.keys = S.keys.filter(function (k) { return Math.abs(k.t - S.t) > 0.02; }); if (S.keys.length === n0) toast("No key at this time"); render(); return; }
-    if (a === "play") { S.play = !S.play; if (!S.play) setT(S.t); else if (!S.keys.length) { S.play = false; toast("Set a key or two first"); } render(); return; }
-    if (a === "restpose") { S.cur = rest(); render(); return; }
+    if (a === "unkey") { var n0 = K().length; setK(K().filter(function (k) { return Math.abs(k.t - S.t) > 0.02; })); if (K().length === n0) toast("No key at this time"); render(); return; }
+    if (a === "play") { S.play = !S.play; if (!S.play) setT(S.t); else if (!S.keys.length && !S.cast.some(function (q) { return q.keys.length || q.react.length; })) { S.play = false; toast("Set a key or two first"); } render(); return; }
+    if (a === "restpose") { var keep = {}; Object.keys(C()).forEach(function (k) { if (k.charAt(0) === "@") keep[k] = C()[k]; }); if (m) m.cur = Object.assign(rest(), keep); else S.cur = rest(); render(); return; }
     if (a === "mirror") {
-      var c = S.cur;
+      var c = C();
       [["uArmLX", "uArmRX", 1], ["uArmLZ", "uArmRZ", -1], ["fArmLX", "fArmRX", 1], ["handL", "handR", 1], ["fingL", "fingR", 1], ["sArmL", "sArmR", 1],
-        ["thLX", "thRX", 1], ["thLZ", "thRZ", -1], ["shLX", "shRX", 1], ["footLX", "footRX", 1], ["sLegL", "sLegR", 1]].forEach(function (m) { c[m[1]] = (c[m[0]] || 0) * m[2]; });
+        ["thLX", "thRX", 1], ["thLZ", "thRZ", -1], ["shLX", "shRX", 1], ["footLX", "footRX", 1], ["sLegL", "sLegR", 1]].forEach(function (q) { c[q[1]] = (c[q[0]] || 0) * q[2]; });
       Object.keys(c).forEach(function (k) { if (/^k:.*_L$/.test(k)) c[k.replace(/_L$/, "_R")] = c[k]; });
       render(); return;
     }
-    if (a === "new") { if (S.keys.length && !confirm("Start a new animation? Keys you haven't saved are lost.")) return; S.keys = []; S.t = 0; S.play = false; S.cur = rest(); S.editId = null; S.name = ""; render(); return; }
+    if (a === "new") {
+      if (m) { if (m.keys.length && !confirm("Clear " + m.name + "'s keys?")) return; m.keys = []; render(); return; }
+      if ((S.keys.length || S.cast.length) && !confirm("Start a new animation? Keys you haven't saved are lost.")) return;
+      S.keys = []; S.t = 0; S.play = false; S.cur = rest(); S.editId = null; S.name = ""; loadScene(null); render(); return;
+    }
     if (a === "save") { saveAction(); return; }
+    // 👥 the scene
+    var Z = SC(); if (!Z) return;
+    if (a === "pick") { S.sel = +b.dataset.i; if (S.sel >= S.cast.length) S.sel = -1; render(); return; }
+    if (a === "adding") { S.adding = !S.adding; render(); return; }
+    if (a === "tap") { S.tap = !S.tap; if (S.tap) toast("👆 Tap a person in the city", 2200); render(); return; }
+    if (a === "addp") { var A = Z.byId(b.dataset.id); if (A && addMember(A, b.dataset.role)) { S.adding = false; } render(); return; }
+    if (a === "drop") { if (S.sel >= 0) dropMember(S.sel); render(); return; }
+    if (a === "role" && m) { if (b.dataset.role === "receiver" && m.kid) { toast("🛡 A child can only watch"); return; } m.role = b.dataset.role; if (m.role === "receiver" && !m.keys.length && (m.cur["@d"] || 0) > 2) { m.cur["@d"] = 0.75; m.cur["@a"] = 0; } render(); return; }
+    if (a === "face" && m) { m.face = b.dataset.f; render(); return; }
+    if (a === "arm" && m && !m.kid) { m.face = "to"; m.cur["@d"] = 0.75; m.cur["@a"] = 0; m.cur["@f"] = 0; m.keys.forEach(function (k) { k.v["@d"] = 0.75; k.v["@a"] = 0; k.v["@f"] = 0; }); toast("🤝 Face to face, at arm's length"); render(); return; }
+    if (a === "addreact" && m) {
+      var rm = panel.querySelector('[data-a2="rmk"]'), rk = panel.querySelector('[data-a2="rkind"]');
+      var kind = rk ? rk.value : "gasp"; if (m.kid) kind = Z.kidSafe(kind);
+      m.react.push({ m: rm ? rm.value : "", kind: kind }); render(); return;
+    }
+    if (a === "unreact" && m) { m.react.splice(+b.dataset.ri, 1); render(); return; }
+    if (a === "addmk") { var nm = S.markers.length ? "moment " + (S.markers.length + 1) : "impact"; S.markers.push({ id: uid("k"), name: nm, t: +S.t.toFixed(2) }); if (!S.crowd.m) S.crowd.m = S.markers[0].id; render(); return; }
+    if (a === "gomk") { var q = S.markers.filter(function (x) { return x.id === b.dataset.id; })[0]; if (q) { S.play = false; setT(q.t); render(); } return; }
+    if (a === "mkhere") { var q2 = S.markers.filter(function (x) { return x.id === b.dataset.id; })[0]; if (q2) { q2.t = +S.t.toFixed(2); render(); } return; }
+    if (a === "delmk") { S.markers = S.markers.filter(function (x) { return x.id !== b.dataset.id; }); S.events = S.events.filter(function (ev) { return ev.marker !== b.dataset.id; }); render(); return; }
+    if (a === "addev") {
+      var ev = { id: uid("e"), type: b.dataset.type, marker: b.dataset.id, who: "" };
+      if (ev.type === "hit") { ev.damage = 0; ev.knock = 1; }
+      if (ev.type === "grab") { ev.hand = "R"; ev.part = "whole"; }
+      if (ev.type === "release") { ev.push = 1.5; ev.fall = false; }
+      if (ev.type === "react") ev.clip = "r_stagger";
+      S.events.push(ev); render(); return;
+    }
+    if (a === "delev") { S.events = S.events.filter(function (x) { return x.id !== b.dataset.ev; }); render(); return; }
   }
+  function evOf(id) { return S.events.filter(function (x) { return x.id === id; })[0]; }
   function onInput(e) {
     var t = e.target;
     if (t.dataset.ch) {
-      S.cur[t.dataset.ch] = +t.value; S.play = false;
-      var lb = t.parentNode.querySelector("b"); if (lb) lb.textContent = (+t.value).toFixed(2);
+      C()[t.dataset.ch] = +t.value; S.play = false;
+      var lb = t.parentNode.querySelector("b"); if (lb) lb.textContent = (+t.value).toFixed(t.dataset.ch.charAt(0) === "@" ? (t.dataset.ch === "@d" ? 2 : 0) : 2);
       return;
     }
     var a = t.dataset.a2; if (!a) return;
     if (a === "time") { S.play = false; setT(+t.value); var tn = panel.querySelector("[data-tnow]"); if (tn) tn.textContent = S.t.toFixed(2); if (e.type === "change") render(); else liveSliders(); return; }
-    if (a === "dur") { var d = Math.max(0.3, Math.min(12, +t.value || 2)); var k = d / S.dur; S.keys.forEach(function (q) { q.t = +(q.t * k).toFixed(3); }); S.dur = d; S.t = Math.min(S.t * k, d); if (e.type === "change") render(); return; }
+    if (a === "dur") {
+      var d = Math.max(0.3, Math.min(12, +t.value || 2)); var k = d / S.dur;
+      S.keys.forEach(function (q) { q.t = +(q.t * k).toFixed(3); });
+      S.cast.forEach(function (m) { m.keys.forEach(function (q) { q.t = +(q.t * k).toFixed(3); }); });
+      S.markers.forEach(function (q) { q.t = +(q.t * k).toFixed(3); });
+      S.dur = d; S.t = Math.min(S.t * k, d); if (e.type === "change") render(); return;
+    }
     if (a === "loop") { S.loop = t.checked; return; }
     if (a === "name") { S.name = t.value; return; }
     if (a === "openid" && t.value && e.type === "change") { openSaved(t.value); return; }
+    if (a === "mkname") { var q = S.markers.filter(function (x) { return x.id === t.dataset.id; })[0]; if (q) q.name = String(t.value).slice(0, 20) || q.name; if (e.type === "change") render(); return; }
+    if (a === "evwho" || a === "evsel" || a === "evnum") {
+      var ev = evOf(t.dataset.ev); if (!ev) return;
+      if (a === "evwho") ev.who = t.value; else ev[t.dataset.f] = a === "evnum" ? +t.value : t.value;
+      if (a === "evnum") { var lb2 = t.parentNode.querySelector("b"); if (lb2) lb2.textContent = (+t.value).toFixed(t.dataset.f === "damage" ? 0 : 1); }
+      return;
+    }
+    if (a === "crowd") { S.crowd.on = t.checked; if (!S.crowd.m && S.markers[0]) S.crowd.m = S.markers[0].id; render(); return; }
+    if (a === "crowdm") { S.crowd.m = t.value; return; }
+    if (a === "crowdr") { S.crowd.r = +t.value; var lb3 = t.parentNode.querySelector("b"); if (lb3) lb3.textContent = (+t.value).toFixed(0) + " m"; return; }
+    if (a === "romantic") {
+      S.romantic = t.checked;
+      if (S.romantic) for (var i = S.cast.length - 1; i >= 0; i--) if (S.cast[i].kid) { toast("🛡 Children left the scene: it's romantic"); dropMember(i); }
+      render(); return;
+    }
+    if (a === "npc") { S.npc = t.checked; return; }
+    if (a === "auto") { S.auto = t.checked; return; }
   }
   // scrubbing: the sliders follow the in-between pose without a full redraw
   function liveSliders() {
-    panel.querySelectorAll("input[data-ch]").forEach(function (inp) { var v = S.cur[inp.dataset.ch] || 0; inp.value = v; var lb = inp.parentNode.querySelector("b"); if (lb) lb.textContent = v.toFixed(2); });
+    var c = C();
+    panel.querySelectorAll("input[data-ch]").forEach(function (inp) { var ch = inp.dataset.ch, v = c[ch] || 0; inp.value = v; var lb = inp.parentNode.querySelector("b"); if (lb) lb.textContent = v.toFixed(ch.charAt(0) === "@" ? (ch === "@d" ? 2 : 0) : 2); });
   }
   function saveAction() {
     var A = LVS.ActionStudio; if (!A || !A.create) { toast("The Action Studio isn't here"); return; }
@@ -194,24 +499,32 @@ LVS.KeyStudio = (function () {
     var clip = bake(), name = (S.name || "").trim() || "Hand-made " + (Object.keys(store()).length + 1), act = S.editId && A.get(S.editId);
     if (!act) act = A.create(name); else A.rename(act.id, name);
     A.setClip(act.id, clip);
-    var all = store(); all[act.id] = { name: name, keys: S.keys, dur: S.dur, loop: S.loop }; setStore(all);
+    var scene = sceneOf();
+    var all = store(); all[act.id] = { name: name, keys: S.keys, dur: S.dur, loop: S.loop }; if (scene) all[act.id].scene = scene; setStore(all);
+    // 👥 the people, their places and the events on markers go with the action (js/06n-actionstudio.js setScene)
+    if (A.setScene && (scene || (act.scene))) A.setScene(act.id, scene, scene ? S.events : []);
     S.editId = act.id; S.name = name;
     if (LVS.FightPad && LVS.FightPad.sync) try { LVS.FightPad.sync(); } catch (e) {}
-    toast("💾 “" + name + "” is in 🤝 Your actions — put it on A / B / X / Y there", 2600); render();
+    toast("💾 “" + name + "” is in " + (scene ? "🎬 Actions as a 👥 scene" : "🤝 Your actions") + " — put it on A / B / X / Y there", 2600); render();
   }
   function openSaved(id) {
     var o = store()[id]; if (!o) return;
     S.keys = JSON.parse(JSON.stringify(o.keys || [])); S.dur = o.dur || 2; S.loop = o.loop !== false; S.editId = id; S.name = o.name || ""; S.t = 0; S.play = false; S.cur = at(0);
+    var act = LVS.ActionStudio && LVS.ActionStudio.get ? LVS.ActionStudio.get(id) : null;
+    loadScene(o.scene || (act && act.scene) || null, act);
     render();
   }
   function tick() {
     var now = performance.now(), dt = Math.min(0.1, (now - (tick.last || now)) / 1000); tick.last = now;
-    if (!open || !S.play) return;
+    if (!open) return;
+    if (S.cast.length) { relinkT -= dt; if (relinkT <= 0) { relinkT = 1; if (S.cast.some(function (m) { return !m.h || m.h.done; })) { relink(); } } studioTick(dt); }
+    if (!S.play) return;
     S.t += dt;
     if (S.t > S.dur) { if (S.loop) S.t = S.t % S.dur; else { S.t = S.dur; S.play = false; render(); } }
     var r = panel && panel.querySelector('input[data-a2="time"]'); if (r) r.value = S.t;
     var tn = panel && panel.querySelector("[data-tnow]"); if (tn) tn.textContent = S.t.toFixed(2);
   }
+  var relinkT = 0;
   function toggle(on) {
     open = on === undefined ? !open : !!on;
     if (open && !panel) {
@@ -219,10 +532,13 @@ LVS.KeyStudio = (function () {
       panel.addEventListener("click", onClick); panel.addEventListener("input", onInput); panel.addEventListener("change", onInput);
       ["pointerdown", "touchstart", "keydown", "keyup", "wheel"].forEach(function (ev) { panel.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
       document.body.appendChild(panel);
+      window.addEventListener("pointerdown", onTap, true);
     }
     if (panel) { panel.style.cssText = css(); panel.style.display = open ? "block" : "none"; }
-    if (open) render();
+    if (open) { relink(); render(); }
+    else { releaseAll(); S.tap = false; }
   }
   function init(state) { st = state; (function loop() { tick(); requestAnimationFrame(loop); })(); }
-  return { init: init, toggle: toggle, isOpen: function () { return open; }, pose: pose, bake: bake, state: function () { return S; }, _at: at, _save: saveAction };
+  return { init: init, toggle: toggle, isOpen: function () { return open; }, pose: pose, bake: bake, state: function () { return S; }, _at: at, _save: saveAction,
+    _add: function (x, role) { var Z = SC(), A = Z && Z.actor(x); var m = A ? addMember(A, role) : null; render(); return m; }, _open: openSaved, _render: render };
 })();

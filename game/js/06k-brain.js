@@ -969,6 +969,8 @@ LVS.Brain = (function () {
     var okT = T == null ? adult(R) : adult(R) && adult(T);              // (T null: whoever it turns out to be; checked when it's played)
     var pairs = ["hug", "handshake", "high_five", "pat_back", "push"].concat(okT ? ["kiss"] : []);
     two.forEach(function (n) { if (pairs.indexOf(n) < 0 && okT) pairs.push(n); });
+    // 👥 your scene actions (js/06x-scenes.js), done with someone: grown-ups only (checked again when played)
+    if (okT && LVS.Scenes && LVS.Scenes.moves) LVS.Scenes.moves(R, T).forEach(function (n) { if (pairs.indexOf(n) < 0) pairs.push(n); });
     var solo = mine.filter(function (n) { return two.indexOf(n) < 0; }).concat(G.names().filter(function (n) { return mine.indexOf(n) < 0; }));
     return { solo: solo, pairs: pairs };
   }

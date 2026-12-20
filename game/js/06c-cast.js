@@ -247,6 +247,7 @@ LVS.Cast = (function () {
      seafront footpath they keep to it; anywhere else they wander around
      where they were left. Returns true (it moves them). */
   function wander(p, dt) {
+    if (p.scene && p.scene.step) return p.scene.step(p, dt);      // 👥 in a scene: it places them (js/06x-scenes.js)
     if (p.bareGo) return goHome(p, dt);
     var w = p.wd;
     if (!w) {
@@ -273,8 +274,11 @@ LVS.Cast = (function () {
   function animate(p, dt, moving, speed) {
     var c = p.cust;
     if (!c || !c.rig) return;
+    var sf = p.scene && p.scene.frame ? p.scene.frame(p) : null;       // 👥 a scene's pose (js/06x-scenes.js)
+    if (sf) { moving = !!sf.moving; speed = sf.speed || 1.2; }
     p.animT += dt * (moving ? Math.max(0.6, Math.min(1.5, speed / 1.3)) : 1);
-    LVS.Animator.update(c.rig, moving ? "walk" : "idle", p.animT, c.restPose, null);
+    if (sf && sf.clip) LVS.Animator.update(c.rig, "pose", 0, c.restPose, sf.clip);
+    else LVS.Animator.update(c.rig, moving ? (sf && speed > 2 ? "sprint" : "walk") : "idle", p.animT, c.restPose, null);
     // blinking and the odd smile, close to the player only
     var pl = LVS.State.state.player, m = p.mesh;
     if (LVS.Face && m && pl && (m.position.x - pl.x) * (m.position.x - pl.x) + (m.position.z - pl.z) * (m.position.z - pl.z) < 400) LVS.Face.updateNpc(c.rig, dt, p);

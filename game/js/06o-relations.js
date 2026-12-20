@@ -123,6 +123,9 @@ LVS.Relations = (function () {
   function doMove(by, other, move) {
     var G = LVS.Gestures; if (!G || !move) return false;
     if (/^act:/.test(move)) {
+      // 👥 a scene action of yours: someone else can be its Doer (js/06x-scenes.js; grown-ups only, checked there)
+      var sa = !by.played && LVS.ActionStudio && LVS.ActionStudio.get ? LVS.ActionStudio.get(move.slice(4)) : null;
+      if (sa && sa.scene && LVS.ActionStudio.playScene) return !busy(by) && !!LVS.ActionStudio.playScene(sa.id, by, { with: other.played ? "player" : other });
       if (!by.played || !LVS.ActionStudio) return false;
       return LVS.ActionStudio.start(move.slice(4));
     }

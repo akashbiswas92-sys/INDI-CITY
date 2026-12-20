@@ -132,12 +132,18 @@ LVS.Gestures = (function () {
   function forget(name) { var k = norm(name); if (BUILTIN.indexOf(k) >= 0) return false; delete learned[k]; delete LIB[k]; saveLearned(); return true; }
 
   function now() { return st ? st.elapsed : 0; }
-  function busy(R) { return !R || !R.root || R.played || R.ctl || R.bathing || (R.lie && R.state === "stay"); }
+  function busy(R) { return !R || !R.root || R.played || R.ctl || R.bathing || (R.lie && R.state === "stay") || !!(R.gest && R.gest.ext); }   // (ext: in a 👥 scene, js/06x-scenes.js)
   function clipOf(name) { var g = LIB[name]; return g ? { pose: { frames: g.frames, duration: g.dur, loop: false } } : null; }
   function play(R, name, opts) {
     opts = opts || {};
     var key = norm(name);
     if (!key || busy(R)) return Promise.resolve(false);
+    // 👥 a scene action of yours (js/06x-scenes.js): R does it, with the one they mean (grown-ups only, checked there)
+    if (/^scene_/.test(key) && LVS.Scenes && LVS.Scenes.byMove && LVS.ActionStudio && LVS.ActionStudio.playScene) {
+      var sa = LVS.Scenes.byMove(key);
+      if (sa) return Promise.resolve(!!LVS.ActionStudio.playScene(sa.id, R, { with: opts.with }));
+      return Promise.resolve(false);
+    }
     // 🎭 an action you gave them (js/06w-animset.js) comes before a gesture of the same name
     if (LVS.AnimSet && LVS.AnimSet.actionOf && LVS.AnimSet.actionOf(R, key)) return Promise.resolve(LVS.AnimSet.perform(R, key, opts));
     if (PAIRS[key] && opts.with) return interact(R, opts.with, key);
@@ -191,6 +197,7 @@ LVS.Gestures = (function () {
   function step(R, dt) {
     var G = R.gest; if (!G) return;
     R.vx = R.vz = 0;
+    if (G.ext) { if (G.ext.step) G.ext.step(R, dt); return; }      // 👥 a scene moves and poses them (js/06x-scenes.js)
     if (G.approach) {
       var T = G.target, q = posOf(T), dx = q.x - R.x, dz = q.z - R.z, d = Math.hypot(dx, dz);
       G.t += dt;
@@ -210,12 +217,14 @@ LVS.Gestures = (function () {
     if (G.t >= G.dur) end(R);
   }
   function end(R) {
-    var resume = R.gestResume; R.gest = null; R.gestResume = false;
+    var G0 = R.gest, resume = R.gestResume; R.gest = null; R.gestResume = false;
+    if (G0 && G0.ext && G0.ext.ended) { try { G0.ext.ended(R); } catch (e) {} }
     var P = LVS.Population;
     if (resume && P && !R.talk) { try { P.begin(R, R.act || P.wanted(R, P.hourNow()), false); } catch (e) {} }
   }
   function frame(R) {
     var G = R.gest; if (!G) return null;
+    if (G.ext) return G.ext.frame ? G.ext.frame(R) : null;
     if (G.approach) return { moving: true, speed: R.speed || 1.2 };
     var lp = LIB[G.name], t = G.t;
     if (lp && G.dur > lp.dur) t = t % lp.dur;
