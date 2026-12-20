@@ -388,7 +388,7 @@ LVS.Population = (function () {
     K.src.userData = ud;
     var s = KINDS[formOf(R)].h / 1.75 * R.height;
     src.userData = Object.assign({}, ud, { charId: id, baseBody: true, defaultOutfit: OUT[R.kind][R.outfit].name,
-      heroScale: s, heroBuild: R.build, residentId: R.id });
+      heroScale: s, heroBuild: R.build, residentId: R.id, bodyKind: formOf(R) });
     src.userData.onPrep = function (rig) {
       rig.root.traverse(function (o) {
         if (!(o.isMesh || o.isSkinnedMesh) || !o.material || o.userData.isCloth || Array.isArray(o.material)) return;

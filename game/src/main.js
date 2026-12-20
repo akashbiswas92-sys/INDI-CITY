@@ -65,6 +65,7 @@ import "../js/05g-hairstudio.js";
 import "../js/07-autorigger.js";
 import "../js/08-animator.js";
 import "../js/08c-nativeanim.js";
+import "../js/08d-modelinfo.js";   // ℹ every studio's Info button: a model's details and your .txt notes
 import "../js/08b-studionav.js";
 import "../js/09-rigstudio.js";
 import "../js/10-mocapstudio.js";

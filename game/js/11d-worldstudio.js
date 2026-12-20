@@ -416,6 +416,26 @@ LVS.WorldStudio = (function () {
     return best;
   }
 
+  /* ---------------- ℹ a placed thing's model (js/08d-modelinfo.js): one id per library kind ---------------- */
+  function modelOf(it) {
+    var L = libItem(it.lib) || { id: it.lib, name: "?" }, MI = LVS.ModelInfo;
+    var m = { id: "world:" + L.id, name: (L.name || "?").replace(/^⬆ /, ""), what: CATS[L.cat] ? "World: " + CATS[L.cat].replace(/^\S+\s/, "").toLowerCase() : "World model" };
+    if (L.idb) {
+      m.origin = "file";
+      m.file = function () { return tx("readonly", function (s) { return s.get(L.idb); }).then(function (r) { return r && r.blob ? { name: r.blob.name || L.name + ".glb", bytes: r.blob.size } : null; }); };
+      m.load = function () { return loadGLB(L).then(function (g) { var sc = g.scene; if (!(sc.animations && sc.animations.length)) sc.animations = g.animations || []; return sc; }); };
+    } else if (L.url) {
+      m.origin = "built"; m.fileName = L.url.split("/").pop(); m.url = (LVS.assetBase ? LVS.assetBase() : "") + L.url;
+      m.load = function () { return loadGLB(L).then(function (g) { var sc = g.scene; if (!(sc.animations && sc.animations.length)) sc.animations = g.animations || []; return sc; }); };
+    } else {
+      m.origin = "game";
+      var o = it._car ? it._car.mesh : it._g, n = 0;
+      if (o) o.traverse(function (q) { if (q.isMesh) n++; });
+      if (n) m.obj = o;             // what the game made for it, counted as it stands
+    }
+    return m;
+  }
+
   /* ---------------- uploads ---------------- */
   function upload(file, meta) {
     var id = "u" + Date.now().toString(36);
@@ -580,7 +600,7 @@ LVS.WorldStudio = (function () {
   var tab = "environment";
   function render() {
     if (!panel || !open) return;
-    var h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">🏗 World Studio</b><button data-a="close" style="' + BTN + '">✕</button></div>';
+    var h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">🏗 World Studio</b><span><button data-a="info" data-model-info="1" title="Details and your notes (.txt) of the selected thing" style="' + BTN + '">ℹ Info</button><button data-a="close" style="' + BTN + '">✕</button></span></div>';
     h += '<div style="opacity:.75;font-size:11px;margin-bottom:6px">Pick something and tap it to place it in front of you. Tag what you build: the people of the world are told about it.</div>';
     // ✨ glass & mirrors (js/03l-reflect.js)
     if (LVS.Reflect) h += '<div style="margin:0 0 6px;font-size:12px">✨ Reflective glass ' + ["off", "soft", "sharp"].map(function (m) { return '<button data-refl="' + m + '" style="' + BTN + (LVS.Reflect.mode() === m ? "background:rgba(224,69,123,0.8);" : "") + '">' + { off: "Off", soft: "Soft", sharp: "Sharp" }[m] + "</button>"; }).join("") + '<span style="opacity:.6;font-size:10px"> windows, shopfronts and glass towers show the street (Sharp costs most)</span></div>';
@@ -641,7 +661,7 @@ LVS.WorldStudio = (function () {
         '<input id="ws-name" value="' + esc(sel.name) + '" placeholder="Name" style="padding:5px;border-radius:8px;border:0">' +
         '<select id="ws-role" style="padding:5px;border-radius:8px">' + ROLES.map(function (r) { return '<option value="' + r + '"' + (r === (sel.role || "") ? " selected" : "") + ">" + (r ? "Role: " + r : "Role in the world…") + "</option>"; }).join("") + "</select>" +
         '<input id="ws-desc" value="' + esc(sel.desc) + '" placeholder="Description for the AI (who works or lives here…)" style="padding:5px;border-radius:8px;border:0">' +
-        '<div><button data-a="tag" style="' + BTN + 'background:rgba(39,120,90,0.95)">💾 Save tags</button><button data-a="del" style="' + BTN + 'background:rgba(170,40,50,0.95)">🗑 Delete</button><button data-a="desel" style="' + BTN + '">Done</button></div></div></div>';
+        '<div><button data-a="tag" style="' + BTN + 'background:rgba(39,120,90,0.95)">💾 Save tags</button><button data-a="del" style="' + BTN + 'background:rgba(170,40,50,0.95)">🗑 Delete</button><button data-a="desel" style="' + BTN + '">Done</button><button data-a="info" data-model-info="1" title="Details and your notes (.txt) of the selected thing" style="' + BTN + '">ℹ Info</button></div></div></div>';
     }
     // 💾 the whole world in a file, and back
     h += '<div style="margin-top:8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.06)"><b>💾 Save / 📂 Load</b><div style="font-size:11px;opacity:.7">Everything placed, its tags and the land, as a file you keep. (Your uploaded models stay on this device: load the file here, or upload them again on another.)</div>' +
@@ -705,6 +725,7 @@ LVS.WorldStudio = (function () {
     if (t.dataset.delfile) { if (confirm("Remove this model from your library (and everything placed from it)?")) { removeFile(t.dataset.delfile); if (sel && sel.lib === t.dataset.delfile) sel = null; render(); } return; }
     if (t.dataset.mv) { var m = t.dataset.mv.split(",").map(Number); moveSel(m[0], m[1]); return; }
     if (a === "close") { toggle(false); return; }
+    if (a === "info") { if (!sel) { toast("ℹ Select something first: tap it in the Built list below (or place one)"); return; } if (LVS.ModelInfo) LVS.ModelInfo.open(modelOf(sel)); return; }
     if (a === "dup") { duplicate(); return; }
     if (a === "snap") { snap = !snap; toast(snap ? "🧲 Moves land on a " + Math.max(0.25, step) + " m grid" : "🧲 Snap off"); render(); return; }
     if (a === "mystorey") { change(function (it) { var p = st.player; it.y = p.y + (libItem(it.lib).lift || 0); it.gnd = false; it.lv = p.lv || 0; }); return; }

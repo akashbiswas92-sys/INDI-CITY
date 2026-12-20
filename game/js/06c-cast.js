@@ -308,6 +308,7 @@ LVS.Cast = (function () {
       if (def.bare !== false && !def.added) src.userData.baseBody = true;
       if (def.added && def.bare) src.userData.baseBody = true;
       src.userData.charId = def.id;
+      if (def.fileName) { src.userData.fileName = def.fileName; src.userData.fileBytes = def.fileBytes || (def.buf && def.buf.byteLength) || 0; }   // ℹ your own file
       if (def.outfit) src.userData.defaultOutfit = def.outfit;
       src.userData.heroScale = def.height / 1.75;
       var na = src.userData.nativeAnim;
@@ -357,7 +358,7 @@ LVS.Cast = (function () {
   /* A model read by the load window joins the city (and is saved). */
   function addLoaded(src, o) {
     var def = { id: makeId(), name: o.name || "Guest", height: o.height || 1.7, bare: !!o.bare, outfit: o.bare ? "Street denim" : null,
-      at: aheadOfPlayer(), dir: 1, added: true, src: src, clipMap: o.clipMap || null };
+      at: aheadOfPlayer(), dir: 1, added: true, src: src, clipMap: o.clipMap || null, fileName: o.fileName, fileBytes: o.buf ? o.buf.byteLength : 0 };
     if (o.clipMap) setClipMap(def.id, o.clipMap);
     return load(def).then(function (rec) {
       if (o.buf) dbDo("readwrite", function (os) { return os.put({ id: def.id, name: def.name, height: def.height, bare: def.bare, fileName: o.fileName, buf: o.buf, clipMap: o.clipMap || null }); })

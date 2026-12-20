@@ -349,6 +349,7 @@ js/06h-facestudio.js  Face Studio: try every facial action, place a scan's eyes 
 js/07-autorigger.js   23+N bone analytical auto-rigger & weight engine (13 core, 10 hand/foot)
 js/08-animator.js     hierarchical animator, rest pose, clip sampling
 js/08b-studionav.js   shared studio camera: orbit, top/bottom, pan, zoom
+js/08d-modelinfo.js   ℹ Info in every studio: a model's details and your own .txt notes, shown exactly as written
 js/09-rigstudio.js    360° rigging studio (pins, weight painting, rest pose)
 js/10-mocapstudio.js  video motion-capture studio (MediaPipe pose)
 js/11-controls.js     keyboard, touch joystick, HUD buttons, minimap

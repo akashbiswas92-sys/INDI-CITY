@@ -527,6 +527,7 @@ LVS.MoCapStudio = (function () {
       window.showToast("MoCap applied!");
     });
     on("mc-close", "click", function () { LVS.State.setMode(returnMode); if (AS()) AS().reflow(); });
+    on("mc-info", "click", function () { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.player()); });   // ℹ the body the moves go on
 
     /* ---------------- 🤝 your actions: many, each named, each with its own capture ---------------- */
     var selAct = null;

@@ -388,6 +388,7 @@ LVS.FashionStudio = (function () {
     row.appendChild(el("span", "flex:1;" + (w ? "color:#ffb3cf;font-weight:600" : ""), esc(label || it.name) + (it.kind === "shoes" ? " 👠" : "")));
     if (w) row.appendChild(button(expanded === it.id ? "Fit ▴" : "Fit ▾", false, function () { expanded = expanded === it.id ? null : it.id; render(); }));
     row.appendChild(button(w ? "Take off" : "Wear", !!w, function () { wear(it, !w); }));
+    if (LVS.ModelInfo) { var ib = LVS.ModelInfo.button(button("", false).style.cssText, function () { return itemModel(it); }, "ℹ"); ib.title = "Details and your notes (.txt)"; row.appendChild(ib); }
     if (it.mine) row.appendChild(button("🗑", false, function () { if (!confirm("Delete " + it.name + " from this device?")) return; removeFile(it.id); }, "Delete"));
     parent.appendChild(row);
     if (w && expanded === it.id) { var box = el("div", "margin:2px 0 6px 6px;padding:6px;border-radius:10px;background:rgba(255,255,255,.06)"); fitControls(box, it, w); parent.appendChild(box); }
@@ -476,6 +477,8 @@ LVS.FashionStudio = (function () {
     panel.innerHTML = "";
     var head = el("div", "display:flex;align-items:center;gap:6px;margin-bottom:6px;");
     head.appendChild(el("b", "font-size:13px;flex:1", "👗 Fashion Studio"));
+    // ℹ the item you are fitting (Fit ▾), else the body you dress
+    if (LVS.ModelInfo) { var hi = LVS.ModelInfo.button(button("", false).style.cssText, function () { var it = expanded && itemById(expanded); return it ? itemModel(it) : LVS.ModelInfo.player(); }); hi.title = "Details and notes (.txt): the item you are fitting, else this body"; head.appendChild(hi); }
     head.appendChild(button("✕", false, function () { toggle(false); }, "Close (unsaved changes are put back)"));
     panel.appendChild(head);
     // views
@@ -506,6 +509,23 @@ LVS.FashionStudio = (function () {
     panel.scrollTop = sc;
   }
   function toast(t) { if (window.showToast) window.showToast(t, 1600); }
+
+  /* ---------- ℹ an item as a model (js/08d-modelinfo.js): one id per item ---------- */
+  function itemModel(it) {
+    var MI = LVS.ModelInfo, src = it.piece ? (it.piece.kind === "glb" ? it.piece.src : null) : it.src;
+    var m = { id: "fashion:" + it.id, name: it.name + (it.outfit ? " (" + it.group + ")" : ""), what: it.kind === "shoes" ? "Shoes" : "Clothing item" };
+    if (it.mine) {
+      m.origin = "file";
+      m.file = function () { return tx("readonly", function (s) { return s.get(it.id); }).then(function (r) { return r && r.blob ? { name: r.blob.name || it.name + ".glb", bytes: r.blob.size } : null; }); };
+      m.load = function () { return fileUrl(it.id).then(MI.gltf); };
+    } else if (src && !/^(idb:|blob:|data:)/.test(src)) {
+      m.origin = "built"; m.fileName = String(src).split("/").pop(); m.url = src;
+      m.load = function () { return MI.gltf(src); };
+    } else if (src && /^idb:/.test(src)) {
+      m.origin = "file"; m.load = function () { return fileUrl(src.slice(4)).then(MI.gltf); };
+    } else m.origin = "game";        // a wardrobe piece: made by the game from its pattern
+    return m;
+  }
 
   /* ---------- files ---------- */
   function addFile(file, kind) {

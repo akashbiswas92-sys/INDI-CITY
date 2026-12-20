@@ -477,7 +477,7 @@ LVS.SoftBody = (function () {
   var BTN = "margin:2px;padding:5px 8px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(60,56,84,0.9);color:#fff;font:600 12px system-ui;cursor:pointer;";
   function render() {
     if (!panel || !open) return;
-    var w = playerWho(), h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">🫧 Soft Body</b><button data-a="close" style="' + BTN + '">✕</button></div>';
+    var w = playerWho(), h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">🫧 Soft Body</b><span><button data-a="info" data-model-info="1" title="Model details and your notes (.txt)" style="' + BTN + '">ℹ Info</button><button data-a="close" style="' + BTN + '">✕</button></span></div>';
     if (!w) { panel.innerHTML = h + '<div style="opacity:.8">Play a rigged character first (the hero, a cast member, or a resident with a body of their own).</div>'; return; }
     if (w.kid) { panel.innerHTML = h + '<div style="opacity:.85">' + esc(w.name) + " is a child. Children's bodies are never given soft or bouncy parts.</div>"; return; }
     var c = cfgFor(w);
@@ -529,6 +529,7 @@ LVS.SoftBody = (function () {
     var t = e.target.closest("button"); if (!t) return;
     var a = t.dataset.a, g = t.dataset.g;
     if (a === "close") { toggle(false); return; }
+    if (a === "info") { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.player()); return; }
     if (a === "onoff") { edit(function (c) { c.on = !c.on; }); render(); return; }
     if (a === "kick") {
       var p = st.player; if (!p.rig) return;

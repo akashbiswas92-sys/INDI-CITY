@@ -151,7 +151,7 @@ LVS.HairStudio = (function () {
   function loadGlb(id) {
     if (!glbCache[id]) glbCache[id] = Promise.all([LVS.ensureGLTFLoader(), getFile(id)]).then(function (a) {
       var rec = a[1]; if (!rec) throw new Error("the file is gone");
-      return new Promise(function (res, rej) { new THREE.GLTFLoader().parse(rec.buf, "", function (g) { res(g.scene || g.scenes[0]); }, rej); });
+      return new Promise(function (res, rej) { new THREE.GLTFLoader().parse(rec.buf, "", function (g) { var sc = g.scene || g.scenes[0]; if (sc && !(sc.animations && sc.animations.length)) sc.animations = g.animations || []; res(sc); }, rej); });
     });
     return glbCache[id];
   }
@@ -199,7 +199,7 @@ LVS.HairStudio = (function () {
   }
   function render() {
     if (!panel || !open) return;
-    var r = rig(), h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">💇 Hair Studio</b><button data-a="close" style="' + BTN + '">✕</button></div>';
+    var r = rig(), h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">💇 Hair Studio</b><span><button data-a="info" data-model-info="1" title="Details and notes (.txt): the item you are fixing, else this body" style="' + BTN + '">ℹ Info</button><button data-a="close" style="' + BTN + '">✕</button></span></div>';
     if (!r) { panel.innerHTML = h + '<div style="opacity:.8">Play a rigged character first.</div>'; return; }
     var c = cfg(), hi = headIndex(r), hm = meshes(r).filter(function (m) { return isHairMesh(m) && !styleOf(m); });
     if (hi < 0) h += '<div style="color:#ffb3b3;font-size:12px">This skeleton has no head bone the studio can find: trimming is off, but you can still add hair to any bone.</div>';
@@ -228,7 +228,7 @@ LVS.HairStudio = (function () {
     c.items.forEach(function (it) {
       var open1 = sel === it.id;
       h += '<div style="margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.06)"><div style="display:flex;justify-content:space-between;align-items:center">' +
-        '<b style="font-size:12px">' + esc(it.name) + '</b><span><button data-a="isel" data-i="' + it.id + '" style="' + BTN + '">' + (open1 ? "▴" : "✏️") + '</button><button data-a="idel" data-i="' + it.id + '" style="' + BTN + '">🗑</button></span></div>';
+        '<b style="font-size:12px">' + esc(it.name) + '</b><span><button data-a="iinfo" data-i="' + it.id + '" data-model-info="1" title="Details and your notes (.txt)" style="' + BTN + '">ℹ</button><button data-a="isel" data-i="' + it.id + '" style="' + BTN + '">' + (open1 ? "▴" : "✏️") + '</button><button data-a="idel" data-i="' + it.id + '" style="' + BTN + '">🗑</button></span></div>';
       if (open1) {
         h += '<div style="font-size:12px">On <select data-i="' + it.id + '" data-k="bone">' + bl.map(function (b) { return '<option value="' + esc(b.name) + '"' + (b.name === it.bone ? " selected" : "") + '>' + esc(friendly(b.name)) + '</option>'; }).join("") + '</select></div>' +
           ["x", "y", "z"].map(function (ax, j) { return sl("pos" + j, "Move " + ax.toUpperCase() + " (m)", it.pos[j], -0.5, 0.5, 0.005, ' data-i="' + it.id + '"'); }).join("") +
@@ -245,6 +245,7 @@ LVS.HairStudio = (function () {
     var b = e.target.closest("button"); if (!b) return;
     var a = b.dataset.a;
     if (a === "close") { toggle(false); return; }
+    if (a === "info" || a === "iinfo") { if (LVS.ModelInfo) LVS.ModelInfo.open(a === "iinfo" || sel ? itemModel(a === "iinfo" ? b.dataset.i : sel) || LVS.ModelInfo.player() : LVS.ModelInfo.player()); return; }
     if (a === "nobun") { edit(function (c) { c.k = 0; c.backOnly = true; }, true); toast("✂ The bun is taken in to the scalp"); return; }
     if (a === "reset") { edit(function (c) { c.k = 1; c.vol = 1; c.tintAmt = 0; c.hide = {}; }, true); return; }
     if (a === "style") {
@@ -282,6 +283,13 @@ LVS.HairStudio = (function () {
     var lb2 = t.parentNode && t.parentNode.querySelector("b"); if (lb2) lb2.textContent = (+t.value).toFixed(2);
     if (live && (k === "k" || k === "vol")) { clearTimeout(onInput.t); onInput.t = setTimeout(function () { edit(function (c) { c[k] = +t.value; }); }, 60); return; }
     edit(function (c) { c[k] = +t.value; });
+  }
+  // ℹ a file put on the body: its model (js/08d-modelinfo.js), one id per file
+  function itemModel(id) {
+    var it = cfg().items.filter(function (x) { return x.id === id; })[0]; if (!it) return null;
+    return { id: "hair:" + it.file, name: it.name, what: "Hair or a thing on the body", origin: "file",
+      file: function () { return getFile(it.file).then(function (r) { return r ? { name: r.name, bytes: r.buf ? r.buf.byteLength : 0 } : null; }); },
+      load: function () { return loadGlb(it.file); } };
   }
   var fileInp = null;
   function pickFile() {

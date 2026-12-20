@@ -393,7 +393,7 @@ LVS.ActionStudio = (function () {
   function render() {
     if (!panel || !open) return;
     var h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">🤝 Action Studio</b><span>' +
-      (view === "edit" ? '<button data-a="back" style="' + BTN + '">← List</button>' : "") + '<button data-a="close" style="' + BTN + '">✕</button></span></div>';
+      (view === "edit" ? '<button data-a="back" style="' + BTN + '">← List</button>' : "") + '<button data-a="info" data-model-info="1" title="Model details and your notes (.txt)" style="' + BTN + '">ℹ Info</button><button data-a="close" style="' + BTN + '">✕</button></span></div>';
     if (view === "list") {
       var L = all();
       h += '<div style="opacity:.75;font-size:11px;margin-bottom:6px">Make an animation do things: pin objects to a palm and drop them, grab a person (all of them or one part), and set how they react.</div>';
@@ -454,6 +454,7 @@ LVS.ActionStudio = (function () {
     var t = e.target.closest("button"); if (!t) return;
     var d = t.dataset, a = d.a;
     if (a === "close") { toggle(false); return; }
+    if (a === "info") { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.player()); return; }
     if (a === "back") { commit(); view = "list"; cur = null; preview = null; render(); if (onChange) onChange(); return; }
     if (d.run) { toggle(false); start(d.run); return; }
     if (d.edit) { cur = get(d.edit); view = "edit"; scrub = 0; render(); return; }

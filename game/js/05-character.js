@@ -262,7 +262,9 @@ LVS.Character = (function () {
           });
         });
       }
-      return normalizeModel(scene, body.animations);
+      var g = normalizeModel(scene, body.animations);
+      g.userData.srcUrl = bodyUrl;      // ℹ the body's own file
+      return g;
     });
   }
 
@@ -438,7 +440,10 @@ LVS.Character = (function () {
     );
   }
 
-  function loadFromUrl(url) {
+  // ℹ where a model came from (js/08d-modelinfo.js shows its file and size)
+  function fromUrl(p, url) { return p.then(function (g) { if (g && g.userData) g.userData.srcUrl = url; return g; }); }
+  function loadFromUrl(url) { return fromUrl(loadFromUrl0(url), String(url || "").trim()); }
+  function loadFromUrl0(url) {
     var cleanUrl = String(url || "").trim();
     if (!/^https?:\/\//i.test(cleanUrl)) return Promise.reject(new Error("URL must start with http:// or https://"));
     var ext = cleanUrl.split("?")[0].toLowerCase().split(".").pop();

@@ -104,7 +104,7 @@ LVS.KeyStudio = (function () {
   function render() {
     if (!panel || !open) return;
     var K = sorted(), sc = panel.scrollTop;
-    var h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">🎞 Keyframe Studio</b><button data-a="close" style="' + BTN + '">✕</button></div>' +
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">🎞 Keyframe Studio</b><span><button data-a="info" data-model-info="1" title="Model details and your notes (.txt)" style="' + BTN + '">ℹ Info</button><button data-a="close" style="' + BTN + '">✕</button></span></div>' +
       '<div style="opacity:.7;font-size:11px;margin-bottom:6px">Pose with the sliders, ◆ set a key, move along the timeline, pose again, ◆ again. ▶ plays it. 🫳 Stretch makes a limb elastic.' +
       (keyGroups().length ? ' 🔑 This model\'s own shape keys (all of them, by their own names) are sliders too, keyed with the pose.' : '') + '</div>';
     // timeline
@@ -147,6 +147,7 @@ LVS.KeyStudio = (function () {
     var b = e.target.closest("[data-a]"); if (!b) return;
     var a = b.dataset.a;
     if (a === "close") { toggle(false); return; }
+    if (a === "info") { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.player()); return; }
     if (a === "grp") { S.openG[b.dataset.g] = !S.openG[b.dataset.g]; render(); return; }
     if (a === "goto") { S.play = false; setT(+b.dataset.t); render(); return; }
     if (a === "key") {

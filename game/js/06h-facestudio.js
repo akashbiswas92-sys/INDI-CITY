@@ -75,6 +75,7 @@ LVS.FaceStudio = (function () {
     var F = face();
     var head = el("div", "display:flex;align-items:center;gap:6px;margin-bottom:6px;");
     head.appendChild(el("b", "font-size:13px;flex:1", "🎭 Face Studio"));
+    if (LVS.ModelInfo) head.appendChild(LVS.ModelInfo.button(button("", false).style.cssText));   // ℹ this body
     head.appendChild(button("✕", false, function () { toggle(false); }));
     panel.appendChild(head);
     if (!F) { panel.appendChild(el("div", "opacity:.8", "This character has no face the studio can work with (it needs a head bone and a skin mesh).")); return; }

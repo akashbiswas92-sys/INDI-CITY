@@ -1298,6 +1298,7 @@ LVS.RigStudio = (function () {
       window.showToast("Rig & Rest Pose saved!");
     }
     on("rig-cancel", "click", function () { LVS.State.setMode("game"); });
+    on("rig-info", "click", function () { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.body(srcGrp)); });   // ℹ the model being rigged
     on("rig-quick", "click", saveAndPlay);
     on("rig-next", "click", function () { if (step === 1) setStep(2); else saveAndPlay(); });
 

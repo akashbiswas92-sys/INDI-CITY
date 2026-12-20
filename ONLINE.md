@@ -265,8 +265,9 @@ place of the `coalesce(…) || …` part.
 - every `lvs-…` entry the game keeps in the browser: outfits, actions,
   keyframe animations, citizens and their minds, looks, the world, rigs,
   relations …;
-- the four IndexedDB stores where the studios keep files: `lvs-fashion`,
-  `lvs-hair`, `lvs-cast` (3D characters) and `lvs-world`.
+- the IndexedDB stores where the studios keep files: `lvs-fashion`,
+  `lvs-hair`, `lvs-cast` (3D characters), `lvs-world` and `lvs-model-info`
+  (the ℹ Info `.txt` notes of each model, byte for byte).
 
 Their files (Blobs) are uploaded once each, named by their SHA-256. A file no
 save uses any more is removed from the cloud the next time the player saves.
