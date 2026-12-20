@@ -56,6 +56,8 @@ final class GameWebClient extends WebViewClient {
     @Override
     public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
         if (request.isForMainFrame()) {
+            // the code and Android's words only: never the address (it can hold a sign-in link)
+            android.util.Log.w(MainActivity.TAG, "page failed: error " + error.getErrorCode() + " " + error.getDescription());
             activity.onPageFailed(view);
         }
     }
@@ -63,6 +65,7 @@ final class GameWebClient extends WebViewClient {
     @Override
     public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
         if (request.isForMainFrame()) {
+            android.util.Log.w(MainActivity.TAG, "page failed: the website answered " + errorResponse.getStatusCode());
             activity.onPageFailed(view);
         }
     }

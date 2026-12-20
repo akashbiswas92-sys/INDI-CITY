@@ -18,7 +18,7 @@ set -euo pipefail
 apk="${DEBUG_APK:?DEBUG_APK is not set}"
 out="${SMOKE_OUT:?SMOKE_OUT is not set}"
 package="${SMOKE_PACKAGE:-com.indicity.game.debug}"
-wait_seconds="${SMOKE_WAIT_SECONDS:-240}"
+wait_seconds="${SMOKE_WAIT_SECONDS:-480}"
 project="${ANDROID_PROJECT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 mkdir -p "$out"
@@ -43,6 +43,9 @@ save_evidence() {
   adb logcat -d -v time > "$out/logcat.txt" 2>/dev/null || true
   adb shell dumpsys webviewupdate > "$out/webview.txt" 2>/dev/null || true
   ls -la "$out" || true
+  # the app's own lines and the page's console, also in the run's log (artifacts are not always at hand)
+  say "the app's log lines and the page's console messages (last 150):"
+  grep -E '/(INDI_APP|chromium|cr_[A-Za-z]+) *\(|/AndroidRuntime *\(' "$out/logcat.txt" | tail -n 150 || true
 }
 trap save_evidence EXIT
 

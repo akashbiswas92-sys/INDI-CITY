@@ -339,6 +339,7 @@ public final class MainActivity extends Activity {
         }
         readyLogged = false;
         pageAllowed = !loadFailed && allowedPage(url);
+        Log.i(TAG, "page started, the game's own page: " + pageAllowed);
         speech.onPageReset();               // what was being said or heard belonged to the old page
     }
 
@@ -460,6 +461,7 @@ public final class MainActivity extends Activity {
             root.addView(messageView);
         }
         message = which;
+        Log.i(TAG, "message screen " + which);
         TextView title = messageView.findViewById(R.id.message_title);
         TextView text = messageView.findViewById(R.id.message_text);
         Button button = messageView.findViewById(R.id.message_button);
