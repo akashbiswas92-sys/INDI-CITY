@@ -23,6 +23,8 @@ def keystorePassword = providers.environmentVariable('ANDROID_KEYSTORE_PASSWORD'
 android {
     namespace = 'com.indicity.game'
     compileSdk = 36
+    // 🧩 the model engine (llama.cpp, app/src/main/cpp) is native code: this exact NDK and CMake
+    ndkVersion = '29.0.13113456'
 
     defaultConfig {
         applicationId = 'com.indicity.game'
@@ -33,6 +35,14 @@ android {
         // A later Play Store build can switch the app's own updater off here.
         buildConfigField 'boolean', 'SELF_UPDATE', 'true'
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+
+        externalNativeBuild {
+            cmake {
+                // optimised also in debug builds (a model at -O0 is far too slow even for a test);
+                // one shared C++ library for all the engine's libraries
+                arguments '-DCMAKE_BUILD_TYPE=Release', '-DANDROID_STL=c++_shared'
+            }
+        }
     }
 
     signingConfigs {
@@ -51,8 +61,12 @@ android {
         debug {
             // A debug build can never clash with (or replace) the real app.
             applicationIdSuffix = '.debug'
+            // phones, and the x86_64 emulator that runs the on-device tests
+            ndk { abiFilters 'arm64-v8a', 'x86_64' }
         }
         release {
+            // phones only: every phone the game is for is arm64
+            ndk { abiFilters 'arm64-v8a' }
             // No keystore: leave the release UNSIGNED. Never fall back to the debug key.
             signingConfig = keystoreFile != null ? signingConfigs.release : null
             // No shrinking in step 1: the page calls the bridge methods by name.
@@ -67,6 +81,22 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file('src/main/cpp/CMakeLists.txt')
+            version = '3.31.6'
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // The libraries are unpacked on install (extractNativeLibs): the engine picks the CPU
+            // library that fits the phone from nativeLibraryDir at run time, as llama.cpp's Android
+            // example does. (Smaller download, a little more space once installed.)
+            useLegacyPackaging = true
+        }
     }
 
     // Do not add Google's encrypted list of libraries to the APK: there are none, and the app is not on Play.
@@ -90,6 +120,30 @@ android {
 configurations.matching { it.name in ['debugRuntimeClasspath', 'releaseRuntimeClasspath'] }.configureEach {
     exclude group: 'org.jetbrains.kotlin'
     exclude group: 'org.jetbrains', module: 'annotations'
+}
+
+// 🧩 The model engine's llama.cpp source is not in git: android/tools/fetch_llama.sh fetches it
+// (from PyPI, pinned by SHA-256 in android/tools/llama_pin.txt) before anything native is built.
+// When it is already there, the script only checks its marker and is done at once.
+def fetchLlamaSource = tasks.register('fetchLlamaSource', Exec) {
+    description = 'Fetches the pinned llama.cpp source for the model engine (android/tools/fetch_llama.sh)'
+    def script = rootProject.file('tools/fetch_llama.sh')
+    inputs.file(script)
+    inputs.file(rootProject.file('tools/llama_pin.txt'))
+    workingDir = rootProject.projectDir
+    commandLine 'bash', script.absolutePath
+    ignoreExitValue = true
+    doLast {
+        if (executionResult.get().exitValue != 0) {
+            throw new GradleException('The llama.cpp source for the model engine could not be fetched ' +
+                '(the reason is in the lines above). It comes from PyPI: check the network, or run ' +
+                'bash android/tools/fetch_llama.sh by hand.')
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn fetchLlamaSource }
+tasks.matching { it.name.startsWith('configureCMake') || it.name.startsWith('buildCMake') || it.name.startsWith('generateJsonModel') }.configureEach {
+    dependsOn fetchLlamaSource
 }
 
 // Show every use of an old Android call when compiling (each one is deliberate and marked).

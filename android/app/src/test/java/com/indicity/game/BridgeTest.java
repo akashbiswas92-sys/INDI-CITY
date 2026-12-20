@@ -18,6 +18,7 @@ public class BridgeTest {
     private FakeHost host;
     private FakeUpdates updates;
     private FakeVoice voice;
+    private FakeLlm llm;
     private Bridge bridge;
 
     @Before
@@ -25,7 +26,8 @@ public class BridgeTest {
         host = new FakeHost();
         updates = new FakeUpdates();
         voice = new FakeVoice();
-        bridge = new Bridge(host, updates, voice);
+        llm = new FakeLlm();
+        bridge = new Bridge(host, updates, voice, llm);
     }
 
     @Test
@@ -48,7 +50,7 @@ public class BridgeTest {
     @Test
     public void capsWithThePlaceholdersAreOnlySaveText() {
         // The real Updater and Speech in this step say "not available": only saveText works.
-        Bridge withPlaceholders = new Bridge(host, new PlaceholderUpdates(), new PlaceholderVoice());
+        Bridge withPlaceholders = new Bridge(host, new PlaceholderUpdates(), new PlaceholderVoice(), new FakeLlm());
         assertEquals("[\"saveText\"]", caps(withPlaceholders).toString());
     }
 
@@ -62,8 +64,11 @@ public class BridgeTest {
         assertEquals("[\"update\",\"saveText\",\"tts\",\"listen\"]", caps(bridge).toString());
         host.selfUpdate = false;                // a build that must not update itself
         assertEquals("[\"saveText\",\"tts\",\"listen\"]", caps(bridge).toString());
+        llm.available = true;
+        assertEquals("[\"saveText\",\"tts\",\"listen\",\"llm\"]", caps(bridge).toString());
         voice.broken = true;                    // a collaborator that throws is "not available"
         updates.broken = true;
+        llm.broken = true;
         assertEquals("[\"saveText\"]", caps(bridge).toString());
     }
 
@@ -85,7 +90,19 @@ public class BridgeTest {
         bridge.listenStart(2, "en-IN", true);
         bridge.listenStop();
         bridge.listenAbort();
+        llm.available = true;
+        assertEquals("", bridge.llmState());
+        bridge.llmImport();
+        bridge.llmDownload("https://huggingface.co/a/b/resolve/main/c.gguf");
+        bridge.llmCancelTask();
+        bridge.llmRemove("abcd");
+        bridge.llmUse("abcd");
+        bridge.llmLoad();
+        bridge.llmUnload();
+        bridge.llmChat(1, "{\"messages\":[]}");
+        bridge.llmStop(1);
         assertEquals(0, host.posted);
+        assertTrue(llm.calls.isEmpty());
         assertTrue(voice.calls.isEmpty());
         assertTrue(updates.calls.isEmpty());
         assertEquals(0, host.saves);
@@ -115,6 +132,57 @@ public class BridgeTest {
         assertEquals("listenStop", voice.calls.get(4));
         assertEquals("listenAbort", voice.calls.get(5));
         assertEquals("[check true, install]", updates.calls.toString());
+    }
+
+    @Test
+    public void modelCommandsRunOnTheMainThreadInOrderAndPassThroughUntouched() {
+        String request = "{\"messages\":[{\"role\":\"user\",\"content\":\"नमस्ते </script> \u2028\"}]}";
+        bridge.llmChat(7, request);
+        bridge.llmStop(7);
+        assertTrue("nothing runs before the main thread does", llm.calls.isEmpty());
+        bridge.llmImport();
+        bridge.llmDownload("https://hf.co/x/y/blob/main/z.gguf");
+        bridge.llmDownload(null);
+        bridge.llmCancelTask();
+        bridge.llmRemove("m1abcd");
+        bridge.llmRemove("undefined");
+        bridge.llmUse("m2abcd");
+        bridge.llmLoad();
+        bridge.llmUnload();
+        bridge.llmChat(8, null);
+        host.runPending();
+        assertEquals("[chat 7 " + request + ", stop 7, import, download https://hf.co/x/y/blob/main/z.gguf, download , "
+                + "cancel, remove m1abcd, remove , use m2abcd, load, unload, chat 8 ]", llm.calls.toString());
+    }
+
+    @Test
+    public void aRequestFarTooLongIsCutJustPastTheLimit() {
+        StringBuilder b = new StringBuilder();
+        while (b.length() < ModelRules.MAX_REQUEST_CHARS * 2) {
+            b.append("0123456789");
+        }
+        bridge.llmChat(3, b.toString());
+        host.runPending();
+        assertEquals(1, llm.calls.size());
+        assertEquals("chat 3 ".length() + ModelRules.MAX_REQUEST_CHARS + 1, llm.calls.get(0).length());
+        assertTrue("still refused as too long",
+                ModelRules.WORDS_REQUEST_LONG.equals(ModelRules.requestProblem(llm.calls.get(0).substring(7))));
+    }
+
+    @Test
+    public void llmState() throws Exception {
+        llm.state = "{\"models\":[],\"active\":\"\"}";
+        assertEquals(llm.state, bridge.llmState());
+        llm.state = null;
+        assertEquals(Bridge.LLM_NONE, bridge.llmState());
+        llm.state = "x";
+        llm.broken = true;
+        assertEquals(Bridge.LLM_NONE, bridge.llmState());
+        JSONObject none = new JSONObject(Bridge.LLM_NONE);
+        assertEquals(0, none.getJSONArray("models").length());
+        assertTrue(none.isNull("task"));
+        assertTrue(none.isNull("speed"));
+        assertFalse(none.getBoolean("busy"));
     }
 
     @Test
@@ -354,6 +422,74 @@ public class BridgeTest {
         @Override
         public void listenAbort() {
             calls.add("listenAbort");
+        }
+    }
+
+    private static final class FakeLlm implements Bridge.Llm {
+        boolean available;
+        boolean broken;
+        String state = Bridge.LLM_NONE;
+        final List<String> calls = new ArrayList<>();
+
+        @Override
+        public boolean available() {
+            if (broken) {
+                throw new IllegalStateException();
+            }
+            return available;
+        }
+
+        @Override
+        public String stateJson() {
+            if (broken) {
+                throw new IllegalStateException();
+            }
+            return state;
+        }
+
+        @Override
+        public void importFile() {
+            calls.add("import");
+        }
+
+        @Override
+        public void download(String url) {
+            calls.add("download " + url);
+        }
+
+        @Override
+        public void cancelTask() {
+            calls.add("cancel");
+        }
+
+        @Override
+        public void remove(String id) {
+            calls.add("remove " + id);
+        }
+
+        @Override
+        public void use(String id) {
+            calls.add("use " + id);
+        }
+
+        @Override
+        public void load() {
+            calls.add("load");
+        }
+
+        @Override
+        public void unload() {
+            calls.add("unload");
+        }
+
+        @Override
+        public void chat(int id, String requestJson) {
+            calls.add("chat " + id + " " + requestJson);
+        }
+
+        @Override
+        public void stop(int id) {
+            calls.add("stop " + id);
         }
     }
 

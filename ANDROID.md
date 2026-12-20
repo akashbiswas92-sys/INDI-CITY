@@ -6,11 +6,14 @@ natively, outside the browser tab.
 **Step 1 is built: the app around the current game.** GitHub builds it, signs it and
 publishes it, and the app offers **⬆ Update app** by itself. It has been built and
 checked by automatic tests on a computer only. **It has not run on a phone or an
-emulator yet**, so the first install is its real test. Steps 2 and 3 (the model and
-the voices as native code) are still to come.
+emulator yet**, so the first install is its real test.
+
+**Step 2 is built: 🧩 your model runs inside the app as native code** (llama.cpp), on
+all of the phone's fast cores, not just one. See section 9. Step 3 (the voices as
+native code) is still to come.
 
 The code: `android/` (the app), `game/src/app.js` (what the game does inside the
-app), `.github/workflows/android.yml` (the build), `android/signing/README.md` (the
+app), `game/src/app-model.js` (🧩 your model on the app's engine), `.github/workflows/android.yml` (the build), `android/signing/README.md` (the
 signing key in more detail).
 
 ## Why
@@ -51,7 +54,7 @@ the app speaks exactly the text the game hands it, nothing else.
 | Step | What it gives | Estimate | Tested by the player |
 |------|---------------|----------|----------------------|
 | 1. The app around the current game | APK built by GitHub, opens the game, ⬆ Update app, signing key | **built: to be tested on the phone** | install, works like the website |
-| 2. The model in the app | native llama.cpp (arm64), model import / download, streamed answers, background service, a provider in 🤖 AI brains | 1–2 days | talks, 📋 Error log files |
+| 2. The model in the app | native llama.cpp (arm64), model import / download, streamed answers, background service, behind the same 🧩 buttons | **built: to be tested on the phone** | talks, 📋 Error log files |
 | 3. Supertonic in the app | native ONNX Runtime: the same voices (Hindi from Devanagari, children's voices) | about 1 day | listen and confirm |
 
 Mostly test rounds on the phone: an Android emulator can be used, but memory, speed
@@ -199,9 +202,8 @@ Different in the app:
 - **The phone's own voices and the 🎤** work through the app (Android's text to
   speech and speech recognition). The first time you tap 🎤, Android asks for the
   microphone.
-- **🧩 Your model may be slower in the app** than in Chrome until step 2: the app's
-  view is expected to give it one core only. The game then says so once, instead of
-  asking to restart again and again.
+- **🧩 Your model runs on the app's own engine** (section 9), with all the fast
+  cores. Models added in the app before step 2 have to be added again once.
 - **The memory limit is not solved by step 1.** If Android closes the game's page,
   the app starts it again ("The game was restarted") and the 📋 Error log gets a
   line about it. If it keeps happening, the app shows "The game keeps stopping".
@@ -283,13 +285,52 @@ and the GitHub workflow has not run on GitHub yet. Not tried, so possibly not wo
 - The whole update path against a real release (none exists yet): download, the
   checks, Android's install screen, the "Install unknown apps" round trip.
 - The phone's voices and the 🎤 through the app.
-- That 🧩 your model gets only one core in the app: expected, not seen. The 📋 Error
-  log's first line says ", all-cores mode" when it does get all of them.
+- 🧩 The app's own model engine on a real phone: loading, speed, memory, the
+  download notification, the file picker. On a computer it answered correctly with
+  SmolLM2-135M and Qwen3-1.7B (the same engine code, built for the computer).
 - A test copy from a pull request or a run without the secret is a separate app
   ("INDI CITY" too, a second icon). It cannot update itself and does not share the
   real app's saves. Use the release from section 2.
 
-## 9. Later: Google's rules and the Play Store
+## 9. 🧩 Your model in the app (step 2)
+
+Inside the app, **🤖 AI brains → 🧩 Your model** uses the app's own engine
+(llama.cpp, built into the app). The buttons are the same as on the website:
+
+- **📂 Choose a file**: pick a `.gguf` model from the phone. It is copied into the
+  app (it then works even if you delete the original).
+- **The link box + ⬇ Download**: paste a Hugging Face link to a `.gguf` file (only
+  `huggingface.co` or `hf.co` links). The download goes on in the background with a
+  notification ("Downloading … 42%", with Cancel). If it is cut off, the same link
+  carries on from where it stopped. Android asks once whether the app may show
+  notifications; the download works either way.
+- **Use / ✕ Remove**, and a line with the space left on the phone. At least 300 MB
+  must stay free; the biggest model it takes is 16 GB. Models in several files
+  ("-00001-of-00003") and models that need a Hugging Face sign-in are not taken.
+- The panel says where it runs ("📱 runs in the app: CPU, 6 cores") and how fast the
+  last answer was. The 1-core note and Restart now are gone in the app.
+
+What is the same: the child-safety checks stay in the game, above every AI,
+for everyone (admins too), and the voice only says the checked "say" text. The game
+code still comes from the website (GitHub Pages); only the engine is in the app.
+
+Good to know:
+- The world description is read once: the next answers only read what is new, so
+  they start much faster.
+- A loaded model uses about its file size in memory. When the game goes to the
+  background, the model is let go, and it loads again on the next answer.
+- Models from the website's 🧩 (inside the app's browser storage) can't be used by
+  the app's engine: the panel says so once and can delete those old copies.
+- The app is now about 7 MB (it was under 1 MB): the engine has one version for each
+  kind of phone processor, and the phone picks the best one by itself.
+
+For the build: the llama.cpp source is not kept in git. `android/tools/fetch_llama.sh`
+takes it from PyPI (the `llama-cpp-python` 0.3.38 package, checked by its SHA-256 in
+`android/tools/llama_pin.txt`). llama.cpp is MIT licensed; its licence (and those of
+the two small libraries it brings) is in the app at `assets/licenses/`. A test on the
+computer: `android/tools/llm_host_test` (`llm_host_test <model.gguf>`).
+
+## 10. Later: Google's rules and the Play Store
 
 - **Verified developers.** Google has announced that from 2026 to 2027, apps on
   certified Android phones may have to come from a developer registered with Google,

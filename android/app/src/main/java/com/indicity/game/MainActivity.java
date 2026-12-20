@@ -55,7 +55,10 @@ public final class MainActivity extends Activity {
     static final String EXTRA_TEST_PAGE = "com.indicity.game.TEST_PAGE";
     static final String TEST_PAGE_URL = "file:///android_asset/bridge-test.html";
 
-    /** startActivityForResult codes: 1 is the file picker, 100 to 199 are the updater's. */
+    /**
+     * startActivityForResult codes: 1 is the page's file picker, 100 to 199 are the updater's,
+     * 300 to 399 the model store's (Llm). requestPermissions: 200 to 299 Speech, 300 to 399 Llm.
+     */
     private static final int REQUEST_FILE = 1;
 
     private static final long BACK_AGAIN_MS = 2000;     // second press within this time leaves
@@ -78,6 +81,7 @@ public final class MainActivity extends Activity {
     private PageEvents events;
     private Updater updater;
     private Speech speech;
+    private Llm llm;
     private Bridge bridge;
 
     private boolean testPage;                // debug only: show the bridge test page
@@ -133,7 +137,8 @@ public final class MainActivity extends Activity {
         });
         updater = new Updater(this, events);
         speech = new Speech(this, events);
-        bridge = new Bridge(new BridgeHost(), updater, speech);
+        llm = new Llm(this, events);
+        bridge = new Bridge(new BridgeHost(), updater, speech, llm);
         webClient = new GameWebClient(this);
         chromeClient = new GameChromeClient(this, root, REQUEST_FILE);
 
@@ -191,6 +196,7 @@ public final class MainActivity extends Activity {
         chromeClient.reset();
         speech.onDestroy();
         updater.onDestroy();
+        llm.onDestroy();                    // frees the model; a download goes on in its service
         watchNetwork(false);
         stopListeningForBack();
         destroyWebView();
@@ -210,8 +216,27 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_FILE) {
             chromeClient.onFilePicked(resultCode, data);
+        } else if (requestCode >= 300 && requestCode <= 399) {
+            llm.onActivityResult(requestCode, resultCode, data);
         } else {
             updater.onActivityResult(requestCode, resultCode, data);
+        }
+    }
+
+    /**
+     * Android is short of memory: free the model (it loads again for the next answer). Android 10
+     * to 13 send these levels; newer ones only say UI_HIDDEN and BACKGROUND, and the game frees
+     * the model by itself when it is hidden.
+     */
+    // The levels are deprecated from Android 15 on because newer Androids no longer send them;
+    // the older ones the app runs on still do.
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) {
+            Log.i(TAG, "short of memory (" + level + "): the model is unloaded");
+            llm.onLowMemory(level >= TRIM_MEMORY_COMPLETE);
         }
     }
 

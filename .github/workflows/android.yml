@@ -47,7 +47,9 @@ jobs:
       group: android-build-${{ github.ref }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # the model engine (llama.cpp) is native code: built for arm64 and x86_64 (debug app) and
+    # arm64 again for the signed app, so this takes longer than a plain Java app
+    timeout-minutes: 75
     env:
       # only the words "true" or "false" reach the steps: the passphrase itself is handed
       # to one single step further down, and never to a pull request
@@ -133,6 +135,26 @@ jobs:
               "$manager" "platforms;android-36" "build-tools;36.0.0" || echo "::warning title=Android SDK::Platform 36 could not be fetched here; the build will try again."
             fi
           fi
+          # the model engine's native build: exactly the NDK and CMake that app/build.gradle names
+          bash android/tools/sdk_native.sh "$sdk"
+      - name: Keep the downloaded llama.cpp source package between runs (checked against its pin every time)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/indi-llama
+          key: llama-sdist-${{ hashFiles('android/tools/llama_pin.txt') }}
+      - name: Keep the native build between runs (only when nothing is signed in this run)
+        # a kept build must never go into a signed app: runs that sign compile everything afresh
+        if: steps.plan.outputs.sign != 'true'
+        uses: actions/cache@v4
+        with:
+          path: android/app/.cxx
+          key: android-cxx-${{ hashFiles('android/tools/llama_pin.txt', 'android/tools/fetch_llama.sh', 'android/app/src/main/cpp/CMakeLists.txt', 'android/app/build.gradle') }}-${{ hashFiles('android/app/src/main/cpp/*.cpp', 'android/app/src/main/cpp/*.h') }}
+          restore-keys: |
+            android-cxx-${{ hashFiles('android/tools/llama_pin.txt', 'android/tools/fetch_llama.sh', 'android/app/src/main/cpp/CMakeLists.txt', 'android/app/build.gradle') }}-
+      - name: Fetch the llama.cpp source (from PyPI, SHA-256 pinned in android/tools/llama_pin.txt)
+        run: |
+          set -euo pipefail
+          LLAMA_SDIST_CACHE="$HOME/.cache/indi-llama" bash android/tools/fetch_llama.sh
 
       - name: Lint, unit tests, debug app
         working-directory: android
@@ -199,6 +221,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD="$(cat "$RUNNER_TEMP/indi-signing/store-password")"
           export ANDROID_KEYSTORE_PASSWORD
           # no caches for this one: nothing about the key is to be kept anywhere
+          # (and the native code is compiled afresh, so nothing built before goes into the signed app)
+          rm -rf app/.cxx app/build/intermediates/cxx
           ./gradlew assembleRelease --no-build-cache --no-configuration-cache
       - name: Remove the signing key file
         if: always()
@@ -295,7 +319,8 @@ jobs:
       cancel-in-progress: true
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # the on-device tests build the debug app's native engine for the emulator (x86_64) first
+    timeout-minutes: 60
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -308,6 +333,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true
+      - name: The NDK and CMake for the model engine
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          bash android/tools/sdk_native.sh "$sdk"
+      - name: The llama.cpp source package, if an earlier run kept it (checked against its pin)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/indi-llama
+          key: llama-sdist-${{ hashFiles('android/tools/llama_pin.txt') }}
+      - name: The native build, if an earlier unsigned run kept it (for the debug app only)
+        uses: actions/cache/restore@v4
+        with:
+          path: android/app/.cxx
+          key: android-cxx-${{ hashFiles('android/tools/llama_pin.txt', 'android/tools/fetch_llama.sh', 'android/app/src/main/cpp/CMakeLists.txt', 'android/app/build.gradle') }}-${{ hashFiles('android/app/src/main/cpp/*.cpp', 'android/app/src/main/cpp/*.h') }}
+          restore-keys: |
+            android-cxx-${{ hashFiles('android/tools/llama_pin.txt', 'android/tools/fetch_llama.sh', 'android/app/src/main/cpp/CMakeLists.txt', 'android/app/build.gradle') }}-
+      - name: Fetch the llama.cpp source (from PyPI, SHA-256 pinned)
+        run: |
+          set -euo pipefail
+          LLAMA_SDIST_CACHE="$HOME/.cache/indi-llama" bash android/tools/fetch_llama.sh
       - uses: actions/download-artifact@v4
         with:
           name: indi-city-debug-apk

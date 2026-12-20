@@ -28,4 +28,14 @@
     <!-- Links and file pickers -->
     <string name="no_app_for_link">No app on this phone can open that link</string>
     <string name="no_file_app">No app on this phone can pick a file</string>
+
+    <!-- 🧩 Downloading or copying a model (the notification) -->
+    <string name="note_channel">Model downloads</string>
+    <string name="note_channel_text">Shows how far a model for 🧩 your model has come</string>
+    <string name="note_preparing">Getting the model ready…</string>
+    <string name="note_downloading">Downloading %1$s %2$d%%</string>
+    <string name="note_downloading_plain">Downloading %1$s</string>
+    <string name="note_copying">Copying %1$s %2$d%%</string>
+    <string name="note_copying_plain">Copying %1$s</string>
+    <string name="note_cancel">Cancel</string>
 </resources>

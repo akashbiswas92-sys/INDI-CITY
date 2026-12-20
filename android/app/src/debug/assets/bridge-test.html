@@ -12,7 +12,7 @@
     "PASS" / "PASS crash"  everything passed
     "FAIL: <what>"       a check failed (the first failure is kept)
 
-  How to add checks (for the updater and speech parts):
+  How to add checks (for the updater, speech and model parts):
     T.check("name", function () { ... return true or a Promise of true; throw or false = fail });
     T.wantEvent("name", function (detail) { return true when this event is the one });
   Checks run in order; every wanted event must arrive before PASS.
@@ -105,7 +105,7 @@
     if (typeof i.versionName !== "string" || !i.versionName) throw "versionName";
     if (!Array.isArray(i.caps)) throw "caps";
     if (i.caps.indexOf("saveText") < 0) throw "caps without saveText";
-    var known = ["update", "saveText", "tts", "listen"];
+    var known = ["update", "saveText", "tts", "listen", "llm"];
     i.caps.forEach(function (c) { if (known.indexOf(c) < 0) throw "unknown cap " + c; });
     if (typeof i.webview !== "string") throw "webview";
     if (typeof i.android !== "number" || i.android < 29) throw "android " + i.android;
@@ -233,6 +233,91 @@
     });
   });
 
+  // ---- 🧩 the model engine (llm…): only harmless calls, no picker, no download ----
+
+  // The fields of llmState(), with the kinds the game reads.
+  function llmStateProblem(s) {
+    if (!s || typeof s !== "object") return "not an object";
+    if (!Array.isArray(s.models)) return "models";
+    for (var i = 0; i < s.models.length; i++) {
+      var m = s.models[i];
+      if (!m || typeof m.id !== "string" || !/^[a-z0-9]{4,32}$/.test(m.id)) return "model id";
+      if (typeof m.name !== "string" || !m.name) return "model name";
+      if (typeof m.size !== "number" || m.size < 0) return "model size";
+      if (m.from !== "file" && m.from !== "url") return "model from " + m.from;
+      if (m.from === "url" && typeof m.url !== "string") return "model url";
+      if (typeof m.at !== "number") return "model at";
+    }
+    var kinds = { active: "string", loaded: "string", loading: "boolean", how: "string", busy: "boolean",
+                  free: "number", used: "number" };
+    for (var k in kinds) if (typeof s[k] !== kinds[k]) return k + " is " + typeof s[k];
+    if (s.active && !s.models.some(function (m) { return m.id === s.active; })) return "active is not a model";
+    if (s.loaded && !s.models.some(function (m) { return m.id === s.loaded; })) return "loaded is not a model";
+    if (s.task !== null) {
+      var t = s.task;
+      if (!t || (t.kind !== "import" && t.kind !== "download")) return "task kind";
+      if (typeof t.name !== "string" || typeof t.done !== "number" || typeof t.total !== "number") return "task fields";
+      if (t.state !== "running" && t.state !== "error") return "task state " + t.state;
+      if (t.state === "error" && (typeof t.error !== "string" || !t.error)) return "a task error without words";
+    }
+    if (s.speed !== null && (typeof s.speed !== "object" || Array.isArray(s.speed))) return "speed";
+    if ("loadError" in s && typeof s.loadError !== "string") return "loadError";
+    return "";
+  }
+
+  T.check("llmState() is JSON with the design's fields", function () {
+    var p = llmStateProblem(isJson(IndiApp.llmState()));
+    if (p) throw p;
+    return true;
+  });
+
+  // Waits until the chat with this id has ended, then a little longer: exactly one end is allowed.
+  function chatEnd(id, before) {
+    return new Promise(function (ok, no) {
+      var tries = 0, endAt = -1;
+      (function look() {
+        var mine = T.events.slice(before).filter(function (d) { return d && d.type === "llm" && d.id === id; });
+        var ends = mine.filter(function (d) { return d.ev === "done" || d.ev === "error"; });
+        if (ends.length > 1) { no("more than one end: " + JSON.stringify(mine)); return; }
+        if (ends.length === 1 && endAt < 0) endAt = tries;
+        if (endAt >= 0 && tries - endAt >= 10) { ok(ends[0]); return; }
+        if (++tries > 200) { no("no end within 10 seconds: " + JSON.stringify(mine)); return; }
+        setTimeout(look, 50);
+      })();
+    });
+  }
+
+  T.check("llmChat() of a broken request ends with exactly one error", function () {
+    var id = 900101, before = T.events.length;
+    IndiApp.llmChat(id, "{}");
+    return chatEnd(id, before).then(function (end) {
+      if (end.ev !== "error" || typeof end.message !== "string" || !end.message) throw "end " + JSON.stringify(end);
+      return true;
+    });
+  });
+
+  T.check("llmChat() without a model ends with exactly one error", function () {
+    var s = isJson(IndiApp.llmState());
+    if (s.models.length) return true;          // a model is there: this check would really run it
+    var id = 900102, before = T.events.length;
+    IndiApp.llmChat(id, JSON.stringify({ messages: [{ role: "user", content: "hi" }], max_tokens: 4 }));
+    return chatEnd(id, before).then(function (end) {
+      if (end.ev !== "error" || !end.message) throw "end " + JSON.stringify(end);
+      return true;
+    });
+  });
+
+  T.check("llm commands of nothing answer nothing and do not throw", function () {
+    if (IndiApp.llmStop(424242) !== undefined) throw "llmStop answered";
+    IndiApp.llmCancelTask();
+    IndiApp.llmUse("nothere1");
+    IndiApp.llmRemove("../../x");
+    IndiApp.llmUnload();
+    var p = llmStateProblem(isJson(IndiApp.llmState()));
+    if (p) throw p;
+    return true;
+  });
+
   T.check("saveText() saves a file into Downloads", function () {
     return IndiApp.saveText("bridge-test.txt", "text/plain", "INDI CITY bridge test " + Date.now()) === true;
   });
@@ -272,6 +357,25 @@
     if (d && d.type === "update") {
       var p = updateShapeProblem(d);
       if (p) fail("update event: " + p + " " + JSON.stringify(d));
+    }
+  });
+
+  // Every model event, whenever it comes, has the design's shape.
+  var LLM_EVS = ["load-start", "load", "progress", "delta", "done", "error"];
+  window.addEventListener("indiapp", function (e) {
+    var d = e && e.detail;
+    if (!d) return;
+    if (d.type === "llm-store") {
+      var p = llmStateProblem(isJson(IndiApp.llmState()));
+      if (p) fail("llm-store event, then llmState(): " + p);
+    } else if (d.type === "llm") {
+      if (typeof d.id !== "number" || LLM_EVS.indexOf(d.ev) < 0) fail("llm event " + JSON.stringify(d));
+      else if (d.ev === "error" && (typeof d.message !== "string" || !d.message)) fail("llm error without words");
+      else if (d.ev === "delta" && typeof d.text !== "string") fail("llm delta without text");
+      else if (d.ev === "done" && (!d.timings || typeof d.timings !== "object")) fail("llm done without timings");
+      else if (d.ev === "load" && typeof d.how !== "string") fail("llm load without how");
+      else if (d.ev === "progress" && !(typeof d.processed === "number" && typeof d.total === "number"
+               && typeof d.cached === "number")) fail("llm progress " + JSON.stringify(d));
     }
   });
 

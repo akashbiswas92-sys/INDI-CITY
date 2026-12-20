@@ -24,3 +24,13 @@ local.properties
 *.apk
 *.aab
 *.idsig
+
+# 🧩 The model engine: the llama.cpp source is fetched by tools/fetch_llama.sh (from PyPI,
+# pinned in tools/llama_pin.txt), never kept in git; and the native build's own folders
+app/src/main/cpp/llama.cpp/
+app/src/main/cpp/.llama-fetch.*/
+.cxx/
+app/.cxx/
+
+# Test models never go into the repository
+*.gguf

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.SystemClock;
 import android.webkit.WebView;
 
@@ -23,7 +24,8 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Runs on a phone or an emulator (debug build): starts the app with its bundled test page
  * (src/debug/assets/bridge-test.html), which calls window.IndiApp from JavaScript and reports
- * through document.title. Also checks that app-to-page events arrive whole, that a rebuild after
+ * through document.title. Also checks that the model engine is offered where the app has it, that
+ * app-to-page events arrive whole, that a rebuild after
  * Android closed the page is reported once through lastCrash(), and that the bridge answers
  * nothing to a page that is not the game.
  */
@@ -46,6 +48,17 @@ public class BridgePageTest {
             sendSelfTest(scenario);
             waitForTitle(scenario, "PASS");
 
+            // 1b. The model engine is offered on the phones the app has it for (arm64; x86_64 in
+            //     debug builds, for the emulator), and llmState() is JSON.
+            String primary = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
+            String caps = evaluate(scenario, "JSON.stringify(JSON.parse(IndiApp.info()).caps)");
+            if ("arm64-v8a".equals(primary) || "x86_64".equals(primary)) {
+                assertTrue("caps without llm on " + primary + ": " + caps, caps.contains("\\\"llm\\\""));
+            }
+            String state = evaluate(scenario, "(function(){var s=JSON.parse(IndiApp.llmState());"
+                    + "return Array.isArray(s.models)&&typeof s.busy==='boolean'?'ok':'bad';})()");
+            assertEquals("\"ok\"", state);
+
             // 2. Android closes the page's process: the app builds a new view, loads the page
             //    again, and lastCrash() tells the new page once.
             scenario.onActivity(a -> {
@@ -64,8 +77,8 @@ public class BridgePageTest {
             String answer = evaluate(scenario,
                     "(function(){var b=window.IndiApp;if(!b)return 'none';"
                             + "return [b.version(),b.info(),b.lastCrash(),b.updateState(),b.ttsVoices(),"
-                            + "b.saveText('x.txt','text/plain','x')].join('|');})()");
-            assertEquals("\"0|||||false\"", answer);
+                            + "b.saveText('x.txt','text/plain','x'),b.llmState()].join('|');})()");
+            assertEquals("\"0|||||false|\"", answer);
         }
     }
 

@@ -1,0 +1,7 @@
+# The llama.cpp source the app's model engine is built from (read by fetch_llama.sh).
+# It comes from PyPI, not GitHub: the source package of llama-cpp-python carries the
+# whole llama.cpp source in vendor/llama.cpp. Change all three lines together, and
+# only to a version whose file hash you have checked on pypi.org.
+package=llama-cpp-python
+version=0.3.38
+sha256=0570c9736b5e2a239b651da18687238eeba7fc2369dcdfd8cbb009dc1321e23f

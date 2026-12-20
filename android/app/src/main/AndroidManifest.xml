@@ -9,6 +9,13 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Talking to a resident by voice. Asked only when the player first taps the microphone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 🧩 Downloading or copying a model (several GB) goes on in a foreground service with a
+         notification "Downloading … 42%", also when the player switches to another app. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Android 13+: that notification. Asked once, when the first download starts; the download
+         runs without it too. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The game works without a microphone (tablets, TV boxes). -->
     <uses-feature
         android:name="android.hardware.microphone"
@@ -56,6 +63,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Keeps the app alive while a model is downloaded or copied (ModelStore does the work). -->
+        <service
+            android:name=".ModelService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 
 </manifest>

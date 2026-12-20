@@ -18,9 +18,14 @@ import org.json.JSONObject;
  * - A voice speaks exactly the text it is handed. The child-safety checks live in the game, above
  *   every voice and every AI: nothing here adds, changes or invents words.
  *
+ * - The model engine ({@link Llm}) only gets ids it checks itself, a download link it checks
+ *   itself (https, Hugging Face first), and the request it writes an answer for: the engine adds
+ *   no words of its own and the game's safety checks stay above it.
+ *
  * The page calls these methods on a background thread. Commands (the void methods) are passed on
- * to the main thread before they reach {@link Updates} or {@link Voice}; questions (the methods
- * that answer) are answered at once on the calling thread, so the answers must be thread-safe.
+ * to the main thread before they reach {@link Updates}, {@link Voice} or {@link Llm}, in the order
+ * they came; questions (the methods that answer) are answered at once on the calling thread, so
+ * the answers must be thread-safe.
  *
  * This class uses no Android view classes, so the unit tests run it on any computer.
  */
@@ -118,16 +123,61 @@ final class Bridge {
         void listenAbort();
     }
 
+    /**
+     * 🧩 The player's own model in the native engine, as the bridge sees it. Implemented by
+     * {@link Llm}. {@link #available()} and {@link #stateJson()} are called on the bridge's thread
+     * and must be thread-safe; everything else is called on the main thread.
+     */
+    interface Llm {
+        /** True when the native engine runs on this phone: the "llm" capability. */
+        boolean available();
+
+        /** The JSON of llmState() (see {@link ModelState}). */
+        String stateJson();
+
+        /** The system file picker; the chosen file is copied into the app. */
+        void importFile();
+
+        /** Downloads a model from a Hugging Face link. */
+        void download(String url);
+
+        /** Stops the import or download, or clears the last one that failed. */
+        void cancelTask();
+
+        /** Deletes a model (unloading it first if it is loaded). */
+        void remove(String id);
+
+        /** Chooses the model the engine uses. */
+        void use(String id);
+
+        /** Loads the active model in the background. */
+        void load();
+
+        /** Frees the model's memory. */
+        void unload();
+
+        /** Writes an answer: events "llm" with this id, ending in exactly one "done" or "error". */
+        void chat(int id, String requestJson);
+
+        /** Stops the answer {@code id} (it then ends with "done"). */
+        void stop(int id);
+    }
+
     private static final String IDLE = "{\"state\":\"idle\"}";
+    /** llmState() when the engine side cannot answer. */
+    static final String LLM_NONE = "{\"models\":[],\"active\":\"\",\"loaded\":\"\",\"loading\":false,"
+            + "\"how\":\"\",\"busy\":false,\"task\":null,\"free\":0,\"used\":0,\"speed\":null}";
 
     private final Host host;
     private final Updates updates;
     private final Voice voice;
+    private final Llm llm;
 
-    Bridge(Host host, Updates updates, Voice voice) {
+    Bridge(Host host, Updates updates, Voice voice, Llm llm) {
         this.host = host;
         this.updates = updates;
         this.voice = voice;
+        this.llm = llm;
     }
 
     // ---------------------------------------------------------------- the app itself
@@ -139,7 +189,7 @@ final class Bridge {
     }
 
     /**
-     * {"versionCode":12,"versionName":"1.0.12","caps":["update","saveText","tts","listen"],
+     * {"versionCode":12,"versionName":"1.0.12","caps":["update","saveText","tts","listen","llm"],
      * "webview":"143.0.7499.34","android":34,"model":"SM-S911B"}.
      * "caps" lists only what really works on this phone.
      */
@@ -159,6 +209,9 @@ final class Bridge {
             }
             if (listenOn()) {
                 caps.put("listen");
+            }
+            if (llmOn()) {
+                caps.put("llm");
             }
             JSONObject o = new JSONObject();
             o.put("versionCode", host.versionCode());
@@ -292,7 +345,112 @@ final class Bridge {
         }
     }
 
+    // ---------------------------------------------------------------- 🧩 the player's own model
+
+    /** See {@link ModelState} for the fields. */
+    @JavascriptInterface
+    public String llmState() {
+        if (!host.pageAllowed()) {
+            return "";
+        }
+        try {
+            String s = llm.stateJson();
+            return s == null || s.isEmpty() ? LLM_NONE : s;
+        } catch (RuntimeException e) {
+            return LLM_NONE;
+        }
+    }
+
+    /** Opens the phone's file picker; the chosen model is copied into the app. */
+    @JavascriptInterface
+    public void llmImport() {
+        if (host.pageAllowed()) {
+            host.onMain(llm::importFile);
+        }
+    }
+
+    /** Downloads a model. The link is checked by the store: https, huggingface.co or hf.co first. */
+    @JavascriptInterface
+    public void llmDownload(String url) {
+        if (!host.pageAllowed()) {
+            return;
+        }
+        final String u = text(url);
+        host.onMain(() -> llm.download(u));
+    }
+
+    @JavascriptInterface
+    public void llmCancelTask() {
+        if (host.pageAllowed()) {
+            host.onMain(llm::cancelTask);
+        }
+    }
+
+    @JavascriptInterface
+    public void llmRemove(String id) {
+        if (!host.pageAllowed()) {
+            return;
+        }
+        final String i = text(id);
+        host.onMain(() -> llm.remove(i));
+    }
+
+    @JavascriptInterface
+    public void llmUse(String id) {
+        if (!host.pageAllowed()) {
+            return;
+        }
+        final String i = text(id);
+        host.onMain(() -> llm.use(i));
+    }
+
+    @JavascriptInterface
+    public void llmLoad() {
+        if (host.pageAllowed()) {
+            host.onMain(llm::load);
+        }
+    }
+
+    @JavascriptInterface
+    public void llmUnload() {
+        if (host.pageAllowed()) {
+            host.onMain(llm::unload);
+        }
+    }
+
+    /**
+     * Writes an answer to {@code requestJson} (llama-server style, at most 1 MB). The request is
+     * handed on untouched; the engine checks it and answers with events. A longer one is cut to
+     * one character over the limit, so it is refused ("too long") without the whole text being
+     * passed around.
+     */
+    @JavascriptInterface
+    public void llmChat(int id, String requestJson) {
+        if (!host.pageAllowed()) {
+            return;
+        }
+        final String r = requestJson == null || requestJson.length() > ModelRules.MAX_REQUEST_CHARS + 1
+                ? (requestJson == null ? "" : requestJson.substring(0, ModelRules.MAX_REQUEST_CHARS + 1))
+                : requestJson;
+        host.onMain(() -> llm.chat(id, r));
+    }
+
+    @JavascriptInterface
+    public void llmStop(int id) {
+        if (host.pageAllowed()) {
+            host.onMain(() -> llm.stop(id));
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private boolean llmOn() {
+        try {
+            return llm.available();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
 
     private boolean updateOn() {
         try {
