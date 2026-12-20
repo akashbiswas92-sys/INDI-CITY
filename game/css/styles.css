@@ -306,6 +306,10 @@
     #rp-panel { display: none; flex-direction: column; gap: 7px; }
     #rp-parts-bar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
     .rp-sl-grid { display: flex; flex-direction: column; gap: 5px; }
+    #ob-panel { display: none; flex-direction: column; gap: 4px; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; font-size: 12px; color: #d8cff0; }
+    #ob-panel .sl-row input[type="number"] { background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; font-size: 11px; padding: 2px 4px; }
+    #ob-panel .mini-sq { flex: 0 0 auto; }
+    #ob-panel .mp-kids { font-weight: 700; color: #ffd27a; }
     #map-panel { display: none; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; font-size: 11px; color: #d8cff0;
       background: rgba(24, 15, 48, 0.96); border: 1px solid rgba(92, 225, 255, 0.35); border-radius: 14px; padding: 8px 9px; }
     #map-panel h4 { margin: 4px 0 0; font-size: 11px; color: #7ef7ff; }

@@ -78,6 +78,8 @@ LVS.FaceStudio = (function () {
     if (LVS.ModelInfo) head.appendChild(LVS.ModelInfo.button(button("", false).style.cssText));   // ℹ this body
     head.appendChild(button("✕", false, function () { toggle(false); }));
     panel.appendChild(head);
+    var r0 = rig();   // 🧩 the shape keys of objects added in 🦴 Rig Studio → ➕ Add object (js/09b-modelparts.js)
+    if (r0 && LVS.ModelParts) panel.appendChild(LVS.ModelParts.keyPanel(r0));
     if (!F) { panel.appendChild(el("div", "opacity:.8", "This character has no face the studio can work with (it needs a head bone and a skin mesh).")); return; }
     var tabs = el("div", "margin-bottom:6px;");
     [["expr", "Expressions"], ["eyes", "Eyes"], ["mouth", "Mouth"]].forEach(function (t) { tabs.appendChild(button(t[1], tab === t[0], function () { tab = t[0]; render(); })); });

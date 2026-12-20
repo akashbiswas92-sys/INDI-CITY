@@ -351,6 +351,7 @@ js/08-animator.js     hierarchical animator, rest pose, clip sampling
 js/08b-studionav.js   shared studio camera: orbit, top/bottom, pan, zoom
 js/08d-modelinfo.js   ℹ Info in every studio: a model's details and your own .txt notes, shown exactly as written
 js/09-rigstudio.js    360° rigging studio (pins, weight painting, rest pose)
+js/09b-modelparts.js  ➕ Add object (Rig Studio step 3): any 3D object merged into a model (bones, shape keys, weight, swing)
 js/10-mocapstudio.js  video motion-capture studio (MediaPipe pose)
 js/11-controls.js     keyboard, touch joystick, HUD buttons, minimap
 js/11c-worldmap.js    the world map (tap the minimap): zoom, pan, navigate, track, symbols, legend, homes
@@ -2214,6 +2215,45 @@ playing, never on the title screen or inside the Rig and MoCap studios.
   - In Rest Pose, an extra bone's **Bend** turns it towards the body's
     front, or upwards for a bone that already points forward or back.
     Negative values turn it the other way.
+
+### ➕ Add object (Rig Studio, step 3)
+
+Put any 3D object on your model: horns, a tail, wings, an extra head or
+arms, armour, jewellery, a prop, a whole creature. It can have its own
+bones and shape keys, or none. A model can have many objects.
+
+- **📂 Add a 3D file**: a `.glb`, `.gltf` or `.fbx`. It goes on the bone
+  you picked (the head at first), sitting on the skin.
+- **On …** picks the bone by the model's own names. **📍 Tap the body to
+  place**, then tap the spot. You can also drag an object in the view.
+- The list: tap a name to select it. 👁 hide or show, ✎ rename, ⧉ copy,
+  🪞 a mirror copy for the other side (a second horn), ℹ its details and
+  your notes, 🗑 remove (it asks first).
+- **Place**: move, turn (three ways), tilt on its base, spin on its own
+  length. Each slider has a number box too.
+- **Size and shape**: size, length, width, depth, **Curve** (bends it along
+  its length; **Curve direction** says which way), **Twist** along its
+  length, and **Taper** (the tip thinner or fatter; objects without bones).
+  An object with bones bends and twists through its bones.
+- **Its bones**: pose them here, in 2️⃣ Rest Pose, and in 🎞 Keyframe Studio,
+  where they can be keyed. **Its own animation** can play (a wagging tail).
+- **Its shape keys** are sliders here, in 2️⃣ Rest Pose, in 🎭 Face Studio
+  and in 🎞 Keyframe Studio (keyed with the pose).
+- **Blend at the join**: the skin where the object meets the body moves
+  with both, so there is no hard seam. 0 makes a hard join. For an object
+  without bones, tick **Bend with the body**.
+- **⚖ Weight** (worked out from its size; you can type your own, 0–200 kg):
+  heavy horns make the head lag and sway when you turn and step; a heavy
+  tail pulls the hips back a little. You turn and speed up a bit slower
+  (at most 30 % slower). **⚖ Weight affects the body** turns this off.
+- **Swing** and **Stiffness**: tails, chains and long objects swing as you
+  move.
+- **👥 Also on the city's people**: people in the city who wear the same
+  body get the objects too (the four nearest you).
+- ✔ Save & Play keeps them with the model. Cancel throws the changes away.
+  Files are kept in this browser, and ☁️ Save to cloud takes them too.
+- Adding objects is only for grown-up models. It is not offered for a
+  child's body or a child's character, and objects are never put on a child.
 
 - Auto-weights for imported models (tested on three AI-generated scans: slim,
   average and full-figured):

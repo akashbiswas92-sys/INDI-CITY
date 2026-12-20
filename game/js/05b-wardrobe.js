@@ -149,7 +149,7 @@ LVS.Wardrobe = (function () {
   function bodyOf(rig) {
     var body = null;
     rig.root.traverse(function (o) {
-      if (!o.isSkinnedMesh || o.userData.isCloth) return;
+      if (!o.isSkinnedMesh || o.userData.isCloth || o.userData.mpart) return;
       var isSkin = o.material && o.material.name === "Skin";
       if (isSkin) { body = o; return; }
       if (!body || (body.material.name !== "Skin" && o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o;

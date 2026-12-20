@@ -53,7 +53,9 @@ LVS.KeyStudio = (function () {
       return [G[0], mine.map(function (n) { return ["k:" + n, LVS.Women.label(root, n).replace(/[<>&"]/g, ""), 0, 1]; })];
     }).filter(function (g) { return g[1].length; });
   }
-  function allGroups() { return GROUPS.concat(keyGroups()); }
+  // ➕ objects added to the body (horns, a tail…): their bones and shape keys too (js/09b-modelparts.js)
+  function partGroups() { var p = st && st.player; return p && p.rig && LVS.ModelParts ? LVS.ModelParts.keyGroups(p.rig) : []; }
+  function allGroups() { return GROUPS.concat(keyGroups(), partGroups()); }
   var REST = { fArmLX: -0.15, fArmRX: -0.15, fingL: 0.3, fingR: 0.3, handL: 0.12, handR: 0.12 };
   function rest() { var o = {}; CHS.forEach(function (k) { o[k] = REST[k] || 0; }); return o; }
   // the timeline

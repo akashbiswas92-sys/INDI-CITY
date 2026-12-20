@@ -519,7 +519,7 @@ LVS.Main = (function () {
   function fixLegWeights(rig, j) {
     if (rig.nativeWeights) return;   // the model's own weights need no fixing
     rig.root.traverse(function (o) {
-      if (!o.isSkinnedMesh || o.userData.isCloth) return;
+      if (!o.isSkinnedMesh || o.userData.isCloth || o.userData.mpart) return;
       var pos = o.geometry.attributes.position;
       var si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
       if (!si || !sw) return;
@@ -689,6 +689,9 @@ LVS.Main = (function () {
     if (st.fightLock && !st.fightSlow) mag = 0; else if (st.fightSlow) mag *= 0.55; else if (st.blocking) mag = Math.min(mag, 0.35);
     var sprint = st.sprinting || st.keys["ShiftLeft"] || st.keys["ShiftRight"] || (auto && st.sprintAuto);
     var spd = mag > 0.08 ? (sprint ? 8.8 : 4.4) * mag : 0;
+    // ⚖ heavy objects added to your body (🦴 Rig Studio → ➕ Add object): you turn and speed up a little slower (js/09b-modelparts.js)
+    var LD = LVS.ModelParts ? LVS.ModelParts.load(p) : null;
+    if (LD) spd = LVS.ModelParts.ramp(p, LD, spd, dt); else p._mpSpd = spd;
     // in the sea: the water moves and poses you (js/03o-swim.js); on the ferry's deck: it carries you (js/03n-ferry.js)
     if (p.swim && LVS.Swim && LVS.Swim.player(st, p, dt, ix, iz, mag, sprint)) return;
     if (LVS.Climb && LVS.Climb.player(st, p, dt, ix, iz, mag)) return;            // 🧗 on a wall, a tree, over a fence (js/11e-climb.js)
@@ -696,7 +699,7 @@ LVS.Main = (function () {
 
     if (mag > 0.08 && !aboard) {
       var moveYaw = Math.atan2(ix, iz) + st.camYaw;
-      p.yaw = moveYaw;
+      p.yaw = LD ? LVS.ModelParts.steer(p, LD, moveYaw, dt) : moveYaw;
       var ox0 = p.x, oz0 = p.z;
       p.x += Math.sin(moveYaw) * spd * dt;
       p.z += Math.cos(moveYaw) * spd * dt;
@@ -881,6 +884,7 @@ LVS.Main = (function () {
     if (LVS.Settlements) LVS.Settlements.init(st.scene, st); // their buildings and people (js/03h-settlements.js)
     if (LVS.WorldStudio) LVS.WorldStudio.init(st);
     if (LVS.SoftBody) LVS.SoftBody.init(st);                // soft, bouncy body parts (js/05f-softbody.js)
+    if (LVS.ModelParts) LVS.ModelParts.init(st);            // ➕ objects added to models (js/09b-modelparts.js)
     if (LVS.HairStudio) LVS.HairStudio.init(st);
     if (LVS.AnimSet) LVS.AnimSet.init(st);                 // 🎞 Animations tab (js/06w-animset.js)
     if (LVS.KeyStudio) LVS.KeyStudio.init(st);              // 🎞 animations by hand (js/10b-keystudio.js)            // 💇 trim, recolour, add hair (js/05g-hairstudio.js)
@@ -978,6 +982,7 @@ LVS.Main = (function () {
       st.elapsed += dt;
 
       if (st.appMode === "rig" && rigStudio) {
+        if (LVS.ModelParts) LVS.ModelParts.studio.tick(dt);
         renderToStage(st.renderer, LVS.State.$("rig-stage"), rigStudio.scene, rigStudio.camera);
       } else if (st.appMode === "mocap" && mocapStudio) {
         mocapStudio.update(dt);
@@ -1014,6 +1019,7 @@ LVS.Main = (function () {
           if (LVS.Doors) LVS.Doors.update(dt);
           if (LVS.Reflect) LVS.Reflect.update(dt);
           if (LVS.SoftBody) LVS.SoftBody.update(dt);
+          if (LVS.ModelParts) LVS.ModelParts.update(dt);   // ➕ objects added to bodies: weight, swing, their bones and keys (js/09b-modelparts.js)
           updateCamera();
           LVS.Controls.renderMinimap();
         } else {

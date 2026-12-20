@@ -44,7 +44,7 @@ LVS.Women = (function () {
     var list = [], body = null;
     root.traverse(function (o) {
       var d = o.morphTargetDictionary;
-      if (!d || !o.morphTargetInfluences || !o.morphTargetInfluences.length || o.userData.faceMorph) return;   // (the game's own made-up face: js/06g-face.js)
+      if (!d || !o.morphTargetInfluences || !o.morphTargetInfluences.length || o.userData.faceMorph || o.userData.mpart) return;   // (the game's own made-up face: js/06g-face.js; ➕ added objects: js/09b-modelparts.js)
       list.push(o);
       if (d.Breath !== undefined && d.Blink === undefined) body = o;
     });

@@ -266,8 +266,10 @@ place of the `coalesce(…) || …` part.
   keyframe animations, citizens and their minds, looks, the world, rigs,
   relations …;
 - the IndexedDB stores where the studios keep files: `lvs-fashion`,
-  `lvs-hair`, `lvs-cast` (3D characters), `lvs-world` and `lvs-model-info`
-  (the ℹ Info `.txt` notes of each model, byte for byte).
+  `lvs-hair`, `lvs-cast` (3D characters), `lvs-world`, `lvs-model-info`
+  (the ℹ Info `.txt` notes of each model, byte for byte) and `lvs-model-parts`
+  (the 3D files added to models with 🦴 Rig Studio → ➕ Add object; where each
+  one sits is the `lvs-parts` entry).
 
 Their files (Blobs) are uploaded once each, named by their SHA-256. A file no
 save uses any more is removed from the cloud the next time the player saves.

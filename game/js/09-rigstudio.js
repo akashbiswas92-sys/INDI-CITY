@@ -82,6 +82,7 @@ LVS.RigStudio = (function () {
     }
 
     var camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 30);
+    LVS.RigStudio.camera = camera;   // (tests: where a bone is on the screen)
     var step = 1, mirror = true, rpMirror = true, showParts = false;
     var paintMode = null, selBone = -1, rpSel = 4, brushR = 0.036, brushStr = 0.5, xMirror = true;
     var undoStack = [], stroke = null, meshCache = [], visPending = false;
@@ -90,6 +91,8 @@ LVS.RigStudio = (function () {
     var joints = LVS.AutoRigger.defaultJoints(), extraBones = [], coreImpact = {}, coreEdits = {}, restPose = {}, flipped = false;
     var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
     var dragMode = null, dragKey = null;
+    var MP = LVS.ModelParts || null;   // ➕ Add object (step 3, js/09b-modelparts.js)
+    var mpLast = new THREE.Vector3();
     var dragPlane = new THREE.Plane(), dragOffset = new THREE.Vector3();
 
     function updateStudioLights() {
@@ -272,11 +275,11 @@ LVS.RigStudio = (function () {
         }
         updateGizmo();
         if (poseView) { applyPoseVisibility(); schedulePose(); }
-      } else if (step === 2 && poseRig) {
+      } else if (step >= 2 && poseRig) {
         gizmo.visible = false;
         LVS.Animator.update(poseRig, "idle", 0, restPose, null);
-        LVS.AutoRigger.applySkinnedHighlight(poseRig, areaKey ? -1 : rpSel);   // 👁 a shape key's area instead of the part
-        LVS.Women.showArea(poseRig, areaKey);
+        LVS.AutoRigger.applySkinnedHighlight(poseRig, areaKey || step === 3 || typeof rpSel === "string" ? -1 : rpSel);   // 👁 a shape key's area instead of the part
+        LVS.Women.showArea(poseRig, step === 2 ? areaKey : null);
       }
     }
 
@@ -368,6 +371,20 @@ LVS.RigStudio = (function () {
       bar.innerHTML = "";
       var total = EX0 + extraBones.length, nTot = poseRig ? poseRig.bones.length : total;
       boneSelect("rp-all", $("rp-panel"), rpSel, function (b) { rpSel = b; syncRestPoseUI(); updateVisuals(); }, nTot);
+      // 🧩 the bones of objects added in step 3 (➕), by the object's name
+      var ob = MP ? MP.studio.bones() : [], os = $("rp-obj");
+      if (typeof rpSel === "string" && !ob.some(function (x) { return x.key === rpSel; })) rpSel = 4;
+      if (ob.length) {
+        if (!os) {
+          os = document.createElement("select"); os.id = "rp-obj"; os.className = "bone-all";
+          os.onchange = function () { if (os.value) { rpSel = os.value; syncRestPoseUI(); updateVisuals(); } };
+          $("rp-panel").insertBefore(os, bar);
+        }
+        os.style.display = "";
+        os.innerHTML = '<option value="">🧩 Bones of added objects (' + ob.length + ")…</option>" + ob.map(function (x) {
+          return '<option value="' + x.key + '"' + (x.key === rpSel ? " selected" : "") + ">" + x.label.replace(/[<>&"]/g, "") + "</option>";
+        }).join("");
+      } else if (os) os.style.display = "none";
       var tabs = [];
       for (var i0 = 0; i0 < total; i0++) tabs.push(i0);
       if (rpSel >= total && rpSel < nTot) tabs.push(rpSel);
@@ -379,7 +396,7 @@ LVS.RigStudio = (function () {
         btn.onclick = (function (idx) { return function () { rpSel = idx; syncRestPoseUI(); updateVisuals(); }; })(i);
         bar.appendChild(btn);
       }
-      var rp = restPose[rpSel] && restPose[rpSel].m === 2 ? restPose[rpSel] : { rx: 0, ry: 0, rz: 0 };
+      var rp = typeof rpSel === "string" ? MP.studio.pose(rpSel) : restPose[rpSel] && restPose[rpSel].m === 2 ? restPose[rpSel] : { rx: 0, ry: 0, rz: 0 };
       var hint = $("rp-hint");
       if (hint) hint.textContent = restPose[rpSel] && restPose[rpSel].m !== 2
         ? "This part was set with the old fixed axes; moving a slider starts it again in its own axes."
@@ -388,6 +405,7 @@ LVS.RigStudio = (function () {
       $("rp-ry").value = rp.ry; $("rp-ry-val").textContent = rp.ry + "°";
       $("rp-rz").value = rp.rz; $("rp-rz-val").textContent = rp.rz + "°";
       syncRestKeys();
+      if (MP) { var mk = MP.studio.keyPanel(), old = $("mp-rpkeys"); if (old) old.replaceWith(mk); else $("rp-panel").appendChild(mk); }   // 🧩 the added objects' shape keys
     }
 
     /* 🦴 A dropdown of every bone of a model with its own skeleton, grouped,
@@ -490,18 +508,25 @@ LVS.RigStudio = (function () {
       brushRing.visible = false;
       $("rig-tab-1").className = "stab" + (s === 1 ? " active" : "");
       $("rig-tab-2").className = "stab" + (s === 2 ? " active" : "");
+      if ($("rig-tab-3")) $("rig-tab-3").className = "stab" + (s === 3 ? " active" : "");
       $("rig-step1-tools").style.display = s === 1 ? "flex" : "none";
       $("rp-panel").style.display = s === 2 ? "flex" : "none";
+      if ($("ob-panel")) $("ob-panel").style.display = s === 3 ? "flex" : "none";
       $("rig-next").textContent = s === 1 ? "🦴 FIX BONES → REST POSE" : "✔ SAVE & PLAY";
       if (cloneGrp) cloneGrp.visible = (s === 1);
       if (s !== 1 && poseGrp) poseGrp.visible = false;
+      if (MP) MP.studio.rig(null);
       if (poseRig) { scene.remove(poseRig.root); LVS.Character.disposeObject(poseRig.root); poseRig = null; }
-      if (s === 2 && srcGrp) {
+      if (s >= 2 && srcGrp) {
         poseRig = LVS.AutoRigger.buildRiggedCharacter(srcGrp, joints, extraBones, coreImpact, flipped, coreEdits);
         poseRig.native = null;   // the studio shows the rest pose, not the model's own clips
         scene.add(poseRig.root);
+        LVS.Animator.update(poseRig, "idle", 0, restPose, null);
+        if (MP) MP.studio.rig(poseRig);   // ➕ the objects added to this model (js/09b-modelparts.js), on the rest pose
+        if (typeof rpSel === "string" && !MP) rpSel = 4;
         syncRestPoseUI();
       }
+      if (MP) MP.studio.render();
       syncDrawerUI(); updateVisuals(); requestAnimationFrame(updateFrustum);
       if (s === 1) schedulePose(true);
     }
@@ -834,13 +859,20 @@ LVS.RigStudio = (function () {
       onChange: function () { updateFrustum(); syncViewBtns(); },
       // a press on the body with Paint/Erase on paints instead of orbiting
       claim: function (e) {
+        if (step === 3 && MP) {   // ✋ drag an added object about
+          var hm = raycastStage(e.clientX, e.clientY);
+          if (!hm || !MP.studio.press(hm)) return false;
+          dragMode = "mpobj"; mpLast.copy(hm.point);
+          dragPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), hm.point);
+          return true;
+        }
         if (step !== 1 || !paintMode) return false;
         var h = raycastStage(e.clientX, e.clientY);
         if (!h) return false;
         dragMode = "paint"; beginStroke(); paintAt(h); showBrush(h);
         return true;
       },
-      onClaimCancel: function () { if (dragMode === "paint") { dragMode = null; endStroke(); brushRing.visible = false; } },
+      onClaimCancel: function () { if (dragMode === "paint") { dragMode = null; endStroke(); brushRing.visible = false; } else if (dragMode === "mpobj") dragMode = null; },
       onHover: function (e) {
         if (step === 1 && paintMode && !dragMode && e.pointerType === "mouse") showBrush(raycastStage(e.clientX, e.clientY));
       },
@@ -852,9 +884,10 @@ LVS.RigStudio = (function () {
           selBone = LVS.AutoRigger.pickBoneAtHit(toBindHit(h), joints, extraBones, coreImpact, coreEdits);
           syncDrawerUI(); updateVisuals();
         } else if (step === 2) {
+          if (h.object.userData.mpart) return;   // an added object: its bones are in the list below
           var b = LVS.AutoRigger.pickSkinnedBone(h);
           if (b >= 0) { rpSel = b; syncRestPoseUI(); updateVisuals(); }
-        }
+        } else if (step === 3 && MP) MP.studio.tap(h);   // ➕ select an object, or 📍 place it where you tap
       }
     });
     function syncViewBtns() {
@@ -874,6 +907,11 @@ LVS.RigStudio = (function () {
         if (dragMode === "paint") {
           var h = raycastStage(e.clientX, e.clientY);
           if (h) { paintAt(h); showBrush(h); }
+        } else if (dragMode === "mpobj") {
+          var rc0 = stg.getBoundingClientRect(), pm = new THREE.Vector3();
+          ptr.set(((e.clientX - rc0.left) / rc0.width) * 2 - 1, -((e.clientY - rc0.top) / rc0.height) * 2 + 1);
+          ray.setFromCamera(ptr, camera);
+          if (ray.ray.intersectPlane(dragPlane, pm)) { MP.studio.drag(pm.clone().sub(mpLast)); mpLast.copy(pm); }
         } else if (dragMode === "pin" || dragMode === "expin") {
           var rc = stg.getBoundingClientRect();
           ptr.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
@@ -914,6 +952,7 @@ LVS.RigStudio = (function () {
 
     on("rig-tab-1", "click", function () { setStep(1); });
     on("rig-tab-2", "click", function () { setStep(2); });
+    on("rig-tab-3", "click", function () { setStep(3); });
     document.querySelectorAll("[data-rv]").forEach(function (b) {
       b.addEventListener("click", function () { nav.setView(+b.dataset.rv, b.dataset.rp ? +b.dataset.rp : 0); });
     });
@@ -1057,6 +1096,10 @@ LVS.RigStudio = (function () {
       return e;
     }
     function setRP(axis, val) {
+      if (typeof rpSel === "string") {   // a bone of an added object (➕ step 3)
+        if (MP) MP.studio.setPose(rpSel, axis, val);
+        syncRestPoseUI(); return;
+      }
       rpEntry(rpSel)[axis] = val;
       RP_MIRROR = RP_MIRROR || LVS.AutoRigger.ALL_MIRROR;
       var mo = rpSel >= EX0 + extraBones.length ? LVS.AutoRigger.mirrorOf(rpSel) : RP_MIRROR[rpSel];   // 🦴 the model's own bones: the one opposite
@@ -1071,7 +1114,7 @@ LVS.RigStudio = (function () {
     on("rp-ry", "input", function (e) { setRP("ry", +e.target.value); });
     on("rp-rz", "input", function (e) { setRP("rz", +e.target.value); });
     on("rp-mirror", "click", function () { rpMirror = !rpMirror; $("rp-mirror").className = "tbtn" + (rpMirror ? " on" : ""); $("rp-mirror").textContent = "🪞 Mirror L↔R: " + (rpMirror ? "ON" : "OFF"); });
-    on("rp-reset-part", "click", function () { delete restPose[rpSel]; syncRestPoseUI(); updateVisuals(); });
+    on("rp-reset-part", "click", function () { if (typeof rpSel === "string") { if (MP) MP.studio.resetPose(rpSel); } else delete restPose[rpSel]; syncRestPoseUI(); updateVisuals(); });
     on("rp-reset-all", "click", function () { restPose = {}; syncRestPoseUI(); updateVisuals(); });
     /* the model's own bones are numbered after the extras: adding or deleting
        an extra moves their rest pose along with them */
@@ -1292,18 +1335,20 @@ LVS.RigStudio = (function () {
     on("rig-map", "click", function () { openMap(!mapOn); });
 
     function saveAndPlay() {
+      if (MP) MP.studio.commit();   // ➕ the objects added to this model are kept with it
       var rig = LVS.AutoRigger.buildRiggedCharacter(srcGrp, joints, extraBones, coreImpact, flipped, coreEdits);
       onSave({ rig: rig, joints: joints, extraBones: extraBones, coreImpact: coreImpact, coreEdits: coreEdits, restPose: restPose, flipped: flipped });
       LVS.State.setMode("game");
       window.showToast("Rig & Rest Pose saved!");
     }
-    on("rig-cancel", "click", function () { LVS.State.setMode("game"); });
+    on("rig-cancel", "click", function () { if (MP) MP.studio.discard(); LVS.State.setMode("game"); });
     on("rig-info", "click", function () { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.body(srcGrp)); });   // ℹ the model being rigged
     on("rig-quick", "click", saveAndPlay);
     on("rig-next", "click", function () { if (step === 1) setStep(2); else saveAndPlay(); });
 
     function release() {
       gizmo.visible = false;
+      if (MP) MP.studio.rig(null);
       clearPoseGrp();
       if (cloneGrp) { scene.remove(cloneGrp); LVS.Character.disposeObject(cloneGrp); cloneGrp = null; }
       if (poseRig) { scene.remove(poseRig.root); LVS.Character.disposeObject(poseRig.root); poseRig = null; }
@@ -1312,6 +1357,12 @@ LVS.RigStudio = (function () {
     function open(src, existing, startStep) {
       release();
       srcGrp = src;
+      if (MP) {
+        var pl = LVS.State.state.player;
+        MP.studio.begin(src, existing && existing.resident ? existing.resident : pl && pl.customSrc === src ? pl.resident : null)
+          .onBuilt = function () { if (step === 2) syncRestPoseUI(); };
+      }
+      if (typeof rpSel === "string") rpSel = 4;
       cloneGrp = src.clone(true);
       cloneGrp.traverse(function (o) {
         if (!o.isMesh) return;

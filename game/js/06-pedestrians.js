@@ -308,7 +308,7 @@ LVS.Pedestrians = (function () {
   function lodSwap(p, far) {
     if (p.lodFar === far && !far) return;
     p.mesh.traverse(function (o) {
-      if (!o.isSkinnedMesh) return;
+      if (!o.isSkinnedMesh || o.userData.mpart) return;   // (➕ added objects keep their own mesh)
       var ud = o.userData;
       if (far) {
         if (LOD_SET.has(o.geometry)) return;

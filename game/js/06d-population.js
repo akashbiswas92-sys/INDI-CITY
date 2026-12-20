@@ -226,6 +226,8 @@ LVS.Population = (function () {
     r.root = root;
     r.bones = rig.bones.map(function (b) { return map.get(b); });
     r._legGap = null; r._cloth = [];
+    r._sharedGeo = !ownGeometry;   // (js/09b-modelparts.js leaves shared skin weights alone)
+    r._mpSlot0 = r._mpFree = undefined;
     var body = null;
     root.traverse(function (o) {
       if (!o.isSkinnedMesh) return;

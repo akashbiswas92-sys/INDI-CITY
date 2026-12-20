@@ -447,6 +447,7 @@ LVS.Animator = (function () {
   /* One of the model's own clips by name (its extra actions, js/06i-actions.js). */
   function playNative(rig, name, t, restPose) {
     if (!rig || !rig.native || !LVS.NativeAnim.apply(rig, null, t, name)) return false;
+    rig._mpF = null;
     restKeys(rig, restPose);
     var exN = rig.extraBones || [];
     for (var en = 0; en < exN.length; en++) applyRestAndDelta(rig, (rig.nFixed || 23) + en, 0, 0, 0, restPose);
@@ -481,9 +482,11 @@ LVS.Animator = (function () {
       var exN = rig.extraBones || [];
       for (var en = 0; en < exN.length; en++) applyRestAndDelta(rig, (rig.nFixed || 23) + en, 0, 0, 0, restPose);
       if (rig.skeleton) rig.skeleton.update();
+      rig._mpF = null;
       return;
     }
     var f = sampleClip(clip, t * ((clip && clip.speed) || 1));
+    rig._mpF = f;   // ➕ added objects read their own channels ("o:", "q:") from it (js/09b-modelparts.js)
     // shape keys in the frames (🎞 Keyframe Studio, "k:<key>"): the face shows them (js/06t-women.js)
     if (f && clip) {
       if (clip._fk === undefined) { clip._fk = false; for (var fk in clip.frames[0]) if (fk.charCodeAt(0) === 107 && fk.charAt(1) === ":") { clip._fk = true; break; } }
