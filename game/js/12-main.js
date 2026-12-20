@@ -777,6 +777,8 @@ LVS.Main = (function () {
       else if ((ua = LVS.AnimSet ? LVS.AnimSet.forPlayer(mode, mode === "jump" ? p.airT : st.elapsed) : null) && ua.native && LVS.Animator.playNative(p.rig, ua.native, ua.t, p.restPose)) { /* 🎞 your choice (js/06w-animset.js) */ }
       else if (ua && ua.frames) LVS.Animator.update(p.rig, "pose", ua.t, p.restPose, { pose: ua.frames });
       else LVS.Animator.update(p.rig, mode, mode === "jump" ? p.airT : st.elapsed, p.restPose, st.mocapClips);
+      // 👣 the soles on the ground when you stand, walk or run on your feet (js/08-animator.js)
+      if (LVS.Animator.ground) LVS.Animator.ground(p.rig, dt, !ks && !fa && !xa && !ac && !(rp && rp.clips) && p.onGround && !p.swim && !p.inVehicle ? mode : null);
       if (rp && rp.lie && p.root) { p.root.rotation.x = -Math.PI / 2; p.root.position.y += rp.lie + 0.1 * p.root.scale.y / 0.97; p._lying = true; }
       else if (p._lying && p.root) { p.root.rotation.x = 0; p._lying = false; }
       if (LVS.Face) LVS.Face.updatePlayer(st, dt, mode);   // expressions (js/06g-face.js)

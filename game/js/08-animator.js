@@ -88,6 +88,69 @@ LVS.Animator = (function () {
     return (c[idx] = { q: qf, zs: zs });
   }
 
+  /* 💪 The elbows (bones 5 and 8), the same on every body. The rig's bones
+     keep the model's bind axes, so a turn about the forearm's own x is an
+     elbow bend only where the forearm hangs straight down; on everyone else
+     (A-pose, T-pose, the hero's relaxed bent arms) a good part of it turned
+     the forearm about itself (measured at -1.6: the hero 52° of twist, Zara
+     56°, Naina 75°; the demon's T-pose 83° and no bend at all). So the
+     elbow keys act about each body's own elbow, measured once from where
+     its shoulder, elbow and wrist are at bind:
+       fArmX  the bend, about the hinge (square to the forearm, in the
+              plane of the model's own bend, or of the body's front for a
+              straight arm). -0.15 is the arm as it always hung (the bind
+              turned 0.15 about x, as before: standing and walking look the
+              same); up to 0.3 it straightens, down to -2.6 it bends on to
+              150° whatever the bind (-1.6 ≈ a right angle, -2.5 ≈ fully bent)
+       fArmY  turns the forearm about itself (palm up / down)
+       fArmZ  swings it about the body's front, as before */
+  var FLEX_MAX = 150 * Math.PI / 180;
+  function elbowAxes(rig, idx) {
+    boneFrame(rig, 0);                                     // the bind places and orientations (rig._bindP, _bindW)
+    var P = rig._bindP, W = rig._bindW, c = rig._elb;
+    if (!c || c.src !== P) c = rig._elb = { src: P };      // measured again when the bind changes (🪞 Look Studio)
+    if (c[idx] !== undefined) return c[idx];
+    c[idx] = null;
+    var bones = rig.bones, b = bones[idx], hi = idx === 5 ? 13 : 14, V = THREE.Vector3;
+    var pi = b ? bones.indexOf(b.parent) : -1;
+    if (!P || pi < 0 || !bones[hi] || bones[hi].parent !== b || !bones[2] || !bones[4] || !bones[7]) return null;
+    var u = P[idx].clone().sub(P[pi]), f = P[hi].clone().sub(P[idx]);
+    var fwd = new V().crossVectors(P[4].clone().sub(P[7]), P[2].clone().sub(P[0]));   // side x up
+    if (u.lengthSq() < 1e-8 || f.lengthSq() < 1e-8 || fwd.lengthSq() < 1e-8) return null;
+    u.normalize(); f.normalize(); fwd.normalize();
+    // the forearm as it always hung: its bind turned 0.15 about its own x (no turn about itself)
+    var bInv = W[idx].clone().invert(), fl = f.clone().applyQuaternion(bInv);
+    var fn = fl.clone().applyAxisAngle(new V(1, 0, 0), -0.15), qn = new THREE.Quaternion().setFromUnitVectors(fl, fn);
+    f.copy(fn).applyQuaternion(W[idx]);
+    var H = new V().crossVectors(fwd, u), hb = new V().crossVectors(f, u), s = hb.length();
+    if (H.lengthSq() < 1e-6) H.crossVectors(new V(0, 1, 0), u);
+    H.normalize();
+    // a model that already bends its elbows shows the plane they bend in
+    if (s > 0.17 && hb.dot(H) > 0) { var w = Math.min(1, (s - 0.17) / 0.17); H.multiplyScalar(1 - w).addScaledVector(hb.normalize(), w); }
+    // square to the forearm: turning about it bends the elbow and never turns the forearm about itself
+    H.addScaledVector(f, -H.dot(f)).normalize();
+    var pInv = W[pi].clone().invert();                     // into the upper arm's own frame
+    u.applyQuaternion(pInv); H.applyQuaternion(pInv);
+    var S = new V().crossVectors(u, H).normalize();
+    u.addScaledVector(H, -u.dot(H)).normalize();           // the upper arm in the hinge's plane
+    return (c[idx] = { u: u, H: H, S: S, fl: fl, fn: fn, qn: qn, f: new V(), x: new V(), q: new THREE.Quaternion() });
+  }
+  function applyElbow(rig, idx, rx, ry, rz, restPose) {
+    var E = rig.bones[idx] && rig.restQuats && rig.restQuats[idx] ? elbowAxes(rig, idx) : null;
+    if (!E) { applyRestAndDelta(rig, idx, rx, ry, rz, restPose); return; }
+    applyRestAndDelta(rig, idx, 0, 0, 0, restPose);
+    var b = rig.bones[idx];
+    // the forearm as it hangs (rest pose included), and its bend about the hinge
+    var f = E.f.copy(E.fn).applyQuaternion(b.quaternion);
+    b.quaternion.multiply(E.qn);
+    f.addScaledVector(E.H, -f.dot(E.H));
+    var beta = Math.min(Math.atan2(E.x.crossVectors(f, E.u).dot(E.H), f.dot(E.u)), FLEX_MAX - 0.05), v = (rx === undefined ? -0.15 : rx) + 0.15;
+    var flex = v >= 0 ? Math.max(0, beta - v) : Math.min(FLEX_MAX + 0.15, beta - v / 2.45 * (FLEX_MAX - beta));
+    if (ry) b.quaternion.multiply(E.q.setFromAxisAngle(E.fl, -ry));
+    if (rz) b.quaternion.premultiply(E.q.setFromAxisAngle(E.S, rz));
+    b.quaternion.premultiply(E.q.setFromAxisAngle(E.H, beta - flex));
+  }
+
   function applyRestPose(rig, restPose) {
     if (!rig || rig.isProcedural || !rig.bones) return;
     if (rig.bones[0]) rig.bones[0].position.y = rig.hipsRestY || rig.bones[0].position.y;
@@ -367,10 +430,10 @@ LVS.Animator = (function () {
     applyRestAndDelta(rig, 3, 0, 0, clavL, restPose);
     var pitchL = rig.armRestPitchL || 0, pitchR = rig.armRestPitchR || 0;
     applyRestAndDelta(rig, 4, (f.uArmLX || 0) + pitchL, f.uArmLY || 0, dropL + (f.uArmLZ || 0), restPose);
-    applyRestAndDelta(rig, 5, f.fArmLX !== undefined ? f.fArmLX : -0.15, f.fArmLY || 0, f.fArmLZ || 0, restPose);
+    applyElbow(rig, 5, f.fArmLX !== undefined ? f.fArmLX : -0.15, f.fArmLY || 0, f.fArmLZ || 0, restPose);
     applyRestAndDelta(rig, 6, 0, 0, clavR, restPose);
     applyRestAndDelta(rig, 7, (f.uArmRX || 0) + pitchR, f.uArmRY || 0, dropR + (f.uArmRZ || 0), restPose);
-    applyRestAndDelta(rig, 8, f.fArmRX !== undefined ? f.fArmRX : -0.15, f.fArmRY || 0, f.fArmRZ || 0, restPose);
+    applyElbow(rig, 8, f.fArmRX !== undefined ? f.fArmRX : -0.15, f.fArmRY || 0, f.fArmRZ || 0, restPose);
     if (rig.palmTwist) { twist(rig, 5, rig.palmTwist.L, 0.5); twist(rig, 8, rig.palmTwist.R, 0.5); }
     // models built in a wide A-stance: bring the feet under the hips, like the
     // arm drop above. Only clearly wide stances (> ~9° per leg) are touched,
@@ -572,7 +635,72 @@ LVS.Animator = (function () {
     return { pose: { frames: [f, f], duration: 1, loop: true } };
   }
 
-  var api = { limbs: limbs, playNative: playNative, update: update, sample: sampleClip, withLegs: withLegs, applyRestPose: applyRestPose, applyClipFrame: applyClipFrame, legPoints: legPoints, noLegGuard: false,
+  /* 👣 Feet on the ground, frame by frame (the player, js/12-main.js). The
+     hips are placed by numbers made for the model at bind (and a clip made
+     for another body, the game's own walk and run, shoes and heels all
+     move the soles off that), so the feet could float or sink into the
+     street. Once per rig (and per outfit): the lowest points of the body
+     and of everything worn on it (shoes included; ➕ objects not), at bind.
+     Each frame they are skinned where the pose puts them, and the hips go
+     up or down by a smoothed offset (at most 12 cm, never a jump) so the
+     lowest touches the ground under the character (its origin). mode:
+     "idle" / "walk" (a foot always down), "sprint" (up to 4 cm of flight
+     kept); anything else (jumping, swimming, sitting, lying, posing, a
+     ride) eases the offset back to 0. */
+  var G_MAX = 0.12, _gp = null;
+  function solePoints(rig) {
+    var ms = [];
+    rig.root.traverse(function (o) {
+      var a = o.geometry && o.geometry.attributes;
+      if (o.isSkinnedMesh && o.visible && o.skeleton === rig.skeleton && !/^mp_/.test(o.name || "") && a && a.position && a.skinIndex && a.skinWeight) ms.push(o);
+    });
+    var key = ms.map(function (m) { return m.geometry.uuid; }).join("|");
+    if (rig._sole && rig._sole.key === key) { rig._sole.age = 0; return rig._sole; }
+    var lo = Infinity, hi = -Infinity, pts = [];
+    ms.forEach(function (m) { var a = m.geometry.attributes.position; for (var i = 0; i < a.count; i++) { var y = a.getY(i); if (y < lo) lo = y; if (y > hi) hi = y; } });
+    var cut = lo + (hi - lo) * 0.04, cell = (hi - lo) * 0.012 || 0.02;   // the lowest 4%: soles, heels, toes (and shoes)
+    ms.forEach(function (m) {
+      var a = m.geometry.attributes.position, best = {};
+      // the lowest point in each ~2 cm square under the feet: the whole outline of the sole, toe tips and heels too
+      for (var i = 0; i < a.count; i++) {
+        var y = a.getY(i); if (y >= cut) continue;
+        var k = Math.floor(a.getX(i) / cell) + "," + Math.floor(a.getZ(i) / cell);
+        if (best[k] === undefined || y < a.getY(best[k])) best[k] = i;
+      }
+      var l = Object.keys(best).map(function (q) { return best[q]; });
+      for (var j = 0, st = Math.max(1, Math.ceil(l.length / 300)); j < l.length; j += st) pts.push(m, l[j]);
+    });
+    return (rig._sole = { key: key, pts: pts, age: 0 });
+  }
+  function ground(rig, dt, mode) {
+    if (!rig || rig.isProcedural || !rig.bones || !rig.bones[0] || !rig.root || !rig.skeleton) return;
+    var b0 = rig.bones[0], off = rig._gOff || 0, tgt = 0;
+    if (rig._gSetY !== undefined && b0.position.y === rig._gSetY) b0.position.y -= rig._gApplied;   // not posed again since: take the last offset off
+    if (!_gp) _gp = new THREE.Vector3();
+    var sc = (b0.parent ? b0.parent.getWorldScale(_gp).y : 1) || 1;
+    if (mode === "idle" || mode === "walk" || mode === "sprint") {
+      var S = rig._sole && (rig._sole.age += dt) < 0.5 ? rig._sole : solePoints(rig), P = S.pts, low = Infinity;
+      rig.root.updateMatrixWorld(true);
+      for (var i = 0; i < P.length; i += 2) {
+        if (P[i + 1] >= P[i].geometry.attributes.position.count || !P[i].geometry.attributes.skinIndex) { rig._sole = null; continue; }   // changed meanwhile: measured again next frame
+        P[i].getVertexPosition(P[i + 1], _gp).applyMatrix4(P[i].matrixWorld);
+        if (_gp.y < low) low = _gp.y;
+      }
+      if (isFinite(low)) {
+        tgt = rig.root.matrixWorld.elements[13] + 0.003 - low;         // the ground under her is her origin
+        if (mode === "sprint" && tgt < 0) tgt = Math.min(0, tgt + 0.04);  // a runner's flight
+        tgt = Math.max(-G_MAX, Math.min(G_MAX, tgt));
+      }
+    }
+    // out of the ground quickly (at most 1.5 m/s), down onto it gently (0.8 m/s)
+    var step = Math.max(-0.8 * dt, Math.min(1.5 * dt, (tgt - off) * Math.min(1, dt * (tgt > off ? 25 : 12))));
+    off = rig._gOff = Math.abs(tgt - off) < 1e-4 ? tgt : off + step;
+    rig._gApplied = off / sc;
+    b0.position.y += rig._gApplied;
+    rig._gSetY = b0.position.y;
+  }
+
+  var api = { ground: ground, limbs: limbs, playNative: playNative, update: update, sample: sampleClip, withLegs: withLegs, applyRestPose: applyRestPose, applyClipFrame: applyClipFrame, legPoints: legPoints, noLegGuard: false,
     carryPose: { uX: -0.6, uZ: 0, fX: -0.3, fZ: -1.2 } };   // forearms meet in front (measured on the district bodies)
   return api;
 })();
