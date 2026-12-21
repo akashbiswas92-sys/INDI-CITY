@@ -36,6 +36,14 @@
    be picked. The scene is saved the same way (places round the Doer), so it
    plays in the city later with whoever is there (the saved people first).
    Saved as before, with a "scene" added (old key animations open as they were).
+   🧍 Body turn & move: the whole body turned on all three axes (turn round,
+   tip forward / back for flips and handstands, roll for cartwheels: each
+   -180°…+180°, about the hips) and moved right / up / forward; the forearms,
+   thighs and shins turn about themselves, ✋ Hands has the thumbs (bend, out /
+   in) with the fingers. ± nudges every slider a small step. 📍 Place goes all
+   the way round you (±180° = behind you) and moves the person right / up /
+   forward of you as well; in 🎬 Studio ✋ Move person drags them on the floor.
+   New channels are keyed only once moved (older animations bake the same).
    ===================================================================== */
 window.LVS = window.LVS || {};
 
@@ -54,8 +62,38 @@ LVS.KeyStudio = (function () {
     ["🦵 Right leg", [["thRX", "Thigh forward / back", -2.2, 1.2], ["thRZ", "Thigh out", -1.0, 1.0], ["shRX", "Knee", 0, 2.6], ["footRX", "Ankle", -0.8, 0.8], ["sLegR", "🫳 Stretch", -0.4, 2.0]]]
   ];
   // 👥 where someone else in the scene stands, round the Doer (keyed with their pose)
-  var PLACE = ["📍 Place", [["@d", "Distance (m)", 0.3, 8], ["@a", "Side (° round you)", -180, 180], ["@f", "Turn (°)", -180, 180]]];
+  var PLACE = ["📍 Place", [["@d", "Distance (m)", 0.3, 8], ["@a", "Round you (°: 0 in front, ±180 behind)", -180, 180], ["@f", "Their own turn (°)", -180, 180],
+    ["@x", "Move right / left of you (m)", -4, 4], ["@y", "Move up / down (m)", -1, 3], ["@z", "Move forward / back of you (m)", -4, 4]]];
   var CHS = []; GROUPS.forEach(function (g) { g[1].forEach(function (c) { CHS.push(c[0]); }); });
+  /* 🧍 more turns: the whole body on all three axes and moved, the forearms,
+     thighs and shins about themselves, the thumbs (js/08-animator.js). They
+     are radians shown in degrees ("°"), and keyed only once moved: an older
+     key animation bakes the very same frames as before. */
+  var PI = Math.PI;
+  function ins(list, after, add) { var i = list.map(function (c) { return c[0]; }).indexOf(after); return list.slice(0, i + 1).concat(add, list.slice(i + 1)); }
+  function noFing(list) { return list.filter(function (c) { return !/^fing[LR]$/.test(c[0]); }); }
+  var TURN = ["🧍 Body turn & move", [["bodyYaw", "Turn round (yaw)", -PI, PI, "°"], ["bodyPitch", "Tip forward / back (flip, handstand)", -PI, PI, "°"],
+    ["bodyRoll", "Roll to the side (cartwheel)", -PI, PI, "°"], ["bodyX", "Move right / left (m)", -3, 3, "m"], ["bodyY", "Move up / down (m)", -1.5, 3, "m"], ["bodyZ", "Move forward / back (m)", -3, 3, "m"]]];
+  var ARMX = function (S) { return [["fArm" + S + "Y", "Forearm turn (palm up / down)", -2.09, 2.09, "°"], ["fArm" + S + "Z", "Forearm swing", -1.2, 1.2, "°"]]; };
+  var HANDS = ["✋ Hands", [["fingL", "Left fingers (fist)", -0.3, 1.6], ["thumbL", "Left thumb bend", -0.6, 1.6, "°"], ["thumbSpreadL", "Left thumb out / in", -0.8, 1.2, "°"],
+    ["fingR", "Right fingers (fist)", -0.3, 1.6], ["thumbR", "Right thumb bend", -0.6, 1.6, "°"], ["thumbSpreadR", "Right thumb out / in", -0.8, 1.2, "°"]]];
+  var DGROUPS = [GROUPS[0], TURN, GROUPS[1],
+    [GROUPS[2][0], noFing(ins(GROUPS[2][1], "fArmLX", ARMX("L")))], [GROUPS[3][0], noFing(ins(GROUPS[3][1], "fArmRX", ARMX("R")))],
+    [GROUPS[4][0], ins(ins(GROUPS[4][1], "thLZ", [["thLY", "Thigh twist (knee in / out)", -1.2, 1.2, "°"]]), "shLX", [["shLY", "Shin turn (toes in / out)", -1.0, 1.0, "°"]])],
+    [GROUPS[5][0], ins(ins(GROUPS[5][1], "thRZ", [["thRY", "Thigh twist (knee in / out)", -1.2, 1.2, "°"]]), "shRX", [["shRY", "Shin turn (toes in / out)", -1.0, 1.0, "°"]])],
+    HANDS];
+  var XCH = [], UNIT = {}, RANGE = {};
+  DGROUPS.concat([PLACE]).forEach(function (g) { g[1].forEach(function (c) { if (c[0].charAt(0) !== "@" && CHS.indexOf(c[0]) < 0 && XCH.indexOf(c[0]) < 0) XCH.push(c[0]); UNIT[c[0]] = c[4] || (c[0] === "@d" ? "m" : c[0].charAt(0) === "@" ? (/^@[xyz]$/.test(c[0]) ? "m" : "deg") : ""); RANGE[c[0]] = [c[2], c[3]]; }); });
+  var XREST = { thumbL: 0.15, thumbR: 0.15 };   // a new channel not in a key: as the body stands
+  function val(c, ch) { return c[ch] !== undefined ? c[ch] : XCH.indexOf(ch) >= 0 ? XREST[ch] || 0 : 0; }
+  // what a slider shows: degrees for turns, metres for moves
+  function fmt(ch, v) { var u = UNIT[ch]; return u === "°" ? Math.round(v * 180 / PI) + "°" : u === "deg" ? Math.round(v) + "°" : u === "m" ? v.toFixed(2) + " m" : v.toFixed(2); }
+  function stepOf(ch) { var u = UNIT[ch]; return u === "°" || u === "deg" ? 1 : 0.01; }
+  // a turn's slider runs in whole degrees (so ±180° and 0° are exactly on it); the key keeps radians
+  var R2D = 180 / PI;
+  function toSl(ch, v) { return UNIT[ch] === "°" ? Math.round(v * R2D * 10) / 10 : v; }
+  function fromSl(ch, v) { return UNIT[ch] === "°" ? (Math.abs(v) >= 180 ? Math.sign(v) * PI : v / R2D) : v; }
+  function nudgeOf(ch) { var u = UNIT[ch]; return u === "°" ? 5 * PI / 180 : u === "deg" ? 5 : u === "m" ? 0.05 : 0.05; }
   /* 🔑 a body with its own shape keys (the women's bodies, js/06t-women.js): every
      key is a slider too ("k:<key>", 0…1), keyed on the timeline with the bones */
   var KGROUPS = [
@@ -82,16 +120,16 @@ LVS.KeyStudio = (function () {
   function partGroupsOf(rig) { return rig && LVS.ModelParts ? LVS.ModelParts.keyGroups(rig) : []; }
   function partGroups() { var p = st && st.player; return partGroupsOf(p && p.rig); }
   function allGroups() {
-    var m = M(); if (!m) return GROUPS.concat(keyGroups(), partGroups());
+    var m = M(); if (!m) return DGROUPS.concat(keyGroups(), partGroups());
     if (m.kid) return [];                                                // 🛡 a child: no keys of their own, only a harmless reaction
     var rig = rigOfM(m);
-    return [PLACE].concat(GROUPS, keyGroupsOf(rig), partGroupsOf(rig));
+    return [PLACE].concat(DGROUPS, keyGroupsOf(rig), partGroupsOf(rig));
   }
   var REST = { fArmLX: -0.15, fArmRX: -0.15, fingL: 0.3, fingR: 0.3, handL: 0.12, handR: 0.12 };
   function rest() { var o = {}; CHS.forEach(function (k) { o[k] = REST[k] || 0; }); return o; }
   // the timeline (keys / cur: the Doer's, you; S.cast: the others in the scene, each with keys / cur of their own)
   var S = { keys: [], dur: 2, t: 0, play: false, loop: true, cur: rest(), editId: null, name: "", openG: { "💪 Right arm": true, "📍 Place": true },
-    cast: [], sel: -1, markers: [], events: [], crowd: { on: false, r: 8, m: "" }, romantic: false, npc: true, auto: false, adding: false, tap: false, where: "city" };
+    cast: [], sel: -1, markers: [], events: [], crowd: { on: false, r: 8, m: "" }, romantic: false, npc: true, auto: false, adding: false, tap: false, drag: false, where: "city" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
@@ -118,8 +156,11 @@ LVS.KeyStudio = (function () {
     for (var i = 0; i < K.length - 1; i++) if (t >= K[i].t && t <= K[i + 1].t) {
       var a = (t - K[i].t) / Math.max(1e-4, K[i + 1].t - K[i].t), e = a * a * (3 - 2 * a), o = {};      // ease in and out
       var ch = CHS.slice();
-      [K[i].v, K[i + 1].v].forEach(function (v) { for (var kk in v) if (kk.charAt(1) === ":" && ch.indexOf(kk) < 0) ch.push(kk); });
-      ch.forEach(function (k) { var v0 = K[i].v[k] || 0, v1 = K[i + 1].v[k] || 0; o[k] = v0 + (v1 - v0) * e; });
+      [K[i].v, K[i + 1].v].forEach(function (v) { for (var kk in v) if ((kk.charAt(1) === ":" || XCH.indexOf(kk) >= 0) && ch.indexOf(kk) < 0) ch.push(kk); });
+      ch.forEach(function (k) {
+        var x = XCH.indexOf(k) >= 0, v0 = x ? val(K[i].v, k) : K[i].v[k] || 0, v1 = x ? val(K[i + 1].v, k) : K[i + 1].v[k] || 0;
+        o[k] = v0 + (v1 - v0) * e;
+      });
       return o;
     }
     return Object.assign({}, S.cur);
@@ -128,8 +169,13 @@ LVS.KeyStudio = (function () {
   function atM(m, t) { return m.keys.length && SC() ? SC().interp(m.keys, t) : Object.assign({}, m.cur); }
   // the clip the game plays: frames at 24 a second
   function bake() {
-    var n = Math.max(2, Math.round(S.dur * 24) + 1), frames = [];
-    for (var i = 0; i < n; i++) frames.push(at(i / (n - 1) * S.dur));
+    var n = Math.max(2, Math.round(S.dur * 24) + 1), frames = [], xs = [];
+    S.keys.forEach(function (k) { for (var c in k.v) if (XCH.indexOf(c) >= 0 && xs.indexOf(c) < 0) xs.push(c); });
+    for (var i = 0; i < n; i++) {
+      var f = at(i / (n - 1) * S.dur);
+      xs.forEach(function (c) { if (f[c] === undefined) f[c] = val(f, c); });   // a new turn keyed anywhere: in every frame (the game blends frame to frame)
+      frames.push(f);
+    }
     return { frames: frames, duration: S.dur, loop: false };
   }
   // what the player's body shows while the studio is open (js/12-main.js)
@@ -248,6 +294,9 @@ LVS.KeyStudio = (function () {
     S.cast.forEach(function (m) { if (m.h && m.h.now) { xs.push(m.h.now.x); zs.push(m.h.now.z); } });
     var cx = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length, cz = zs.reduce(function (a, b) { return a + b; }, 0) / zs.length, spread = 0;
     xs.forEach(function (x, i) { spread = Math.max(spread, Math.hypot(x - cx, zs[i] - cz)); });
+    // ✋ while someone is being dragged the camera holds still (the floor stays under the finger)
+    if (dragId !== null && dragCam) { cx = dragCam.cx; cz = dragCam.cz; spread = dragCam.spread; }
+    lastCam = { cx: cx, cz: cz, spread: spread };
     var y0 = backdrop ? backdrop.position.y : (p.y || 0), dist = (3.4 + spread * 1.6) / nav.zoom;
     LVS.StudioNav.aim(cam, nav, y0 + 0.95, dist);
     if (window.innerWidth < 700 && panel) { var up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), lift = Math.min(0.45, panel.offsetHeight / Math.max(1, innerHeight)); cam.position.addScaledVector(up, -lift * Math.tan(cam.fov * Math.PI / 360) * dist); }
@@ -270,6 +319,7 @@ LVS.KeyStudio = (function () {
         stageEl = document.createElement("div"); stageEl.id = "ks-stage";
         stageEl.style.cssText = "position:fixed;inset:0;z-index:2140;touch-action:none;background:transparent;display:none;";
         document.body.appendChild(stageEl);
+        ["pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(function (ev) { stageEl.addEventListener(ev, onDrag, true); });   // ✋ before the orbit
         nav = LVS.StudioNav.create(stageEl, { zoomMin: 0.4, zoomMax: 5, isActive: function () { return open && S.where === "studio"; }, halfExtents: function (z) { return { w: 2 / z, h: 1.6 / z }; } });
       }
       homeView();
@@ -294,7 +344,7 @@ LVS.KeyStudio = (function () {
   }
   // 🎥 the stage from the side, everyone in view
   function homeView() { if (nav && keep) { nav.yaw = keep.yaw * 180 / Math.PI + 70; nav.pitch = 10; nav.zoom = 1; nav.panX = 0; nav.panY = 0; } }
-  function setWhere(w) { S.where = w === "studio" ? "studio" : "city"; showStage(open && S.where === "studio"); }
+  function setWhere(w) { S.where = w === "studio" ? "studio" : "city"; if (S.where !== "studio") S.drag = false; showStage(open && S.where === "studio"); }
   // the scene's people, posed and placed, every frame while the studio is open
   function studioTick(dt) {
     var Z = SC(); if (!Z || !S.cast.length) return;
@@ -307,6 +357,29 @@ LVS.KeyStudio = (function () {
       m.h.now = { x: o.x + (W.x - o.x) * k, z: o.z + (W.z - o.z) * k, yaw: W.yaw, frame: ev.frame, moving: false };
       if (m.ref && Math.hypot(Z.pos(m.ref).x - an.x, Z.pos(m.ref).z - an.z) > 30) { Z.release(m.h); m.h = null; }      // you walked far off: let them go
     });
+  }
+  /* ✋ Move person (🎬 Studio): one finger on the floor puts the one being
+     posed there; the place (distance, side round you) follows, the X / Y / Z
+     moves and their turn stay as set. Two fingers still turn and zoom. */
+  var dragId = null, dragCam = null, lastCam = null;
+  function onDrag(e) {
+    var m = M();
+    if (!S.drag || !open || S.where !== "studio" || !m || m.kid || !st.camera) { dragId = null; return; }
+    if (e.type === "pointerdown") { if (dragId !== null || e.isPrimary === false) return; dragId = e.pointerId; dragCam = lastCam; }
+    else if (e.pointerId !== dragId) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.type === "pointerup" || e.type === "pointercancel") { dragId = null; dragCam = null; render(); return; }
+    var cam = st.camera, rc = stageEl.getBoundingClientRect();
+    var ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1), cam);
+    var y0 = backdrop ? backdrop.position.y : 0, o = ray.ray.origin, dv = ray.ray.direction;
+    if (Math.abs(dv.y) < 1e-4) return;
+    var k = (y0 - o.y) / dv.y; if (k <= 0) return;
+    var an = anchor(), c = m.cur, ox = num(c["@x"], 0), oz = num(c["@z"], 0), cy = Math.cos(an.yaw), sy = Math.sin(an.yaw);
+    // the spot without the X / Z moves, as a distance and a side round you
+    var px = o.x + dv.x * k - (-cy * ox + sy * oz), pz = o.z + dv.z * k - (sy * ox + cy * oz), pl = SC().placeOf(an, px, pz);
+    c["@d"] = +Math.max(0.3, Math.min(8, pl.d)).toFixed(2); c["@a"] = Math.round(pl.a); S.play = false;
+    var lb = panel && panel.querySelector('b[data-lb="@d"]'); if (lb) lb.textContent = fmt("@d", c["@d"]);
+    var la = panel && panel.querySelector('b[data-lb="@a"]'); if (la) la.textContent = fmt("@a", c["@a"]);
   }
   // 👆 tap a person in the world
   function onTap(e) {
@@ -378,6 +451,9 @@ LVS.KeyStudio = (function () {
   /* ---------------- the panel ---------------- */
   var BTN = "margin:2px;padding:5px 8px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(60,56,84,0.9);color:#fff;font:600 12px system-ui;cursor:pointer;";
   var BIG = BTN + "min-height:34px;padding:6px 10px;";
+  var NUD = BTN + "margin:0;min-width:30px;min-height:26px;padding:2px 6px;font-size:14px;line-height:1;";
+  function slEnd(c, i) { return UNIT[c[0]] === "°" ? (i === 2 ? Math.ceil(c[2] * R2D) : Math.floor(c[3] * R2D)) : c[i]; }
+  function num(v, d) { return typeof v === "number" && isFinite(v) ? v : d; }
   var BOX = "margin-top:6px;padding:7px 8px;border-radius:12px;background:rgba(255,255,255,0.06)";
   function css() {
     var narrow = window.innerWidth < 700;
@@ -438,7 +514,8 @@ LVS.KeyStudio = (function () {
       if (m.kid) h += '<div style="font-size:11px;opacity:.8;margin-top:3px">🛡 A child: stays where they are, and only reacts (look, hands to face, step back, flinch, run away). Never a Receiver.</div>';
       else {
         h += '<div style="font-size:12px;margin-top:3px">Faces: ' + [["to", "the Doer"], ["away", "away"], ["same", "same way"]].map(function (f) { return '<button data-a="face" data-f="' + f[0] + '" style="' + BIG + ((m.face || "to") === f[0] ? "background:rgba(224,69,123,0.85);" : "") + '">' + f[1] + "</button>"; }).join("") + "</div>" +
-          '<div><button data-a="arm" style="' + BIG + '">🤝 Face each other, arm\'s length</button></div>';
+          '<div><button data-a="arm" style="' + BIG + '">🤝 Face each other, arm\'s length</button>' +
+          (S.where === "studio" ? '<button data-a="drag" style="' + BIG + (S.drag ? "background:rgba(39,120,90,0.95);" : "") + '">✋ ' + (S.drag ? "Drag them on the floor…" : "Move person") + "</button>" : "") + "</div>";
       }
       if (m.role === "onlooker") {
         h += '<div style="font-size:12px;margin-top:4px"><b>🎭 Ready reaction</b>' + (m.react || []).map(function (r, ri) {
@@ -511,8 +588,10 @@ LVS.KeyStudio = (function () {
       var on = !!S.openG[g[0]];
       h += '<div style="margin-top:6px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,0.05)"><div data-a="grp" data-g="' + esc(g[0]) + '" style="cursor:pointer;font-weight:700">' + (on ? "▾ " : "▸ ") + g[0] + '</div>';
       if (on) g[1].forEach(function (c) {
-        var v = cur[c[0]] || 0, big = c[0].charAt(0) === "@";
-        h += '<label style="display:block;font-size:12px;margin-top:3px">' + c[1] + ' <b>' + v.toFixed(big ? (c[0] === "@d" ? 2 : 0) : 2) + '</b><input type="range" data-ch="' + c[0] + '" min="' + c[2] + '" max="' + c[3] + '" step="' + (big && c[0] !== "@d" ? 1 : 0.01) + '" value="' + v + '" style="width:100%"></label>';
+        var v = c[0] === "@d" ? num(cur[c[0]], 1.5) : val(cur, c[0]);
+        h += '<div style="font-size:12px;margin-top:3px"><div style="display:flex;align-items:center;gap:4px"><span style="flex:1">' + c[1] + ' <b data-lb="' + esc(c[0]) + '">' + fmt(c[0], v) + '</b></span>' +
+          '<button data-a="nudge" data-ch="' + esc(c[0]) + '" data-d="-1" style="' + NUD + '">−</button><button data-a="nudge" data-ch="' + esc(c[0]) + '" data-d="1" style="' + NUD + '">＋</button></div>' +
+          '<input type="range" data-ch="' + esc(c[0]) + '" min="' + slEnd(c, 2) + '" max="' + slEnd(c, 3) + '" step="' + stepOf(c[0]) + '" value="' + toSl(c[0], v) + '" style="width:100%"></div>';
       });
       h += '</div>';
     });
@@ -539,6 +618,13 @@ LVS.KeyStudio = (function () {
     if (a === "close") { toggle(false); return; }
     if (a === "info") { if (LVS.ModelInfo) LVS.ModelInfo.open(LVS.ModelInfo.player()); return; }
     if (a === "grp") { S.openG[b.dataset.g] = !S.openG[b.dataset.g]; render(); return; }
+    if (a === "nudge") {                                            // ± a small step, for the fine places a finger can't hit
+      var ch = b.dataset.ch, R = RANGE[ch] || [-PI, PI], c0 = C(), v0 = ch === "@d" ? num(c0[ch], 1.5) : val(c0, ch);
+      c0[ch] = +Math.max(R[0], Math.min(R[1], v0 + nudgeOf(ch) * (+b.dataset.d || 1))).toFixed(4); S.play = false;
+      var box = b.parentNode.parentNode, inp = box.querySelector("input[data-ch]"), lb = box.querySelector("b");
+      if (inp) inp.value = toSl(ch, c0[ch]); if (lb) lb.textContent = fmt(ch, c0[ch]);
+      return;
+    }
     if (a === "goto") { S.play = false; setT(+b.dataset.t); render(); return; }
     if (a === "key") {
       if (m && m.kid) return;
@@ -553,7 +639,11 @@ LVS.KeyStudio = (function () {
     if (a === "mirror") {
       var c = C();
       [["uArmLX", "uArmRX", 1], ["uArmLZ", "uArmRZ", -1], ["fArmLX", "fArmRX", 1], ["handL", "handR", 1], ["fingL", "fingR", 1], ["sArmL", "sArmR", 1],
-        ["thLX", "thRX", 1], ["thLZ", "thRZ", -1], ["shLX", "shRX", 1], ["footLX", "footRX", 1], ["sLegL", "sLegR", 1]].forEach(function (q) { c[q[1]] = (c[q[0]] || 0) * q[2]; });
+        ["thLX", "thRX", 1], ["thLZ", "thRZ", -1], ["shLX", "shRX", 1], ["footLX", "footRX", 1], ["sLegL", "sLegR", 1],
+        ["fArmLY", "fArmRY", -1], ["fArmLZ", "fArmRZ", -1], ["thLY", "thRY", 1], ["shLY", "shRY", 1], ["thumbL", "thumbR", 1], ["thumbSpreadL", "thumbSpreadR", 1]].forEach(function (q) {
+        if (XCH.indexOf(q[0]) >= 0 && c[q[0]] === undefined) { delete c[q[1]]; return; }
+        c[q[1]] = (c[q[0]] || 0) * q[2];
+      });
       Object.keys(c).forEach(function (k) { if (/^k:.*_L$/.test(k)) c[k.replace(/_L$/, "_R")] = c[k]; });
       render(); return;
     }
@@ -565,7 +655,7 @@ LVS.KeyStudio = (function () {
     if (a === "save") { saveAction(); return; }
     // 👥 the scene
     var Z = SC(); if (!Z) return;
-    if (a === "pick") { S.sel = +b.dataset.i; if (S.sel >= S.cast.length) S.sel = -1; render(); return; }
+    if (a === "pick") { S.sel = +b.dataset.i; if (S.sel >= S.cast.length) S.sel = -1; if (!M() || M().kid) S.drag = false; render(); return; }
     if (a === "adding") { S.adding = !S.adding; render(); return; }
     if (a === "tap") { S.tap = !S.tap; if (S.tap) toast("👆 Tap a person in the city", 2200); render(); return; }
     if (a === "addp") { var A = Z.byId(b.dataset.id); if (A && addMember(A, b.dataset.role)) { S.adding = false; } render(); return; }
@@ -575,6 +665,7 @@ LVS.KeyStudio = (function () {
     if (a === "drop") { if (S.sel >= 0) dropMember(S.sel); render(); return; }
     if (a === "role" && m) { if (b.dataset.role === "receiver" && m.kid) { toast("🛡 A child can only watch"); return; } m.role = b.dataset.role; if (m.role === "receiver" && !m.keys.length && (m.cur["@d"] || 0) > 2) { m.cur["@d"] = 0.75; m.cur["@a"] = 0; } render(); return; }
     if (a === "face" && m) { m.face = b.dataset.f; render(); return; }
+    if (a === "drag") { S.drag = !S.drag; if (S.drag) toast("✋ Drag " + (m ? m.name : "them") + " on the floor with one finger", 2200); render(); return; }
     if (a === "arm" && m && !m.kid) { m.face = "to"; m.cur["@d"] = 0.75; m.cur["@a"] = 0; m.cur["@f"] = 0; m.keys.forEach(function (k) { k.v["@d"] = 0.75; k.v["@a"] = 0; k.v["@f"] = 0; }); toast("🤝 Face to face, at arm's length"); render(); return; }
     if (a === "addreact" && m) {
       var rm = panel.querySelector('[data-a2="rmk"]'), rk = panel.querySelector('[data-a2="rkind"]');
@@ -600,8 +691,9 @@ LVS.KeyStudio = (function () {
   function onInput(e) {
     var t = e.target;
     if (t.dataset.ch) {
-      C()[t.dataset.ch] = +t.value; S.play = false;
-      var lb = t.parentNode.querySelector("b"); if (lb) lb.textContent = (+t.value).toFixed(t.dataset.ch.charAt(0) === "@" ? (t.dataset.ch === "@d" ? 2 : 0) : 2);
+      var nv = fromSl(t.dataset.ch, +t.value);
+      C()[t.dataset.ch] = nv; S.play = false;
+      var lb = t.parentNode.querySelector("b"); if (lb) lb.textContent = fmt(t.dataset.ch, nv);
       return;
     }
     var a = t.dataset.a2; if (!a) return;
@@ -637,7 +729,7 @@ LVS.KeyStudio = (function () {
   // scrubbing: the sliders follow the in-between pose without a full redraw
   function liveSliders() {
     var c = C();
-    panel.querySelectorAll("input[data-ch]").forEach(function (inp) { var ch = inp.dataset.ch, v = c[ch] || 0; inp.value = v; var lb = inp.parentNode.querySelector("b"); if (lb) lb.textContent = v.toFixed(ch.charAt(0) === "@" ? (ch === "@d" ? 2 : 0) : 2); });
+    panel.querySelectorAll("input[data-ch]").forEach(function (inp) { var ch = inp.dataset.ch, v = ch === "@d" ? num(c[ch], 1.5) : val(c, ch); inp.value = toSl(ch, v); var lb = inp.parentNode.querySelector("b"); if (lb) lb.textContent = fmt(ch, v); });
   }
   function saveAction() {
     var A = LVS.ActionStudio; if (!A || !A.create) { toast("The Action Studio isn't here"); return; }

@@ -446,8 +446,14 @@ LVS.Animator = (function () {
     applyRestAndDelta(rig, 11, f.thRX || 0, 0, f.thRZ || 0, restPose);
     applyRestAndDelta(rig, 12, Math.max(0, f.shRX || 0), 0, 0, restPose);
     if (rig.ankOffL && !api.noLegGuard) legClearance(rig, f, restPose);
+    // 🎞 Keyframe Studio: thighs and shins turned about themselves (+ turns the knee / toes outwards)
+    if (f.thLY) limbTwist(rig, 9, -f.thLY); if (f.thRY) limbTwist(rig, 11, f.thRY);
+    if (f.shLY) limbTwist(rig, 10, -f.shLY); if (f.shRY) limbTwist(rig, 12, f.shRY);
 
     if (rig.bones.length > 22) poseHandsFeet(rig, f, t, mode, restPose);
+    if (f.thumbSpreadL) thumbSpread(rig, 16, 13, 15, f.thumbSpreadL);
+    if (f.thumbSpreadR) thumbSpread(rig, 18, 14, 17, f.thumbSpreadR);
+    bodyTurn(rig, f);
 
     var exList = rig.extraBones || [];
     var swayAmp = (mode === "sprint" ? 0.24 : (mode === "walk" ? 0.13 : 0.04));
@@ -457,6 +463,69 @@ LVS.Animator = (function () {
     }
     applyStretch(rig, f);
     if (rig.skeleton) rig.skeleton.update();
+  }
+
+  /* 🎞 Keyframe Studio's extra turns (absent from a frame = as before):
+       thLY/thRY, shLY/shRY  a thigh / shin turned about its own length
+       thumbSpreadL/R        the thumb swung out, away from the fingers (- in)
+       bodyYaw/Pitch/Roll    the whole body turned about the hips, in its own
+                             frame: yaw (+ turns left), pitch (+ tips forward,
+                             π: upside down), roll (+ leans to its right)
+       bodyX/Y/Z             the whole body moved, metres: right, up, forward */
+  var _lt = null;
+  function scr() {
+    return _lt || (_lt = { v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), q: new THREE.Quaternion(), qi: new THREE.Quaternion(),
+      r: new THREE.Quaternion(), e: new THREE.Euler(), m: new THREE.Matrix4(), m3: new THREE.Matrix3(), p: new THREE.Vector3(), s: new THREE.Vector3() });
+  }
+  // where a bone points in its own frame: to its first child bone (or its bind length axis)
+  function ownDir(rig, idx, out) {
+    var b = rig.bones[idx];
+    for (var i = 0; i < b.children.length; i++) {
+      var c = b.children[i];
+      if (c.isBone && rig.bones.indexOf(c) >= 0 && c.position.lengthSq() > 1e-10) return out.copy(c.position).normalize();
+    }
+    var F = boneFrame(rig, idx);
+    return out.set(0, 1, 0).applyQuaternion(F ? F.q : new THREE.Quaternion());
+  }
+  function limbTwist(rig, idx, ang) {
+    var b = rig.bones[idx]; if (!b) return;
+    var S = scr();
+    b.quaternion.multiply(S.q.setFromAxisAngle(ownDir(rig, idx, S.v), ang));
+  }
+  function thumbSpread(rig, idx, hand, finger, ang) {
+    var b = rig.bones[idx], h = rig.bones[hand]; if (!b || !h || b.parent !== h) return;
+    var S = scr(), d = ownDir(rig, idx, S.v);
+    // away from the fingers, in the hand's frame, then in the thumb's own
+    var fb = rig.bones[finger], away = S.w.copy(b.position);
+    if (fb && fb.parent === h) away.sub(fb.position);
+    away.applyQuaternion(S.qi.copy(b.quaternion).invert());
+    away.addScaledVector(d, -away.dot(d));
+    if (away.lengthSq() < 1e-12) return;
+    var A = S.u.crossVectors(d, away).normalize();   // turning about A moves the tip towards 'away'
+    b.quaternion.multiply(S.q.setFromAxisAngle(A, ang));
+  }
+  function bodyTurn(rig, f) {
+    var y = f.bodyYaw || 0, p = f.bodyPitch || 0, r = f.bodyRoll || 0, x = f.bodyX || 0, h = f.bodyY || 0, z = f.bodyZ || 0;
+    var b = rig.bones[0]; if (!b) return;
+    if (rig._bz0 === undefined) { rig._bz0 = b.position.z; rig._bx0 = b.position.x; }
+    if (rig._bodyMoved) { b.position.z = rig._bz0; if (rig.hipsRestX === undefined) b.position.x = rig._bx0; rig._bodyMoved = false; }
+    if (!y && !p && !r && !x && !h && !z) return;
+    var S = scr(), o = b.parent, M = S.m.identity();
+    // the hips' parents up to the body's root: the body's own frame, as the hips see it
+    for (var n = 0; o && o !== rig.root && n < 16; n++, o = o.parent) { o.updateMatrix(); M.premultiply(o.matrix); }
+    if (o !== rig.root) M.identity();
+    M.decompose(S.p, S.q, S.s);
+    if (y || p || r) {
+      S.r.setFromEuler(S.e.set(p, y, r, "YXZ"));
+      S.qi.copy(S.q).invert();
+      b.quaternion.premultiply(S.r.premultiply(S.qi).multiply(S.q));   // P⁻¹ R P, about the hips
+    }
+    if (x || h || z) {
+      var rs = rig.root && rig.root.parent ? S.s.setFromMatrixScale(rig.root.matrixWorld).y || 1 : 1;   // metres, whatever the body's own size
+      S.v.set(-x, h, z).divideScalar(rs).applyMatrix3(S.m3.setFromMatrix4(M).invert());
+      b.position.add(S.v);
+      rig._bodyMoved = true;
+    }
   }
 
   /* 🫳 Stretch (js/10b-keystudio.js): sArmL/R and sLegL/R lengthen a whole

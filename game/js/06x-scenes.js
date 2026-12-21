@@ -255,6 +255,8 @@ LVS.Scenes = (function () {
     o = o || {};
     var base = o.cur ? Object.assign({}, o.cur) : e.keys && e.keys.length ? interp(e.keys, t) : Object.assign({}, e.cur || {});
     var out = { d: num(base["@d"], 1.5), a: num(base["@a"], 0), f: num(base["@f"], 0), back: 0, away: 0, moving: false, speed: 0, look: false };
+    // ↔ ↕ ⤢ moved off that spot: right, up, forward as the Doer faces (m); a child stays where they are
+    out.x = o.kid ? 0 : num(base["@x"], 0); out.y = o.kid ? 0 : num(base["@y"], 0); out.z = o.kid ? 0 : num(base["@z"], 0);
     var fr = o.kid ? Object.assign({}, REST) : strip(base);                            // 🛡 a child: never hand-made keys
     (e.react || []).concat(o.extra || []).forEach(function (r) {
       var at = r.at !== undefined ? r.at : mk ? mk[r.m] : undefined; if (at === undefined || at === null) return;
@@ -270,6 +272,7 @@ LVS.Scenes = (function () {
         for (var k in rf) { var b = fr[k] !== undefined ? fr[k] : REST[k] || 0; fr[k] = b + (rf[k] - b) * w; }
       }
     });
+    if (out.y) fr.bodyY = (fr.bodyY || 0) + out.y;                                    // up / down: the body lifted (js/08-animator.js)
     out.frame = fr;
     return out;
   }
@@ -283,6 +286,10 @@ LVS.Scenes = (function () {
     } else {
       var ang = anchor.yaw + ev.a * DEG, sx = Math.sin(ang), sz = Math.cos(ang), d = Math.max(0.25, ev.d) + ev.back + ev.away;
       x = anchor.x + sx * d; z = anchor.z + sz * d;
+      if (ev.x || ev.z) {                                                              // right = (-cos, sin) of the Doer's yaw, forward = (sin, cos)
+        var cy = Math.cos(anchor.yaw), sy = Math.sin(anchor.yaw), ox = ev.x || 0, oz = ev.z || 0;
+        x += -cy * ox + sy * oz; z += sy * ox + cy * oz;
+      }
       var rel = face === "away" ? ev.a * DEG : face === "same" ? 0 : ev.a * DEG + Math.PI;
       yaw = ev.moving && ev.away ? ang : anchor.yaw + rel + ev.f * DEG;
     }

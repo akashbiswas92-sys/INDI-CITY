@@ -113,7 +113,7 @@ LVS.Controls = (function () {
         if (orb === e.pointerId && moved < 10 && performance.now() - tt0 < 450 && e.type === "pointerup" && document.pointerLockElement !== cv) {
           var hit = LVS.Face ? LVS.Face.tap(e.clientX, e.clientY) : false;
           // 🖱 on a computer, a click on the city (not on a person) hands the mouse to the camera
-          if (!hit && e.pointerType === "mouse" && st.appMode === "game" && cv.requestPointerLock) { try { var pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (er) { /* not allowed here */ } }
+          if (!hit && e.pointerType === "mouse" && st.appMode === "game" && !(LVS.Editor && LVS.Editor.on && LVS.Editor.on()) && cv.requestPointerLock) { try { var pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (er) { /* not allowed here */ } }
         }
         delete fingers[e.pointerId];
         if (orb === e.pointerId) orb = false;

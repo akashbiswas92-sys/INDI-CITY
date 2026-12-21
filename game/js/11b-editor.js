@@ -293,15 +293,27 @@ LVS.Editor = (function () {
   function onDown(ev) {
     if (!on || st.appMode !== "game") return;
     if (ev.target !== st.renderer.domElement) return; // panel & HUD stay live
+    // only a finger ON the picked thing moves it; anywhere else the swipe turns the camera as usual
+    // and a quick tap (no swipe) picks what's under it (see onUp)
+    if (!onSel(ev)) { tap = { x: ev.clientX, y: ev.clientY, t: Date.now(), id: ev.pointerId }; return; }
+    tap = null;
     ev.preventDefault(); ev.stopPropagation();
-    var p = pick(ev);
-    if (p !== sel) { select(p); dragging = false; if (!p) return; }      // touch a thing and drag it straight away
     if (sel) {
       dragging = true; moved = false; downX = lastX = ev.clientX; downY = lastY = ev.clientY; grabOff = null;
       if (mode === "move" && !selDynamic && groundHit(ev, sel.position.y) && hitNear()) grabOff = new THREE.Vector3(hit.x - sel.position.x, 0, hit.z - sel.position.z);
     }
   }
-  var grabOff = null, moved = false, downX = 0, downY = 0, undo = [];
+  var grabOff = null, moved = false, downX = 0, downY = 0, undo = [], tap = null;
+  function onSel(ev) {                           // is the finger on the picked thing? (nothing changes when asking)
+    if (!sel) return false;
+    var cv = st.renderer.domElement, r = cv.getBoundingClientRect();
+    ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    ray.setFromCamera(ndc, st.camera);
+    if (ray.intersectObject(sel, true).length) return true;
+    var b = new THREE.Box3().setFromObject(sel);  // thin things (a pole, a person's arm): their box counts too
+    return !b.isEmpty() && b.getSize(new THREE.Vector3()).length() < 60 && !!ray.ray.intersectBox(b, hit);
+  }
   // a ground point the finger can really mean: not out by the horizon, where a pixel is metres
   function hitNear() {
     var c = st.camera.position, dObj = c.distanceTo(sel.position);
@@ -355,6 +367,10 @@ LVS.Editor = (function () {
     if (helper) helper.update();
   }
   function onUp(ev) {
+    if (tap && on && st.appMode === "game" && ev.pointerId === tap.id) {
+      var t = tap; tap = null;
+      if (Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < 10 && Date.now() - t.t < 450) select(pick(ev));   // a tap, not a swipe
+    }
     if (!on || !dragging || !sel) { dragging = false; return; }
     dragging = false;
     if (moved) persistTransform();          // a plain tap doesn't rebuild or re-save anything
@@ -380,27 +396,62 @@ LVS.Editor = (function () {
 
   /* ---------- UI ---------- */
   var panel = null, toggleBtn = null;
-  function mkBtn(label, cb) {
+  // 🛠 the edit bar: a slim row of icons docked under the top HUD (not over the middle of the view).
+  //    ⠿ drags it anywhere (remembered on this device), ▴ folds it to one small chip.
+  var BAR = "lvs-app-edbar";                     // device-only (lvs-app-… is never saved online)
+  function barPrefs() { try { return JSON.parse(localStorage.getItem(BAR) || "{}") || {}; } catch (e) { return {}; } }
+  function setBarPrefs(o) { var p = barPrefs(); for (var k in o) p[k] = o[k]; try { localStorage.setItem(BAR, JSON.stringify(p)); } catch (e) { /* full */ } }
+  function mkBtn(label, cb, tip) {
     var b = document.createElement("button");
     b.type = "button"; b.textContent = label;
-    b.style.cssText = "background:rgba(27,30,39,0.9);color:#fff;border:1px solid rgba(255,255,255,0.25);" +
-      "border-radius:14px;padding:6px 11px;font:600 12px system-ui;cursor:pointer;";
-    b.onclick = cb;
+    if (tip) { b.title = tip; b.setAttribute("aria-label", tip); }
+    b.style.cssText = "background:rgba(27,30,39,0.88);color:#fff;border:1px solid rgba(255,255,255,0.22);" +
+      "border-radius:11px;min-width:32px;height:30px;padding:0 7px;font:600 13px system-ui;cursor:pointer;flex:none;line-height:1;";
+    b.onclick = function (ev) { cb(ev); if (tip && b._tipOnce !== false && window.showToast && matchMedia("(pointer:coarse)").matches) { /* touch: say what it did */ } };
     return b;
   }
   function buildPanel() {
     panel = document.createElement("div");
     panel.id = "editor-panel";
-    panel.style.cssText = "position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:2000;flex-wrap:wrap;justify-content:center;max-width:94vw;" +
-      "display:none;gap:6px;align-items:center;background:rgba(10,12,18,0.72);padding:8px 10px;border-radius:20px;";
-    var modes = { move: mkBtn("✥ Move", function () { setMode("move"); }),
-                  rotate: mkBtn("↻ Rotate", function () { setMode("rotate"); }),
-                  scale: mkBtn("⤢ Scale", function () { setMode("scale"); }) };
+    panel.style.cssText = "position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:2000;flex-wrap:nowrap;max-width:96vw;overflow-x:auto;scrollbar-width:none;" +
+      "display:none;gap:4px;align-items:center;background:rgba(10,12,18,0.6);padding:4px 5px;border-radius:15px;touch-action:none;";
+    // ⠿ grip: drag the bar where it's out of the way
+    var grip = document.createElement("div");
+    grip.textContent = "⠿"; grip.title = "Drag to move this bar";
+    grip.style.cssText = "color:#bbb;font:700 16px system-ui;padding:0 4px;cursor:grab;flex:none;touch-action:none;user-select:none;";
+    var drag = null;
+    grip.addEventListener("pointerdown", function (ev) {
+      var r = panel.getBoundingClientRect();
+      drag = { dx: ev.clientX - r.left, dy: ev.clientY - r.top };
+      grip.setPointerCapture(ev.pointerId); ev.preventDefault(); ev.stopPropagation();
+    });
+    grip.addEventListener("pointermove", function (ev) {
+      if (!drag) return;
+      placeBar(ev.clientX - drag.dx, ev.clientY - drag.dy);
+    });
+    function endDrag() {
+      if (!drag) return; drag = null;
+      var r = panel.getBoundingClientRect();
+      setBarPrefs({ x: r.left / innerWidth, y: r.top / innerHeight });
+    }
+    grip.addEventListener("pointerup", endDrag); grip.addEventListener("pointercancel", endDrag);
+    grip.addEventListener("dblclick", function () { setBarPrefs({ x: null, y: null }); dockBar(); });
+    panel.appendChild(grip);
+    // the name of what's picked + the mode, so icons alone are enough
+    var tag = document.createElement("span");
+    tag.style.cssText = "color:#27e2c3;font:600 11px system-ui;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px;flex:none;";
+    panel._tag = tag; panel.appendChild(tag);
+    var body = document.createElement("div");
+    body.style.cssText = "display:flex;gap:4px;align-items:center;flex:none;";
+    panel._body = body;
+    var modes = { move: mkBtn("✥", function () { setMode("move"); }, "Move"),
+                  rotate: mkBtn("↻", function () { setMode("rotate"); }, "Rotate"),
+                  scale: mkBtn("⤢", function () { setMode("scale"); }, "Scale") };
     panel._modes = modes;
-    panel.appendChild(modes.move); panel.appendChild(modes.rotate); panel.appendChild(modes.scale);
+    body.appendChild(modes.move); body.appendChild(modes.rotate); body.appendChild(modes.scale);
     var color = document.createElement("input");
     color.type = "color"; color.value = "#8899aa";
-    color.style.cssText = "width:34px;height:30px;border:none;border-radius:8px;background:none;cursor:pointer;";
+    color.title = "Colour"; color.style.cssText = "flex:none;width:30px;height:28px;padding:0;border:none;border-radius:8px;background:none;cursor:pointer;";
     color.oninput = function () {
       if (!sel || !selKey) return;
       var hex = parseInt(color.value.slice(1), 16);
@@ -409,33 +460,34 @@ LVS.Editor = (function () {
       tintObject(sel, hex);
       saveEdit(selKey, { c: hex });
     };
-    panel.appendChild(color);
-    panel.appendChild(mkBtn("🗑 Delete", function () {
+    body.appendChild(color);
+    body.appendChild(mkBtn("🗑", function () {
       if (!sel || !selKey || selDynamic) return;
       remove();
       select(null);
-    }));
+    }, "Delete"));
     // 🧱 collision is the object's own: this one, or every one like it
-    var solid = mkBtn("🧱 Solid", function () {
+    var solid = mkBtn("🧱", function () {
       if (selKind === "prop") { var pr = sel.userData.prop, w = !LVS.City.propGet(pr.type, pr.i).walk; LVS.City.propSet(pr.type, pr.i, { walk: w }); saveEdit(selKey, { walk: w }); }
       else if (selKind === "ws") { var it = LVS.WorldStudio.item(sel.userData.ws); if (it) { var g = LVS.WorldStudio.fromEditor(it.id, { solid: it.solid === false }); if (g) select(g); } }
       refreshPanel();
-    });
-    var allLike = mkBtn("↔ All like it", function () {
+      if (window.showToast) window.showToast(solid.title === "Solid" ? "🧱 Solid: you bump into it" : "👻 Walk-through: you pass through it", 1600);
+    }, "Solid / walk-through");
+    var allLike = mkBtn("↔", function () {
       if (selKind !== "prop") return;
       var pr = sel.userData.prop, w = LVS.City.propGet(pr.type, pr.i).walk;
       for (var i = 0; LVS.City.propGet(pr.type, i); i++) LVS.City.propSet(pr.type, i, { walk: w });
       saveEdit("ptype:" + pr.type, { walk: w });
       if (window.showToast) window.showToast("Every " + pr.type + " is " + (w ? "walk-through" : "solid") + " now", 1800);
-    });
+    }, "Same for all like it");
     panel._solid = solid; panel._all = allLike;
-    panel.appendChild(solid); panel.appendChild(allLike);
+    body.appendChild(solid); body.appendChild(allLike);
     // 🔁 put something else in its place
     var rp = document.createElement("select");
-    rp.style.cssText = "max-width:130px;padding:5px;border-radius:10px;background:rgba(27,30,39,0.9);color:#fff;border:1px solid rgba(255,255,255,0.25);font:600 12px system-ui";
+    rp.title = "Replace with…"; rp.style.cssText = "flex:none;width:40px;height:30px;padding:0 2px;border-radius:11px;background:rgba(27,30,39,0.9);color:#fff;border:1px solid rgba(255,255,255,0.25);font:600 12px system-ui";
     rp.onfocus = function () {
       var L = LVS.WorldStudio && LVS.WorldStudio.library ? LVS.WorldStudio.library() : [];
-      rp.innerHTML = '<option value="">🔁 Replace with…</option>' + L.map(function (x) { return '<option value="' + x.id + '">' + x.name.replace(/</g, "&lt;") + "</option>"; }).join("");
+      rp.innerHTML = '<option value="">🔁</option>' + L.map(function (x) { return '<option value="' + x.id + '">' + x.name.replace(/</g, "&lt;") + "</option>"; }).join("");
     };
     rp.onchange = function () {
       var id = rp.value; rp.value = ""; if (!id || !sel) return;
@@ -447,9 +499,9 @@ LVS.Editor = (function () {
       select(null);
       if (window.showToast) window.showToast(it ? "Replaced — it's in 🏗 World Studio's list too" : "Couldn't place that", 2000);
     };
-    rp.innerHTML = '<option value="">🔁 Replace with…</option>';
-    panel._rp = rp; panel.appendChild(rp);
-    panel.appendChild(mkBtn("↶ Undo", function () {
+    rp.innerHTML = '<option value="">🔁</option>';
+    panel._rp = rp; body.appendChild(rp);
+    body.appendChild(mkBtn("↶", function () {
       var u = undo.pop(); if (!u) { if (window.showToast) window.showToast("Nothing to undo", 1400); return; }
       var o = u.kind === "ws" ? (LVS.WorldStudio.item(u.o.userData.ws) || {})._g || u.o : u.o;
       if (!o.parent && (o.userData.prop || o.userData.inst)) { if (proxy && proxy.parent) proxy.parent.remove(proxy); proxy = o; st.scene.add(o); }   // its stand-in box, back
@@ -465,15 +517,43 @@ LVS.Editor = (function () {
       if (u.t.R) { u.t.R.yaw = u.t.y; if (u.t.R.face !== undefined) u.t.R.face = u.t.y; } else if (selKey === "player") st.player.yaw = u.t.y;
       if (helper) helper.update();
       persistTransform();
-    }));
-    panel.appendChild(mkBtn("⟲ Reset", function () {
+    }, "Undo"));
+    body.appendChild(mkBtn("⟲", function () {
       if (!selKey) return;
       var all = edits(); delete all[selKey];
       localStorage.setItem(STORE, JSON.stringify(all));
       if (window.showToast) window.showToast("Edit cleared — reload to restore the original", 2200);
     }));
-    panel.appendChild(mkBtn("✕", function () { select(null); }));
+    panel.appendChild(body);
+    var fold = mkBtn("▴", function () { setBarPrefs({ min: !barPrefs().min }); foldBar(); }, "Fold / unfold this bar");
+    panel._fold = fold; panel.appendChild(fold);
+    panel.appendChild(mkBtn("✕", function () { select(null); }, "Done (deselect)"));
     document.body.appendChild(panel);
+    addEventListener("resize", function () { if (panel.style.display !== "none") dockBar(); });
+  }
+  function foldBar() {
+    var m = !!barPrefs().min;
+    panel._body.style.display = m ? "none" : "flex";
+    panel._fold.textContent = m ? "▾" : "▴";
+  }
+  function placeBar(x, y) {                       // keep it on screen
+    var r = panel.getBoundingClientRect();
+    x = Math.max(2, Math.min(innerWidth - r.width - 2, x));
+    y = Math.max(2, Math.min(innerHeight - r.height - 2, y));
+    panel.style.transform = "none"; panel.style.left = x + "px"; panel.style.top = y + "px";
+  }
+  // docked: just under the top HUD row (the row under the clock / cash pills), centred; or where it was dragged to
+  function dockBar() {
+    var p = barPrefs();
+    if (p.x != null && p.y != null) { placeBar(p.x * innerWidth, p.y * innerHeight); return; }
+    // under every top button/pill in the middle of the screen (the minimap on the left doesn't count)
+    var top = 6, els = document.querySelectorAll("#hud-top .hud-row > *, #clock-pill");
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]; if (!e.offsetParent && e.id !== "clock-pill") continue;
+      var r = e.getBoundingClientRect(); if (!r.width || r.left < innerWidth * 0.2) continue;
+      if (r.bottom > top && r.top < innerHeight * 0.35) top = r.bottom;
+    }
+    panel.style.transform = "translateX(-50%)"; panel.style.left = "50%"; panel.style.top = (top + 6) + "px";
   }
   function remove() {
     if (selKind === "prop") { var pr = sel.userData.prop; LVS.City.propSet(pr.type, pr.i, { del: true }); saveEdit(selKey, { del: true }); }
@@ -484,10 +564,22 @@ LVS.Editor = (function () {
   function setMode(m) {
     mode = m;
     for (var k in panel._modes) panel._modes[k].style.outline = (k === m) ? "2px solid #27e2c3" : "none";
+    tagPanel();
+  }
+  function tagPanel() {
+    if (!panel || !panel._tag) return;
+    var nm = !sel ? "" : selKey === "player" ? "You" : (sel.userData && (sel.userData.label || sel.userData.name)) || sel.name || "";
+    if (!nm && selKind === "prop" && sel.userData.prop) nm = sel.userData.prop.type;
+    if (!nm && residentOf(sel)) nm = residentOf(sel).name || "";
+    nm = String(nm).replace(/^(ws|prop|inst|npc|res)[:_]/, "").replace(/[_-]+/g, " ").slice(0, 22);
+    if (/^[a-z]{0,4}\d+$/i.test(nm)) nm = "";       // an inner id, not a name
+    panel._tag.textContent = ({ move: "✥ Move", rotate: "↻ Rotate", scale: "⤢ Scale" }[mode] || "") + (nm ? " · " + nm : "");
   }
   function refreshPanel() {
     if (!panel) return;
+    var was = panel.style.display;
     panel.style.display = sel ? "flex" : "none";
+    if (sel && was === "none") { foldBar(); dockBar(); }
     if (sel) {
       var person = isPerson(selKey);
       panel._modes.move.style.display = selDynamic ? "none" : "inline-block";
@@ -497,8 +589,8 @@ LVS.Editor = (function () {
       panel._solid.style.display = solidable ? "inline-block" : "none";
       panel._all.style.display = selKind === "prop" ? "inline-block" : "none";
       panel._rp.style.display = selDynamic && !person ? "none" : "inline-block";
-      if (selKind === "prop") { var pr = sel.userData.prop; panel._solid.textContent = LVS.City.propGet(pr.type, pr.i).walk ? "👻 Walk-through" : "🧱 Solid"; }
-      if (selKind === "ws") { var it = LVS.WorldStudio.item(sel.userData.ws); panel._solid.textContent = it && it.solid === false ? "👻 Walk-through" : "🧱 Solid"; }
+      if (selKind === "prop") { var pr = sel.userData.prop; var wk = LVS.City.propGet(pr.type, pr.i).walk; panel._solid.textContent = wk ? "👻" : "🧱"; panel._solid.title = wk ? "Walk-through" : "Solid"; }
+      if (selKind === "ws") { var it = LVS.WorldStudio.item(sel.userData.ws); var wt = it && it.solid === false; panel._solid.textContent = wt ? "👻" : "🧱"; panel._solid.title = wt ? "Walk-through" : "Solid"; }
     }
   }
   function setOn(v) {
@@ -506,7 +598,7 @@ LVS.Editor = (function () {
     toggleBtn.textContent = on ? "🛠 Edit: ON" : "🛠 Edit";
     toggleBtn.style.background = on ? "rgba(21,92,78,0.92)" : "rgba(27,30,39,0.85)";
     if (!on) select(null);
-    else if (window.showToast) window.showToast("Edit mode: tap any model. Drag to move, use the panel below.", 2600);
+    else if (window.showToast) window.showToast("Edit mode: tap a model to pick it, then drag it. Swipe anywhere else to turn the camera. Tools are in the bar at the top (⠿ drags it, ▴ folds it).", 2600);
   }
 
   function init(state) {
