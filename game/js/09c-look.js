@@ -151,6 +151,7 @@ LVS.Look = (function () {
   function ageOf(R) {
     if (!R) return null;
     var a = R.age;
+    if (R.preview) return a === undefined || a === null ? null : +a;      // 👪 a person of the Citizens Studio's preview (js/06y-citizens.js)
     try { if (LVS.Society && LVS.Society.ageOf) { var a2 = LVS.Society.ageOf(R); if (a2 >= 0) a = a2; } } catch (e) {}
     return a === undefined || a === null || !isFinite(+a) ? null : +a;
   }
@@ -912,11 +913,14 @@ LVS.Look = (function () {
   /* the average colour of a material where a mesh uses it (texture × colour, linear) */
   var AVG = new WeakMap(), cv = null;
   function skinPx(r, g, b) { var mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 15 || !(r >= g && g >= b)) return false; var sat = (mx - mn) / mx; return sat > 0.1 && sat < 0.75 && (g - b) / Math.max(1, mx - mn) < 0.85; }
+  var TAVG = new WeakMap();    // (the picture's own average, per set of uvs: the city's people share it)
   function texAvg(mat, geo, mask, fb, skinOnly) {
     var key = mat.map ? mat.map.uuid + "|" + (mask ? "m" : "") + (skinOnly ? "s" : "") : "c", cache = AVG.get(mat) || {};
     if (cache[key]) return cache[key];
     var c = mat.color ? [mat.color.r, mat.color.g, mat.color.b] : [1, 1, 1], t = [0.55, 0.4, 0.32];
     var img = mat.map && mat.map.image, uv = geo && geo.attributes.uv;
+    var tc = !mask && uv && mat.map ? (TAVG.get(uv) || {}) : null, tk = mat.map ? mat.map.uuid + (skinOnly ? "s" : "") + (fb ? "f" : "") : "";
+    if (tc && tc[tk]) { t = tc[tk]; img = null; uv = null; }
     if (img && (img.width || img.videoWidth) && uv) {
       try {
         var W = 64, H = 64; cv = cv || document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -930,6 +934,7 @@ LVS.Look = (function () {
           s[0] += a * sl(px[o] / 255); s[1] += a * sl(px[o + 1] / 255); s[2] += a * sl(px[o + 2] / 255); k += a;
         }
         if (k > 3) t = [s[0] / k, s[1] / k, s[2] / k]; else if (fb) t = fb;
+        if (tc) { tc[tk] = t; TAVG.set(geo.attributes.uv, tc); }
       } catch (e) { /* a picture we can't read: a typical skin */ }
     } else if (!mat.map) t = [1, 1, 1];
     var out = [Math.max(1e-4, t[0] * c[0]), Math.max(1e-4, t[1] * c[1]), Math.max(1e-4, t[2] * c[2])];
@@ -1103,7 +1108,22 @@ LVS.Look = (function () {
     if (who.charId && o[who.charId]) L = o[who.charId];
     else if (who.kind === "player" || who.kind === "cast") L = o[who.modelId];
     else if (o[who.modelId] && o[who.modelId].crowd) L = o[who.modelId];
+    // 👪 a resident in a body of their own (played, dressed …): the look their group's 🎲 gives them (js/06y-citizens.js)
+    if (!(who.charId && o[who.charId]) && who.person && !who.person.bodyOf && (who.kind === "res" || who.kind === "player") && LVS.Citizens && LVS.Citizens.look) {
+      var C = null; try { C = LVS.Citizens.look(who.person, formOfR(who.person)); } catch (e) { C = null; }
+      if (C) return citLook(L ? full(L) : blank(), C);
+    }
     return L ? full(L) : null;
+  }
+  /* 👪 a group's 🎲 look on top of a body's look: shared shape numbers added, their own colours and age */
+  function citLook(base, C) {
+    var L = full(base);
+    Object.keys(C.shape || {}).forEach(function (k) { if (SLK[k]) L[k] = clamp(num(L[k], SLK[k][1]) + C.shape[k], SLK[k][3], SLK[k][4]); });
+    ["skin", "under", "hair", "eye"].forEach(function (k) { if (C[k] !== undefined && C[k] !== null) L[k] = C[k]; });
+    if (C.tan !== undefined) L.tan = C.tan;
+    if (C.grey !== undefined) L.grey = Math.max(L.grey || 0, C.grey);
+    if (C.age !== undefined) L.age = C.age;
+    return L;
   }
   function shapeSig(L, info, who) { return JSON.stringify([SHAPE_KEYS.map(function (k) { return L[k]; }), ageFx(L, info).sag > 0.01 ? Math.round(ageFx(L, info).sag * 50) : 0, info.child, db().marks[marksKey(who)] || 0]); }
   function colourSig(L, info, who) { return JSON.stringify([L.skin, L.under, L.tan, L.blush, L.hair, L.grey, L.eye, L.age, info.child, db().skin[marksKey(who)] || 0, shapeSig(L, info, who)]); }
@@ -1152,10 +1172,14 @@ LVS.Look = (function () {
   function crowd(R, rig, form) {
     if (!R || !rig || rig.isProcedural) return;
     R._lkGen = gen;
-    var o = db(), own = o.looks["res:" + R.id], mod = o.looks["body:" + form];
+    var o = db(), own = o.looks["res:" + R.id], cm = /^cast_([a-z0-9]+)_(?:man|woman)$/i.exec(form || ""), mod = o.looks["body:" + form] || (cm && o.looks["cast:" + cm[1]]);
     var who = { rig: rig, modelId: "body:" + form, person: R, kind: "crowd", cloth: true, charId: "res:" + R.id };
     if (own) { applyLook(who, full(own)); return; }
     if (rig._lkSS && rig._lookR && !rig._lookR.crowd) clearLook(who);   // their own look was taken away
+    // 👪 their group's 🎲 look (js/06y-citizens.js): shared shapes from its ranges, colours and age of their own
+    var C = null; if (LVS.Citizens && LVS.Citizens.look) { try { C = LVS.Citizens.look(R, form); } catch (e) { warn("citizens", e); } }
+    if (!C && rig._lkCit) { JOBS = JOBS.filter(function (j) { return j.rig !== rig; }); restoreColours(rig); rig._lkCit = null; }
+    if (C) { citCrowd(R, rig, form, who, C, mod && mod.crowd ? full(mod) : blank()); return; }
     if (!o.crowd && !(mod && mod.crowd)) { restoreCrowd(rig); clearLook(who); crowdPlain(rig); return; }
     var info = crowdInfo(R, form), woman = R.kind === "woman" || R.kind === "girl", V = nVar();
     var vi = o.crowd ? Math.floor(rf(R.seed * 5.17 + 0.3) * (V + 1)) % (V + 1) : 0;
@@ -1176,6 +1200,21 @@ LVS.Look = (function () {
     if (rig._lkVR === VR && rig._lookR) { crowdColours(R, rig, form, L, info, VR); return; }
     JOBS = JOBS.filter(function (j) { return j.rig !== rig; });
     JOBS.push({ R: R, rig: rig, form: form, VR: VR, L: L, info: info });
+  }
+  function citCrowd(R, rig, form, who, C, base) {
+    var info = crowdInfo(R, form), L = clampLook(citLook(base, C), info);
+    rig._lkV = C.vi; rig._lkLook = L; rig._lkInfo = info; rig._lkCit = C.sig || true;
+    var Ls = Object.assign({}, L, { age: null }), key = form + "|" + shapeSig(Ls, info, who);
+    JOBS = JOBS.filter(function (j) { return j.rig !== rig; });
+    if (neutralShape(Ls)) { restoreCrowd(rig); JOBS.push({ R: R, rig: rig, form: form, VR: null, L: L, info: info, cit: true }); return; }
+    var VR = VARIANTS[key] || (VARIANTS[key] = { key: key, form: form, L: Ls, info: info, geos: {}, prints: {}, ctx: null, inv: null });
+    JOBS.push({ R: R, rig: rig, form: form, VR: rig._lkVR === VR && rig._lookR ? null : VR, keepVR: rig._lkVR === VR && rig._lookR ? VR : null, L: L, info: info, cit: true });
+  }
+  // their colours: skin tone, undertone, tan, hair colour and grey, eye colour, lines with age (their own materials)
+  function citColours(R, rig, form, L, info, VR) {
+    var lm = crowdLm(rig, form); if (VR && VR.ctx) lm = lmAfter(VR.ctx.lm || lm, VR.ctx);
+    var who = { rig: rig, modelId: "body:" + form, person: R, kind: "crowd", cloth: true, charId: "res:" + R.id };
+    applyColours(who, L, info, lm && lm.ok ? lm : null);
   }
   function crowdLm(rig, form) {
     if (CROWD_LM[form] === undefined) { try { CROWD_LM[form] = landmarks(rig, rigMeshes(rig).filter(function (m) { return !m.userData.isCloth; }), db().marks["body:" + form] || null); } catch (e) { CROWD_LM[form] = null; } }
@@ -1206,6 +1245,7 @@ LVS.Look = (function () {
     while (JOBS.length && performance.now() - t0 < budget) {
       var J = JOBS[0], rig = J.rig, R = J.R, VR = J.VR;
       if (!R.rig || R.rig !== rig || !rig.root.parent) { JOBS.shift(); continue; }
+      if (J.cit && !VR) { JOBS.shift(); citColours(R, rig, J.form, J.L, J.info, J.keepVR || null); continue; }
       if (!VR.ctx) {
         var lm = crowdLm(rig, J.form), ms0 = rigMeshes(rig);
         VR.ctx = makeCtx(rig, ms0, VR.L, VR.info, lm, null); VR.ctx.noMorph = true;
@@ -1226,7 +1266,7 @@ LVS.Look = (function () {
       }
       JOBS.shift();
       putCrowd(R, rig, VR);
-      crowdColours(R, rig, J.form, J.L, J.info, VR);
+      if (J.cit) citColours(R, rig, J.form, J.L, J.info, VR); else crowdColours(R, rig, J.form, J.L, J.info, VR);
     }
   }
   function putCrowd(R, rig, VR) {
@@ -1243,6 +1283,28 @@ LVS.Look = (function () {
     rig._lookR = Rr; rig._lkVR = VR;
   }
   function restoreCrowd(rig) { if (rig._lookR && rig._lookR.crowd) { restoreShape(rig); rig._lkVR = null; } }
+  /* 👪 shared shapes nobody wears any more (after a 🎲 re-roll) leave memory and the graphics card */
+  function gcCrowd(extra) {
+    var used = new Set(), P = LVS.Population;
+    var mark = function (r) { if (r && r._lkVR) used.add(r._lkVR); };
+    if (P && P.all) P.all().forEach(function (R) { mark(R.rig); if (R.own) mark(R.own.rig); if (R.personal) mark(R.personal.rig); });
+    (extra || []).forEach(mark);
+    JOBS.forEach(function (j) { if (j.VR) used.add(j.VR); if (j.keepVR) used.add(j.keepVR); });
+    var n = 0;
+    Object.keys(VARIANTS).forEach(function (k) {
+      var VR = VARIANTS[k]; if (used.has(VR)) return;
+      Object.keys(VR.geos).forEach(function (u) {
+        var g = VR.geos[u]; if (!g || !g.userData || !g.userData.lookOwn) return;
+        var keep = {}; Object.keys(g.attributes).forEach(function (a) { if (a !== "position" && a !== "normal") keep[a] = 1; });
+        Object.keys(keep).forEach(function (a) { g.deleteAttribute(a); });
+        g.index = null;
+        Object.keys(g.morphAttributes).forEach(function (a) { if (!g.userData.lookMorph || (a !== "position" && a !== "normal")) delete g.morphAttributes[a]; });
+        g.dispose(); n++;
+      });
+      delete VARIANTS[k];
+    });
+    return n;
+  }
   // back to the body as made (the people's looks turned off)
   function crowdPlain(rig) {
     JOBS = JOBS.filter(function (j) { return j.rig !== rig; });
@@ -1603,6 +1665,9 @@ LVS.Look = (function () {
   return {
     init: init, update: update, toggle: toggle, isOpen: function () { return open; },
     crowd: crowd, joints: mapJoints, applyTo: applyTo,
+    // 👪 js/06y-citizens.js: everyone's look again (their group's 🎲 changed), unused shapes freed, normal heights for a child's age
+    crowdChanged: function () { gen++; }, gcCrowd: gcCrowd, crowdJobs: function () { return JOBS.length; }, variantCount: function () { return Object.keys(VARIANTS).length; },
+    kidHeight: function (age) { return KID_H[clamp(Math.round(+age || 10), 3, 17)].slice(); }, TONES: TONES, HAIRS: HAIRS, EYES: EYES, SL: SL,
     saved: saved, save: setSaved, KEY: KEY,
     _test: {
       db: db, wearer: wearer, limits: limits, clampLook: clampLook, ageFx: ageFx, blank: blank, full: full, random: randomLook,

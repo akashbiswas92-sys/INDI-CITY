@@ -76,9 +76,12 @@ LVS.AnimSet = (function () {
     if (k === "gest") { var g = LVS.Gestures && LVS.Gestures._LIB && LVS.Gestures._LIB[n]; return g && g.frames ? { frames: loopFrames(g.frames, g.dur), dur: g.dur || 1 } : null; }
     return null;
   }
+  // 👪 a resident given a 3D character's body (🎛 Studios → 👪 Citizens): what that character uses, when nothing is chosen for them
+  function baseTable(R) { var c = LVS.Citizens && LVS.Citizens.baseCastOf ? LVS.Citizens.baseCastOf(R.id) : null; return c ? data().pl["cast:" + c] || null : null; }
+  var BASE_SLOT = { idle: 1, walk: 1, run: 1 };
   function choice(R, slot) {
-    var d = data(), mine = d.res[R.id];
-    return (mine && mine[slot]) || d.all[slot] || "";
+    var d = data(), mine = d.res[R.id], bt = BASE_SLOT[slot] ? baseTable(R) : null;
+    return (mine && mine[slot]) || (bt && bt[slot] && bt[slot] !== "game" ? bt[slot] : "") || d.all[slot] || "";
   }
 
   /* which part of their day R is in now (same reading as js/06v-ownmoves.js) */
@@ -139,7 +142,8 @@ LVS.AnimSet = (function () {
   // what R can do: everyone's actions, with R's own on top (never a child's)
   function actionsOf(R) {
     if (isChild(R)) return {};
-    var d = data(), all = actsIn(d.all), mine = actsIn(d.res[R.id]);
+    var d = data(), all = actsIn(d.all), mine = actsIn(d.res[R.id]), bt = baseTable(R), base = bt ? actsIn(bt) : {};
+    for (var b in base) all[b] = base[b];          // 👪 what the 3D character whose body they have knows
     for (var k in mine) all[k] = mine[k];
     return all;
   }

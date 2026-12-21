@@ -57,7 +57,15 @@ LVS.FightPad = (function () {
     if (sp) m.combos[0].act = "clip:" + sp;
     return m;
   }
-  function stored(k) { try { return JSON.parse(localStorage.getItem("lvs-fightpad-" + k) || "null"); } catch (e) { return null; } }
+  function stored(k) {
+    var v = null; try { v = JSON.parse(localStorage.getItem("lvs-fightpad-" + k) || "null"); } catch (e) { v = null; }
+    // 👪 a resident with no buttons of their own: those of the 3D character whose body they were given (js/06y-citizens.js)
+    if (!v && /^res-/.test(String(k)) && LVS.Citizens && LVS.Citizens.baseCastOf) {
+      var c = LVS.Citizens.baseCastOf(String(k).slice(4));
+      if (c) { try { v = JSON.parse(localStorage.getItem("lvs-fightpad-" + c) || "null"); } catch (e) { v = null; } }
+    }
+    return v;
+  }
   function save(k, map) { try { localStorage.setItem("lvs-fightpad-" + k, JSON.stringify(map)); } catch (e) {} }
   function mapFor(k, clips) {
     var m = stored(k) || guess(clips), names = (clips || []).map(function (c) { return c.name; }), out = {};

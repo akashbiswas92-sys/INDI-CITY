@@ -74,6 +74,7 @@ import "../js/08b-studionav.js";
 import "../js/09-rigstudio.js";
 import "../js/09b-modelparts.js";
 import "../js/09c-look.js";      // 🪞 Look Studio: face & body shape, age, skin, hair & eye colour, the crowd's looks
+import "../js/06y-citizens.js";  // 👪 Citizens Studio: the city's base bodies by age group, 🎲 looks, starting things
 import "../js/10-mocapstudio.js";
 import "../js/10b-keystudio.js";
 import "../js/11-controls.js";

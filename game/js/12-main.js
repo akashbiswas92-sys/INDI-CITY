@@ -215,6 +215,7 @@ LVS.Main = (function () {
     if (LVS.Collide && LVS.Collide.isOpen()) LVS.Collide.toggle(false);
     if (LVS.ActionStudio && LVS.ActionStudio.isOpen()) LVS.ActionStudio.toggle(false);
     if (LVS.Look && LVS.Look.isOpen()) LVS.Look.toggle(false);
+    if (LVS.Citizens && LVS.Citizens.isOpen()) LVS.Citizens.toggle(false);
   }
   var STUDIOS = [
     { id: "rerig", label: "🦴 Re-Rig", note: "fix bones & weights", need: "custom",
@@ -256,7 +257,10 @@ LVS.Main = (function () {
       on: function () { return LVS.FaceStudio && LVS.FaceStudio.isOpen(); } },
     { id: "look", label: "🪞 Look Studio", note: "face & body shape, age, skin, hair & eye colour", need: "rig",
       go: function () { var on = LVS.Look.isOpen(); closeSideStudios(); if (!on) LVS.Look.toggle(true); },
-      on: function () { return LVS.Look && LVS.Look.isOpen(); } }
+      on: function () { return LVS.Look && LVS.Look.isOpen(); } },
+    { id: "citizens", label: "👪 Citizens", note: "the city's people: base bodies by age, 🎲 looks, starting things",
+      go: function () { var on = LVS.Citizens.isOpen(); closeSideStudios(); if (!on) LVS.Citizens.toggle(true); },
+      on: function () { return LVS.Citizens && LVS.Citizens.isOpen(); } }
   ];
   function studioOk(s) {
     var p = LVS.State.state.player;
@@ -272,6 +276,7 @@ LVS.Main = (function () {
       if (s.id === "fashion" && !LVS.FashionStudio) return;
       if (s.id === "face" && !LVS.FaceStudio) return;
       if (s.id === "look" && !LVS.Look) return;
+      if (s.id === "citizens" && !LVS.Citizens) return;
       if (s.id === "world" && !LVS.WorldStudio) return;
       if (s.id === "quality" && !LVS.Quality) return;
       if (s.id === "memsaver" && !LVS.MemSaver) return;
@@ -905,6 +910,7 @@ LVS.Main = (function () {
     if (LVS.WorldStudio) LVS.WorldStudio.init(st);
     if (LVS.SoftBody) LVS.SoftBody.init(st);                // soft, bouncy body parts (js/05f-softbody.js)
     if (LVS.Look) LVS.Look.init(st);                         // 🪞 looks: face & body shape, age, colours (js/09c-look.js)
+    if (LVS.Citizens) LVS.Citizens.init(st);                 // 👪 the city's people: base bodies, 🎲 looks (js/06y-citizens.js)
     if (LVS.ModelParts) LVS.ModelParts.init(st);            // ➕ objects added to models (js/09b-modelparts.js)
     if (LVS.HairStudio) LVS.HairStudio.init(st);
     if (LVS.AnimSet) LVS.AnimSet.init(st);                 // 🎞 Animations tab (js/06w-animset.js)
@@ -1049,6 +1055,7 @@ LVS.Main = (function () {
           if (LVS.Doors) LVS.Doors.update(dt);
           if (LVS.Reflect) LVS.Reflect.update(dt);
           if (LVS.SoftBody) LVS.SoftBody.update(dt);
+          if (LVS.Citizens) LVS.Citizens.update(dt);       // 👪 the city's people changing into their group's bodies and looks, a few at a time
           if (LVS.Look) LVS.Look.update(dt);               // 🪞 looks first (a body's new shape), then the objects on it
           if (LVS.ModelParts) LVS.ModelParts.update(dt);   // ➕ objects added to bodies: weight, swing, their bones and keys (js/09b-modelparts.js)
           if (LVS.HairPhysics) LVS.HairPhysics.update(dt); // 💇 hair swings and lies over the clothes (js/05g-hairstudio.js)

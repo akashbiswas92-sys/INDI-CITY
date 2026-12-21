@@ -27,7 +27,29 @@ LVS.Population = (function () {
   var KINDS = {};
   function addKind(id, b, kind) {
     KINDS[id] = { file: b.file, parts: b.parts && b.parts.length ? b.parts : null, h: b.h || 1.7, kind: kind,
-      adultWoman: !!(b.own && kind === "woman"), child: kind === "boy" || kind === "girl" };
+      adultWoman: !!(b.own && kind === "woman"), child: kind === "boy" || kind === "girl",
+      // 👪 a body from a 3D character loaded in 👥 Cast (js/06y-citizens.js): its own clothes if it came with them
+      cast: b.cast || null, ownClothes: !!(b.cast && !b.bare) };
+  }
+  /* 👪 a body of a group's list (js/06a-bodies.js setOverrides) that isn't a line: a loaded 3D character's */
+  function ensureKind(id) {
+    if (KINDS[id]) return KINDS[id];
+    var b = LVS.Bodies.get(id); if (!b || !b.cast) return null;
+    addKind(id, b, b.sex === "f" ? "woman" : "man");
+    if (!OUT[id]) OUT[id] = OUT[KINDS[id].kind];
+    return KINDS[id];
+  }
+  var castWait = {};
+  // a loaded 3D character's body for the people: loaded once it is in 👥 Cast, then everyone free changes into it
+  function wantCast(f) {
+    if (kinds[f] || castWait[f] || !ready) return;
+    var K = KINDS[f]; if (!K || !K.cast || !(LVS.Cast && LVS.Cast.srcOf && LVS.Cast.srcOf(K.cast))) return;
+    castWait[f] = true;
+    setTimeout(function () {
+      loadKind(f).then(function () { residents.forEach(refit); })
+        .catch(function (e) { if (window.console) console.warn("Population: " + f + " failed:", e && e.message ? e.message : e); })
+        .then(function () { delete castWait[f]; });
+    }, 30);
   }
   Object.keys(LVS.Bodies.DEFAULTS).forEach(function (k) { addKind(k, LVS.Bodies.DEFAULTS[k], k); });
   LVS.Bodies.slots().forEach(function (b) { addKind(b.id, b, b.child ? (b.sex === "f" ? "girl" : "boy") : (b.sex === "f" ? "woman" : "man")); });
@@ -40,6 +62,8 @@ LVS.Population = (function () {
     if (!R) return null;
     var age = LVS.Society && LVS.Society.ageOf ? LVS.Society.ageOf(R) : NaN;
     var f = LVS.Bodies.pick(R.kind, age, R.seed);
+    if (f !== R.kind && !KINDS[f] && ensureKind(f)) wantCast(f);
+    else if (KINDS[f] && KINDS[f].cast && !kinds[f]) wantCast(f);
     return kinds[f] && fits(R, f) ? f : R.kind;
   }
   function formOf(R) {
@@ -196,6 +220,13 @@ LVS.Population = (function () {
   function loadKind(k) {
     if (kinds[k]) return Promise.resolve(kinds[k]);
     var key = srcOf(k);
+    if (KINDS[k].cast && !kinds[k]) { var cb = LVS.Bodies.castForm(KINDS[k].cast, KINDS[k].kind); if (cb) { KINDS[k].h = cb.h; KINDS[k].ownClothes = !cb.bare; } }   // (its height and clothes as 👥 Cast has them now)
+    if (!bySrc[key] && KINDS[k].cast) bySrc[key] = castSrc(KINDS[k].cast).then(function (src) {
+      var d = LVS.Main.buildSavedRig(src);
+      LVS.Main.fixLegWeights(d.rig, d.joints);
+      d.rig.root.scale.setScalar(KINDS[k].h / 1.75);
+      return { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d, cast: KINDS[k].cast };
+    });
     if (!bySrc[key]) bySrc[key] = (KINDS[k].parts
       ? LVS.Character.loadParts(base() + BASE + KINDS[k].file, KINDS[k].parts.map(function (u) { return base() + BASE + u; }))
       : LVS.Character.loadFromUrl(base() + BASE + KINDS[k].file)).then(function (src) {
@@ -214,6 +245,18 @@ LVS.Population = (function () {
     });
   }
 
+  /* 👪 a loaded 3D character's model (👥 Cast) for the people: a copy that shares its meshes,
+     keeping its id (its Rig Studio settings, its own clips as mapped in 🎞) */
+  function castSrc(castId) {
+    var src0 = LVS.Cast && LVS.Cast.srcOf ? LVS.Cast.srcOf(castId) : null;
+    if (!src0) return Promise.reject(new Error("3D character " + castId + " isn't loaded"));
+    var ud = src0.userData; src0.userData = {};
+    var src = src0.clone(true);
+    src0.userData = ud;
+    src.userData = Object.assign({}, ud, { charId: castId });
+    src.traverse(function (o) { if (o.isMesh && o.userData.lookOrig) o.geometry = o.userData.lookOrig.geo; });   // (the model as made, not a look put on it)
+    return Promise.resolve(src);
+  }
   /* a copy of a rig: own skeleton (one for all its meshes), shared meshes */
   function parallel(a, b, fn) { fn(a, b); for (var i = 0; i < a.children.length; i++) parallel(a.children[i], b.children[i], fn); }
   function cloneRig(rig, ownGeometry) {
@@ -222,6 +265,8 @@ LVS.Population = (function () {
     var r = Object.assign({}, rig);
     r.root = root;
     r.bones = rig.bones.map(function (b) { return map.get(b); });
+    // its own meshes (their own shape-key weights: faces and keys move on each copy)
+    if (rig.skinnedMeshes) r.skinnedMeshes = rig.skinnedMeshes.map(function (m) { return map.get(m) || m; });
     r._legGap = null; r._cloth = [];
     r._sharedGeo = !ownGeometry;   // (js/09b-modelparts.js leaves shared skin weights alone)
     r._mpSlot0 = r._mpFree = undefined;
@@ -240,11 +285,13 @@ LVS.Population = (function () {
     return r;
   }
 
-  function tkey(k, oi) { return srcOf(k) + ":" + KINDS[k].kind + ":" + oi; }      // bodies that share files share their dressed copies too
+  function tkey(k, oi) { return srcOf(k) + ":" + KINDS[k].kind + ":" + (KINDS[k].ownClothes ? 0 : oi); }      // bodies that share files share their dressed copies too
   function template(k, oi) {
     var key = tkey(k, oi);
     if (templates[key]) return templates[key];
-    var K = kinds[k], t = cloneRig(K.rig, true);
+    var K = kinds[k];
+    if (KINDS[k].ownClothes) { templates[key] = cloneRig(K.rig, false); templates[key].ankOffL = null; return templates[key]; }   // 👪 dressed as it came
+    var t = cloneRig(K.rig, true);
     LVS.Wardrobe.dress(t, K.joints, OUT[k][oi]);
     t.ankOffL = null;
     // skin under the clothes is never seen: drop those triangles from this outfit's body
@@ -339,6 +386,7 @@ LVS.Population = (function () {
   }
   function embody(R) {
     if (LVS.Ages) LVS.Ages.prep(R);                     // middle-aged and elders: build and pace (js/06q-ages.js)
+    if (LVS.Citizens) LVS.Citizens.prep(R, formOf(R));  // 👪 their height from their group's 🎲 ranges (js/06y-citizens.js)
     var rig = bodyRig(formOf(R), R.outfit, R.seed, R.skin, R.grey);
     var s = KINDS[formOf(R)].h / 1.75 * R.height;
     rig.root.scale.set(s * R.build, s, s * R.build);
@@ -351,6 +399,7 @@ LVS.Population = (function () {
     R.shadow = true;
     if (LVS.Ages) LVS.Ages.style(R, rig);               // stoop, stick, greying hair
     if (LVS.Look && LVS.Look.crowd) LVS.Look.crowd(R, rig, formOf(R));   // 🪞 a face and build of their own from a few shared shapes, undertone, lines with age (js/09c-look.js)
+    if (LVS.Citizens) LVS.Citizens.dress(R, rig, formOf(R));             // 👪 their own hairstyle and starting things on or off
     LVS.Animator.update(rig, "idle", 0, kinds[formOf(R)].restPose, null);
     if (LVS.Editor && LVS.Editor.reapply) LVS.Editor.reapply("res" + R.id);
   }
@@ -397,6 +446,7 @@ LVS.Population = (function () {
       });
       rig.root.userData.keySeed = R.seed;
       if (LVS.Ages) LVS.Ages.style(R, rig);
+      if (LVS.Citizens) LVS.Citizens.dress(R, rig, formOf(R));
     };
     var d = LVS.Main.loadRig(src), kd = K.d || {};
     if (!d) d = { joints: K.joints, extraBones: kd.extraBones || [], coreImpact: kd.coreImpact || {}, coreEdits: kd.coreEdits || {},
@@ -1634,6 +1684,9 @@ LVS.Population = (function () {
     tripThere: tripThere, tripHome: tripHome,
     // a body of a kind in an outfit (toddlers, js/06q-ages.js), not in the scene; home spots in world space
     bodyRig: function (kind, oi, seed, skin) { return kinds[kind] ? bodyRig(kind, oi, seed, skin, false) : null; },
+    // 👪 js/06y-citizens.js: a body of a group's list, loaded (a loaded 3D character's too); which one a resident wears
+    loadBody: function (k) { if (!KINDS[k] && !ensureKind(k)) return Promise.reject(new Error("no body " + k)); return loadKind(k); },
+    formOf: formOf, wantForm: wantForm, freeToRefit: freeToRefit, ensureTemplate: function (k, oi) { return kinds[k] ? template(k, oi) : null; },
     homeW: function (fam, lx, lz) { var b = fam && fam.home && fam.home.building; return b ? W(b, lx, lz) : null; },
     homeYaw: function (fam, ly) { var b = fam && fam.home && fam.home.building; return b ? yawIn(b, ly) : ly; },
     KINDS: KINDS, hourNow: hourNow, clockText: clockText, wanted: wanted, begin: begin, arrive: arrive, release: release, doingText: doingText,

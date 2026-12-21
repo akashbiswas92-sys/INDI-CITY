@@ -58,6 +58,7 @@ LVS.Society = (function () {
 
   /* ---------------- ages ---------------- */
   function ageOf(R) {
+    if (R && R.preview) return R.age;          // 👪 a made-up person in the Citizens Studio's preview: not one of the city's (js/06y-citizens.js)
     if (D.ages[R.id] === undefined) {
       var s = R.seed || 1;
       // grown-ups 24-57: about a third of them middle-aged (45+); elders 66-81

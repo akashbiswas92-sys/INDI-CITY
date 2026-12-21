@@ -1263,6 +1263,8 @@ LVS.Cast = (function () {
     giveOwnBody: giveOwnBody, forgetOwn: forgetOwn, open: function () { showPanel(); renderPanel(); },
     closeRelations: function () { lastHtml = ""; renderPanel(); },
     // 👥 the built-in characters loaded only when asked (Naina, Zara), for the 🎞 Keyframe Studio's scenes (js/06x-scenes.js)
+    // 👪 a character's model as loaded (js/06d-population.js makes the city's people from it: 🎛 Studios → 👪 Citizens)
+    srcOf: srcOf,
     defs: function () { return DEFS.map(function (d) { return { id: d.id, name: d.name, onDemand: !!d.onDemand, status: status[d.id] || null }; }); },
     loadDef: function (id) { var d = DEFS.filter(function (x) { return x.id === id; })[0]; return d && !recs[id] && status[id] !== "loading" ? tryLoad(d) : null; } };
 })();
