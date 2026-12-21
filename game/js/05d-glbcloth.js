@@ -764,7 +764,7 @@ LVS.GlbCloth = (function () {
     });
   }
 
-  var steppers = [], hooked = null;
+  var steppers = [], hooked = null, frameFns = [];
   function hookScene(o) {
     while (o && o.parent) o = o.parent;
     if (!o || !o.isScene || o.userData.glbClothHook) return;
@@ -777,8 +777,12 @@ LVS.GlbCloth = (function () {
         if (!m.parent) { steppers.splice(i, 1); continue; }       // taken off
         if (top === scene && m.visible) m.userData.step(renderer);
       }
+      // other per-frame cloth (🥻 sarees, js/05i-saree.js): told the scene and camera too
+      for (var f = 0; f < frameFns.length; f++) frameFns[f](renderer, scene, camera);
     };
   }
+  // run fn(renderer, scene, camera) before every render of the scene obj is in (the same hook as the cloth above)
+  function onFrame(fn, obj) { if (frameFns.indexOf(fn) < 0) frameFns.push(fn); if (obj) hookScene(obj); }
 
   function legCaps(body) {
     var caps = [], B = { n: body.geometry.attributes.position.count }, bsi = body.geometry.attributes.skinIndex.array, bsw = body.geometry.attributes.skinWeight.array;
@@ -1483,5 +1487,5 @@ LVS.GlbCloth = (function () {
   }
   function clear(rig) { if (rig) { if (rig._heel && rig.bones) [21, 22].forEach(function (k) { if (rig.bones[k]) rig.bones[k].scale.setScalar(1); }); rig._heel = null; rig._clothGen = (rig._clothGen || 0) + 1; } }
 
-  return { add: add, simulate: simulate, physOf: physOf, clear: clear, applyHeel: applyHeel, CLOTH: CLOTH, _load: loadGlb };
+  return { add: add, simulate: simulate, physOf: physOf, clear: clear, applyHeel: applyHeel, onFrame: onFrame, CLOTH: CLOTH, _load: loadGlb };
 })();

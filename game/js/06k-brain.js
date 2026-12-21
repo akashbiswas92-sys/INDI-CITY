@@ -481,6 +481,7 @@ LVS.Brain = (function () {
     else if (pc.kind === "bottom") w = { jeans: "jeans", joggers: "joggers", cargo: "cargo pants", brief: "underwear briefs" }[pc.style] || "trousers";
     else if (pc.kind === "skirt") w = pc.hem < -0.8 ? "long skirt" : "skirt";
     else if (pc.kind === "sash") w = "drape over the shoulder";
+    else if (pc.kind === "saree") w = ({ chiffon: "chiffon ", silk: "silk ", cotton: "cotton " }[pc.fabric] || "") + "saree" + (pc.back === "backless" ? " with a backless blouse" : "");
     else if (pc.kind === "shoes") w = { sandal: "sandals", sneaker: "sneakers", loafer: "loafers", boot: "boots" }[pc.style] || "shoes";
     else if (pc.kind === "glb") { w = glbWords(pc); c = ""; }
     return w ? (c ? c + " " : "") + w : null;

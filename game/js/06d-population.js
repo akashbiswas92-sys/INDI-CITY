@@ -119,15 +119,12 @@ LVS.Population = (function () {
         { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] }
     ],
     woman: [
+      // 🥻 the drape, the pleats and the pallu (js/05i-saree.js); colours: body, border, blouse
       { name: "Saree", pieces: [
-        { kind: "top", style: "tee", neck: "scoop", sleeve: 0.22, hem: 0.85, fit: 0.006, fabric: "satin", pal: "saree", ci: [2] },
-        { kind: "skirt", hem: -1.0, flare: 1.1, fabric: "satin", pal: "saree", ci: [0, 1] },
-        { kind: "sash", width: 0.1, fabric: "satin", pal: "saree", ci: [0, 1] },
+        { kind: "saree", fabric: "silk", pattern: "buti", pallu: "pleated", palluLen: "knee", sleeve: "short", neck: "round", pleats: 7, pal: "saree", ci: [0, 1, 2] },
         { kind: "shoes", style: "sandal", color: 0xc9973f, color2: 0xc9973f }] },
       { name: "Cotton saree", pieces: [
-        { kind: "top", style: "tee", neck: "crew", sleeve: 0.3, hem: 0.85, fit: 0.006, fabric: "cotton", pal: "saree", ci: [2] },
-        { kind: "skirt", hem: -1.0, flare: 1.1, fabric: "cotton", pal: "saree", ci: [0, 1] },
-        { kind: "sash", width: 0.11, fabric: "cotton", pal: "saree", ci: [0, 1] },
+        { kind: "saree", fabric: "cotton", pattern: "border", pallu: "pleated", palluLen: "knee", sleeve: "elbow", neck: "round", pleats: 6, pal: "saree", ci: [0, 1, 2] },
         { kind: "shoes", style: "sandal", color: 0x6b4a2e, color2: 0x6b4a2e }] },
       { name: "Salwar kameez", pieces: [
         { kind: "top", style: "tee", neck: "v", vDepth: 0.12, sleeve: 0.62, hem: -0.85, fit: 0.024, fabric: "cotton", pal: "salwar", ci: [0, 2], print: 0 },
@@ -320,7 +317,7 @@ LVS.Population = (function () {
   function bodyRig(kind, oi, seed, skin, grey) {
     var t = template(kind, oi), rig = cloneRig(t, false), r = seeded(seed * 31 + 7);
     var outfit = OUT[kind][oi], chosen = {};
-    var covered = outfit.pieces.some(function (pc) { return pc.kind === "bottom" || pc.kind === "skirt" || pc.kind === "sash"; });
+    var covered = outfit.pieces.some(function (pc) { return pc.kind === "bottom" || pc.kind === "skirt" || pc.kind === "sash" || pc.kind === "saree"; });
     rig.root.traverse(function (o) {
       if (!(o.isMesh || o.isSkinnedMesh) || !o.material) return;
       o.frustumCulled = false;
@@ -329,7 +326,7 @@ LVS.Population = (function () {
         if (pc.pal) {
           var e = chosen[pc.pal] || (chosen[pc.pal] = pick(r, PAL[pc.pal]));
           var ci = pc.ci || [0];
-          o.material = LVS.Wardrobe.tintGarment(o.material, e[ci[0]], ci.length > 1 ? e[ci[1]] : e[ci[0]]);
+          o.material = LVS.Wardrobe.tintGarment(o.material, e[ci[0]], ci.length > 1 ? e[ci[1]] : e[ci[0]], ci.length > 2 ? e[ci[2]] : undefined);
         }
         return;
       }
@@ -374,6 +371,7 @@ LVS.Population = (function () {
         if (pc.pal) {
           var e = chosen[pc.pal] || (chosen[pc.pal] = pick(r, PAL[pc.pal])), ci = pc.ci || [0];
           q.color = e[ci[0]]; q.color2 = ci.length > 1 ? e[ci[1]] : e[ci[0]];
+          if (ci.length > 2) q.color3 = e[ci[2]];
           delete q.pal; delete q.ci;
         }
         return q;

@@ -71,7 +71,7 @@ LVS.FashionStudio = (function () {
   }
   function saveFiles() { localStorage.setItem("lvs-fashion-items", JSON.stringify(files)); }
   // every piece of every outfit is its own item (her own wardrobe first), plus the 3D clothes and your uploads
-  var KIND_NAME = { top: "top", bottom: "bottom", skirt: "skirt", shoes: "shoes", bikiniTop: "bikini top", bikiniBottom: "bikini bottom", sash: "sash" };
+  var KIND_NAME = { top: "top", bottom: "bottom", skirt: "skirt", shoes: "shoes", bikiniTop: "bikini top", bikiniBottom: "bikini bottom", sash: "sash", saree: "saree" };
   function pieceName(pc) {
     if (pc.kind === "glb") return pc.part === "shoes" ? "3D shoes" : pc.fit ? "3D " + pc.fit : pc.only ? "3D " + pc.only : "3D outfit";
     var st0 = pc.style && pc.style !== "plain" ? pc.style + " " : "";
@@ -97,6 +97,31 @@ LVS.FashionStudio = (function () {
   /* ---------- whose look ---------- */
   function rig() { var p = st().player; return p && p.rig && !p.rig.isProcedural && p.joints ? p.rig : null; }
   function keyOf(r) { return r && (r._charId || (r === (st().player || {}).rig ? ((st().player.customSrc && st().player.customSrc.userData.charId) || "hero") : null)); }
+  // 🥻 a saree's own design (js/05i-saree.js): how it is draped, the blouse, the fabric, the colours
+  function sareeControls(box, base, P, apply) {
+    var D = P.design = P.design || {}, S = LVS.Saree, r = rig(), kid = !!(r && r._sareeChild);
+    var get = function (k) { return D[k] !== undefined ? D[k] : base[k] !== undefined ? base[k] : S.DEF[k]; };
+    var NAMES = { fabric: ["Fabric", { chiffon: "Chiffon", silk: "Silk", cotton: "Cotton" }], pattern: ["Pattern", { solid: "Plain", buti: "Buti dots", border: "Border only" }],
+      pallu: ["Pallu", { pleated: "Pleated", open: "Open" }], palluLen: ["Pallu length", { knee: "To the knee", long: "Long" }],
+      sleeve: ["Blouse sleeves", { none: "Sleeveless", short: "Short", elbow: "Elbow" }], neck: ["Neckline", { round: "Round", boat: "Boat", v: "V", sweetheart: "Sweetheart" }],
+      back: ["Blouse back", { closed: "Closed", deep: "Deep", backless: "Backless" }], midriff: ["Waist", { show: "Midriff showing", covered: "Covered" }] };
+    box.appendChild(sub("🥻 Saree"));
+    Object.keys(NAMES).forEach(function (k) {
+      if (kid && (k === "back" || k === "midriff")) return;        // 🛡 a child's saree is always the covered style
+      var row = el("div", "margin:2px 0;"); row.appendChild(el("span", "opacity:.85;margin-right:6px", NAMES[k][0] + ":"));
+      S.LISTS[k].forEach(function (v) {
+        if (kid && ((k === "sleeve" && v === "none") || (k === "neck" && (v === "v" || v === "sweetheart")))) return;
+        row.appendChild(button(NAMES[k][1][v] || v, get(k) === v, function () { D[k] = v; apply(); render(); }));
+      });
+      box.appendChild(row);
+    });
+    if (kid) box.appendChild(el("div", "opacity:.7;margin:2px 0", "🛡 For a child: always the covered style (sleeves, closed back, waist covered)."));
+    else box.appendChild((function () { var c = el("div"); c.appendChild(check("Low-cut neckline", !!get("lowcut"), function (on) { D.lowcut = on; apply(); })); return c; })());
+    box.appendChild(slider("Front pleats", get("pleats"), 5, 7, 1, function (v) { D.pleats = v; }, function (v) { return v.toFixed(0); }, apply));
+    var hx = function (k) { var v = get(k); return typeof v === "number" ? hex(v) : v; };
+    box.appendChild(color("Border (zari)", hx("color2"), function (c) { D.color2 = parseInt(c.replace("#", ""), 16); apply(); }));
+    box.appendChild(color("Blouse", hx("color3"), function (c) { D.color3 = parseInt(c.replace("#", ""), 16); apply(); }));
+  }
   function loadLook(k) { try { var L = JSON.parse(localStorage.getItem("lvs-look-" + k) || "null"); if (L && L.basePieces && !L.fill) { L.fill = L.basePieces; L.fillName = L.baseName; } if (L) { delete L.basePieces; delete L.baseName; } return L; } catch (e) { return null; } }
   function clone(o) { return JSON.parse(JSON.stringify(o === undefined ? null : o)); }
   function blankLook() { return { items: [], nails: null, makeup: {}, fill: null, fillName: null }; }
@@ -109,6 +134,7 @@ LVS.FashionStudio = (function () {
     if (pc.kind === "top" || pc.kind === "bikiniTop" || pc.kind === "sash") return ["top"];
     if (pc.kind === "bottom" || pc.kind === "skirt" || pc.kind === "bikiniBottom") return ["bottom"];
     if (pc.kind === "shoes") return ["shoes"];
+    if (pc.kind === "saree") return ["top", "bottom"];
     return [];
   }
   function isGlb(it) { return it.piece ? it.piece.kind === "glb" : true; }
@@ -210,7 +236,7 @@ LVS.FashionStudio = (function () {
       hidden.forEach(function (c) { c.visible = true; });
       if (hidden.fog !== undefined) sc.fog = hidden.fog;
       hidden = [];
-      if (backdrop) { sc.remove(backdrop); backdrop = null; }
+      if (backdrop) { sc.remove(backdrop); LVS.Character.disposeObject(backdrop); backdrop = null; }
     }
   }
   var FR = { full: { y: 0.88, d: 3.1 }, face: { y: 1.52, d: 0.75 }, top: { y: 1.25, d: 1.5 }, feet: { y: 0.16, d: 1.0 } };
@@ -351,7 +377,7 @@ LVS.FashionStudio = (function () {
     }
     // the piece's own design (wardrobe pieces)
     if (!glb) {
-      var keys = Object.keys(DESIGN).filter(function (k) { return typeof base[k] === "number"; });
+      var keys = Object.keys(DESIGN).filter(function (k) { return typeof base[k] === "number" && base.kind !== "saree"; });
       if (base.kind === "skirt" || base.kind === "bottom") keys.push("flare");
       if (keys.length) box.appendChild(sub("✂ Design"));
       var D = P.design = P.design || {};
@@ -361,13 +387,14 @@ LVS.FashionStudio = (function () {
         box.appendChild(slider(spec[0], v0, spec[1], spec[2], spec[3], function (v) { D[k] = v; }, spec[4], apply));
       });
     }
+    if (base.kind === "saree" && LVS.Saree) sareeControls(box, base, P, apply);
     var tint0 = P.tint || (glb ? (get("tint") !== undefined ? (typeof get("tint") === "number" ? hex(get("tint")) : get("tint")) : "#ffffff") : (typeof base.color === "number" ? hex(base.color) : "#ffffff"));
     box.appendChild(color("Colour", tint0, function (c) { P.tint = c; if (glb) tintLive(w); else redress(); }));
     if (glb) { var gl = el("div"); gl.appendChild(check("Sequin glitter", !!get("sequins", 0), function (on) { P.sequins = on ? 1 : 0; apply(); })); box.appendChild(gl); }
     // the fabric: how it moves
     if (!shoes) {
       box.appendChild(sub("🧵 Fabric physics"));
-      var C = LVS.GlbCloth.CLOTH, simOn = glb ? PH.sim !== false : !!PH.sim;
+      var C = LVS.GlbCloth.CLOTH, simOn = glb || base.kind === "saree" ? PH.sim !== false : !!PH.sim;   // (a saree's cloth is on unless you turn it off)
       box.appendChild(check("Cloth simulation (the hem swings as she moves)", simOn, function (on) { PH.sim = on; redress(true); render(); }));
       if (simOn) {
         var live = function (k) { return function (v) { PH[k] = v; physLive(w); }; };
@@ -376,7 +403,7 @@ LVS.FashionStudio = (function () {
         box.appendChild(slider("Softness", PH.soft !== undefined ? (0.6 - PH.soft) / 0.55 : (0.6 - C.damping) / 0.55, 0, 1, 0.01, function (v) { PH.soft = 0.6 - 0.55 * v; physLive(w); }, pct));
         box.appendChild(slider("Weight", PH.weight !== undefined ? PH.weight : C.gravity, 0, 3, 0.05, live("weight"), function (v) { return v.toFixed(2) + "×"; }));
         box.appendChild(slider("Swing", PH.swing !== undefined ? PH.swing : C.swing, 0, 0.2, 0.005, live("swing"), function (v) { return (v * 100).toFixed(1) + "cm"; }));
-        if (!glb) box.appendChild(slider("How much hangs free", PH.free !== undefined ? PH.free : 1, 0, 2, 0.05, function (v) { PH.free = v; }, pct, apply));
+        if (!glb && base.kind !== "saree") box.appendChild(slider("How much hangs free", PH.free !== undefined ? PH.free : 1, 0, 2, 0.05, function (v) { PH.free = v; }, pct, apply));
       }
     }
     var rb = el("div", "margin-top:4px"); rb.appendChild(button("Reset this item", false, function () { w.p = {}; redress(true); render(); }));

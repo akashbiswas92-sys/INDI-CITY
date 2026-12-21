@@ -54,6 +54,14 @@ LVS.Wardrobe = (function () {
       { kind: "bottom", style: "jeans", waist: 0.75, leg: 1.0, fit: 0.009, color: 0x2f3e5c, color2: 0xb88a3a, fabric: "denim" },
       { kind: "top", style: "jacket", neck: "v", vDepth: 0.16, sleeve: 1.0, hem: 0.12, fit: 0.03, color: 0x161616, color2: 0xb9bcc2, fabric: "leather" },
       { kind: "shoes", style: "boot", color: 0x161616, color2: 0x0b0b0b }] },
+    { name: "Chiffon saree", pieces: [
+      { kind: "saree", fabric: "chiffon", pattern: "border", pallu: "open", palluLen: "long", sleeve: "none", neck: "sweetheart", back: "closed", pleats: 7,
+        color: 0x9fd3ea, color2: 0xdfe3ea, color3: 0xb9dcec },
+      { kind: "shoes", style: "sandal", color: 0xd9d4cc, color2: 0xd9d4cc }] },
+    { name: "Backless saree", pieces: [
+      { kind: "saree", fabric: "silk", pattern: "buti", pallu: "open", palluLen: "knee", sleeve: "none", neck: "round", back: "backless", pleats: 7,
+        color: 0xe2641c, color2: 0x1f7a3c, color3: 0xf1e4c8 },
+      { kind: "shoes", style: "sandal", color: 0xc9973f, color2: 0xc9973f }] },
 
     /* Zia's own wardrobe (who: "zia"): young, bright, casual */
     { name: "Campus", who: "zia", pieces: [
@@ -107,15 +115,14 @@ LVS.Wardrobe = (function () {
       { kind: "bikiniBottom", color: 0x141416, fabric: "lycra" }] },
 
     /* Anya's own wardrobe (who: "anya") */
+    /* 🥻 sarees: blouse, wrap, front pleats and pallu, draped on her (js/05i-saree.js) */
     { name: "Silk saree", who: "anya", pieces: [
-      { kind: "top", style: "tee", neck: "scoop", sleeve: 0.2, hem: 0.85, fit: 0.006, color: 0xc9973f, fabric: "satin" },
-      { kind: "skirt", hem: -1.0, flare: 1.1, color: 0xa3123a, color2: 0xd4a541, fabric: "satin" },
-      { kind: "sash", width: 0.1, color: 0xa3123a, color2: 0xd4a541, fabric: "satin" },
+      { kind: "saree", fabric: "silk", pattern: "buti", pallu: "pleated", palluLen: "knee", sleeve: "short", neck: "round", back: "closed", pleats: 7,
+        color: 0xa3123a, color2: 0xd4a541, color3: 0xc9973f },
       { kind: "shoes", style: "sandal", color: 0xc9973f, color2: 0xc9973f }] },
     { name: "Cotton saree", who: "anya", pieces: [
-      { kind: "top", style: "tee", neck: "crew", sleeve: 0.3, hem: 0.85, fit: 0.006, color: 0x1f3b6e, fabric: "cotton" },
-      { kind: "skirt", hem: -1.0, flare: 1.1, color: 0x2f6fae, color2: 0xf2e6c8, fabric: "cotton" },
-      { kind: "sash", width: 0.11, color: 0x2f6fae, color2: 0xf2e6c8, fabric: "cotton" },
+      { kind: "saree", fabric: "cotton", pattern: "border", pallu: "pleated", palluLen: "knee", sleeve: "elbow", neck: "round", back: "closed", pleats: 6,
+        color: 0x2f6fae, color2: 0xf2e6c8, color3: 0x1f3b6e },
       { kind: "shoes", style: "sandal", color: 0x6b4a2e, color2: 0x6b4a2e }] },
     { name: "Kurti & palazzo", who: "anya", pieces: [
       { kind: "top", style: "tee", neck: "v", vDepth: 0.14, sleeve: 0.6, hem: -0.25, fit: 0.02, color: 0xb8325a, color2: 0xe8c36a, fabric: "cotton", print: 1 },
@@ -461,7 +468,8 @@ LVS.Wardrobe = (function () {
     var hemY = hipsY + 0.02 + (underBust - hipsY - 0.02) * pc.hem;
     var shX = Math.abs(j.shL[0]);
     var neckZ = j.neck[2];
-    var depth = { crew: 0.0, v: pc.vDepth || 0.14, scoop: 0.11, square: 0.13 }[pc.neck || "crew"];
+    var depth = { crew: 0.0, v: pc.vDepth || 0.14, scoop: 0.11, square: 0.13, boat: 0.035, sweetheart: pc.vDepth || 0.13 }[pc.neck || "crew"];
+    var backCut = pc.back === "deep" || pc.back === "backless" ? pc.back : null;   // 🥻 a saree blouse's back (grown-ups only: js/05i-saree.js)
     var strapHalf = pc.straps !== undefined ? pc.straps : null; // fraction of the shoulder width
     return function (i, x, y, z) {
       var reg = mp.reg[i];
@@ -479,9 +487,26 @@ LVS.Wardrobe = (function () {
       var shape;
       if (pc.neck === "v") shape = Math.max(0, 1 - u * 0.95);
       else if (pc.neck === "square") shape = u < 0.95 ? 1 : Math.max(0, 1 - (u - 0.95) * 6);
+      else if (pc.neck === "boat") { var ub = Math.abs(x) / 0.15; shape = Math.max(0, 1 - ub * ub * ub * ub); }
+      else if (pc.neck === "sweetheart") shape = Math.max(0, 1 - u * u * 0.55) * (0.72 + 0.28 * Math.max(0, 1 - Math.abs(x) / 0.025));
       else shape = Math.max(0, 1 - u * u);
       var cutY = neckY - 0.035 - depth * front * shape - (pc.neck === "scoop" || pc.neck === "square" ? 0.05 * (1 - front) * Math.max(0, 1 - u * u) : 0);
-      d = Math.min(d, cutY - y);
+      if (pc.neck === "boat") cutY = neckY - 0.02 - depth * front * shape - 0.025 * (1 - front) * shape;
+      var neckD = cutY - y;
+      if (pc.strapsOver && strapHalf !== null) {   // 🥻 a sleeveless saree blouse: its straps go over the shoulders, past the neckline
+        var sxo = Math.abs(x) / shX, co = 0.5 + strapHalf * 0.15, hwo = Math.max(0.05, strapHalf * 0.32);
+        neckD = Math.max(neckD, Math.min((hwo - Math.abs(sxo - co)) * shX, 0.02, neckY - 0.045 - y));
+      }
+      d = Math.min(d, neckD);
+      if (backCut) {
+        var zSh = (j.shL[2] + j.shR[2]) / 2, bk = smooth01(zSh, zSh - 0.04, z);    // her back: behind the shoulder joints
+        if (backCut === "deep") { var ud = Math.abs(x) / 0.12; d = Math.min(d, (neckY - 0.035 - 0.2 * Math.max(0, 1 - ud * ud)) - y + (1 - bk) * 0.4); }
+        else {
+          // backless: a narrow band at the hem, rising to the side seams, and a tie across the shoulder blades
+          var bandTop = hemY + 0.045 + Math.max(0, Math.abs(x) - 0.085) * 2.2, tieY = ap[1] + 0.035;
+          d = Math.min(d, Math.max(bandTop - y, 0.0045 - Math.abs(y - tieY), strapHalf !== null ? y - tieY : y - (ap[1] + 0.12)) + (1 - bk) * 0.4);
+        }
+      }
       if (strapHalf !== null && y > ap[1] + 0.02) {
         // straps / armholes: above the bust only a band over each shoulder is covered
         var sx = Math.abs(x) / shX, c = 0.5 + strapHalf * 0.15;
@@ -746,13 +771,16 @@ LVS.Wardrobe = (function () {
   }
   /* A copy of a garment's material in other colours (the crowd shares one
      garment mesh per outfit and gives each person their own colours). */
-  function tintGarment(m, color, color2) {
+  function tintGarment(m, color, color2, color3) {
+    if (m.userData.sareeU && LVS.Saree) return LVS.Saree.tint(m, color, color2);         // 🥻 (js/05i-saree.js)
+    if (m.userData.sareeBlouse && color3 !== undefined && color3 !== null) { color = color3; color2 = color3; }
     var u = m.userData.garment, v = {};
     if (!u) return m;
     for (var k in u) v[k] = { value: u[k].value && u[k].value.clone ? u[k].value.clone() : u[k].value };
     if (color !== undefined && color !== null) v.uColor.value = new THREE.Color(hex(color)).convertSRGBToLinear();
     if (color2 !== undefined && color2 !== null) v.uColor2.value = new THREE.Color(hex(color2)).convertSRGBToLinear();
-    return makeGarmentMat(v);
+    var nm = makeGarmentMat(v); if (m.userData.sareeBlouse) nm.userData.sareeBlouse = true;
+    return nm;
   }
 
   /* The body's own look, drawn in its shader (js/05e-fashionstudio.js sets it):
@@ -1042,8 +1070,9 @@ LVS.Wardrobe = (function () {
     g.setAttribute("skinWeight", geo.attributes.skinWeight);
     g.setAttribute("aCut", new THREE.BufferAttribute(cut, 1));
     g.setIndex(keep);
-    addCloth(rig, body, g, garmentMaterial(pc, j, mp));
+    var mesh = addCloth(rig, body, g, garmentMaterial(pc, j, mp));
     if (hide) for (var h = 0; h < n; h++) if (cut[h] > 0.018) hide.arr[h] = 1;
+    return mesh;
   }
 
   /* skirts can't come from the body surface (they'd split round each
@@ -1192,9 +1221,10 @@ LVS.Wardrobe = (function () {
       var free = hasXf(pc) || (pc.phys && pc.phys.sim);
       if (field) shellPiece(rig, body, j, mp, pc, field, (pc.kind === "shoes" && pc.style === "sandal") || free ? null : { arr: hide.arr });
       else if (pc.kind === "skirt") skirtPiece(rig, body, j, mp, pc);
+      else if (pc.kind === "saree" && LVS.Saree) LVS.Saree.dress(rig, body, j, mp, pc, hide.arr, INT);   // 🥻 its own cloth (js/05i-saree.js)
       else if (pc.kind === "glb" && LVS.GlbCloth) { pc._pi = pi; LVS.GlbCloth.add(rig, body, j, mp, pc, hide.arr, function () { spreadHide(D); }); }   // a garment or shoes from a 3D file (js/05d-glbcloth.js)
       for (var c = n0; c < rig._cloth.length; c++) { rig._cloth[c].userData.piece = pi; rig._cloth[c].userData.item = pc._item; }
-      if (pc.kind !== "glb") {
+      if (pc.kind !== "glb" && pc.kind !== "saree") {
         var made = rig._cloth.slice(n0);
         shapePiece(body, made, pc, j);
         if (pc.phys && pc.phys.sim && pc.kind !== "shoes" && LVS.GlbCloth && LVS.GlbCloth.simulate)
@@ -1205,6 +1235,8 @@ LVS.Wardrobe = (function () {
     spreadHide(D);
     if (LVS.FashionStudio) LVS.FashionStudio.onDress(rig);   // her saved nails and makeup (js/05e-fashionstudio.js)
   }
+
+  var INT = { shellPiece: shellPiece, topField: topField, addCloth: addCloth };    // for js/05i-saree.js
 
   return { OUTFITS: OUTFITS, dress: dress, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
 })();
