@@ -17,7 +17,7 @@ LVS.Controls = (function () {
       if (e.code === "Equal" || e.code === "NumpadAdd") st.camZoom = Math.max(0.35, (st.camZoom || 1) / 1.15);
       if (e.code === "Minus" || e.code === "NumpadSubtract") st.camZoom = Math.min(2.6, (st.camZoom || 1) * 1.15);
       if (e.code === "PageUp") st.camTilt = Math.min(1.25, (st.camTilt || 0) + 0.12);
-      if (e.code === "PageDown") st.camTilt = Math.max(-0.5, (st.camTilt || 0) - 0.12);
+      if (e.code === "PageDown") st.camTilt = Math.max(-1.35, (st.camTilt || 0) - 0.12);   // low enough to look up at the sky
       if (e.code === "KeyB" && $("btn-cam")) $("btn-cam").click();
     });
     window.addEventListener("keyup", function (e) { st.keys[e.code] = false; });
@@ -105,17 +105,36 @@ LVS.Controls = (function () {
         if (orb !== e.pointerId) return;
         moved = Math.max(moved, Math.hypot(e.clientX - tx0, e.clientY - ty0));
         var dx = e.clientX - ox, dy = e.clientY - oy; ox = e.clientX; oy = e.clientY;
-        if (!(LVS.Face && LVS.Face.orbit(dx))) { st.camYaw -= dx * 0.008; st.camTilt = Math.max(-0.5, Math.min(1.25, (st.camTilt || 0) + dy * 0.005)); }
+        if (!(LVS.Face && LVS.Face.orbit(dx))) { st.camYaw -= dx * 0.008; st.camTilt = Math.max(-1.35, Math.min(1.25, (st.camTilt || 0) + dy * 0.005)); }
         else LVS.Face.zoom(dy * 4);        // in a face close-up, dragging up or down zooms in or out
       });
       var lift = function (e) {
         if (!fingers[e.pointerId]) return;
-        if (orb === e.pointerId && moved < 10 && performance.now() - tt0 < 450 && LVS.Face && e.type === "pointerup") LVS.Face.tap(e.clientX, e.clientY);
+        if (orb === e.pointerId && moved < 10 && performance.now() - tt0 < 450 && e.type === "pointerup" && document.pointerLockElement !== cv) {
+          var hit = LVS.Face ? LVS.Face.tap(e.clientX, e.clientY) : false;
+          // 🖱 on a computer, a click on the city (not on a person) hands the mouse to the camera
+          if (!hit && e.pointerType === "mouse" && st.appMode === "game" && cv.requestPointerLock) { try { var pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (er) { /* not allowed here */ } }
+        }
         delete fingers[e.pointerId];
         if (orb === e.pointerId) orb = false;
         var k = Object.keys(fingers); if (k.length === 1) { orb = +k[0]; ox = fingers[k[0]].x; oy = fingers[k[0]].y; }
       };
       window.addEventListener("pointerup", lift); window.addEventListener("pointercancel", lift);
+      /* 🖱 mouse look (computers): once the mouse is handed to the camera, moving it turns the
+         camera round you and up or down, like a third-person game. Esc gives the mouse back;
+         leaving the city (a studio, the title) gives it back too. */
+      document.addEventListener("mousemove", function (e) {
+        if (document.pointerLockElement !== cv) return;
+        if (st.appMode !== "game") { if (document.exitPointerLock) document.exitPointerLock(); return; }
+        var mx = e.movementX || 0, my = e.movementY || 0;
+        if (Math.abs(mx) > 300 || Math.abs(my) > 300) return;      // a jump some browsers send when the lock starts
+        if (LVS.Face && LVS.Face.orbit(mx * 0.4)) return;
+        st.camYaw -= mx * 0.0028;
+        st.camTilt = Math.max(-1.35, Math.min(1.25, (st.camTilt || 0) + my * 0.0022));
+      });
+      document.addEventListener("pointerlockchange", function () {
+        if (document.pointerLockElement === cv && window.showToast) window.showToast("🖱 Mouse look: move the mouse to turn the camera · Esc gives the mouse back", 2600);
+      });
       cv.addEventListener("wheel", function (e) {
         if (st.appMode !== "game") return;
         e.preventDefault();

@@ -810,7 +810,7 @@ LVS.Main = (function () {
       st.camIndoor = 0;
       var L = st.camYaw + Math.PI, hs = p.root ? p.root.scale.y / 0.97 : 1, ey = p.y + 1.58 * hs;
       st.camera.position.set(p.x + Math.sin(L) * 0.22, ey, p.z + Math.cos(L) * 0.22);
-      st.camera.lookAt(p.x + Math.sin(L) * 3, ey - tilt * 2.2 - 0.25, p.z + Math.cos(L) * 3);
+      st.camera.lookAt(p.x + Math.sin(L) * 3, ey - tilt * (tilt < 0 ? 3.4 : 2.2) - 0.25, p.z + Math.cos(L) * 3);   // tilted right down: up at the sky
       return;
     }
     // 📷 Top: straight down from above (indoors that's the roof lifted off)
@@ -822,7 +822,9 @@ LVS.Main = (function () {
     }
     if (LVS.Temple && LVS.Temple.camera(st.camera, tx, ty, tz, ang)) return;    // inside the temple's passages and hall
     // drag up or down (Page Up / Down) tilts the camera over you or down low
-    var pit = Math.max(-0.5, Math.min(1.25, tilt)) * (1 - st.camIndoor), hd = dist * Math.cos(pit), vu = up + dist * Math.sin(pit);
+    var pit = Math.max(-1.35, Math.min(1.25, tilt)) * (1 - st.camIndoor), hd = dist * Math.cos(pit), vu = up + dist * Math.sin(pit);
+    // ☁ tilted below -0.5 (outdoors): the camera stays just over the ground and looks up past you at the sky
+    var sky = !indoor && pit < -0.5 ? Math.min(0.85, -pit - 0.5) : 0;
     // indoors, the chase, wide and front views come in close and stay this side of the walls
     if (indoor && st.camIndoor < 0.5) {
       hd = Math.min(hd, 2.4 * zoom); vu = Math.min(vu, 1.1 + hd * Math.sin(Math.max(0, pit)));
@@ -842,6 +844,11 @@ LVS.Main = (function () {
     st.camera.position.set(tx - Math.sin(ang) * hd, ty + vu, tz - Math.cos(ang) * hd);
     if (dv) st.camera.position.y = Math.min(st.camera.position.y, -0.35);
     if (st.camIndoor > 0.6) st.camera.position.y = Math.max(st.camera.position.y, ty + 1);
+    if (sky > 0 && !dv) {
+      var cgy = PH.groundY(st.camera.position.x, st.camera.position.z, st.player.lv || 0, ty - 1.45);
+      if (typeof cgy === "number" && st.camera.position.y < cgy + 0.25) st.camera.position.y = cgy + 0.25;
+      ty += sky * Math.max(1, hd) * 2.2;          // the camera looks up, over you, into the sky
+    }
     // a face close-up after tapping a person (js/06g-face.js)
     var now = performance.now(), cdt = Math.min(0.1, (now - (st._camT || now)) / 1000); st._camT = now;
     if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), cdt)) return;
