@@ -14,10 +14,20 @@
    - Hair meshes (by name or material: hair, bun, ponytail, braid, fringe):
      show or hide each one, and tint them a colour.
    - 📌 Fix: a hair mesh that isn't skinned (it floats, or stays behind when
-     the head turns) is pinned to the head bone, where it is now.
+     the head turns) is pinned to the head bone, where it is now; a hair
+     accessory (tie, scrunchie, band, clip…) is put on the hair instead
+     (js/05h-inventory.js: round the ponytail's base, over the crown, above
+     the ear).
+   - ✋ Adjust (the same panel as the 🎒 inventory's): every hair mesh,
+     pinned or loaded object and inventory hair — move, turn, tilt, twist,
+     size, width, height, depth, and 📏 Length for hair (the hair below the
+     scalp stretched down). Kept per character (cfg.adj, cfg.fit), put back
+     on the body you play and on Cast characters walking about.
    - ➕ Load hair (or any object: a clip, flowers, a cap, glasses…) from a
-     .glb/.gltf file and attach it to ANY bone — head, neck, spine, hips,
-     a hand, an arm, a foot — then move, turn and size it.
+     .glb/.gltf file: into the character's 🎒 inventory, fitted as there
+     (hair: its cap on the crown; a hair accessory: on the hair; anything
+     else: asked where it goes). Objects loaded before that (on a bone,
+     moved by hand) stay, with ✋ Adjust and 🎯 Fit (into the inventory).
    - 🌬 Hair physics (LVS.HairPhysics, below): per hair object ✓ Physics,
      Stiffness, Bounce, Weight, and Wind for all; long hair lies over the
      clothes instead of under them.
@@ -33,7 +43,13 @@ LVS.HairStudio = (function () {
   function player() { return st && st.player; }
   function rig() { var p = player(); return p && p.rig && !p.rig.isProcedural && p.rig.skeleton ? p.rig : null; }
   function who() { var p = player(); if (!p) return "none"; if (p.resident) return "res:" + p.resident.id; return "cast:" + (LVS.Cast && LVS.Cast.active ? LVS.Cast.active() : "hero"); }
-  function blank() { return { k: 1, vol: 1, backOnly: true, hide: {}, tint: null, tintAmt: 0, pins: {}, items: [], style: "bun", phys: {} }; }
+  function blank() { return { k: 1, vol: 1, backOnly: true, hide: {}, tint: null, tintAmt: 0, pins: {}, items: [], style: "bun", phys: {}, adj: {}, fit: {} }; }
+  function INV() { return LVS.Inventory && LVS.Inventory.adjustPanel ? LVS.Inventory : null; }
+  function nameOfMesh(m) { return (m.name || "") + " " + ((m.userData && m.userData.meshName) || "") + " " + [].concat(m.material || []).map(function (q) { return (q && q.name) || ""; }).join(" "); }
+  // 🎀 a hair accessory (tie, band, clip …) by its name: its kind, else null
+  function accOf(m) { var I = INV(); return I ? I.hairAccOf(nameOfMesh(m)) : null; }
+  // a mesh's key for its settings (a pinned mesh keeps the one it had in the model)
+  function keyOfMesh(m) { return m.userData.hsKey || meshKey(m); }
   /* a body that comes with several hair styles (Naina, Zara: js/06c-cast.js): one is worn */
   var STYLE_LBL = [["bald", "🧑‍🦲 Bald"], ["bun", "🍡 Bun"], ["ponytail", "🎀 Ponytail"], ["open", "💁 Open"]];
   function styleOf(m) { var q = [].concat(m.material || [])[0]; return q && q.userData && q.userData.hairStyle; }
@@ -123,11 +139,11 @@ LVS.HairStudio = (function () {
     var r = rig(); if (!r) return;
     var c = cfg(), hi = headIndex(r), head = hi >= 0 ? bonesOf(r)[hi] : null, any = false;
     meshes(r).forEach(function (m) {
-      var key = meshKey(m);
+      var key = keyOfMesh(m);
       if (m.isSkinnedMesh && !m.userData.isCloth) any = reshape(m, c) || any;
-      if (styleOf(m)) m.visible = styleOf(m) === c.style && !c.hide[key];
-      else if (isHairMesh(m)) m.visible = !c.hide[key];
-      if (isHairMesh(m) || styleOf(m)) {
+      if (styleOf(m)) m.visible = styleOf(m) === c.style && !c.hide[key] && !m.userData.invHide;
+      else if (isHairMesh(m)) m.visible = !c.hide[key] && !m.userData.invHide;     // (🎒 worn off in the inventory: stays off)
+      if ((isHairMesh(m) && !accOf(m)) || styleOf(m)) {
         var mats = [].concat(m.material || []);
         mats.forEach(function (q, j) {
           if (!q || !q.color) return;
@@ -135,13 +151,27 @@ LVS.HairStudio = (function () {
           if (c.tint && c.tintAmt > 0) q.color.copy(base).lerp(new THREE.Color(c.tint), c.tintAmt); else q.color.copy(base);
         });
       }
-      // 📌 pinned to the head where it is now
-      if (c.pins[key] && head && m.parent !== head && !m.isSkinnedMesh) { head.attach ? head.attach(m) : head.add(m); }
+      // 📌 pinned to the head where it is now (🎀 a hair accessory: on the hair)
+      if (c.pins[key] && head && m.parent !== head && !m.isSkinnedMesh && !m.userData.pinHair) {
+        m.userData.hsKey = key;
+        var sub = accOf(m), I = INV();
+        if (!(sub && I && I.pinOnHair(r, m, sub))) { if (head.attach) head.attach(m); else head.add(m); }
+      }
     });
+    applyAdjs(r, c);
     applyItems(r, c);
     return any;
   }
   function meshKey(m) { var path = [], o = m; while (o && o !== rig().root) { path.unshift((o.name || "") + "#" + (o.parent ? o.parent.children.indexOf(o) : 0)); o = o.parent; } return path.join("/"); }
+  // ✋ the hand adjustments (and 🎀 fits) of the body's own hair meshes (an inventory item's are the inventory's)
+  function applyAdjs(r, c) {
+    var I = INV(); if (!I) return;
+    meshes(r).forEach(function (m) {
+      if (m.userData.invItem || m.userData.invForeign) return;
+      var key = keyOfMesh(m), a = c.adj && c.adj[key], f = c.fit && c.fit[key];
+      if (a || f || m.userData.adjSig) { try { I.place(m, a, r, f || null); } catch (e) { if (window.console) console.warn("Hair adjust:", e); } }
+    });
+  }
 
   /* ---------------- objects on bones ---------------- */
   var placed = [];       // { item, obj }
@@ -167,12 +197,14 @@ LVS.HairStudio = (function () {
     loadGlb(it.file).then(function (scene) {
       if (!rec.obj.parent) return;
       var s = scene.clone(true);
-      s.traverse(function (o) { o.userData.hairItem = true; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      var acc = INV() && INV().hairAccOf(it.name);       // (🎀 a tie, a clip: not hair that swings)
+      s.traverse(function (o) { o.userData.hairItem = true; if (acc) o.userData.hairAcc = true; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
       // size it so its longest side is about 25 cm before your own size
       var box = new THREE.Box3().setFromObject(s), sz = box.getSize(new THREE.Vector3()), m = Math.max(sz.x, sz.y, sz.z) || 1;
       var ctr = box.getCenter(new THREE.Vector3());
       var inner = new THREE.Group(); inner.add(s); s.position.sub(ctr); inner.scale.setScalar(0.25 / m);
       rec.obj.add(inner);
+      if (it.adj) place(rec, rec.obj.parent);
     }).catch(function (e) { toast("💇 Couldn't load " + it.name + ": " + (e && e.message ? e.message : e)); });
   }
   // the item's offset, turn and size in metres and degrees, whatever the bone's own scale
@@ -181,6 +213,9 @@ LVS.HairStudio = (function () {
     rec.obj.position.set(it.pos[0] * s, it.pos[1] * s, it.pos[2] * s);
     rec.obj.rotation.set(it.rot[0] * Math.PI / 180, it.rot[1] * Math.PI / 180, it.rot[2] * Math.PI / 180);
     rec.obj.scale.setScalar(it.s * s);
+    // ✋ on top (the same as the inventory's: about its middle, in the body's space)
+    var ud = rec.obj.userData, I = INV(), r = rig(); rec.obj.matrixAutoUpdate = true; ud.rigM0 = null; ud.adjSig = null; ud.adjPiv = null;
+    if (I && r && it.adj) { try { I.place(rec.obj, it.adj, r, null); } catch (e) { if (window.console) console.warn("Hair adjust:", e); } }
   }
   function friendly(n) {
     var l = n.replace(/^mixamorig:?/i, "").replace(/_/g, " ");
@@ -230,10 +265,11 @@ LVS.HairStudio = (function () {
   function invId() { var p = st && st.player; try { return p && LVS.Inventory ? LVS.Inventory.charId(p.customSrc, p.resident) : null; } catch (e) { return null; } }
   function invPanel() {
     var id = invId(), L = []; if (!id) return "";
-    try { L = LVS.Inventory.items(id).filter(function (i) { return i.kind === "hair"; }); } catch (e) { L = []; }
+    try { L = LVS.Inventory.items(id).filter(function (i) { return i.kind === "hair" || i.kind === "hairacc"; }); } catch (e) { L = []; }
     if (!L.length) return "";
     return '<div style="margin-top:8px"><b>🎒 Hair in inventory</b></div><div>' + L.map(function (i) {
-      return '<button data-a="invhair" data-i="' + esc(String(i.id)) + '" data-on="' + (i.on ? 1 : 0) + '" style="' + BTN + (i.on ? "background:rgba(39,120,90,0.95);" : "") + '" title="' + (i.on ? "Take it off" : "Wear it") + '">' + (i.on ? "✓ " : "○ ") + esc(i.name || "Hair") + '</button>';
+      return '<div style="display:flex;align-items:center;gap:2px"><button data-a="invhair" data-i="' + esc(String(i.id)) + '" data-on="' + (i.on ? 1 : 0) + '" style="' + BTN + 'flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (i.on ? "background:rgba(39,120,90,0.95);" : "") + '" title="' + (i.on ? "Take it off" : "Wear it") + '">' + (i.on ? "✓ " : "○ ") + (i.kind === "hairacc" ? "🎀 " : "") + esc(i.name || "Hair") + '</button>' +
+        (i.on ? '<button data-a="invadj" data-i="' + esc(String(i.id)) + '" style="' + BTN + '" title="✋ Adjust: move, turn, size' + (i.kind === "hair" ? ", length" : "") + '">✋ Adjust</button>' : "") + '</div>';
     }).join("") + '</div>';
   }
   function physEdit(key, fn) {
@@ -247,7 +283,7 @@ LVS.HairStudio = (function () {
     if (!panel || !open) return;
     var r = rig(), h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">💇 Hair Studio</b><span><button data-a="info" data-model-info="1" title="Details and notes (.txt): the item you are fixing, else this body" style="' + BTN + '">ℹ Info</button><button data-a="close" style="' + BTN + '">✕</button></span></div>';
     if (!r) { panel.innerHTML = h + '<div style="opacity:.8">Play a rigged character first.</div>'; return; }
-    var c = cfg(), hi = headIndex(r), hm = meshes(r).filter(function (m) { return isHairMesh(m) && !styleOf(m); });
+    var c = cfg(), hi = headIndex(r), hm = meshes(r).filter(function (m) { return isHairMesh(m) && !styleOf(m) && !m.userData.invForeign; });
     if (hi < 0) h += '<div style="color:#ffb3b3;font-size:12px">This skeleton has no head bone the studio can find: trimming is off, but you can still add hair to any bone.</div>';
     h += '<div style="opacity:.75;font-size:11px;margin-bottom:4px">The hair of the body is whatever moves with the head. Take a bun or a ponytail in, or make it all fuller.</div>' +
       sl("k", "Bun & hair beyond the head (0 = gone)", c.k, 0, 1.6, 0.02) + sl("vol", "Volume", c.vol, 0.8, 1.25, 0.01) +
@@ -262,10 +298,11 @@ LVS.HairStudio = (function () {
     h += '<div style="margin-top:8px"><b>Hair meshes</b></div>';
     if (!hm.length) h += '<div style="opacity:.7;font-size:12px">None by name: the hair is part of the body (the sliders above still work).</div>';
     hm.forEach(function (m) {
-      var key = meshKey(m), nm = m.name || ([].concat(m.material)[0] || {}).name || "hair";
+      var key = keyOfMesh(m), nm = m.name || ([].concat(m.material)[0] || {}).name || "hair";
       h += '<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;margin:2px 0"><span>' + esc(nm) + (m.isSkinnedMesh ? "" : ' <span style="opacity:.6">(not skinned)</span>') + '</span><span>' +
         '<button data-a="hide" data-m="' + esc(key) + '" style="' + BTN + '">' + (c.hide[key] ? "🙈 Hidden" : "👁 Shown") + '</button>' +
-        (!m.isSkinnedMesh ? '<button data-a="pin" data-m="' + esc(key) + '" style="' + BTN + (c.pins[key] ? "background:rgba(39,120,90,0.95);" : "") + '" title="Pin it to the head so it turns with it">📌 Fix</button>' : '') + '</span></div>';
+        (!m.isSkinnedMesh ? '<button data-a="pin" data-m="' + esc(key) + '" style="' + BTN + (c.pins[key] ? "background:rgba(39,120,90,0.95);" : "") + '" title="' + (accOf(m) ? "Put it on the hair (round the ponytail, over the crown or above the ear)" : "Pin it to the head so it turns with it") + '">📌 Fix</button>' : '') +
+        (INV() ? '<button data-a="adj" data-m="' + esc(key) + '" style="' + BTN + '" title="✋ Adjust: move, turn, size' + (accOf(m) ? "" : ", length") + '">✋</button>' : '') + '</span></div>';
     });
     if (hm.length) h += '<div style="font-size:12px;margin-top:4px">Colour <input type="color" data-k="tint" value="' + (c.tint || "#2a1a12") + '"> ' + sl("tintAmt", "How much", c.tintAmt, 0, 1, 0.05) + '</div>';
     h += invPanel() + physPanel(r, c);
@@ -275,7 +312,10 @@ LVS.HairStudio = (function () {
     c.items.forEach(function (it) {
       var open1 = sel === it.id;
       h += '<div style="margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.06)"><div style="display:flex;justify-content:space-between;align-items:center">' +
-        '<b style="font-size:12px">' + esc(it.name) + '</b><span><button data-a="iinfo" data-i="' + it.id + '" data-model-info="1" title="Details and your notes (.txt)" style="' + BTN + '">ℹ</button><button data-a="isel" data-i="' + it.id + '" style="' + BTN + '">' + (open1 ? "▴" : "✏️") + '</button><button data-a="idel" data-i="' + it.id + '" style="' + BTN + '">🗑</button></span></div>';
+        '<b style="font-size:12px">' + esc(it.name) + '</b><span><button data-a="iinfo" data-i="' + it.id + '" data-model-info="1" title="Details and your notes (.txt)" style="' + BTN + '">ℹ</button>' +
+        (INV() ? '<button data-a="iadj" data-i="' + it.id + '" style="' + BTN + '" title="✋ Adjust: move, turn, size, length">✋</button>' : '') +
+        (invId() && INV() ? '<button data-a="ifit" data-i="' + it.id + '" style="' + BTN + '" title="Fit it on the head (hair: its cap on the crown; a tie: round the ponytail) — it moves to 🎒 Hair in inventory">🎯 Fit</button>' : '') +
+        '<button data-a="isel" data-i="' + it.id + '" style="' + BTN + '">' + (open1 ? "▴" : "✏️") + '</button><button data-a="idel" data-i="' + it.id + '" style="' + BTN + '">🗑</button></span></div>';
       if (open1) {
         h += '<div style="font-size:12px">On <select data-i="' + it.id + '" data-k="bone">' + bl.map(function (b) { return '<option value="' + esc(b.name) + '"' + (b.name === it.bone ? " selected" : "") + '>' + esc(friendly(b.name)) + '</option>'; }).join("") + '</select></div>' +
           ["x", "y", "z"].map(function (ax, j) { return sl("pos" + j, "Move " + ax.toUpperCase() + " (m)", it.pos[j], -0.5, 0.5, 0.005, ' data-i="' + it.id + '"'); }).join("") +
@@ -308,6 +348,10 @@ LVS.HairStudio = (function () {
     if (a === "phys") { physEdit(b.dataset.p, function (p) { p.on = !p.on; }); render(); return; }
     if (a === "invhair") { var iid = invId(); if (iid) { try { LVS.Inventory.wear(iid, b.dataset.i, b.dataset.on !== "1"); } catch (e) { toast("🎒 " + e.message); } } setTimeout(function () { if (LVS.HairPhysics) LVS.HairPhysics.refresh(); render(); }, 700); return; }
     if (a === "load") { pickFile(); return; }
+    if (a === "invadj") { var cid = invId(), I = INV(); if (cid && I) I.adjust(cid, b.dataset.i, { hide: [panel], closed: function () { render(); } }); return; }
+    if (a === "adj") { adjMesh(b.dataset.m); return; }
+    if (a === "iadj") { adjItem(b.dataset.i); return; }
+    if (a === "ifit") { fitItem(b.dataset.i); return; }
     if (a === "isel") { sel = sel === b.dataset.i ? null : b.dataset.i; render(); return; }
     if (a === "idel") { edit(function (c) { c.items = c.items.filter(function (x) { return x.id !== b.dataset.i; }); }, true); return; }
   }
@@ -355,8 +399,77 @@ LVS.HairStudio = (function () {
     }
     fileInp.click();
   }
+  /* ✋ a hair mesh of the body, or a pinned object: the inventory's Adjust panel, kept here (cfg.adj, cfg.fit);
+     a part of the 🎒 inventory: the inventory's own */
+  function adjMesh(key) {
+    var r = rig(), I = INV(); if (!r || !I) return;
+    var m = meshes(r).filter(function (x) { return keyOfMesh(x) === key; })[0]; if (!m) return;
+    var cid = invId(), iid = m.userData.invItem;
+    if (iid && cid) { try { if (LVS.Inventory.items(cid).some(function (x) { return x.id === iid; })) { I.adjust(cid, iid, { hide: [panel], closed: function () { render(); } }); return; } } catch (e) { /* (not in it) */ } }
+    var st0 = cfg(), sub = accOf(m), nm = m.name || ([].concat(m.material)[0] || {}).name || "hair";
+    st0.adj = st0.adj || {}; st0.fit = st0.fit || {};
+    var live = function () { I.place(m, st0.adj[key], r, st0.fit[key] || null); };
+    var keep = function () { var c2 = cfg(); c2.adj = st0.adj; c2.fit = st0.fit; save(c2); };
+    I.adjustPanel({
+      title: nm, hair: !sub,
+      adj: function () { return st0.adj[key] || (st0.adj[key] = {}); },
+      live: live, save: keep,
+      reset: function () { delete st0.adj[key]; live(); keep(); },
+      refit: function () {
+        delete st0.adj[key];
+        if (sub && m.isSkinnedMesh) { var F = I.accFitOf(r, m, sub); if (F) { st0.fit[key] = F.fit; if (F.where === "nape") toast("🎀 No ponytail or bun found: it is on the back of the head", 2600); } }
+        else if (sub && m.userData.pinHair) { m.userData.pinHair = false; I.pinOnHair(r, m, sub); }
+        else delete st0.fit[key];
+        m.userData.adjSig = null; live(); keep();
+      },
+      view: function () { return I.viewOf(m, r); },
+      note: "Kept for this character. ↺ Re-fit " + (sub ? "puts it on the hair again" : "puts it back as it came") + "; ↺ Reset undoes your changes.",
+      hide: [panel], closed: function () { render(); }
+    });
+  }
+  // ✋ an object loaded here before (on a bone): its own adjustment, on top of its place
+  function adjItem(id) {
+    var I = INV(), r = rig(); if (!I || !r) return;
+    var st0 = cfg(), it = st0.items.filter(function (x) { return x.id === id; })[0]; if (!it) return;
+    var rec = function () { return placed.filter(function (p) { return p.item.id === id; })[0]; };
+    var live = function () { var p = rec(); if (p) { p.item.adj = it.adj; I.place(p.obj, it.adj, r, null); } };
+    var keep = function () { var c2 = cfg(), j = c2.items.filter(function (x) { return x.id === id; })[0]; if (j) { j.adj = it.adj; save(c2); } };
+    I.adjustPanel({
+      title: it.name, hair: !I.hairAccOf(it.name),
+      adj: function () { return it.adj || (it.adj = {}); },
+      live: live, save: keep,
+      reset: function () { delete it.adj; live(); keep(); },
+      refit: invId() ? function () { I.closeAdjust(); fitItem(id); } : null,
+      view: function () { var p = rec(); return p ? I.viewOf(p.obj, r) : null; },
+      note: invId() ? "↺ Re-fit fits it on the head (its cap on the crown; a tie round the ponytail) and moves it to 🎒 Hair in inventory." : "",
+      hide: [panel], closed: function () { render(); }
+    });
+  }
+  // 🎯 an object loaded here before: fitted as the inventory fits, into this character's 🎒 inventory
+  function fitItem(id) {
+    var iid = invId(), I = INV(), it = cfg().items.filter(function (x) { return x.id === id; })[0];
+    if (!it || !iid || !I) { toast("💇 Play a character with an inventory first"); return Promise.resolve(0); }
+    toast("💇 Fitting " + it.name + "…", 1500);
+    return getFile(it.file).then(function (rec) {
+      if (!rec || !rec.buf) throw new Error("the file is gone");
+      var nm = /\.(glb|gltf)$/i.test(rec.name || "") ? rec.name : (it.name || "object") + ".glb";
+      return I.addUpload(new File([rec.buf], nm), iid, { quick: true, kind: "hair" });
+    }).then(function (n) {
+      if (!n) return 0;
+      edit(function (c) { c.items = c.items.filter(function (x) { return x.id !== id; }); }, true);
+      setTimeout(function () { if (LVS.HairPhysics) LVS.HairPhysics.refresh(); render(); }, 900);
+      toast("💇 " + it.name + " is fitted on the head: in 🎒 Hair in inventory (✋ Adjust there)", 2600);
+      return n;
+    }).catch(function (e) { toast("Couldn't fit it: " + (e && e.message ? e.message : e)); return 0; });
+  }
   function addFile(f) {
     var r = rig(); if (!r) return Promise.resolve(null);
+    // into the 🎒 inventory, fitted as there (hair: its cap on the crown; 🎀 on the hair)
+    var iid = invId(), I = INV();
+    if (iid && I) return I.addUpload(f, iid, { quick: true, kind: "hair" }).then(function (n) {
+      if (n) setTimeout(function () { if (LVS.HairPhysics) LVS.HairPhysics.refresh(); render(); toast("💇 Fitted on the head: ✋ Adjust it in 🎒 Hair in inventory", 2400); }, 900);
+      return n;
+    });
     var hi = headIndex(r), bone = hi >= 0 ? bonesOf(r)[hi].name : bonesOf(r)[0].name;
     return f.arrayBuffer().then(function (buf) {
       var id = "h" + Date.now().toString(36);
@@ -386,7 +499,7 @@ LVS.HairStudio = (function () {
     setTimeout(function () { try { applyAll(); } catch (e) { if (window.console) console.warn("Hair:", e); } if (open) render(); }, 300);
   }
   function init(state) { st = state; setInterval(update, 1500); if (LVS.HairPhysics) LVS.HairPhysics.init(state); }
-  return { init: init, toggle: toggle, isOpen: function () { return open; }, apply: applyAll, addFile: addFile, cfg: cfg, _placed: function () { return placed; }, _headIndex: function () { var r = rig(); return r ? headIndex(r) : -1; } };
+  return { init: init, toggle: toggle, isOpen: function () { return open; }, apply: applyAll, addFile: addFile, cfg: cfg, adjMesh: adjMesh, adjItem: adjItem, fitItem: fitItem, keyOf: keyOfMesh, _placed: function () { return placed; }, _headIndex: function () { var r = rig(); return r ? headIndex(r) : -1; } };
 })();
 
 /* =====================================================================
@@ -430,7 +543,7 @@ LVS.HairStudio = (function () {
    ===================================================================== */
 LVS.HairPhysics = (function () {
   var st = null, MAXN = 48, MAXC = 8, NODES = 6, NEAR = 12, FAR = 25, MAXRIGS = 12;
-  var HAIR_NAME = /hair|strand|bun|pony|braid|fringe|bang|plait|wig/i, NOT_HAIR = /tie|clip|band|\bpin|lash|brow|eye|beard|mous/i;
+  var HAIR_NAME = /hair|strand|bun|pony|braid|fringe|bang|plait|wig/i, NOT_HAIR = /tie|clip|band|\bpin|scrunch|tiara|barrette|ribbon|lash|brow|eye|beard|mous/i;
   var DEF = { on: true, stiff: 0.5, bounce: 0.5, weight: 1 };
   var V = function () { return new THREE.Vector3(); };
   var stats = { ms: 0, frames: 0, steps: 0, simT: 0, active: 0, rigs: 0 };
@@ -448,6 +561,7 @@ LVS.HairPhysics = (function () {
   function isHair(m) {
     if (!m.isMesh || m.userData.isCloth || m.userData.mpart || m.userData.isWeightOverlay || m.userData.dressProxy) return false;
     if (!m.geometry || !m.geometry.attributes.position) return false;
+    if (m.userData.hairAcc) return false;
     if (m.userData.hairItem || m.userData.invHair) return true;
     var ik = invKind(m); if (ik) return ik === "hair";
     var nm = nameOf(m);
@@ -931,7 +1045,7 @@ LVS.HairPhysics = (function () {
     var R = restOf(m, rig, I); if (!R) return null;
     if (!m.isSkinnedMesh) R.bone = boneOfItem(m, rig);
     var g = own(m);
-    var sim = { m: m, rig: rig, key: key, geo: g, print: printOf(g.attributes.position.array), U: uniformsFor(), R: R, A: null, ver: -1, X: null, mrel: m.isSkinnedMesh ? null : R.M.elements.slice(), skinFixed: fixed };
+    var sim = { m: m, rig: rig, key: key, geo: g, print: printOf(g.attributes.position.array), U: uniformsFor(), R: R, A: null, ver: -1, X: null, mrel: m.isSkinnedMesh ? null : R.M.elements.slice(), bind: m.isSkinnedMesh ? m.bindMatrix.elements.slice() : null, skinFixed: fixed };
     patch(m, sim.U);
     return sim;
   }
@@ -1260,7 +1374,7 @@ LVS.HairPhysics = (function () {
   function hairMeshes(rig) {
     var out = [];
     rig.root.traverse(function (o) {
-      if (!o.isMesh || !o.visible) return;
+      if (!o.isMesh || !o.visible || o.userData.hairAcc) return;
       var vis = true, q = o; while (q && q !== rig.root) { if (!q.visible) { vis = false; break; } q = q.parent; }
       if (!vis) return;
       if (o.userData.hairItem || o.userData.invHair) { if (!o.isSkinnedMesh && o.geometry && o.geometry.attributes.position) out.push(o); return; }     // (Hair Studio ➕, 🎒 hair from someone else: on the head bone)
@@ -1293,12 +1407,17 @@ LVS.HairPhysics = (function () {
       e.key = c.key; e.d = c.d; e.player = c.player;
       var s = c.key ? localStorage.getItem("lvs-hair-" + c.key) : null;
       if (s !== e.cfgStr) { e.cfgStr = s; e.cfg = loadCfg(c.key); }
+      if (!c.player) applyAdjs(c.rig, e.cfg);
       try { e.I = bodyInfo(c.rig); } catch (err) { if (window.console) console.warn("Hair physics:", err); e.I = null; }
       if (!e.I) return;
       var ms = hairMeshes(c.rig), sims = [];
       ms.forEach(function (m) {
         var sim = e.sims.filter(function (x) { return x.m === m; })[0];
-        if (sim && (sim.geo !== m.geometry || sim.print !== printOf(m.geometry.attributes.position.array) || (sim.mrel && !sameRel(sim, m, c.rig)))) { sim.U.uHairOn.value = 0; sim = null; }
+        // ✋ moved, turned, sized or lengthened (js/05h placeObj): fitted again (its rest, its push, its chains,
+        // how deep it may sit in the body) once it has been still for a moment
+        var busy = m.userData.adjBusy && performance.now() - m.userData.adjBusy < 700;
+        if (sim && sim.geo === m.geometry && sim.A && busy) { sim.S = settingsFor(e, sim.key); sims.push(sim); return; }
+        if (sim && (sim.geo !== m.geometry || sim.print !== printOf(m.geometry.attributes.position.array) || (sim.mrel && !sameRel(sim, m, c.rig)) || (sim.bind && !sameEls(sim.bind, m.bindMatrix.elements)))) { sim.U.uHairOn.value = 0; sim = null; }
         if (!sim) { try { sim = makeSim(m, c.rig, e.I, keyOf(c.rig, m)); } catch (err) { if (window.console) console.warn("Hair physics:", err); sim = null; } }
         if (!sim) return;
         patch(m, sim.U);       // (another studio may have swapped its material)
@@ -1315,6 +1434,17 @@ LVS.HairPhysics = (function () {
     active.forEach(function (a) { if (keep.indexOf(a) < 0) a.sims.forEach(function (x) { x.U.uHairOn.value = 0; x.X = null; }); });
     active = keep;
     stats.rigs = active.length;
+  }
+  function sameEls(a, b) { for (var i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return false; return true; }
+  // ✋ a Cast character walking about: the hand adjustments of its hair meshes (💇 Hair Studio, cfg.adj / cfg.fit)
+  function applyAdjs(rig, cfg) {
+    var I = LVS.Inventory; if (!I || !I.place || !cfg || (!cfg.adj && !cfg.fit)) return;
+    rig.root.traverse(function (m) {
+      if (!m.isSkinnedMesh || m.userData.invItem || m.userData.invForeign) return;
+      var p = [], x = m; while (x && x !== rig.root) { p.unshift((x.name || "") + "#" + (x.parent ? x.parent.children.indexOf(x) : 0)); x = x.parent; }
+      var k = p.join("/"), a = cfg.adj && cfg.adj[k], f = cfg.fit && cfg.fit[k];
+      if (a || f || m.userData.adjSig) { try { I.place(m, a, rig, f || null); } catch (err) { if (window.console) console.warn("Hair adjust:", err); } }
+    });
   }
   function sameRel(sim, m, rig) {
     var bi = boneOfItem(m, rig); if (bi < 0) return false;

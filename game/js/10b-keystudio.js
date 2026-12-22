@@ -43,6 +43,7 @@
    in) with the fingers. ± nudges every slider a small step. 📍 Place goes all
    the way round you (±180° = behind you) and moves the person right / up /
    forward of you as well; in 🎬 Studio ✋ Move person drags them on the floor.
+   🍑 Hips only moves and turns just the hips (feet planted, chest still).
    New channels are keyed only once moved (older animations bake the same).
    ===================================================================== */
 window.LVS = window.LVS || {};
@@ -77,13 +78,27 @@ LVS.KeyStudio = (function () {
   var ARMX = function (S) { return [["fArm" + S + "Y", "Forearm turn (palm up / down)", -2.09, 2.09, "°"], ["fArm" + S + "Z", "Forearm swing", -1.2, 1.2, "°"]]; };
   var HANDS = ["✋ Hands", [["fingL", "Left fingers (fist)", -0.3, 1.6], ["thumbL", "Left thumb bend", -0.6, 1.6, "°"], ["thumbSpreadL", "Left thumb out / in", -0.8, 1.2, "°"],
     ["fingR", "Right fingers (fist)", -0.3, 1.6], ["thumbR", "Right thumb bend", -0.6, 1.6, "°"], ["thumbSpreadR", "Right thumb out / in", -0.8, 1.2, "°"]]];
-  var DGROUPS = [GROUPS[0], TURN, GROUPS[1],
+  /* 🍑 only the hips: the feet stay planted, the chest, arms and head hold
+     still. (hipsY / hipsYaw / hipsRoll, the old "Hips" sliders, move the
+     whole body as 🧍 Body turn & move does: they are shown only while the pose
+     or a key still uses them, so an older animation can be edited.) */
+  var HIPS = ["🍑 Hips only", [["hipY", "Hips up / down (m)", -0.2, 0.12, "m"], ["hipZ", "Hips forward / back (m)", -0.25, 0.25, "m"], ["hipX", "Hips right / left (m)", -0.2, 0.2, "m"],
+    ["hipYaw", "Hips turn", -0.8, 0.8, "°"], ["hipRoll", "Hips tilt to the side", -0.5, 0.5, "°"], ["hipPitch", "Hips tilt forward / back", -0.6, 0.6, "°"]]];
+  var OLDHIPS = [["hipsY", "Whole body up / down (older pose)", -0.7, 0.5], ["hipsYaw", "Whole body turn (older pose)", -1.6, 1.6], ["hipsRoll", "Whole body tilt (older pose)", -0.8, 0.8]];
+  var isOld = function (c) { return /^hips(Y|Yaw|Roll)$/.test(c[0]); };
+  function oldHips() {
+    var c = C(), used = function (v, k) { return Math.abs(v[k] || 0) > 1e-4; };
+    return OLDHIPS.filter(function (q) { return used(c, q[0]) || K().some(function (k) { return used(k.v, q[0]); }); });
+  }
+  function withOld() { var o = oldHips(); return !o.length ? DGROUPS : DGROUPS.map(function (g) { return g === TURN ? [g[0], g[1].concat(o)] : g; }); }
+  var DGROUPS = [[GROUPS[0][0], GROUPS[0][1].filter(function (c) { return !isOld(c); })], HIPS, TURN, GROUPS[1],
     [GROUPS[2][0], noFing(ins(GROUPS[2][1], "fArmLX", ARMX("L")))], [GROUPS[3][0], noFing(ins(GROUPS[3][1], "fArmRX", ARMX("R")))],
     [GROUPS[4][0], ins(ins(GROUPS[4][1], "thLZ", [["thLY", "Thigh twist (knee in / out)", -1.2, 1.2, "°"]]), "shLX", [["shLY", "Shin turn (toes in / out)", -1.0, 1.0, "°"]])],
     [GROUPS[5][0], ins(ins(GROUPS[5][1], "thRZ", [["thRY", "Thigh twist (knee in / out)", -1.2, 1.2, "°"]]), "shRX", [["shRY", "Shin turn (toes in / out)", -1.0, 1.0, "°"]])],
     HANDS];
   var XCH = [], UNIT = {}, RANGE = {};
   DGROUPS.concat([PLACE]).forEach(function (g) { g[1].forEach(function (c) { if (c[0].charAt(0) !== "@" && CHS.indexOf(c[0]) < 0 && XCH.indexOf(c[0]) < 0) XCH.push(c[0]); UNIT[c[0]] = c[4] || (c[0] === "@d" ? "m" : c[0].charAt(0) === "@" ? (/^@[xyz]$/.test(c[0]) ? "m" : "deg") : ""); RANGE[c[0]] = [c[2], c[3]]; }); });
+  OLDHIPS.forEach(function (c) { RANGE[c[0]] = [c[2], c[3]]; UNIT[c[0]] = ""; });
   var XREST = { thumbL: 0.15, thumbR: 0.15 };   // a new channel not in a key: as the body stands
   function val(c, ch) { return c[ch] !== undefined ? c[ch] : XCH.indexOf(ch) >= 0 ? XREST[ch] || 0 : 0; }
   // what a slider shows: degrees for turns, metres for moves
@@ -120,10 +135,10 @@ LVS.KeyStudio = (function () {
   function partGroupsOf(rig) { return rig && LVS.ModelParts ? LVS.ModelParts.keyGroups(rig) : []; }
   function partGroups() { var p = st && st.player; return partGroupsOf(p && p.rig); }
   function allGroups() {
-    var m = M(); if (!m) return DGROUPS.concat(keyGroups(), partGroups());
+    var m = M(); if (!m) return withOld().concat(keyGroups(), partGroups());
     if (m.kid) return [];                                                // 🛡 a child: no keys of their own, only a harmless reaction
     var rig = rigOfM(m);
-    return [PLACE].concat(DGROUPS, keyGroupsOf(rig), partGroupsOf(rig));
+    return [PLACE].concat(withOld(), keyGroupsOf(rig), partGroupsOf(rig));
   }
   var REST = { fArmLX: -0.15, fArmRX: -0.15, fingL: 0.3, fingR: 0.3, handL: 0.12, handR: 0.12 };
   function rest() { var o = {}; CHS.forEach(function (k) { o[k] = REST[k] || 0; }); return o; }

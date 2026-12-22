@@ -407,6 +407,7 @@ LVS.Animator = (function () {
   }
 
   function applyClipFrame(rig, f, t, mode, restPose) {
+    waistReset(rig); if (rig.bones[0]) bodyReset(rig);
     if (rig._stanceLift === undefined) { rig._stanceLift = 0; rig._stanceLift = stanceLift(rig, restPose); }
     // bring the upper arms down to ~77° below horizontal, whatever the
     // model's bind pose (T-pose, A-pose): swinging an arm that still sticks
@@ -453,6 +454,7 @@ LVS.Animator = (function () {
     if (rig.bones.length > 22) poseHandsFeet(rig, f, t, mode, restPose);
     if (f.thumbSpreadL) thumbSpread(rig, 16, 13, 15, f.thumbSpreadL);
     if (f.thumbSpreadR) thumbSpread(rig, 18, 14, 17, f.thumbSpreadR);
+    hipsOnly(rig, f);
     bodyTurn(rig, f);
 
     var exList = rig.extraBones || [];
@@ -471,7 +473,13 @@ LVS.Animator = (function () {
        bodyYaw/Pitch/Roll    the whole body turned about the hips, in its own
                              frame: yaw (+ turns left), pitch (+ tips forward,
                              π: upside down), roll (+ leans to its right)
-       bodyX/Y/Z             the whole body moved, metres: right, up, forward */
+       bodyX/Y/Z             the whole body moved, metres: right, up, forward
+       hipX/Y/Z              ONLY the hips moved, metres: right, up, forward
+       hipYaw/Pitch/Roll     ONLY the hips turned (signs as the body's): the feet
+                             stay on their spot (the knees give, the heels come up
+                             when a leg is too short), the chest, arms and head
+                             hold still, the waist in between takes it up
+     (hipsX/Y/Yaw/Roll of older frames and clips move the root: everything) */
   var _lt = null;
   function scr() {
     return _lt || (_lt = { v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), q: new THREE.Quaternion(), qi: new THREE.Quaternion(),
@@ -504,11 +512,86 @@ LVS.Animator = (function () {
     var A = S.u.crossVectors(d, away).normalize();   // turning about A moves the tip towards 'away'
     b.quaternion.multiply(S.q.setFromAxisAngle(A, ang));
   }
+  // the last frame's moves off again: the hips' x / z and the waist joints hipsOnly moved
+  function bodyReset(rig) {
+    var b = rig.bones[0];
+    if (rig._bz0 === undefined) { rig._bz0 = b.position.z; rig._bx0 = b.position.x; }
+    if (rig._bodyMoved) { b.position.z = rig._bz0; if (rig.hipsRestX === undefined) b.position.x = rig._bx0; rig._bodyMoved = false; }
+  }
+  function waistReset(rig) {
+    if (!rig._waist) return;
+    rig._waist.forEach(function (w) { if (w.b.position.equals(w.set)) w.b.position.copy(w.was); });
+    rig._waist = null;
+  }
+  function setWorldP(b, p) { b.position.copy(p).applyMatrix4(scr().m.copy(b.parent.matrixWorld).invert()); }
+  function setWorldQ(b, q) { b.quaternion.copy(b.parent.getWorldQuaternion(scr().qi)).invert().multiply(q); }
+  // a leg after the hips moved: thigh, shin and foot put back so the foot stays where it was
+  function plantLeg(rig, L, fwd, ease) {
+    var V = THREE.Vector3, th = rig.bones[L.th], sh = rig.bones[L.sh], ft = rig.bones[L.ft], to = L.to !== undefined ? rig.bones[L.to] : null;
+    var H = new V().setFromMatrixPosition(th.matrixWorld), l1 = L.K.distanceTo(L.H), l2 = L.A.distanceTo(L.K), R = (l1 + l2) * 0.9995;
+    var T = L.A.clone(), D = T.distanceTo(H), fq = L.qf.clone();
+    if (D > R) {                                       // out of reach: up on the toes, the toes stay down
+      if (to) {
+        var u = L.T.clone().sub(H), dh = u.length(), r = L.A.distanceTo(L.T); u.divideScalar(dh || 1);
+        if (dh < R + r && dh > Math.abs(R - r)) {
+          var a = (R * R + dh * dh - r * r) / (2 * dh), w = L.A.clone().sub(H); w.addScaledVector(u, -w.dot(u));
+          if (w.lengthSq() < 1e-10) w.copy(fwd).negate().addScaledVector(u, fwd.dot(u));
+          T.copy(H).addScaledVector(u, a).addScaledVector(w.normalize(), Math.sqrt(Math.max(0, R * R - a * a)));
+        } else T.copy(H).addScaledVector(u, R);
+        fq.premultiply(new THREE.Quaternion().setFromUnitVectors(L.T.clone().sub(L.A).normalize(), L.T.clone().sub(T).normalize()));
+      } else T.sub(H).setLength(R).add(H);
+      D = T.distanceTo(H);
+    }
+    D = Math.max(D, Math.abs(l1 - l2) + 1e-4);
+    // the knee bends the way it already does; a straight leg's (or one locked a little back) about its own
+    // hinge, forwards: the shin bone's x, which + knee turns (applyClipFrame)
+    var d = T.clone().sub(H).normalize(), k0 = L.K.clone().sub(L.H), d0 = L.A.clone().sub(L.H).normalize(); k0.addScaledVector(d0, -k0.dot(d0));
+    var hinge = L.A.clone().sub(L.K).normalize().cross(new V(1, 0, 0).applyQuaternion(L.qs)).normalize(), bent = Math.max(0, Math.min(1, (k0.length() / l1 - 0.1) / 0.12));
+    var back = k0.dot(hinge) < 0 && ease < 1 ? k0.clone().addScaledVector(d, -k0.dot(d)).normalize() : null;
+    var pole = k0.multiplyScalar(k0.dot(hinge) > 0 ? bent : 0).addScaledVector(hinge, l1 * 0.05); pole.addScaledVector(d, -pole.dot(d)).normalize();
+    var ca = Math.max(-1, Math.min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))), kn = H.clone().addScaledVector(d, ca * l1).addScaledVector(pole, Math.sqrt(1 - ca * ca) * l1);
+    if (back) kn.lerp(H.clone().addScaledVector(d, ca * l1).addScaledVector(back, Math.sqrt(1 - ca * ca) * l1), 1 - ease);   // a knee locked back comes forwards over the first bit of the move, without a snap
+    var turn = function (from0, to0, from1, to1, q) { return new THREE.Quaternion().setFromUnitVectors(to0.clone().sub(from0).normalize(), to1.clone().sub(from1).normalize()).multiply(q); };
+    setWorldQ(th, turn(L.H, L.K, H, kn, L.qt)); th.updateMatrixWorld(true);
+    setWorldQ(sh, turn(L.K, L.A, kn, T, L.qs)); sh.updateMatrixWorld(true);
+    setWorldQ(ft, fq); ft.updateMatrixWorld(true);
+    if (to) { setWorldQ(to, L.qo); to.updateMatrixWorld(true); }
+  }
+  function hipsOnly(rig, f) {
+    var y = f.hipYaw || 0, p = f.hipPitch || 0, r = f.hipRoll || 0, x = f.hipX || 0, h = f.hipY || 0, z = f.hipZ || 0, B = rig.bones, b = B[0];
+    if (!b || (!y && !p && !r && !x && !h && !z)) return;
+    var V = THREE.Vector3, Q = THREE.Quaternion;
+    b.updateWorldMatrix(true, true);
+    var P = function (o) { return new V().setFromMatrixPosition(o.matrixWorld); }, W = function (o) { return o.getWorldQuaternion(new Q()); };
+    // before: the legs, and the waist from the hips up to where the arms hang
+    var legs = B[19] && B[20] ? [[9, 10, 19, 21], [11, 12, 20, 22]].map(function (i) {
+      var to = B[i[3]] && B[i[3]].parent === B[i[2]] ? i[3] : undefined;
+      return { th: i[0], sh: i[1], ft: i[2], to: to, H: P(B[i[0]]), K: P(B[i[1]]), A: P(B[i[2]]), T: to !== undefined ? P(B[to]) : null, qt: W(B[i[0]]), qs: W(B[i[1]]), qf: W(B[i[2]]), qo: to !== undefined ? W(B[to]) : null };
+    }) : [];
+    var chain = [];
+    for (var o = (B[3] && B[3].parent) || B[1]; o && o !== b && chain.length < 12; o = o.parent) chain.unshift(o);
+    if (o !== b) chain = B[1] && B[1].parent === b ? [B[1]] : [];
+    var was = chain.map(function (c) { return { p: P(c), q: W(c) }; });
+    // the hips, in the body's own frame
+    var rq = rig.root.getWorldQuaternion(new Q()), fwd = new V(0, 0, 1).applyQuaternion(rq);
+    var hp = P(b).add(new V(-x, h, z).applyQuaternion(rq));
+    var tq = new Q().setFromEuler(new THREE.Euler(p, y, r, "YXZ")).premultiply(rq).multiply(rq.clone().invert()).multiply(W(b));
+    setWorldP(b, hp); setWorldQ(b, tq); b.updateMatrixWorld(true);
+    rig._bodyMoved = true;                             // (its x / z go back at the next frame: bodyReset)
+    // the waist: the lowest joint goes with the hips, the last one (the chest) holds
+    var follow = chain.map(function (c) { return { p: P(c), q: W(c) }; });
+    rig._waist = [];
+    chain.forEach(function (c, i) {
+      var k = chain.length > 1 ? i / (chain.length - 1) : 1, w = { b: c, was: c.position.clone() };
+      setWorldP(c, follow[i].p.lerp(was[i].p, k)); setWorldQ(c, follow[i].q.slerp(was[i].q, k)); c.updateMatrixWorld(true);
+      w.set = c.position.clone(); rig._waist.push(w);
+    });
+    var ease = Math.min(1, Math.max(Math.hypot(x, h, z) / 0.012, Math.max(Math.abs(y), Math.abs(p), Math.abs(r)) / 0.04));
+    legs.forEach(function (L) { plantLeg(rig, L, fwd, ease); });
+  }
   function bodyTurn(rig, f) {
     var y = f.bodyYaw || 0, p = f.bodyPitch || 0, r = f.bodyRoll || 0, x = f.bodyX || 0, h = f.bodyY || 0, z = f.bodyZ || 0;
     var b = rig.bones[0]; if (!b) return;
-    if (rig._bz0 === undefined) { rig._bz0 = b.position.z; rig._bx0 = b.position.x; }
-    if (rig._bodyMoved) { b.position.z = rig._bz0; if (rig.hipsRestX === undefined) b.position.x = rig._bx0; rig._bodyMoved = false; }
     if (!y && !p && !r && !x && !h && !z) return;
     var S = scr(), o = b.parent, M = S.m.identity();
     // the hips' parents up to the body's root: the body's own frame, as the hips see it
@@ -602,6 +685,7 @@ LVS.Animator = (function () {
       return;
     }
 
+    waistReset(rig);                                     // (a clip of the model's own may come next)
     restKeys(rig, restPose);
     var clip = mocapClips && mocapClips[mode];
     // the model's own clips (js/08c-nativeanim.js) for walk, sprint, emote, idle

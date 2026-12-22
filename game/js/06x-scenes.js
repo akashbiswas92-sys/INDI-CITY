@@ -218,12 +218,13 @@ LVS.Scenes = (function () {
   function interp(keys, t) {
     var K = (keys || []).slice().sort(function (a, b) { return a.t - b.t; });
     if (!K.length) return {};
+    var Z0 = /^(hip|body)(X|Y|Z|Yaw|Pitch|Roll)$/;        // (keyed only once moved: not in a key = 0)
     if (t <= K[0].t) return Object.assign({}, K[0].v);
     if (t >= K[K.length - 1].t) return Object.assign({}, K[K.length - 1].v);
     for (var i = 0; i < K.length - 1; i++) if (t >= K[i].t && t <= K[i + 1].t) {
       var a = (t - K[i].t) / Math.max(1e-4, K[i + 1].t - K[i].t), e = a * a * (3 - 2 * a), o = {}, v0 = K[i].v, v1 = K[i + 1].v, k;
-      for (k in v0) o[k] = v0[k] + ((v1[k] !== undefined ? v1[k] : v0[k]) - v0[k]) * e;
-      for (k in v1) if (o[k] === undefined) o[k] = v1[k];
+      for (k in v0) o[k] = v0[k] + ((v1[k] !== undefined ? v1[k] : Z0.test(k) ? 0 : v0[k]) - v0[k]) * e;
+      for (k in v1) if (o[k] === undefined) o[k] = Z0.test(k) ? v1[k] * e : v1[k];
       return o;
     }
     return Object.assign({}, K[K.length - 1].v);
