@@ -38,7 +38,59 @@ LVS.Face = (function () {
   function smooth01(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function median(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.floor(s.length / 2)]; }
   function inv4(m) { var r = new THREE.Matrix4().copy(m); return r.invert ? r.invert() : new THREE.Matrix4().getInverse(m); }
-  var SKIP = /eye|cornea|iris|lash|hair|teeth|tongue|brow_?hair/i;
+  var SKIP = /eye|cornea|iris|lash|hair|teeth|tongue|brow_?hair|strand/i;
+  // the fine controls that go both ways (−1…1)
+  var BOTHCH = { browInL: 1, browInR: 1, browOutL: 1, browOutR: 1, puffL: 1, puffR: 1, jawSide: 1, jawFwd: 1 };
+
+  /* ---------- the head bone ----------
+     The game's rigs (js/07-autorigger.js) have it as bone 2, named "head",
+     also for a model that keeps its own skeleton; else it is found by name.
+     A model's own skeleton can hang more bones under it (jaw, eyes, lips,
+     tongue: js/08c-nativeanim.js "others"): skin on those is face too. */
+  function headBone(rig) {
+    var B = rig && rig.bones;
+    if (!B) return null;
+    if (B[2] && /head/i.test(B[2].name || "")) return B[2];
+    for (var i = 0; i < B.length; i++) if (B[i] && /(^|[^a-z])head$/i.test(B[i].name || "")) return B[i];
+    return B[2] || null;
+  }
+  // the head bone's place in a skin's own list of bones (-1: not there)
+  function headIdx(sk, hb) {
+    if (!sk || !hb) return -1;
+    var i = sk.bones.indexOf(hb);
+    if (i < 0 && hb.name) for (var k = 0; k < sk.bones.length; k++) if (sk.bones[k] && sk.bones[k].name === hb.name) return k;
+    return i;
+  }
+  // which of a skin's bones move with the head: the head bone and every bone under it
+  function headBones(sk, hb) {
+    var B = sk.bones, f = new Uint8Array(B.length + 1), hi = headIdx(sk, hb), h = hi >= 0 ? B[hi] : hb;
+    if (hi >= 0) f[hi] = 1;
+    for (var i = 0; i < B.length; i++) { var o = B[i] && B[i].parent, d = 0; while (o && d < 200) { if (o === h) { f[i] = 1; break; } o = o.parent; d++; } }
+    return f;
+  }
+  function headW(HS, SI, SW, i) { var w = 0; for (var c = 0; c < 4; c++) if (HS[SI.array[i * 4 + c]]) w += SW.array[i * 4 + c]; return w; }
+  function alphaCut(o) { return [].concat(o.material || []).some(function (mt) { return mt && mt.alphaTest > 0; }); }
+  /* eyeballs without a name: one or two small round blobs off the face's
+     middle line (or a mesh whose only shape keys turn an eye) */
+  function isEyeMesh(o, hx) {
+    var d = o.morphTargetDictionary, ks = d ? Object.keys(d) : [];
+    if (ks.length && ks.length <= 8 && ks.every(function (k) { return /eye/i.test(k); })) return true;
+    var P = o.geometry.attributes.position, n = P.count;
+    if (n < 20 || n > 20000) return false;
+    var bb = new THREE.Box3().setFromBufferAttribute(P), sz = bb.getSize(new THREE.Vector3());
+    if (sz.y > 0.05 || sz.z > 0.05 || sz.x > 0.13) return false;
+    var round = function (b) { var s = b.getSize(new THREE.Vector3()), mx = Math.max(s.x, s.y, s.z), mn = Math.min(s.x, s.y, s.z); return mx > 0.01 && mx < 0.05 && mn > mx * 0.45; };
+    if (sz.x < 0.05) return round(bb) && Math.abs((bb.min.x + bb.max.x) / 2 - hx) > 0.015;      // one eye
+    var mid = (bb.min.x + bb.max.x) / 2, L = new THREE.Box3(), R = new THREE.Box3(), v = new THREE.Vector3(), gap = sz.x * 0.12;
+    for (var i = 0; i < n; i++) { v.fromBufferAttribute(P, i); if (Math.abs(v.x - mid) < gap) return false; (v.x > mid ? L : R).expandByPoint(v); }
+    return round(L) && round(R);
+  }
+  // teeth, a tongue, the inside of the mouth: small pieces, never the face's skin
+  function tiny(o) {
+    var g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    var s = g.boundingBox.getSize(new THREE.Vector3());
+    return Math.max(s.x, s.y, s.z) < 0.07;
+  }
 
   function texReader(map) {
     var img = map && map.image;
@@ -60,30 +112,37 @@ LVS.Face = (function () {
   function mapOf(m) { var mm = Array.isArray(m.material) ? m.material[0] : m.material; return mm && (mm.map || mm.emissiveMap); }
 
   /* ---------- finding the face ---------- */
+  var lastWhy = "";      // why the last face couldn't be measured (shown in the Face Studio)
   function measure(rig) {
-    _sd = 20261213;
-    var meshes = [], eyeMeshes = [];
+    _sd = 20261213; lastWhy = "";
+    var HB = headBone(rig);
+    if (!HB) { lastWhy = "the skeleton has no head bone"; return null; }
+    var meshes = [], eyeMeshes = [], cands = [], hx = null;
     rig.root.traverse(function (o) {
       if (!o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.skinIndex) return;
-      if (o.userData.isCloth || o.userData.noFace) return;
-      if (/eye|cornea|iris/i.test(matName(o))) eyeMeshes.push(o); else if (!SKIP.test(matName(o))) meshes.push(o);
+      if (o.userData.isCloth || o.userData.noFace || o.userData.mpart) return;
+      if (headIdx(o.skeleton, HB) < 0) return;
+      if (hx === null) { var hi0 = headIdx(o.skeleton, HB); hx = new THREE.Vector3().setFromMatrixPosition(inv4(o.skeleton.boneInverses[hi0])).applyMatrix4(inv4(o.bindMatrix)).x; }
+      if (/eye|cornea|iris/i.test(matName(o)) || (!SKIP.test(matName(o)) && isEyeMesh(o, hx))) eyeMeshes.push(o);
+      else if (!SKIP.test(matName(o)) && !tiny(o)) cands.push(o);
     });
-    if (!meshes.length) return null;
+    // the skin: not hair cards (cut out by their texture) or hidden pieces, unless that's all there is
+    var pick = function (f) { var a = cands.filter(f); return a.length ? a : null; };
+    meshes = pick(function (o) { return o.visible !== false && !alphaCut(o); }) || pick(function (o) { return !alphaCut(o); }) || cands;
+    if (!meshes.length) { lastWhy = "no skin mesh moves with the head bone"; return null; }
     var body = meshes[0], best = 0;
-    // the head's skin: vertices that mostly follow the head bone
+    // the head's skin: vertices that mostly follow the head (or a bone under it)
     var head = [], per = [];
     meshes.forEach(function (m) {
-      var P = m.geometry.attributes.position, SI = m.geometry.attributes.skinIndex, SW = m.geometry.attributes.skinWeight, n = 0;
+      var P = m.geometry.attributes.position, SI = m.geometry.attributes.skinIndex, SW = m.geometry.attributes.skinWeight, n = 0, HS = headBones(m.skeleton, HB);
       for (var i = 0; i < P.count; i++) {
-        var hw = 0;
-        for (var c = 0; c < 4; c++) if (SI.array[i * 4 + c] === 2) hw += SW.array[i * 4 + c];
-        if (hw > 0.5) { head.push([P.getX(i), P.getY(i), P.getZ(i)]); n++; }
+        if (headW(HS, SI, SW, i) > 0.5) { head.push([P.getX(i), P.getY(i), P.getZ(i)]); n++; }
       }
       per.push(n); if (n > best) { best = n; body = m; }
     });
-    if (head.length < 150) return null;
+    if (head.length < 150) { lastWhy = "only " + head.length + " points of its skin follow the head bone (the skin weights may put the face on another bone)"; return null; }
     // the head bone's place in the meshes' space
-    var sk = body.skeleton, hb = new THREE.Vector3().setFromMatrixPosition(inv4(sk.boneInverses[2])).applyMatrix4(inv4(body.bindMatrix));
+    var sk = body.skeleton, HI = headIdx(sk, HB), hb = new THREE.Vector3().setFromMatrixPosition(inv4(sk.boneInverses[HI])).applyMatrix4(inv4(body.bindMatrix));
     var ytop = -1e9; head.forEach(function (p) { if (p[1] > ytop) ytop = p[1]; });
     var neckY = hb.y, H = Math.max(0.12, ytop - neckY);
     var cx = median(head.map(function (p) { return p[0]; }));
@@ -94,7 +153,7 @@ LVS.Face = (function () {
       if (Math.abs(p[0] - cx) > 0.012 * s || p[1] < neckY + 0.3 * H || p[1] > neckY + 0.78 * H) return;
       if (!nose || p[2] > nose[2]) nose = p;
     });
-    if (!nose) return null;
+    if (!nose) { lastWhy = "no nose tip was found on the middle of the face"; return null; }
     cx = nose[0];                     // the nose tip is on the face's centre line (hair can skew the median)
     // the face's size: the middle of three measures (neck to crown, crown to
     // nose tip, head width at the nose), so hair or an odd neck joint can't
@@ -118,6 +177,13 @@ LVS.Face = (function () {
       var a = cl(true), b = cl(false);
       if (a && b && a.r > 0.004 && a.r < 0.03) { eL = a.c; eR = b.c; eyeR = Math.max(a.r, b.r); eyeY = (a.c[1] + b.c[1]) / 2; ipd = Math.abs(a.c[0] - b.c[0]); }
     }
+    // "eyes" the skin lies over (the eyes painted on the skin, the blobs inside the head): the lids are
+    // made big enough to close over the skin there, or they would be hidden under it
+    var lidOut = 0;
+    if (eL) [eL, eR].forEach(function (e) {
+      var z = -1e9; head.forEach(function (p) { if (Math.abs(p[0] - e[0]) < 0.004 * s && Math.abs(p[1] - e[1]) < 0.004 * s && p[2] > z) z = p[2]; });
+      if (z > e[2] + eyeR * 0.85) lidOut = Math.max(lidOut, z - e[2] + 0.0015 * s);
+    });
     // scans without an eye mesh: the eyes and brows are the two dark bands
     // above the nose in the skin texture (sampled across the triangles)
     var read0 = texReader(mapOf(body)), dark = read0 ? darkBands(body, read0, cx, nose, s, eyeMeshes.length ? eyeY : null) : null;
@@ -146,7 +212,7 @@ LVS.Face = (function () {
       eL = [xl, yl, ez - eyeR * 0.85];
       eR = [xr, yr, ez - eyeR * 0.85];
     }
-    F.eyeL = eL; F.eyeR = eR; F.eyeR_ = eyeR; F.eyeY = eyeY; F.ipd = ipd;
+    F.eyeL = eL; F.eyeR = eR; F.eyeR_ = eyeR; F.lidOut = lidOut; F.eyeY = eyeY; F.ipd = ipd;
     // lips: the reddest skin under the nose, if there is a texture
     var mouthY = nose[1] - 0.029 * s, mw = 0.05 * s, read = read0;
     var uv = body.geometry.attributes.uv;
@@ -187,8 +253,8 @@ LVS.Face = (function () {
     F.pivot = [cx, mouthY + 0.012 * s, nose[2] - 0.09 * s];
     // eyelid colour: the skin just above each eye
     F.lid = new THREE.Color(0.72, 0.52, 0.42);
-    if (read && uv && !eyeMeshes.length) {
-      // scans: plain skin from the middle of the forehead (the skin right
+    if (read && uv && (!eyeMeshes.length || lidOut)) {
+      // scans (and eyes the skin covers): plain skin from the middle of the forehead (the skin right
       // above the eye often carries eyeshadow or shadow)
       var Pf = body.geometry.attributes.position, fc = [];
       for (var kf = 0; kf < Pf.count; kf++) {
@@ -211,7 +277,7 @@ LVS.Face = (function () {
         if (F.lid.convertSRGBToLinear) F.lid.convertSRGBToLinear();
       }
     }
-    F.meshes = meshes; F.body = body; F._read = read0; F.mapCol = mapOf(body);
+    F.meshes = meshes; F.body = body; F._read = read0; F.mapCol = mapOf(body); F.hb = HB; F.hi = HI;
     return F;
   }
 
@@ -411,35 +477,62 @@ LVS.Face = (function () {
       add([cx + side * F.ipd / 2, ey - 0.013 * s, mz], [0.012 * s, 0.006 * s, 0.04 * s], [0, 0.002 * s, 0]);
     }
   }
+  /* The made shapes go on each skin mesh of the face, as morph targets: on
+     their own, or after the model's own shape keys (those stay first, under
+     their own names, and keep working). Only the channels the model's own
+     keys don't move get one (F.madeCh). The geometry remembers where ours
+     start: g.userData.lvsFace = { at, ch }. */
   function addMorphs(F) {
-    var tmp = [0, 0, 0], frontZ = F.nose[2] - 0.075 * F.s;
+    var tmp = [0, 0, 0], frontZ = F.nose[2] - 0.075 * F.s, MC = F.madeCh || CH;
     F.meshes.forEach(function (m) {
-      var g = m.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
-      var old = g.morphAttributes && g.morphAttributes.position && g.morphAttributes.position.length ? g.morphAttributes.position : null;
-      if (old && !m.userData.faceMorph) return;      // shapes from elsewhere: leave them
-      var arrs = CH.map(function () { return new Float32Array(P.count * 3); }), any = false;
+      var g = m.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, HS = headBones(m.skeleton, F.hb);
+      var mp = g.morphAttributes && g.morphAttributes.position, L = g.userData.lvsFace;
+      if (L && (!mp || mp.length < L.at + L.ch.length)) L = null;       // (a geometry made again elsewhere)
+      var own = L ? L.at : (mp && mp.length && !m.userData.faceMorph ? mp.length : 0);
+      var arrs = MC.map(function () { return new Float32Array(P.count * 3); }), any = false;
       for (var i = 0; i < P.count; i++) {
         var x = P.getX(i), y = P.getY(i), z = P.getZ(i);
         if (z < frontZ || y < F.chinY - 0.04 * F.s || y > F.browY + 0.05 * F.s || Math.abs(x - F.cx) > 0.08 * F.s) continue;
-        var hw = 0;
-        for (var c = 0; c < 4; c++) if (SI.array[i * 4 + c] === 2) hw += SW.array[i * 4 + c];
+        var hw = headW(HS, SI, SW, i);
         if (hw < 0.05) continue;
         hw = Math.min(1, hw * 1.8);      // the whole face, fading only into the neck
-        for (var k = 0; k < CH.length; k++) {
-          shapeAt(F, CH[k], x, y, z, tmp);
+        for (var k = 0; k < MC.length; k++) {
+          shapeAt(F, MC[k], x, y, z, tmp);
           if (tmp[0] || tmp[1] || tmp[2]) { arrs[k][i * 3] = tmp[0] * hw; arrs[k][i * 3 + 1] = tmp[1] * hw; arrs[k][i * 3 + 2] = tmp[2] * hw; any = true; }
         }
       }
-      if (old && old.length === arrs.length) {     // a rebuild from the Face Studio
-        arrs.forEach(function (a, k) { old[k].array.set(a); old[k].needsUpdate = true; });
+      var rel = own ? g.morphTargetsRelative : true;
+      if (!rel) arrs.forEach(function (a) { for (var q = 0; q < P.count; q++) { a[q * 3] += P.getX(q); a[q * 3 + 1] += P.getY(q); a[q * 3 + 2] += P.getZ(q); } });
+      if (L && mp.length === own + arrs.length && L.ch.join() === MC.join()) {     // a rebuild from the Face Studio
+        arrs.forEach(function (a, k) { mp[own + k].array.set(a); mp[own + k].needsUpdate = true; });
+        g.dispose();          // the graphics card takes the new shapes (three.js keeps them by their count)
         return;
       }
-      if (!any) return;
-      g.morphAttributes.position = arrs.map(function (a) { return new THREE.Float32BufferAttribute(a, 3); });
-      g.morphTargetsRelative = true;
-      m.updateMorphTargets();
+      if (!any && !L) return;
+      if (!any) arrs = [];                         // nothing of the face here any more: ours go
+      var add = arrs.map(function (a, k) { var at = new THREE.Float32BufferAttribute(a, 3); if (own) at.name = "lvsface_" + MC[k]; return at; });
+      var cut = function (list, fill) { return (list || []).slice(0, own).concat(add.map(function () { return fill; })); };
+      var zero = null, Z = function () { return zero || (zero = new THREE.Float32BufferAttribute(new Float32Array(P.count * 3), 3)); };
+      if (own || add.length) g.morphAttributes.position = (mp || []).slice(0, own).concat(add);
+      else delete g.morphAttributes.position;
+      ["normal", "color"].forEach(function (an) {
+        var ma = g.morphAttributes[an]; if (!ma) return;
+        if (!own && !add.length) { delete g.morphAttributes[an]; return; }
+        g.morphAttributes[an] = cut(ma, rel || !g.attributes[an] ? Z() : g.attributes[an]);
+      });
+      if (!own) g.morphTargetsRelative = true;
+      if (add.length) g.userData.lvsFace = { at: own, ch: MC.slice() }; else delete g.userData.lvsFace;
+      if (!own) {
+        if (add.length) m.updateMorphTargets(); else { m.morphTargetInfluences = undefined; m.morphTargetDictionary = undefined; }
+        m.userData.faceMorph = add.length > 0;
+      } else {
+        var inf = m.morphTargetInfluences || (m.morphTargetInfluences = []);
+        while (inf.length < own + add.length) inf.push(0);
+        inf.length = own + add.length;
+      }
+      m.userData.faceMade = add.length > 0;
       setMorphMat(m);
-      m.userData.faceMorph = true;
+      if (L) g.dispose();
     });
   }
   function setMorphMat(m) {
@@ -638,14 +731,15 @@ LVS.Face = (function () {
       var g = m.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
       var key = F.cx.toFixed(4) + "/" + F.nose[2].toFixed(4) + "/" + F.chinY.toFixed(4);
       if (SW._lvsRigid === key) return; SW._lvsRigid = key;
-      var si = SI.array, sw = SW.array;
+      var si = SI.array, sw = SW.array, HI = headIdx(m.skeleton, F.hb);
+      if (HI < 0) return;
       for (var i = 0; i < P.count; i++) {
         var x = P.getX(i), y = P.getY(i), z = P.getZ(i);
         var t = smooth01(F.chinY - 0.03 * s, F.chinY + 0.005 * s, y) * smooth01(0.085 * s, 0.065 * s, Math.abs(x - F.cx)) * smooth01(z0, z0 + 0.015 * s, z);
         if (t <= 0) continue;
         var o = i * 4, slot = -1, mn = 0, tot = 0;
-        for (var c = 0; c < 4; c++) { sw[o + c] *= (1 - t); if (si[o + c] === 2) slot = c; }
-        if (slot < 0) { mn = 1e9; for (var c2 = 0; c2 < 4; c2++) if (sw[o + c2] < mn) { mn = sw[o + c2]; slot = c2; } si[o + slot] = 2; sw[o + slot] = 0; }
+        for (var c = 0; c < 4; c++) { sw[o + c] *= (1 - t); if (si[o + c] === HI) slot = c; }
+        if (slot < 0) { mn = 1e9; for (var c2 = 0; c2 < 4; c2++) if (sw[o + c2] < mn) { mn = sw[o + c2]; slot = c2; } si[o + slot] = HI; sw[o + slot] = 0; }
         sw[o + slot] += t;
         for (var c3 = 0; c3 < 4; c3++) tot += sw[o + c3];
         if (tot > 0) for (var c4 = 0; c4 < 4; c4++) sw[o + c4] /= tot;
@@ -782,8 +876,8 @@ LVS.Face = (function () {
     var rc = cv.getBoundingClientRect();
     var ndc = new THREE.Vector2((x - rc.left) / rc.width * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1);
     var ray = new THREE.Raycaster(); ray.setFromCamera(ndc, cam);
-    var hb = rig.bones[2];
-    var M = new THREE.Matrix4().multiplyMatrices(hb.matrixWorld, F.body.skeleton.boneInverses[2]).multiply(F.body.bindMatrix);
+    var hb = F.hb;
+    var M = new THREE.Matrix4().multiplyMatrices(hb.matrixWorld, F.body.skeleton.boneInverses[F.hi]).multiply(F.body.bindMatrix);
     var Mi = inv4(M), o = ray.ray.origin.clone().applyMatrix4(Mi), d = ray.ray.origin.clone().add(ray.ray.direction).applyMatrix4(Mi).sub(o).normalize();
     var g = F.body.geometry, P = g.attributes.position, idx = g.index ? g.index.array : null, tc = idx ? idx.length / 3 : P.count / 3;
     var a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), r = new THREE.Ray(o, d), hit = new THREE.Vector3(), best = null, bt = 1e9;
@@ -1292,27 +1386,30 @@ LVS.Face = (function () {
     P.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
   }
   function addParts(rig, F) {
-    var hb = rig.bones[2];
+    var hb = F.hb;
     if (!hb) return;
     // eyelids are placed in the meshes' (bind) space, carried by the head bone
     var g = new THREE.Group();
     g.matrixAutoUpdate = false;
-    g.matrix.copy(F.body.skeleton.boneInverses[2]).multiply(F.body.bindMatrix);
+    g.matrix.copy(F.body.skeleton.boneInverses[F.hi]).multiply(F.body.bindMatrix);
     g.userData.noEdit = true;
+    // (an eye the model shuts with a key of its own needs no lid; a lid set to nothing neither)
+    var lidOn = function (sd) { var s1 = sd > 0 ? "blinkL" : "blinkR"; return !F.slots || (!keyed(F, s1) && F.slots[s1].how !== "none"); };
     if (F.surfLids) {
-      F.lids = [surfaceLid(F, 1), surfaceLid(F, -1)].filter(Boolean);   // skinned, on the rig root
+      F.lids = [lidOn(1) && surfaceLid(F, 1), lidOn(-1) && surfaceLid(F, -1)].filter(Boolean);   // skinned, on the rig root
     } else {
-      var r = F.eyeR_ * 1.12;
+      var r = Math.max(F.eyeR_ * 1.12, F.lidOut || 0);   // (out over the skin where it covers the eye)
       var lidGeo = new THREE.SphereGeometry(r, 16, 10, Math.PI / 2 - 1.3, 2.6, 0, 2.0);
       var lidMat = new THREE.MeshStandardMaterial({ color: F.lid, roughness: 0.65, metalness: 0 });
       F.lids = [F.eyeL, F.eyeR].map(function (e, li) {
+        if (!lidOn(li ? -1 : 1)) return null;
         var holder = new THREE.Group(); holder.position.set(e[0], e[1], e[2]);
         var m = new THREE.Mesh(lidGeo, lidMat); m.visible = false; m.frustumCulled = false; m.userData.side = li ? -1 : 1;
         holder.add(m); g.add(holder); return m;
-      });
+      }).filter(Boolean);
     }
     hb.add(g); F.parts = g;
-    addTongue(F, g);
+    if (!F.slots || F.slots.tongue.made) addTongue(F, g);     // (a tongue key of the model's own moves its own tongue)
     if (F.holes) {
       // real openings: eyeballs and an inside to the mouth, no painted disc
       addEyes(F, g); addInnerMouth(F, g);
@@ -1322,6 +1419,7 @@ LVS.Face = (function () {
       return;
     }
     if (F.holeU) { F.holeU.uHEZ.value = 1e9; F.holeU.uHOpen.value = 0; }   // openings switched off in the Face Studio
+    if (F.madeCh.indexOf("jaw") < 0) return;           // the jaw moves by the model's own key: its own mouth opens
     // the mouth opening: skinned like the lower lip, and opened by its own
     // shape as the jaw drops, so it stays between the lips
     var d = [0, 0, 0]; shapeAt(F, "jaw", F.cx, F.mouthY - 0.004 * F.s, F.mz, d);
@@ -1357,18 +1455,305 @@ LVS.Face = (function () {
     F.mouth.updateMorphTargets();
   }
 
+  /* ---------- 🔗 the model's own face keys ----------
+     A model that comes with shape keys of its own drives the Face channels
+     (the moods, auto face, talking, the Face Studio) through them, found by
+     their names in the usual conventions: ARKit's 52 (jawOpen,
+     mouthSmileLeft, eyeBlinkLeft …), CC3/CC4 (Mouth_Smile_L, Eye_Blink_L …),
+     Daz Genesis (eCTRLSmile, eCTRLEyesClosedL …), VRoid/VRM (Fcl_EYE_Close_L,
+     Fcl_MTH_A, Blink_L …), Mixamo/Fuse (Smile_Left, Blink_Left …), MakeHuman
+     and plain words ("smile", "blink", "jaw open"), whatever the case,
+     spaces or underscores, Left/Right/L/R. Channels with no key of the
+     model's own get the shapes made here, when the face can be measured.
+     Body keys (labia, vulva, anus, penis, nipple, breast, genital …) are
+     never taken for the face. 🔗 Link to my keys in the Face Studio picks a
+     key (or the made shape, or nothing) by hand for any channel; kept per
+     model (by its set of keys) in "lvs-facelinks", so in the online save too.
+     A link "slot" is a channel, or "<channel>-" for the down / left / in way
+     of the ones that go both ways, or blinkL / blinkR / blink / tongue. */
+  var BODY_RX = /labia|vulva|vagin|anus|penis|testic|scrot|nipple|areol|breast|genital|clit|glute|buttock|crotch|groin|pubic|pubis|perine|foreskin|phallus|uterus/i;
+  var BODY_T = /^(anal|butt|ass|asshole|cock|dick|balls|belly|navel|erect\w*|boobs?|tits?|pussy|cum|sperm|shaft|nips?|bust|hips?|thighs?)$/;
+  function bodyKey(n) {
+    if (BODY_RX.test(n)) return true;
+    var t = String(n).replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
+    return t.some(function (w) { return BODY_T.test(w); });
+  }
+  // a key's name in words: { base: the words run together without the side, side: "L" / "R" / "" }
+  var TOKEN = { mth: "mouth", brw: "brow", brows: "brow", eyes: "eye", cheeks: "cheek", lips: "lip", eyelids: "eyelid", lids: "lid", nostrils: "nostril", eyebrow: "brow", eyebrows: "brow" };
+  function keyWords(n) {
+    var s = String(n || "").replace(/^.*[.:|/\\](?=[A-Za-z])/, "").replace(/^[A-Za-z0-9]+__(?=[A-Za-z])/, "");    // "Face.", "Genesis8Female__"
+    s = s.replace(/^(?:[ep]?CTRL(?=[A-Z_])|PHM(?=[A-Z])|pJCM(?=[A-Z])|facs_(?:bs|jnt|ctrl|cbs)_|Fcl_(?:ALL_)?|blendShape\d*_|BS_|SK_|shapekey_|morph_|[A-Z]\d{1,3}_(?=[A-Za-z]))/i, "");    // ("A25_Jaw_Open": CC3)
+    s = s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+    var t = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(function (w) { return TOKEN[w] || w; });
+    while (t.length > 1 && /^\d+$/.test(t[t.length - 1])) t.pop();
+    var side = "", SL = /^(l|left|lf|lt)$/, SR = /^(r|right|rt)$/;
+    if (t.length > 1 && (SL.test(t[t.length - 1]) || SR.test(t[t.length - 1]))) side = SL.test(t.pop()) ? "L" : "R";
+    else if (t.length > 1 && (SL.test(t[0]) || SR.test(t[0]))) side = SL.test(t.shift()) ? "L" : "R";
+    while (t.length > 1 && /^(head|face|body|mesh|geo|cc|base|key|shape|expr|expression)$/.test(t[0])) t.shift();    // "Head_Smile_L", "CC_Base_…"
+    return { base: t.join(""), side: side };
+  }
+  // what a key does, by its name: the best patterns first
+  var CONCEPT = {
+    jawOpen: [/^jawopen$/, /^mouthopen$/, /^jaw(opened|down|drop|lower)$/, /^mouth(opened|wideopen)$/, /^open(jaw|mouth)$/, /^moutha$/, /^(a|aa|ah|aah|vaa|visemeaa)$/],
+    smile: [/^mouthsmile$/, /^smile$/, /^mouthsmile(simple|open)$/, /^lipcornerpuller$/, /^mouth(joy|fun|happy)$/, /^smile(open|full|fullface|wide|big)$/, /^(joy|happy|happiness)$/],
+    frown: [/^mouthfrown$/, /^frown$/, /^lipcornerdepressor$/, /^mouth(sorrow|sad|cornerdown|cornersdown)$/, /^(sad|sorrow|sadness)$/],
+    browDown: [/^browdown$/, /^brow(lower|lowerer|drop|angry|downer)$/],
+    angry: [/^(angry|anger|mad)$/],
+    browInUp: [/^browinnerup$/, /^brow(raise)?inner(up|raise|raiser)?$/, /^innerbrow(raise|raiser|up)?$/, /^browinnerupdown$/],
+    browOutUp: [/^browouterup$/, /^brow(raise)?outer(up|raise|raiser)?$/, /^outerbrow(raise|raiser|up)?$/, /^browouterupdown$/],
+    browUp: [/^browup$/, /^brow(raise|raised|raiser|surprised|surprise|updown)$/],
+    browIn: [/^brow(squeeze|compress|knit|in|together|furrow|pinch)$/, /^(furrow|corrugator|browfurrow)$/],
+    blink: [/^eyeblink$/, /^blink$/, /^eye(close|closed|closing|shut)$/, /^eyelid(close|closed|closing|shut)$/, /^close(eye|eyelid)$/, /^wink$/],
+    squint: [/^eyesquint$/, /^squint$/, /^(lidtighten|lidtightener|eyetighten|eyelidtighten)$/],
+    cheekUp: [/^cheeksquint$/, /^cheek(raise|raiser|up|flex|lift)$/],
+    puff: [/^cheekpuff$/, /^cheek(blow|blown|out|inflate|balloon)$/, /^(puff|puffcheek|cheeksblow)$/],
+    suck: [/^cheek(suck|in|hollow)$/, /^(suck|cheeksuck)$/],
+    sneer: [/^nosesneer$/, /^sneer$/, /^nose(scrunch|wrinkle|wrinkler|crinkle|wrinkles)$/],
+    flare: [/^(nose)?nostril(dilate|flare|wide|flex|dilator)$/, /^nose(flare|dilate)$/, /^(flare|nostril)$/],
+    pucker: [/^mouthpucker$/, /^mouthpucker(up|down)$/, /^pucker$/, /^(pout|kiss|mouthpout|mouthkiss|lippucker|lippout|lipprotrude|mouthfunnel|funnel|lipfunnel)$/],
+    jawSide: [/^jaw$/, /^jaw(side|shift|move)$/],
+    jawFwd: [/^jaw(forward|foreward|fwd|out|thrust|front|protrude)$/],
+    jawBack: [/^jaw(backward|back|in|retract|backwards)$/],
+    lipsIn: [/^mouthroll(lower|upper|in|inlower|inupper)?$/, /^lip(in|roll|rollin|tuck|suck|press|pressed)$/, /^(lower|upper)lip(in|tuck|roll|rollin|suck)$/, /^mouthpress$/],
+    stretch: [/^mouthstretch$/, /^(lipstretcher|lipstretch|mouthwide|lipwide)$/],
+    pain: [/^(pain|hurt|fear|scared|afraid|wince|painful)$/, /^brow(sorrow|sad)$/],
+    tongue: [/^tongueout$/, /^tongue(stickout|protrude|forward|outward|extend)?$/, /^tongueinout$/]
+  };
+  var MULTI = { lipsIn: 1, pucker: 1 };
+  function findKeys(names) {
+    var found = {}, CK = Object.keys(CONCEPT);
+    names.forEach(function (n) {
+      if (/^lvsface_/.test(n) || bodyKey(n)) return;
+      var kw = keyWords(n);
+      CK.forEach(function (c) {
+        var L = CONCEPT[c];
+        for (var r = 0; r < L.length; r++) if (L[r].test(kw.base)) { var f = found[c] || (found[c] = { L: [], R: [], N: [] }); f[kw.side || "N"].push({ n: n, r: r }); break; }
+      });
+    });
+    var best = {};
+    Object.keys(found).forEach(function (c) {
+      best[c] = {};
+      ["L", "R", "N"].forEach(function (sd) {
+        var a = found[c][sd]; if (!a.length) return;
+        var r0 = Math.min.apply(null, a.map(function (x) { return x.r; }));
+        var b = a.filter(function (x) { return x.r === r0; }).sort(function (p, q) { return p.n.length - q.n.length || (p.n < q.n ? -1 : p.n > q.n ? 1 : 0); });
+        best[c][sd] = MULTI[c] ? b.map(function (x) { return x.n; }) : [b[0].n];
+      });
+    });
+    return best;
+  }
+  // the built-in women's bodies (js/06t-women.js): their own mapping, as LVS.Women.fromChannels has it
+  var PRESET_NEED = ["JawOpen", "MouthSmile_L", "MouthSmile_R", "Happy", "Wink_L", "Wink_R", "Blink", "TongueOut", "BrowInnerUp"];
+  function isPreset(names) { return PRESET_NEED.every(function (k) { return names.indexOf(k) >= 0; }); }
+  function tm(k, w, neg) { return { k: k, w: w, neg: !!neg }; }
+  function presetMap() {
+    var M = { jaw: [tm("JawOpen", 1)], smile: [tm("Happy", 0.7), tm("MouthSmile_L", 0.45), tm("MouthSmile_R", 0.45)], frown: [tm("Sad", 1)], angry: [tm("Angry", 1)],
+      browUp: [tm("BrowInnerUp", 0.6), tm("BrowOuterUp_L", 0.5), tm("BrowOuterUp_R", 0.5), tm("Surprise", 0.35)], furrow: [tm("BrowDown_L", 0.7), tm("BrowDown_R", 0.7)],
+      pain: [tm("Fear", 0.6), tm("EyeSquint_L", 0.4), tm("EyeSquint_R", 0.4)], squint: [tm("EyeSquint_L", 1), tm("EyeSquint_R", 1)], pout: [tm("Pout", 1)], puff: [tm("Pout", 0.3)],
+      sneer: [tm("Disgust", 1)], flare: [tm("NoseSneer_L", 0.3), tm("NoseSneer_R", 0.3)], lipsIn: [tm("LowerLipTuck", 1)],
+      blinkL: [tm("Wink_L", 1)], blinkR: [tm("Wink_R", 1)], blink: [tm("Blink", 1)], tongue: [tm("TongueOut", 1)] };
+    ["L", "R"].forEach(function (S) {
+      M["smile" + S] = [tm("MouthSmile_" + S, 1)];
+      M["browIn" + S] = [tm("BrowInnerUp", 0.5)]; M["browIn" + S + "-"] = [tm("BrowDown_" + S, 1, true)];
+      M["browOut" + S] = [tm("BrowOuterUp_" + S, 1)]; M["browOut" + S + "-"] = [tm("BrowDown_" + S, 1, true)];
+      M["sneer" + S] = [tm("NoseSneer_" + S, 1)]; M["cheek" + S] = [tm("CheekSquint_" + S, 1)];
+    });
+    return M;
+  }
+  // each slot's keys, found by name
+  function autoMap(names) {
+    if (isPreset(names)) return presetMap();
+    var B = findKeys(names), M = {};
+    var g = function (c, sd) { return B[c] && B[c][sd]; };
+    var T = function (keys, w, neg) { return (keys || []).map(function (k) { return tm(k, w, neg); }); };
+    // both sides; else the one key for both; else the one side there is
+    var both = function (c, w, neg) { return g(c, "L") && g(c, "R") ? T(g(c, "L"), w, neg).concat(T(g(c, "R"), w, neg)) : T(g(c, "N") || g(c, "L") || g(c, "R"), w, neg); };
+    var side = function (c, sd, w, neg) { return T(g(c, sd), w, neg); };
+    var or = function () { for (var i = 0; i < arguments.length; i++) if (arguments[i] && arguments[i].length) return arguments[i]; return []; };
+    var put = function (s, t) { if (t && t.length) M[s] = t; };
+    put("jaw", both("jawOpen", 1));
+    put("smile", both("smile", 1));
+    put("frown", both("frown", 1));
+    put("angry", or(both("browDown", 1), both("angry", 1)));
+    put("browUp", or(both("browInUp", 1).concat(both("browOutUp", 1)), both("browUp", 1)));
+    put("furrow", or(both("browIn", 1), both("browDown", 0.7)));
+    var bi = both("browInUp", 0.6), sq = both("squint", 0.4);
+    put("pain", or(both("pain", 1), bi.length && sq.length ? bi.concat(sq, both("stretch", 0.3)) : []));
+    put("pout", both("pucker", 1));
+    put("sneer", both("sneer", 1));
+    put("puff", both("puff", 1));
+    put("squint", both("squint", 1));
+    put("flare", both("flare", 1));
+    put("lipsIn", or(T(g("lipsIn", "N"), 1), both("lipsIn", 1)));     // (rolled in before pressed)
+    put("jawSide", side("jawSide", "L", 1)); put("jawSide-", side("jawSide", "R", 1, true));
+    put("jawFwd", both("jawFwd", 1)); put("jawFwd-", both("jawBack", 1, true));
+    ["L", "R"].forEach(function (S) {
+      put("smile" + S, side("smile", S, 1));
+      put("browIn" + S, or(side("browInUp", S, 1), T(g("browInUp", "N"), 0.5), side("browUp", S, 1)));
+      put("browIn" + S + "-", side("browDown", S, 1, true));
+      put("browOut" + S, or(side("browOutUp", S, 1), side("browUp", S, 1), T(g("browOutUp", "N"), 0.5)));
+      put("browOut" + S + "-", side("browDown", S, 1, true));
+      put("sneer" + S, side("sneer", S, 1));
+      put("puff" + S, side("puff", S, 1)); put("puff" + S + "-", side("suck", S, 1, true));
+      put("cheek" + S, side("cheekUp", S, 1));
+      put("blink" + S, side("blink", S, 1));
+    });
+    put("blink", T(g("blink", "N"), 1));
+    put("tongue", both("tongue", 1));
+    return M;
+  }
+  // every slot, in the Face Studio's order
+  var SLOTS = [];
+  CH.forEach(function (c) { SLOTS.push(c); if (BOTHCH[c]) SLOTS.push(c + "-"); });
+  SLOTS.push("blinkL", "blinkR", "blink", "tongue");
+  var LINKS = "lvs-facelinks";
+  function allLinks() { try { return JSON.parse(localStorage.getItem(LINKS) || "{}") || {}; } catch (e) { return {}; } }
+  // a model's set of keys (the same as js/06t-women.js uses for renamed keys)
+  function sigOf(names) { var s = names.slice().sort().join("|"), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return names.length + ":" + (h >>> 0).toString(36); }
+  /* what each key really moves: nothing at all (an empty key), only the
+     eyes / teeth / tongue, or the skin of the face (worked out once per body) */
+  function movesOf(root, K) {
+    if (root.userData._fkMove) return root.userData._fkMove;
+    var M = {};
+    K.list.forEach(function (m) {
+      var g = m.geometry, mp = g && g.morphAttributes && g.morphAttributes.position, d = m.morphTargetDictionary;
+      if (!mp || !d) return;
+      var P = g.attributes.position, rel = g.morphTargetsRelative, keys = Object.keys(d);
+      var skin = !tiny(m) && !SKIP.test(m.name || "") && !(m.material && SKIP.test(m.material.name || "")) && !keys.every(function (k) { return /eye/i.test(k); });
+      keys.forEach(function (n) {
+        var a = mp[d[n]], o = M[n] || (M[n] = { any: false, skin: false });
+        if (!a || (o.skin || (o.any && !skin))) return;
+        var A = a.array, B = P.array, hit = false;
+        for (var i = 0; i < A.length; i++) { var v = rel ? A[i] : A[i] - B[i]; if (v > 1e-5 || v < -1e-5) { hit = true; break; } }
+        if (hit) { o.any = true; if (skin) o.skin = true; }
+      });
+    });
+    root.userData._fkMove = M;
+    return M;
+  }
+  function ownOf(rig) {
+    var W = LVS.Women, K = W && W.keysOf(rig.root);
+    if (!K) return null;
+    var names = W.names(rig.root).filter(function (n) { return !/^lvsface_/.test(n); });
+    if (!names.length) return null;
+    var sig = sigOf(names), links = allLinks()[sig] || {}, mv = movesOf(rig.root, K);
+    // keys that move nothing are never picked; a face part whose keys move only the teeth or
+    // tongue (not the skin) gets a made shape as well, the keys moving the teeth with it
+    var auto = autoMap(isPreset(names) ? names : names.filter(function (n) { return mv[n] && mv[n].any; }));      // (the women's bodies: as js/06t-women.js drives them)
+    Object.keys(auto).forEach(function (s) { if (s !== "tongue" && !auto[s].some(function (t) { return mv[t.k] && mv[t.k].skin; })) auto[s].inner = true; });
+    return { names: names, sig: sig, auto: auto, mv: mv, links: links, linked: Object.keys(links).length > 0, preset: isPreset(names),
+      vis: names.indexOf("V_aa") >= 0, look: names.indexOf("EyeLook_Left") >= 0, breath: names.indexOf("Breath") >= 0 };
+  }
+  // what drives each slot: the model's keys (terms), a made shape (made), or nothing
+  function resolve(O, canMake) {
+    var S = {};
+    SLOTS.forEach(function (s) {
+      var l = O.links[s], neg = s.slice(-1) === "-";
+      if (l === "none") S[s] = { terms: [], made: false, how: "none" };
+      else if (l === "made") S[s] = { terms: [], made: canMake, how: canMake ? "made" : "none" };
+      else if (l && l.slice(0, 2) === "k:" && O.names.indexOf(l.slice(2)) >= 0) S[s] = { terms: [tm(l.slice(2), 1, neg)], made: false, how: "key" };
+      else if (O.auto[s] && O.auto[s].inner && canMake) S[s] = { terms: O.auto[s], made: true, how: "made", inner: true };
+      else if (O.auto[s]) S[s] = { terms: O.auto[s], made: false, how: "key" };
+      else S[s] = { terms: [], made: canMake, how: canMake ? "made" : "none" };
+    });
+    return S;
+  }
+  // a slot moved by the model's own key (not one that only moves the teeth beside a made shape)
+  function keyed(F, s) { var S = F && F.slots && F.slots[s]; return !!(S && S.terms.length && !S.inner); }
+  // the made shapes this face needs, and which way each may move
+  function madeOf(F) {
+    if (!F.slots) { F.madeCh = CH; F.madeMask = null; return; }
+    F.madeMask = {};
+    F.madeCh = CH.filter(function (c) {
+      var p = F.slots[c].made, n = BOTHCH[c] ? F.slots[c + "-"].made : false;
+      if (p || n) F.madeMask[c] = { pos: p, neg: n };
+      return p || n;
+    });
+  }
+  function setLink(rig, slot, v) {
+    var O = ownOf(rig); if (!O || (slot !== "*" && SLOTS.indexOf(slot) < 0)) return false;
+    var all = allLinks(), L = all[O.sig] || {};
+    if (slot === "*") L = {};      // every slot back to automatic
+    else if (v === null || v === undefined || v === "") delete L[slot]; else L[slot] = v;
+    if (Object.keys(L).length) all[O.sig] = L; else delete all[O.sig];
+    try { localStorage.setItem(LINKS, JSON.stringify(all)); } catch (e) { return false; }
+    reset(rig); ensure(rig);
+    return true;
+  }
+  /* the shape keys a clip is showing right now (a native clip's own face
+     track, or "k:" keys from the 🎞 Keyframe Studio): they win */
+  function clipKeys(rig, w) {
+    var f = rig && rig._fkeys;
+    if (!f || performance.now() - (rig._fkeysT || 0) > 250) return false;
+    var face = false;
+    for (var k in f) if (k.charCodeAt(0) === 107 && k.charAt(1) === ":") { w[k.slice(2)] = f[k]; if (k !== "k:Breath" && f[k] > 0.05) face = true; }
+    return face;
+  }
+  var VIS = ["V_aa", "V_E", "V_O", "V_U", "V_I", "V_PP", "V_FF", "V_SS", "V_nn", "V_DD", "V_kk", "V_CH", "V_RR", "V_TH"];
+  // the Face channels into the model's own keys (all of them set, every frame: js/06t-women.js apply)
+  function ownDrive(rig, F, want, dt, jaw, TG, talking) {
+    var O = F.own, w = {};
+    // none of its keys is a face key and no clip shows keys: they are left as they are
+    if (!F.ownUse && !want.keys && !(rig._fkeys && performance.now() - (rig._fkeysT || 0) < 250)) return;
+    var add = function (k, v) { if (v > 0) w[k] = Math.min(1, (w[k] || 0) + v); };
+    var put = function (s, v) {
+      var S = F.slots[s], t = S && S.terms; if (!t) return;
+      for (var i = 0; i < t.length; i++) if (t[i].neg ? v < 0 : v > 0) add(t[i].k, Math.abs(v) * t[i].w);
+    };
+    for (var i = 0; i < CH.length; i++) { var c = CH[i], v = c === "jaw" ? jaw : F.w[c]; put(c, v); if (BOTHCH[c]) put(c + "-", v); }
+    // the eyes: both shut on the "both" key if there is one, the rest on each side's own
+    var sL = Math.max(F.shut, F.shutS[1] || 0), sR = Math.max(F.shut, F.shutS[-1] || 0);
+    if (keyed(F, "blink")) { var b = Math.min(sL, sR); put("blink", b); if (keyed(F, "blinkL")) sL -= b; if (keyed(F, "blinkR")) sR -= b; }
+    put("blinkL", sL); put("blinkR", sR);
+    if (TG) put("tongue", TG.o);
+    if (want.keys) Object.keys(want.keys).forEach(function (n) { w[n] = want.keys[n]; });
+    var held = clipKeys(rig, w), L = F.life || (F.life = { vw: {}, br: 0 });
+    // the mouth shapes of speech, glances, breathing (bodies that have those keys)
+    if (O.vis) {
+      if (talking && !held) { L.visT = (L.visT || 0) - dt; if (L.visT < 0) { L.vis = Math.random() < 0.12 ? "V_sil" : VIS[Math.floor(Math.random() * VIS.length)]; L.visT = 0.07 + Math.random() * 0.09; } }
+      else L.vis = null;
+      VIS.concat(["V_sil"]).forEach(function (vn) { var tv = L.vis === vn ? 0.85 : 0; L.vw[vn] = (L.vw[vn] || 0) + (tv - (L.vw[vn] || 0)) * Math.min(1, dt * 22); if (L.vw[vn] > 0.003) w[vn] = Math.max(w[vn] || 0, L.vw[vn]); });
+    }
+    if (O.look && !held) {
+      L.gT = (L.gT === undefined ? 1 : L.gT) - dt;
+      if (L.gT < 0) { L.gx = Math.random() < 0.5 ? 0 : (Math.random() * 2 - 1) * 0.5; L.gy = (Math.random() * 2 - 1) * 0.2; L.gT = 1.2 + Math.random() * 3; }
+      L.ex = (L.ex || 0) + ((L.gx || 0) - (L.ex || 0)) * Math.min(1, dt * 12); L.ey = (L.ey || 0) + ((L.gy || 0) - (L.ey || 0)) * Math.min(1, dt * 12);
+      if (L.ex > 0) w.EyeLook_Left = Math.max(w.EyeLook_Left || 0, L.ex); else w.EyeLook_Right = Math.max(w.EyeLook_Right || 0, -L.ex);
+      if (L.ey > 0) w.EyeLook_Up = Math.max(w.EyeLook_Up || 0, L.ey); else w.EyeLook_Down = Math.max(w.EyeLook_Down || 0, -L.ey);
+    }
+    if (O.breath) { L.br += dt * 0.25 * Math.PI * 2; w.Breath = Math.max(w.Breath || 0, (0.5 - 0.5 * Math.cos(L.br)) * 0.55); }
+    LVS.Women.apply(rig.root, w);
+  }
+  // for the Face Studio: each slot, what moves it now, and the link set by hand
+  function linkInfo(rig) {
+    var F = ensure(rig); if (!F || !F.own) return null;
+    var O = F.own, S = F.slots || resolve(O, false);
+    var dead = function (k) { return !(O.mv[k] && O.mv[k].any); };
+    return { slots: SLOTS.map(function (s) {
+      var x = S[s], ks = x.terms.map(function (t) { return t.k; });
+      return { slot: s, how: x.how, keys: ks, w: x.terms.map(function (t) { return t.w; }), link: O.links[s] || null, inner: !!x.inner, dead: ks.length > 0 && ks.every(dead) };
+    }),
+      keys: O.names.filter(function (n) { return !bodyKey(n); }), empty: O.names.filter(dead), hidden: O.names.filter(bodyKey).length, canMake: !!F.body || (O.preset && !O.linked), preset: O.preset && !O.linked, why: F.why || "" };
+  }
+
   /* ---------- per character ---------- */
   function ensure(rig) {
-    if (!rig || !rig.bones || !rig.bones[2] || rig.isProcedural) return null;
+    if (!rig || !rig.bones || !headBone(rig) || rig.isProcedural) return null;
     if (rig._face !== undefined) return rig._face;
-    var F = null;
-    // a body with its own face keys (the women's bodies, js/06t-women.js) uses them
-    if (LVS.Women && LVS.Women.keyed(rig.root)) F = LVS.Women.faceFor(rig);
+    var F = null, O = null;
+    try { O = ownOf(rig); } catch (e0) { O = null; if (window.console) console.warn("face keys", e0); }
+    // the women's bodies (js/06t-women.js) use their own face keys, as they always have
+    // (unless keys were linked by hand in the Face Studio: then as any other model)
+    if (O && O.preset && !O.linked) { F = LVS.Women.faceFor(rig); if (F) { F.own = O; F.slots = resolve(O, false); } }
     if (!F) try {
       F = measure(rig);
       if (F) {
+        if (O) { F.own = O; F.slots = resolve(O, true); }
+        madeOf(F);
         if (rig._faceHoleU) F.holeU = rig._faceHoleU;      // (measured again after a 🪞 Look Studio change: the patched materials keep these)
-        try {
+        // the model opens and shuts its own eyes and mouth by its keys: nothing is cut open
+        var own = O && (keyed(F, "jaw") || keyed(F, "blinkL") || keyed(F, "blinkR") || keyed(F, "blink"));
+        if (!own) try {
           prepHoles(F);
           if (F.auto) { applyTune(F, loadTune(F)); if (F.holes) rigidFace(F); }
         } catch (e1) { F.holes = false; if (window.console) console.warn("face holes", e1); }
@@ -1376,10 +1761,15 @@ LVS.Face = (function () {
         if (!F.auto) { var tn = loadTune(F); F.tTune = (tn && tn.tongue) || null; }
         if (F._dark) F._dark.pts = null;
         if (!F.holesPossible) F._read = null;   // kept for placing the face by hand
+      } else if (O) {
+        // not measured: only the model's own keys move it
+        F = { ownOnly: true, own: O, s: 1, meshes: [], holes: false, why: lastWhy };
+        F.slots = resolve(O, false); madeOf(F);
       }
     } catch (e) { F = null; if (window.console) console.warn("face", e); }
+    if (F && F.own) F.ownUse = SLOTS.some(function (s) { return keyed(F, s); }) || F.own.vis || F.own.look;
     if (F) { F.w = {}; CH.forEach(function (c) { F.w[c] = 0; }); F.shut = 0; F.shutS = { 1: 0, "-1": 0 }; F.blinkT = 1 + Math.random() * 3; F.t = Math.random() * 10; }
-    rig._face = F;
+    rig._face = F; rig._faceWhy = F ? "" : lastWhy;
     return F;
   }
   // rebuild a face's openings, eyeballs, mouth and shapes with a new tune
@@ -1403,6 +1793,8 @@ LVS.Face = (function () {
       var drop = function (o) { if (o && o.parent) o.parent.remove(o); };
       drop(F.parts); (F.lids || []).forEach(function (l) { if (l.isSkinnedMesh) drop(l); }); drop(F.mouth);
       if (F.holeU) rig._faceHoleU = F.holeU;
+      // the made shapes rest (the face may come back driven another way)
+      (F.meshes || []).forEach(function (m) { var L = m.geometry.userData.lvsFace, inf = m.morphTargetInfluences; if (L && inf) for (var j = 0; j < L.ch.length; j++) inf[L.at + j] = 0; });
     }
     rig._face = undefined;
   }
@@ -1450,9 +1842,9 @@ LVS.Face = (function () {
     var k = Math.min(1, dt * 9);
     for (var i = 0; i < CH.length; i++) { var c = CH[i], tv = want[c] || 0; F.w[c] += (tv - F.w[c]) * k; }
     if (F.keyed) { LVS.Women.fromChannels(rig, F, want, dt); return; }
-    // talking moves the jaw on top of the mood
+    // talking moves the jaw on top of the mood (bodies with the mouth shapes of speech use those)
     var jaw = F.w.jaw, talking = want.talk || (F.talkUntil && performance.now() < F.talkUntil);
-    if (talking) {
+    if (talking && !(F.own && F.own.vis)) {
       // syllables: the jaw opens and closes, the lips now and then close fully
       var syl = Math.abs(Math.sin(F.t * 10.5 + Math.sin(F.t * 3.7) * 1.9)), gap = Math.sin(F.t * 2.3) > 0.93 ? 0 : 1;
       jaw = Math.max(jaw, (F.holes ? 0.06 + 0.42 * syl : 0.15 + 0.55 * syl) * gap);
@@ -1476,10 +1868,16 @@ LVS.Face = (function () {
       if (F.mound) F.mound.visible = !tOn;
       if (tOn) shapeTongue(F, TG.o, TG.u, TG.sd, jaw);
     }
+    var MM = F.madeMask;
     F.meshes.forEach(function (m) {
-      if (!m.userData.faceMorph || !m.morphTargetInfluences) return;
+      var L = m.geometry.userData.lvsFace;
+      if (!L || !m.userData.faceMade || !m.morphTargetInfluences) return;
       setMorphMat(m);   // an outfit or wardrobe change may swap the material
-      for (var j = 0; j < CH.length; j++) m.morphTargetInfluences[j] = CH[j] === "jaw" ? jaw : F.w[CH[j]];
+      for (var j = 0; j < L.ch.length; j++) {
+        var c = L.ch[j], v = c === "jaw" ? jaw : F.w[c], mk = MM && MM[c];
+        if (mk && (v > 0 ? !mk.pos : v < 0 && !mk.neg)) v = 0;      // that way is moved by a key of the model's own
+        m.morphTargetInfluences[L.at + j] = v;
+      }
     });
     if (F.holes) {
       F.parts.visible = F.body.visible && !F.dbgOff;
@@ -1505,10 +1903,15 @@ LVS.Face = (function () {
     // one eye at a time (a wink)
     var kk = Math.min(1, dt * 18);
     F.shutS[1] += ((want.winkL || 0) - F.shutS[1]) * kk; F.shutS[-1] += ((want.winkR || 0) - F.shutS[-1]) * kk;
+    // (an eye the model shuts with its "both eyes" key keeps a lid only for a wink)
+    var both = F.slots && keyed(F, "blink") ? Math.min(Math.max(F.shut, F.shutS[1] || 0), Math.max(F.shut, F.shutS[-1] || 0)) : -1;
     if (F.lids) for (var l = 0; l < F.lids.length; l++) {
-      var ld = F.lids[l], sv = Math.max(F.shut, F.shutS[ld.userData.side || 1] || 0); ld.visible = sv > 0.03;
+      var ld = F.lids[l], sv = Math.max(F.shut, F.shutS[ld.userData.side || 1] || 0);
+      if (both >= 0 && sv < both + 0.02) sv = 0;
+      ld.visible = sv > 0.03;
       if (ld.userData.U) ld.userData.U.uShut.value = sv; else ld.rotation.x = -1.3 * (1 - sv);
     }
+    if (F.own) ownDrive(rig, F, want, dt, jaw, TG, talking);
   }
 
   /* ---------- the player ---------- */
@@ -1539,11 +1942,10 @@ LVS.Face = (function () {
   }
   // a point between someone's eyes, in the world
   function eyesOf(rig, out) {
-    var hb = rig && rig.bones && rig.bones[2];
+    var F = rig && rig._face, hb = F && F.body ? F.hb : headBone(rig);
     if (!hb) return null;
-    var F = rig._face;
     if (F && F.body) {
-      var m = new THREE.Matrix4().multiplyMatrices(hb.matrixWorld, F.body.skeleton.boneInverses[2]).multiply(F.body.bindMatrix);
+      var m = new THREE.Matrix4().multiplyMatrices(hb.matrixWorld, F.body.skeleton.boneInverses[F.hi]).multiply(F.body.bindMatrix);
       return out.set(F.cx, F.eyeY, F.nose[2] - 0.02 * F.s).applyMatrix4(m);
     }
     hb.getWorldPosition(out); out.y += 0.1;
@@ -1600,7 +2002,7 @@ LVS.Face = (function () {
     var st = LVS.State.state, pl = st.player;
     if (fc.on && fc.who && fc.who.rig === rig && st.camera) w.look = st.camera.position.clone();
     else if (pl && pl.rig && rig._face && rig._face.holes) {
-      var hb = rig.bones[2], hp = new THREE.Vector3(); hb.getWorldPosition(hp);
+      var hb = rig._face.hb || headBone(rig), hp = new THREE.Vector3(); hb.getWorldPosition(hp);
       if (Math.hypot(pl.x - hp.x, pl.z - hp.z) < 6) {
         var fw = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion(); hb.getWorldQuaternion(q); fw.applyQuaternion(q);
         var tgt = eyesOf(pl.rig, new THREE.Vector3());
@@ -1618,13 +2020,13 @@ LVS.Face = (function () {
   // where a person's face is, and which way it looks
   function faceOf(who) {
     var rig = who.rig, yaw = who.yaw();
-    if (!rig || !rig.bones || !rig.bones[2]) return null;
-    var hb = rig.bones[2], c = new THREE.Vector3();
-    var F = rig._face;
+    var F = rig && rig._face, hb = F && F.body ? F.hb : headBone(rig);
+    if (!hb) return null;
+    var c = new THREE.Vector3();
     var m = null;
     if (F && F.body) {
       // the nose tip and eye line, carried by the head bone
-      m = new THREE.Matrix4().multiplyMatrices(hb.matrixWorld, F.body.skeleton.boneInverses[2]).multiply(F.body.bindMatrix);
+      m = new THREE.Matrix4().multiplyMatrices(hb.matrixWorld, F.body.skeleton.boneInverses[F.hi]).multiply(F.body.bindMatrix);
       c.set(F.cx, (F.eyeY + F.mouthY) / 2, F.nose[2] - 0.03 * F.s).applyMatrix4(m);
     } else {
       hb.getWorldPosition(c);
@@ -1736,5 +2138,9 @@ LVS.Face = (function () {
   return { init: init, update: update, updatePlayer: updatePlayer, updateNpc: updateNpc, ensure: ensure, setMood: setMood,
     speak: speak, rebuild: rebuild, reset: reset, keyOf: keyOf, tongueTune: function (rig, tt) { var F = rig && rig._face; if (F) { F.tTune = tt || null; F.tKey = ""; } }, pick: pickFace, setPicker: function (f) { picker = f || null; }, saveTune: saveTune, CH: CH, MOOD_SET: MOOD_SET,
     preview: function (w) { preview = w || null; }, closeUpMe: closeUpMe, tap: tap, camera: camera, orbit: orbit, zoom: zoom, closeUpOn: function () { return fc.on; },
-    mood: function () { return mood; }, MOODS: MOODS, customs: customs, saveCustom: saveCustom, deleteCustom: deleteCustom, _measure: measure, _surfAt: surfAt };
+    mood: function () { return mood; }, MOODS: MOODS, customs: customs, saveCustom: saveCustom, deleteCustom: deleteCustom, _measure: measure, _surfAt: surfAt,
+    // 🔗 the model's own face keys (the Face Studio's "Link to my keys")
+    linkInfo: linkInfo, setLink: setLink, SLOTS: SLOTS, bodyKey: bodyKey,
+    why: function (rig) { var F = rig && rig._face; return (F && F.why) || (rig && rig._faceWhy) || ""; },
+    _autoMap: autoMap, _keyWords: keyWords };
 })();

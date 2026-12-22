@@ -84,6 +84,7 @@ LVS.RigStudio = (function () {
     var camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 30);
     LVS.RigStudio.camera = camera;   // (tests: where a bone is on the screen)
     var step = 1, mirror = true, rpMirror = true, showParts = false;
+    var drawerSel = -1;      // the bone the paint tools were last opened for
     var paintMode = null, selBone = -1, rpSel = 4, brushR = 0.036, brushStr = 0.5, xMirror = true;
     var undoStack = [], stroke = null, meshCache = [], visPending = false;
     var poseView = true, poseGrp = null, poseSig = "", poseTimer = 0, editVer = 0;
@@ -333,6 +334,9 @@ LVS.RigStudio = (function () {
       var dr = $("bone-edit-drawer"); if (!dr) return;
       if (step !== 1 || mapOn) { dr.style.display = "none"; gizmo.visible = false; requestAnimationFrame(updateFrustum); return; }
       dr.style.display = "block";
+      // a bone just picked (list, chip, pin or the body): its 🖌 paint tools open
+      if (selBone >= 0 && selBone !== drawerSel && dr.classList.contains("collapsed")) { dr.classList.remove("collapsed"); $("bone-drawer-toggle").textContent = "🖌 Tools ▴"; requestAnimationFrame(updateFrustum); }
+      drawerSel = selBone;
       var tabs = $("bone-tabs"); tabs.innerHTML = "";
       // painting works on the 13 core bones and extras; hands and feet are
       // split off the forearm and shin automatically when the rig is built
@@ -1006,7 +1010,7 @@ LVS.RigStudio = (function () {
     on("bone-drawer-toggle", "click", function (e) {
       e.stopPropagation();
       var col = $("bone-edit-drawer").classList.toggle("collapsed");
-      $("bone-drawer-toggle").textContent = col ? "▲" : "▼";
+      $("bone-drawer-toggle").textContent = col ? "🖌 Tools ▾" : "🖌 Tools ▴";
       requestAnimationFrame(updateFrustum);
     });
     function setPaint(m) {
@@ -1106,7 +1110,7 @@ LVS.RigStudio = (function () {
       });
       selBone = EX0 + extraBones.length - 1;
       $("bone-edit-drawer").classList.remove("collapsed");
-      $("bone-drawer-toggle").textContent = "▼";
+      $("bone-drawer-toggle").textContent = "🖌 Tools ▴";
       rebuildPins(); syncDrawerUI(); updateVisuals();
     });
 

@@ -80,7 +80,14 @@ LVS.FaceStudio = (function () {
     panel.appendChild(head);
     var r0 = rig();   // 🧩 the shape keys of objects added in 🦴 Rig Studio → ➕ Add object (js/09b-modelparts.js)
     if (r0 && LVS.ModelParts) panel.appendChild(LVS.ModelParts.keyPanel(r0));
-    if (!F) { panel.appendChild(el("div", "opacity:.8", "This character has no face the studio can work with (it needs a head bone and a skin mesh).")); return; }
+    if (!F) {
+      var why0 = r0 && LVS.Face.why ? LVS.Face.why(r0) : "";
+      panel.appendChild(el("div", "opacity:.8", "This character has no face the studio can work with (it needs a head bone and a skin mesh)."));
+      if (why0) panel.appendChild(el("div", "color:#ffcf7a;margin-top:4px", "⚠ This face couldn't be measured: " + esc(why0) + "."));
+      return;
+    }
+    var LI = F.own && LVS.Face.linkInfo ? LVS.Face.linkInfo(rig()) : null, SL = {};
+    if (LI) LI.slots.forEach(function (x) { SL[x.slot] = x; });
     var tabs = el("div", "margin-bottom:6px;");
     [["expr", "Expressions"], ["eyes", "Eyes"], ["mouth", "Mouth"]].forEach(function (t) { tabs.appendChild(button(t[1], tab === t[0], function () { tab = t[0]; render(); })); });
     panel.appendChild(tabs);
@@ -98,7 +105,9 @@ LVS.FaceStudio = (function () {
         cr.appendChild(button("✕", false, function () { if (confirm("Delete the expression “" + n + "”?")) { LVS.Face.deleteCustom(n); render(); } }));
       });
       body.appendChild(cr);
-      if (F.keyed) body.appendChild(ownKeys());   // 🔑 every shape key of the model, by its own name
+      if (LI) warnings(F, LI, body);
+      if (F.keyed || F.own) body.appendChild(ownKeys());   // 🔑 every shape key of the model, by its own name
+      if (LI) body.appendChild(links(F, LI));              // 🔗 which of them moves each part of the face
       GROUPS.forEach(function (g) {
         body.appendChild(el("div", "font-weight:600;margin:6px 0 1px;opacity:.85", g[0]));
         g[1].forEach(function (c) { if (LVS.Face.CH.indexOf(c) >= 0) body.appendChild(slider(CH_LBL[c] || c, P[c] || 0, BOTH[c] ? -1 : 0, 1, 0.01, function (v) { P[c] = v; LVS.Face.preview(P); })); });
@@ -119,6 +128,10 @@ LVS.FaceStudio = (function () {
       body.appendChild(row);
       // the tongue
       body.appendChild(el("div", "font-weight:600;margin:8px 0 2px", "👅 Tongue"));
+      var TS = SL.tongue;
+      if (TS && TS.how === "key") body.appendChild(el("div", "opacity:.7;margin-bottom:2px", "Moved by this model's own key: " + TS.keys.map(function (k) { return esc(LVS.Women.label(rig().root, k)); }).join(", ")));
+      else if (TS && TS.how === "none") body.appendChild(el("div", "color:#ffcf7a;margin-bottom:2px", TS.link === "none" ? "⚠ Set to nothing in 🔗 Link to my keys, so no tongue shows." :
+        "⚠ No tongue can be shown on this model: it has no tongue key" + (F.ownOnly ? ", and its face couldn't be measured to make one." : ".")));
       var tg = function (lbl, key, lo, fn) {
         return slider(lbl, P[key], lo, 1, 0.01, function (v) { P[key] = v; P.tAnim = null; LVS.Face.preview(P); });
       };
@@ -133,6 +146,7 @@ LVS.FaceStudio = (function () {
       body.appendChild(tr);
       // where the tongue sits and its size: it is its own object, so it can
       // be placed to cover the lip properly on this character
+      if (!F.tongue && F.own) { body.appendChild(el("div", "opacity:.6;margin-top:4px", "These are for trying out. In play the face follows the 🙂 Face mood (X key).")); return; }
       var TT = T.tongue = T.tongue || {};
       var tset = function (k) { return function (v) { TT[k] = v; if (!P.tAnim && !(P.tongue > 0.05)) { P.tAnim = "out"; LVS.Face.preview(P); } LVS.Face.tongueTune(rig(), TT); }; };
       var mmf = function (v) { return v.toFixed(1) + "mm"; };
@@ -153,7 +167,8 @@ LVS.FaceStudio = (function () {
       return;
     }
     if (!F.holesPossible) {
-      body.appendChild(el("div", "opacity:.85", F.surfLids ? "No skin texture could be read on this model, so its painted eyes and mouth can't be opened." :
+      body.appendChild(el("div", "opacity:.85", F.own && !F.keyed && (F.ownOnly || ownMoves(SL)) ?
+        "This model opens and shuts its own eyes and mouth with its shape keys, so there is nothing to cut open. Use Expressions (and 🔗 Link to my keys) to try its face." : F.surfLids ? "No skin texture could be read on this model, so its painted eyes and mouth can't be opened." :
         "This character has real eyes of its own (an eye mesh), so there is nothing to cut open. Use Expressions to try its face."));
       return;
     }
@@ -218,6 +233,89 @@ LVS.FaceStudio = (function () {
     foot.appendChild(button("Undo changes", false, function () { T = clone(saved); var r = rig(); if (r) LVS.Face.rebuild(r, T); render(); }));
     foot.appendChild(button("Automatic", false, function () { T = {}; var r = rig(); if (r) { LVS.Face.saveTune(r, null); LVS.Face.rebuild(r, T); } saved = {}; render(); toast("Back to the automatic face"); }));
     panel.appendChild(foot);
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
+  function ownMoves(SL) { return ["jaw", "blink", "blinkL", "blinkR"].some(function (s) { return SL[s] && SL[s].how === "key"; }); }
+  /* 🔗 the parts of the face (the sliders above), and what moves each on
+     this model: one of its own shape keys, a shape the game made, or nothing */
+  var BASE = { browInL: "Left brow, inner", browInR: "Right brow, inner", browOutL: "Left brow, outer", browOutR: "Right brow, outer",
+    puffL: "Left cheek", puffR: "Right cheek", jawSide: "Jaw to the side", jawFwd: "Jaw" };
+  var DIR = { browInL: ["up", "down"], browInR: ["up", "down"], browOutL: ["up", "down"], browOutR: ["up", "down"], puffL: ["puffed", "sucked in"], puffR: ["puffed", "sucked in"],
+    jawSide: ["left", "right"], jawFwd: ["forward", "clenched back"] };
+  var EXTRA = { blinkL: "Left eye shut", blinkR: "Right eye shut", blink: "Both eyes shut", tongue: "Tongue out" };
+  function slotName(s) {
+    var neg = s.slice(-1) === "-", c = neg ? s.slice(0, -1) : s;
+    if (EXTRA[c]) return EXTRA[c];
+    if (DIR[c]) return BASE[c] + ": " + DIR[c][neg ? 1 : 0];
+    return CH_LBL[c] || c;
+  }
+  // the preview that shows one slot on its own
+  function trySlot(s) {
+    var p = blankPreview(), neg = s.slice(-1) === "-", c = neg ? s.slice(0, -1) : s;
+    if (c === "blinkL") p.winkL = 1; else if (c === "blinkR") p.winkR = 1; else if (c === "blink") p.shut = 1; else if (c === "tongue") p.tongue = 1; else p[c] = neg ? -1 : 1;
+    return p;
+  }
+  function warnings(F, LI, body) {
+    var W = function (t) { body.appendChild(el("div", "color:#ffcf7a;margin:2px 0", t)); };
+    if (F.ownOnly) W("⚠ This face couldn't be measured: " + esc(LI.why || "unknown reason") + ". Only its own shape keys move it.");
+    var none = LI.slots.filter(function (x) { return (x.how === "none" && x.link !== "none" || x.dead) && x.slot.slice(-1) !== "-"; }).map(function (x) { return slotName(x.slot); });
+    if (none.length) W("⚠ Nothing on this model moves: " + esc(none.slice(0, 4).join(", ")) + (none.length > 4 ? " and " + (none.length - 4) + " more" : "") + ". Link a key below.");
+  }
+  var linksOpen = false, linkEdit = null, linkFind = "";
+  function links(F, LI) {
+    var r = rig(), box = el("details", "margin:4px 0;"); box.open = linksOpen; box.ontoggle = function () { linksOpen = box.open; };
+    var n = { key: 0, made: 0, none: 0 }; LI.slots.forEach(function (x) { n[x.how]++; });
+    box.appendChild(el("summary", "cursor:pointer;font-weight:600", "🔗 Link to my keys (" + n.key + " own key" + (n.key === 1 ? "" : "s") + " · " + n.made + " made · " + n.none + " nothing)"));
+    box.appendChild(el("div", "opacity:.65;margin:3px 0", "What moves each part of the face. Tap one to pick another of this model's shape keys for it, a shape the game makes, or nothing." +
+      (LI.preset ? " (This body's own face is set up already: linking anything makes it work like any other model.)" : "") +
+      (LI.hidden ? " " + LI.hidden + " body key" + (LI.hidden === 1 ? " is" : "s are") + " left out of the list." : "")));
+    var list = el("div", "max-height:34vh;overflow:auto;");
+    LI.slots.forEach(function (x) {
+      var row = el("div", "display:flex;align-items:center;gap:6px;margin:2px 0;padding:3px 5px;border-radius:8px;cursor:pointer;background:" + (linkEdit === x.slot ? "rgba(224,69,123,.25)" : "rgba(255,255,255,.04)") + ";");
+      var kl = x.keys.map(function (k) { return esc(LVS.Women.label(r.root, k)); }).join(" + ");
+      var src = x.how === "key" ? "🔑 " + kl + (x.dead ? " <span style='color:#ffcf7a'>⚠ moves nothing</span>" : "") : x.how === "made" ? "✋ made shape" + (x.inner ? " + 🔑 " + kl + " (teeth)" : "") : "<span style='color:#ffcf7a'>— nothing</span>";
+      row.appendChild(el("span", "flex:0 0 46%;opacity:.85", esc(slotName(x.slot))));
+      row.appendChild(el("span", "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", src + (x.link ? " <span style='opacity:.6'>(yours)</span>" : "")));
+      var tb = button("▶", false, function (e) { e.stopPropagation(); P = trySlot(x.slot); LVS.Face.preview(P); });
+      tb.title = "Try it"; tb.style.padding = "1px 6px"; row.appendChild(tb);
+      row.onclick = function () { linkEdit = linkEdit === x.slot ? null : x.slot; render(); };
+      list.appendChild(row);
+      if (linkEdit === x.slot) list.appendChild(linkPicker(x, LI));
+    });
+    box.appendChild(list);
+    if (LI.slots.some(function (x) { return x.link; })) box.appendChild(button("↺ All back to automatic", false, function () { if (!confirm("Forget every link you set for this model?")) return; linkEdit = null; LVS.Face.setLink(rig(), "*"); render(); }));
+    return box;
+  }
+  function linkPicker(x, LI) {
+    var r = rig(), wrap = el("div", "margin:2px 0 6px 10px;");
+    var f = el("input", "width:100%;box-sizing:border-box;margin:2px 0;padding:4px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;");
+    f.type = "search"; f.placeholder = "Find one of its keys…"; f.value = linkFind;
+    var sel = el("select", "width:100%;box-sizing:border-box;background:#1d1a2b;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:3px;");
+    sel.size = 7;
+    var cur = x.link || "";
+    function opt(v, t) { var o = el("option"); o.value = v; o.textContent = t; if (v === cur) o.selected = true; sel.appendChild(o); }
+    function fill() {
+      sel.innerHTML = "";
+      opt("", "↺ Automatic" + (x.link ? "" : " (now)"));
+      if (LI.canMake) opt("made", "✋ A shape the game makes");
+      opt("none", "🚫 Nothing");
+      var q = linkFind.toLowerCase();
+      LI.keys.forEach(function (k) {
+        var lb = LVS.Women.label(r.root, k);
+        if (q && k.toLowerCase().indexOf(q) < 0 && String(lb).toLowerCase().indexOf(q) < 0) return;
+        opt("k:" + k, "🔑 " + lb + (lb !== k ? " (" + k + ")" : "") + (LI.empty.indexOf(k) >= 0 ? " · moves nothing" : ""));
+      });
+    }
+    f.oninput = function () { linkFind = f.value; fill(); };
+    sel.onchange = function () {
+      LVS.Face.setLink(r, x.slot, sel.value || null);
+      P = trySlot(x.slot); LVS.Face.preview(P);
+      toast(slotName(x.slot) + ": " + (sel.value === "made" ? "made shape" : sel.value === "none" ? "nothing" : sel.value ? sel.value.slice(2) : "automatic"));
+      render();
+    };
+    fill();
+    wrap.appendChild(f); wrap.appendChild(sel);
+    return wrap;
   }
   /* 🔑 every shape key the model came with (all its meshes: face, eyes,
      teeth, tongue …), under its own name, on top of the sliders above */

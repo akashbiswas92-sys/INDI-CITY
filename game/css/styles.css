@@ -475,7 +475,7 @@ body:not([data-mode="game"]) .mind-bubble { display: none !important; }
 #rig-studio #bone-drawer-head select.bone-all { flex: 1 1 140px; max-width: none; min-width: 0; }
 #rig-studio #bone-tabs { order: 5; flex: 1 1 100%; gap: 4px; }
 #rig-studio #bone-tabs .tbtn, #rp-parts-bar .tbtn { flex: 0 0 auto; min-height: 36px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-#rig-studio #bone-drawer-toggle { height: 36px; }
+#rig-studio #bone-drawer-toggle { height: 36px; width: auto; padding: 0 10px; white-space: nowrap; font-size: 12px; }
 #rig-studio select.bone-all { min-height: 36px; max-width: 100%; }
 #rp-parts-bar { scrollbar-width: none; gap: 4px; }
 #rig-studio #rp-panel { gap: 5px; }
