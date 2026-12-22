@@ -8,7 +8,9 @@
 
    ☁️ Save to cloud: the game's lvs-… settings and creations in localStorage
    (outfits, actions, keyframe animations, citizens, looks, the world, the
-   🪞 Look Studio's faces and bodies in lvs-looks: js/09c-look.js …) and
+   🪞 Look Studio's faces and bodies in lvs-looks: js/09c-look.js; 👪 the
+   citizens' base bodies, 🎲 looks and starting things in lvs-citizens:
+   js/06y-citizens.js …) and
    the IndexedDB stores where the studios keep files (lvs-fashion,
    lvs-hair, lvs-cast, lvs-world: uploaded clothes, hair, 3D characters,
    world models; lvs-model-info: the ℹ Info .txt notes, js/08d-modelinfo.js;
@@ -22,7 +24,10 @@
 
    LVS.Online.configured() / aiServer() / user() / token() -> Promise<string|null>
    LVS.Online.signIn(email, password) / signUp(email, password) / signOut()
-   LVS.Online.save() / restore() / lastSave() */
+   LVS.Online.save() / restore() / lastSave()
+   🛠 Admin tools (only for an admin account): src/admin.js. 📢 The game's defaults, rolled out by an
+   admin and merged into each player's game at start: src/defaults.js. ONLINE.md sections 6 and 7. */
+import * as Defaults from "./defaults.js";      // 📢 the game's defaults, rolled out by an admin (src/admin.js)
 const ENV = {
   url: import.meta.env.VITE_SUPABASE_URL || "",
   anon: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
@@ -31,7 +36,7 @@ const ENV = {
 const AUTH_KEY = "sb-indi-city-auth";            // not "lvs-…": the sign-in is never part of a save
 const DBS = ["lvs-fashion", "lvs-hair", "lvs-cast", "lvs-world", "lvs-model-info", "lvs-model-parts", "lvs-inventory"];
 // this device's own settings, secrets and caches: never saved to the cloud, never replaced by a load
-const NOT_SAVED = [/^lvs-ai-key$/, /^lvs-ai$/, /^lvs-quality$/, /^lvs-voices$/, /^lvs-voice-/, /^lvs-reflect$/, /^lvs-online$/, /^lvs-own-models$/, /^lvs-coi/, /^lvs-log/, /^lvs-app-/, /^lvs-orient$/];   // (📋 the error log and its trail stay on the device: errlog.js; 📱 lvs-app-…: src/app.js; the way up: js/00-boot.js)
+const NOT_SAVED = [/^lvs-ai-key$/, /^lvs-ai$/, /^lvs-quality$/, /^lvs-voices$/, /^lvs-voice-/, /^lvs-reflect$/, /^lvs-online$/, /^lvs-own-models$/, /^lvs-coi/, /^lvs-log/, /^lvs-app-/, /^lvs-orient$/, /^lvs-defaults-/];   // (📋 the error log and its trail stay on the device: errlog.js; 📱 lvs-app-…: src/app.js; the way up: js/00-boot.js; 📢 which defaults this device has: src/defaults.js)
 const SAVE_FILE = "save.json";
 
 function own() { try { return JSON.parse(localStorage.getItem("lvs-online") || "null") || {}; } catch (e) { return {}; } }
@@ -278,6 +283,7 @@ function restore(progress) {
       for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (saved(k) && !(k in saveData.ls)) drop.push(k); }
       drop.forEach((k) => localStorage.removeItem(k));
       Object.keys(saveData.ls).forEach((k) => { if (saved(k)) localStorage.setItem(k, saveData.ls[k]); });
+      Defaults.loadedSave();                                         // 📢 (never treated as a new player's empty game)
       // the running game saves itself when the page closes: it must not write over what was just loaded
       const set = Storage.prototype.setItem, rm = Storage.prototype.removeItem;
       Storage.prototype.setItem = function (k, v) { if (saved(String(k))) return; return set.call(this, k, v); };
@@ -337,6 +343,9 @@ function settingsHtml(BTN) {
       '<button type="button" data-c="ol-load" style="' + BTN + 'margin:2px 4px 2px 0">⬇ Load from cloud</button>' +
       '<div style="opacity:.75;font-size:11px;margin-top:4px">' + (last ? 'Last cloud save: ' + h(when(last.at)) + ' · ' + mb(last.size) + ' · ' + last.files + ' files' : 'No cloud save yet.') +
       ' Loading replaces what this browser has. Your Gemini key and this device\'s settings stay here.</div>';
+    if (blocked) s += '<div style="margin-top:4px;font-size:11px;color:#ffb3b3">🚫 An admin has stopped this account from saving online and sharing' + (blocked.reason ? ': ' + h(blocked.reason) : '') + '.</div>';
+    s += defaultsHtml(BTN);
+    if (isAdmin()) s += '<button type="button" data-c="ol-admin" style="' + BTN + 'width:100%;margin-top:6px;padding:7px;border-color:rgba(92,225,255,.6)">🛠 Admin tools: players, gallery, 📢 roll out defaults</button>';
     if (aiServer()) s += '<div style="opacity:.75;font-size:11px;margin-top:4px">🌐 Online AI: ' + (info ? h(info) : '<button type="button" data-c="ol-usage" style="' + BTN + 'padding:1px 8px">how much is left today?</button>') + '</div>';
   }
   if (msg) s += '<div style="margin-top:6px;font-size:11px">' + h(msg) + '</div>';
@@ -355,11 +364,12 @@ function why(e) {
   if (/Invalid login credentials/i.test(m)) return "That email and password don't match an account";
   if (/Email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you" + (inApp() ? " (it opens in your browser), then sign in here" : "");
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Can't reach the online server: are you offline?";
+  if (/row-level security/i.test(m)) return blocked ? "🚫 An admin has stopped this account from saving online and sharing" : "The online server refused this";
   return m;
 }
 function onClick(c, panel, rerender) {
   const redo = rerender || function () {};
-  if (c === "ol-open") { open = !open; if (open && me && !last) lastSave().then(redo, () => {}); redo(); return true; }
+  if (c === "ol-open") { open = !open; if (open && me && !last) lastSave().then(redo, () => {}); if (open && me) blockedState().then(redo, () => {}); redo(); return true; }
   if (c === "ol-own") { own2 = !own2; redo(); return true; }
   if (c === "ol-conf") {
     const o = { url: val(panel, "ol-url"), anon: val(panel, "ol-anon"), ai: val(panel, "ol-ai") };
@@ -390,6 +400,15 @@ function onClick(c, panel, rerender) {
     if (!confirm("Load your cloud save? It replaces the outfits, actions, animations, citizens and models in this browser, then restarts the game.")) return true;
     return work("Loading…", restore((t) => { busy = t; redo(); }), () => "✅ Loaded");
   }
+  if (c === "ol-admin") {                                       // 🛠 (src/admin.js, loaded only for admins)
+    if (!isAdmin()) return true;
+    import("./admin.js").then((m) => m.open(adminApi()), (e) => { msg = "❌ " + why(e); redo(); });
+    return true;
+  }
+  if (c === "ol-defaults") {
+    if (!confirm("Use the game's defaults for everything they cover, in place of your own versions? The game restarts if anything changes.")) return true;
+    return work("Getting the game's defaults…", Defaults.useAll(), (r) => r && r.applied ? "Restarting…" : "✅ You have the game's defaults already");
+  }
   if (c === "ol-usage") {
     info = "…"; redo();
     usage().then((u) => { info = u.today + " of " + u.perDay + " answers used today" + (u.model ? " · " + u.model : ""); }, (e) => { info = "❌ " + why(e); }).then(redo);
@@ -398,6 +417,22 @@ function onClick(c, panel, rerender) {
   return false;
 }
 function editing() { return !!busy; }
+// 🚫 an admin can stop an account from saving online and sharing (supabase/migrations: "blocked")
+let blocked = null;
+function blockedState() {
+  if (!me) return Promise.resolve(null);
+  return sb().then((s) => s.from("blocked").select("reason, at").eq("user_id", me.id).maybeSingle()).then(({ data }) => { blocked = data || null; return blocked; });
+}
+function defaultsHtml(BTN) {
+  const S = Defaults.readSeen();
+  if (!S || S.v == null) return '';
+  return '<div style="opacity:.75;font-size:11px;margin-top:4px">📢 The game\'s defaults: version ' + h(S.v) + (S.last && S.last.kept && S.last.kept.length ? ' · you kept ' + S.last.kept.length + ' of your own' : '') +
+    ' <button type="button" data-c="ol-defaults" style="' + BTN + 'padding:1px 8px;font-weight:400">📥 Use the game\'s defaults</button></div>';
+}
+// what src/admin.js works with (the server checks every request: this only saves writing it twice)
+function adminApi() {
+  return { sb, user, isAdmin, saved, hashOf, pack, unpack, dumpDb, DBS, NOT_SAVED, SAVE_FILE, Defaults, mb, when, h, toast, why };
+}
 // 🛠 an admin is marked in Supabase (app_metadata.role, which only the project owner can set: ONLINE.md "Admin account")
 function isAdmin() { return !!(me && me.app_metadata && me.app_metadata.role === "admin"); }
 
@@ -499,5 +534,6 @@ window.LVS.Online = {
   _pack: pack, _unpack: unpack, _gather: gather,          // (tests)
   _pass: () => { gateOff = true; gateSet(false); }         // (tests/smoke.test.cjs: past the sign-in card)
 };
+Defaults.start({ sb, user, saved, hashOf, pack, unpack, onChange: (f) => listeners.push(f) });
 wake();
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", gate); else gate();

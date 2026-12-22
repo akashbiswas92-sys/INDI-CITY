@@ -73,13 +73,19 @@ Then open **Actions → "Deploy the database to Supabase" → Run workflow**.
 - After that it runs by itself whenever `supabase/` changes on main.
 - Until `SUPABASE_PROJECT_REF` is set it does nothing.
 
-What it makes (`supabase/migrations/20261218120000_saves_and_sharing.sql`):
+What it makes (`supabase/migrations/20261218120000_saves_and_sharing.sql` and
+`20261221120000_admin_and_defaults.sql`):
 
 | What | Who can use it |
 |---|---|
 | table `saves`: one row per player, saying when and how big their save is | only that player |
 | bucket `saves` (private): `<player id>/save.json` and the player's files, named by their SHA-256 | only that player's own folder |
 | table `shared` and bucket `shared`: the gallery of shared creations, for the next step | every signed-in player can see; only the owner can change or remove |
+| admins (section 6) | can also read every save and its files, and remove anything shared |
+| table `blocked` | admins block and unblock; a player can see only their own block |
+| table `defaults` and bucket `defaults` (section 7) | every signed-in player can read; only admins add versions or upload |
+| table `admin_log` | only admins can read it; only the admin functions write it |
+| functions `admin_players`, `admin_set_admin`, `admin_publish_default`, `admin_activate_default` | signed-in callers only, and each one refuses anyone who isn't an admin |
 
 A changed database is a new file in `supabase/migrations/`
 (`supabase migration new <name>`), never an edit of an old one.
@@ -224,11 +230,14 @@ It opens full-screen with its own icon. Updates arrive by themselves: every push
 to main that changes the game updates it the next time it is opened. (This is still
 Chrome. The real Android app, 📱 INDI CITY, is in ANDROID.md.)
 
-## 6. Admin account (you, the developer)
+## 6. Admin accounts
 
-The game has no built-in admin password. Anyone can read a website's code, so a
-password kept there would not be secret. Your admin account is an ordinary
-account that you mark as admin in Supabase. Only the project owner can do that.
+There are two kinds of account: **players** and **admins**. The game has no
+built-in admin password. Anyone can read a website's code, so a password kept
+there would not be secret. An admin is an ordinary account marked as admin in
+Supabase.
+
+**The first admin (once, in the Supabase dashboard):**
 
 1. **Make the account.** Do one of these:
    - In the game, use ✨ Create account and open the confirmation email.
@@ -246,17 +255,125 @@ account that you mark as admin in Supabase. Only the project owner can do that.
    when it was made. The title card then shows **🛠 Admin**, and so does
    ☁️ Account.
 
-What admin changes:
-- The AI server skips the per-minute and per-day limits for you. It is still
-  one question at a time.
-- **The child-safety checks apply to admins exactly as to everyone else.**
+After that, admins make other admins in the game (⭐ Make admin, below). The
+SQL editor is only needed for the first one.
 
-`app_metadata` can only be changed with the SQL editor or the secret key, never
-by a player. A player who writes `"role": "admin"` into their own profile
-(`user_metadata`) gets nothing, and a test checks this.
+**What an admin can do.** ☁️ Account → **🛠 Admin tools**:
 
-To remove admin, run the same statement with `raw_app_meta_data - 'role'` in
-place of the `coalesce(…) || …` part.
+- **👥 Players**: every account, with a search by email.
+  - Each shows when they joined and last signed in, and their cloud save: its
+    size, files, and when it was saved.
+  - Badges show ⭐ admin and 🚫 blocked.
+  - Tap a player to see what their save holds, by category, with its files.
+  - **⬇ Download their save as a file**, or one of its files. This only makes
+    a copy on your device. It never changes your own game or theirs.
+  - **🚫 Block** with a reason, and **✅ Unblock**. A blocked player can still
+    sign in and play. They can't save to the cloud or share, and their
+    ☁️ Account says so, with the reason.
+  - **⭐ Make admin** / **Remove admin**. The last admin can never be removed.
+    A new admin signs out and in again to get the tools. A removed admin loses
+    the admin rules at once.
+- **🖼 Gallery**: the newest shared things. **🗑 Remove** deletes the thing and
+  its file.
+- **📢 Roll out**: your setup becomes the game's defaults (section 7).
+- **📜 History**: every version rolled out. **⏪ Make active** rolls back or
+  forward. **⏹ Switch defaults off** stops sending defaults.
+- **🧾 Log**: what admins did, with who and when.
+
+Everything in the game itself is the same for players and admins: every
+studio and creation is open to everyone, so an admin can already change
+everything in their own game. Admins also get:
+
+- the tools above;
+- no per-minute or per-day limits on the 🌐 online AI. It is still one
+  question at a time.
+
+**The child-safety checks apply to admins exactly as to everyone else.**
+
+**How it is protected.** The tools only show for an admin, but the database
+decides (`supabase/migrations/20261221120000_admin_and_defaults.sql`):
+
+- Every admin rule checks that the sign-in says admin **and** that the account
+  still is one.
+- `app_metadata` can only be changed with the SQL editor, the secret key or
+  the admin function, never by a player.
+- A player who writes `"role": "admin"` into their own profile
+  (`user_metadata`) gets nothing, and a test checks this.
+- Admins can read players' saves but not change them.
+
+To remove admin by hand, run the same statement with
+`raw_app_meta_data - 'role'` in place of the `coalesce(…) || …` part.
+
+## 7. 📢 The game's defaults (rollouts)
+
+An admin can make their own setup the starting point for every player.
+
+**Rolling out** (🛠 Admin tools → 📢 Roll out):
+
+1. Tick what to roll out:
+   - 👥 Cast characters and their files
+   - 👪 Citizens setup
+   - 🪞 Looks
+   - 👗 Outfits / Fashion
+   - 💇 Hair
+   - 🎒 Inventories
+   - 🤝 Actions, 🎞 keyframes and scenes
+   - 🌍 World edits
+   - 🧠 Minds, relations and city life (off at first)
+   - ⚙ Other game settings (off at first)
+
+   "Keep what the active version has for the categories not ticked" carries
+   the rest of the last version forward.
+2. **🔍 Preview** shows:
+   - what is added, changed and removed compared with the active version;
+   - the files to upload, and their size;
+   - what the 🛡 child rules will refuse on every player's game, such as an
+     adult body for a children's group, or an adult-only item on a child;
+   - a reminder that everything published, files too, can be read by every
+     signed-in player.
+3. **📢 Publish** uploads the files to the `defaults` bucket (named by their
+   SHA-256, so each is uploaded once) and makes the new version active.
+
+Never included:
+
+- this device's own settings: the Gemini key, the AI choice, graphics quality,
+  reflections, voices, the log, the app's own settings, the sign-in;
+- the player's own progress: their money, who they play, the memory saver.
+
+**What players get.** Each signed-in player's game checks the active version
+once per start, quietly. With no network it just tries again next time, and it
+never holds up the start. Then, thing by thing:
+
+| The player | Gets |
+|---|---|
+| is new (nothing of their own on the device yet) | everything |
+| doesn't have it | the default |
+| still has the last default they got, unchanged | the new default |
+| changed it themselves | **keeps their own** |
+| has a thing the new version dropped, unchanged | it is removed |
+
+- If the title card is still up, the game puts it all in place and restarts by
+  itself. Every studio then reads it as it reads its own saves, so every
+  🛡 child rule runs on it again on that device.
+- If the player is already in the city, a note offers **↻ Restart now**.
+  Otherwise it happens at the next start.
+- Afterwards a note says *"🆕 The game's defaults were updated (version N): X
+  things changed"*.
+  - **See what changed** lists them.
+  - **↩ Keep mine** puts back what the player had before.
+- ☁️ Account → **📥 Use the game's defaults** also replaces what the player
+  changed themselves.
+- Admins get defaults like everyone else. The admin who published already has
+  them.
+
+**Rolling back.** 📜 History → ⏪ **Make active** on an older version. Players
+who still have the newer default unchanged get the older one. What they changed
+themselves stays.
+
+A player who already played before the first rollout has the game's own
+starting state, which the game can't tell apart from their own changes. They
+get what they don't have yet, and keep the rest until they press 📥 Use the
+game's defaults.
 
 ## What a cloud save holds
 
@@ -280,6 +397,7 @@ save uses any more is removed from the cloud the next time the player saves.
 - this device's AI settings (`lvs-ai`): which AI, the phone's address;
 - graphics quality, reflections, the chosen voices;
 - the downloaded phone voices;
+- which version of the game's defaults this device has (`lvs-defaults-seen`);
 - the sign-in itself.
 
 **⬇ Load from cloud** replaces what the browser has, then restarts the game.
@@ -297,6 +415,10 @@ While it does, the running game can't write over what was just loaded.
 | "your sign-in has run out" | Sign out and in again; also check that `SUPABASE_URL` in `.env` is the same project as the game's |
 | "The AI is very busy right now" | The queue is full (`QUEUE_MAX`): a bigger machine, a GPU, or Gemini as the upstream |
 | The database workflow fails at "Link" | The token or the database password secret is wrong |
+| No 🛠 Admin tools after marking an account admin | Sign out and in again: a sign-in carries the mark from when it was made |
+| "Only admins can …" for an admin | The account was marked after this sign-in, or the mark was removed: sign out and in again |
+| "This is the last admin" | Make someone else an admin first |
+| Players don't get a rollout | It arrives at their next start, when they're signed in; check 📜 History that it is ✅ active |
 
 ## Next
 
