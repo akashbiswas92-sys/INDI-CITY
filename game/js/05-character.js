@@ -215,21 +215,43 @@ LVS.Character = (function () {
   /* Shape keys (a face's expressions, breathing ...). Kept on the meshes
      that have them, named from the file, positions only (normals follow
      the base), as plain arrays, turned and scaled with the mesh. A model
-     with very many keys over many vertices keeps none (a phone could not
-     hold them). */
+     with very many keys over many vertices keeps what a phone can hold:
+     keys that move nothing are left out, then the most useful first (the
+     body's automatic fix-up keys, js/08e-correctives.js, then the face's),
+     the rest in the file's order while there is room. */
   var MORPH_BUDGET = 3e6;
+  var KEY_FIX = /^(Fix_|Leg_Spread|Arm_Raise|Arm_Up|Glute_Flex|Anus_Squat|Labia_Part)/;
+  var KEY_FACE = /blink|wink|jaw|mouth|smile|frown|brow|eye|lid|lip|cheek|tongue|nose|sneer|pucker|kiss|pout|squint|viseme|^v_|^fcl_|happy|sad|angry|surprise/i;
   function keepMorphs(g, child) {
     var mp = g.morphAttributes && g.morphAttributes.position;
     g.morphAttributes = {};
-    if (!mp || !mp.length || mp[0].count * mp.length > MORPH_BUDGET) return;
+    if (!mp || !mp.length) return;
     var dict = child.morphTargetDictionary || {}, nameOf = [];
     Object.keys(dict).forEach(function (k) { nameOf[dict[k]] = k; });
     var get = ["getX", "getY", "getZ"];
-    g.morphAttributes.position = mp.map(function (a, ti) {
+    var keyName = function (a, ti) { return a.name || nameOf[ti] || ("key" + ti); };
+    var all = mp.map(function (a, ti) { return ti; });
+    var BUD = LVS.morphBudget || MORPH_BUDGET;     // (a test can make it smaller)
+    if (mp[0].count * mp.length > BUD) {
+      var moves = function (a) { for (var i = 0; i < a.count; i++) if (a.getX(i) || a.getY(i) || a.getZ(i)) return true; return false; };
+      var rank = function (ti) { var nm = keyName(mp[ti], ti); return KEY_FIX.test(nm) ? 0 : KEY_FACE.test(nm) ? 1 : 2; };
+      var room = Math.max(0, Math.floor(BUD / mp[0].count)), pick = all.filter(function (ti) { return rank(ti) === 0 || moves(mp[ti]); });   // (fix-up keys always: they tell which body it is)
+      pick.sort(function (x, y) { return rank(x) - rank(y) || x - y; });
+      var kept = pick.slice(0, room).sort(function (x, y) { return x - y; });
+      var left = all.filter(function (ti) { return kept.indexOf(ti) < 0 && pick.indexOf(ti) >= 0; }).map(function (ti) { return keyName(mp[ti], ti); });
+      if (left.length) {
+        g.userData.lvsKeysLeftOut = left;
+        if (window.console) console.warn("Shape keys left out to save memory (" + left.length + "):", left.join(", "));
+        if (window.showToast) window.showToast("🔑 " + left.length + " of this model's shape keys were left out to save memory (the face and fix-up keys are kept)", 4000);
+      }
+      if (!kept.length) return;
+      all = kept;
+    }
+    g.morphAttributes.position = all.map(function (ti) { var a = mp[ti];
       var n = a.count, out = new Float32Array(n * 3);
       for (var i = 0; i < n; i++) for (var c = 0; c < 3; c++) out[i * 3 + c] = a[get[c]](i);
       var b = new THREE.BufferAttribute(out, 3);
-      b.name = a.name || nameOf[ti] || ("key" + ti);
+      b.name = keyName(a, ti);
       return b;
     });
     g.morphTargetsRelative = child.geometry.morphTargetsRelative !== false;
