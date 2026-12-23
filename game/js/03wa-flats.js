@@ -340,7 +340,7 @@ LVS.Flats = (function () {
   function bays(G) {
     var B = []; G.E.forEach(function (e, i) {
       var l = Math.hypot(e[2] - e[0], e[3] - e[1]), n = Math.round(l / 3.2), ux = (e[2] - e[0]) / l, uy = (e[3] - e[1]) / l, L = [], z; if (G.o.win) L = G.o.win[i] || []; else for (z = 0; z < n; z++) L.push({ c: (z + 0.5) * l / n, w: 1.24, y0: 0.92, y1: 2.18 });
-      L.forEach(function (w) { var x = e[0] + ux * w.c, y = e[1] + uy * w.c, q = G.W(x, y); if (G.o.doors.some(function (d) { return (d.k || 0) === G.o.k && Math.hypot(d.x - q[0], d.z - q[1]) < 1.5; })) return; B.push({ x: x, y: y, ux: ux, uy: uy, w: w.w, y0: w.y0, y1: w.y1 }); });
+      L.forEach(function (w) { var x = e[0] + ux * w.c, y = e[1] + uy * w.c, q = G.W(x, y); if (G.o.doors.some(function (d) { return (d.k || 0) === G.o.k && Math.hypot(d.x - q[0], d.z - q[1]) < 1.5; })) return; B.push({ x: x, y: y, ux: ux, uy: uy, w: w.w, y0: w.y0, y1: w.y1, shut: !!w.shut }); });
     }); return B;
   }
   function glass(G) {                             // the cells just inside a window
@@ -350,7 +350,7 @@ LVS.Flats = (function () {
     if (!G.bays) G.bays = bays(G); F.faces.forEach(function (w) {
       if (w.kind !== "out" || w.y0 || w.l < 0.4) return; G.bays.forEach(function (b) {
         var dx = b.x - w.ax, dy = b.y - w.ay; if (Math.abs(b.ux * w.uy - b.uy * w.ux) > 0.02 || Math.abs(dx * w.nx + dy * w.ny + RT) > 0.05) return; var c = dx * w.ux + dy * w.uy, a = Math.max(0.05, c - b.w / 2), z = Math.min(w.l - 0.05, c + b.w / 2); if (z - a < 0.32) return;
-        var q = G.W(b.x - w.nx * 0.9, b.y - w.ny * 0.9), shut = !!G.o.near && G.o.near.some(function (N) { return has(N, q[0], q[1]); }); w.wins.push({ s: (a + z) / 2, w: z - a, y0: b.y0, y1: b.y1, shut: shut });
+        var q = G.W(b.x - w.nx * 0.9, b.y - w.ny * 0.9), shut = !!G.o.near && G.o.near.some(function (N) { return has(N, q[0], q[1]); }); w.wins.push({ s: (a + z) / 2, w: z - a, y0: b.y0, y1: b.y1, shut: shut || b.shut });
       });
     });
   }

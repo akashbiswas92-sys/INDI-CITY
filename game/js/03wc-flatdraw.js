@@ -141,13 +141,17 @@ LVS.FlatDraw = (function () {
   }
 
   /* ---------------- which storeys, which homes ---------------- */
+  // a front that knows its own windows (R.win) tells us where they are, edge by edge, in the order of the planner's edges
+  function told(R, k) {
+    if (typeof R.win !== "function") return undefined; var out = []; R.rings.forEach(function (P) { P.forEach(function (a, i) { var b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l >= 0.01) out.push((R.win(k, a, b, l) || []).map(function (w) { return { c: w.c, w: w.w, y0: w.y0, y1: w.y1, shut: !!w.shut }; })); }); }); return out;
+  }
   function input(R, k) {
     var P = LVS.Bharat._cur(), bx = R.box, near = []; ((P && P.recs) || []).forEach(function (Q) { var q = Q.box; if (Q === R || !q || Q.top < R.base + k * R.fh + 1.6 || q[0] > bx[1] + 1.5 || q[1] < bx[0] - 1.5 || q[2] > bx[3] + 1.5 || q[3] < bx[2] - 1.5) return; near.push(Q.rings[0]); });
-    return { ring: R.rings[0], holes: R.rings.slice(1), fl: R.fl, k: k, shop: !!R.shop, H: H, near: near, doors: R.doors.map(function (d) { return { x: d.x, z: d.z, nx: d.nx, nz: d.nz, k: d.k || 0 }; }), shaft: R.shaft ? { x: R.shaft.x, z: R.shaft.z, a: R.shaft.a, w: R.shaft.w, l: R.shaft.l } : undefined, lift: R.lift ? { x: R.lift.x, z: R.lift.z, a: R.lift.a } : undefined, seed: LVS.Flats.seedOf(R.id || "home") };
+    return { ring: R.rings[0], holes: R.rings.slice(1), fl: R.fl, k: k, shop: !!R.shop, H: H, win: told(R, k), near: near, doors: R.doors.map(function (d) { return { x: d.x, z: d.z, nx: d.nx, nz: d.nz, k: d.k || 0 }; }), shaft: R.shaft ? { x: R.shaft.x, z: R.shaft.z, a: R.shaft.a, w: R.shaft.w, l: R.shaft.l } : undefined, lift: R.lift ? { x: R.lift.x, z: R.lift.z, a: R.lift.a } : undefined, seed: LVS.Flats.seedOf(R.id || "home") };
   }
   // kept with the building; above the living rooms the storeys take turns between two layouts
   function plans(R, k, done) {
-    var low = R.shop ? 1 : 0, key = k <= low ? k : low + 1 + (k - low - 1) % 2, C = R.flatPlans || (R.flatPlans = {}); function give(p) { done(p && k !== key ? renumber(p, key, k) : p); }
+    var low = R.shop ? 1 : 0, key = k <= low || R.win ? k : low + 1 + (k - low - 1) % 2, C = R.flatPlans || (R.flatPlans = {}); function give(p) { done(p && k !== key ? renumber(p, key, k) : p); }
     if (C[key] !== undefined) { if (C[key] && C[key].wait) C[key].wait.push(give); else give(C[key]); return; } var w = C[key] = { wait: [give] }; LVS.FlatPlanner.ask(input(R, key), function (p) { C[key] = p; keep(R, key); w.wait.forEach(function (f) { f(p); }); });
   }
   function renumber(p, a, b) { function no(t) { return t ? b + t.slice(String(a).length) : t; } return Object.assign({}, p, { flats: p.flats.map(function (f) { return Object.assign({}, f, { no: no(f.no) }); }), signs: p.signs.map(function (q) { return Object.assign({}, q, { text: no(q.text) }); }) }); }
