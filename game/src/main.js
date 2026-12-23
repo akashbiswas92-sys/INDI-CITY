@@ -37,6 +37,8 @@ import "../js/03wa-flats.js";       // 🏠 flats of 1 to 4 bedrooms with kitche
 import "./flat-planner.js";         //    …in a worker
 import "../js/03wc-flatdraw.js";    // 🛋 and those flats to look at: walls, tiles, windows, light, furniture
 import "../js/03y-temples.js";      // 🛕 their temples: spires, halls, sanctums
+import "../js/03ya-fronts.js";     // 🏚 the outsides of a real place's buildings: fronts, balconies, shops, roofs
+import "../js/03yc-monuments.js"; // 🏛 the Gateway's carving, the Taj's turrets and domes
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
 import "../js/03wb-fittings.js";    // 🛋 what stands in a home: beds, sofas, wardrobes, kitchens, bathrooms, doors
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
