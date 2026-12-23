@@ -820,6 +820,10 @@ LVS.Main = (function () {
       st.camera.lookAt(p.x + Math.sin(L) * 3, ey - tilt * (tilt < 0 ? 3.4 : 2.2) - 0.25, p.z + Math.cos(L) * 3);   // tilted right down: up at the sky
       return;
     }
+    // in the rooms of a home (js/03wc-flatdraw.js) it follows close behind your shoulder and never leaves the room
+    var RC = !st.focus && !p.inVehicle && (M === 0 || M === 1) && LVS.FlatDraw && LVS.FlatDraw.camera ? LVS.FlatDraw.camera(st.camera, ang, tilt, zoom) : null;
+    if (RC) { st.camIndoor = 0; if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), 0.016)) return; st.camera.lookAt(RC.x, RC.y, RC.z); return; }
+    if (st.camera.fov === 66) { st.camera.fov = 60; st.camera.updateProjectionMatrix(); }
     // 📷 Top: straight down from above (indoors that's the roof lifted off)
     var topT = M === 3 ? 1 : 0;
     st.camIndoor = (st.camIndoor || 0) + (topT - (st.camIndoor || 0)) * 0.08;

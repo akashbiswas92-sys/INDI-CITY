@@ -1,7 +1,8 @@
-/* LVS.FlatPlanner.ask(o, done): a storey's homes, planned in a worker (src/flat-worker.js);
-   without workers a flat at a time between frames. done(plan or null). */
-let worker = null, seq = 0, dead = false;
-const waiting = {};
+/* LVS.FlatPlanner.ask(o, done): a storey's homes, planned in one of two workers (src/flat-worker.js),
+   the one asked for last first (that's where you are now); without workers a flat at a time
+   between frames. done(plan or null). */
+let team = null, dead = false;
+const queue = [];
 
 function here(q) {
   const g = window.LVS.Flats.steps(q.o);
@@ -10,18 +11,22 @@ function here(q) {
     if (r.done) q.done(window.LVS.Flats.pack(r.value)); else setTimeout(next, 30);
   })();
 }
-function start() {
-  if (worker || dead) return worker;
-  try {
-    worker = new Worker(new URL("./flat-worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = (e) => { const q = waiting[e.data.id]; delete waiting[e.data.id]; if (q) q.done(e.data.p); };
-    worker.onerror = () => { dead = true; worker = null; Object.keys(waiting).forEach((k) => { const q = waiting[k]; delete waiting[k]; here(q); }); };
-  } catch (x) { dead = true; worker = null; }
-  return worker;
+function hire() {
+  const w = new Worker(new URL("./flat-worker.js", import.meta.url), { type: "module" }), m = { w, job: null };
+  w.onmessage = (e) => { const q = m.job; m.job = null; next(); if (q) q.done(e.data.p); };
+  w.onerror = () => { dead = true; const L = team.map((e) => e.job).filter(Boolean).concat(queue.splice(0)); team = null; L.forEach(here); };
+  return m;
+}
+function next() {
+  if (!team || !queue.length) return;
+  const m = team.find((e) => !e.job); if (!m) return;
+  const q = m.job = queue.pop(), F = window.LVS.Fittings;
+  m.w.postMessage({ o: q.o, names: F && F.NAMES }); next();
 }
 window.LVS.FlatPlanner = {
   ask(o, done) {
-    const F = window.LVS.Fittings, q = { o, done }, w = start(); if (!w) { here(q); return; }
-    waiting[++seq] = q; w.postMessage({ id: seq, o, names: F && F.NAMES });
+    if (!team && !dead) try { team = [hire(), hire()]; } catch (x) { dead = true; team = null; }
+    if (dead) { here({ o, done }); return; }
+    queue.push({ o, done }); next();
   },
 };

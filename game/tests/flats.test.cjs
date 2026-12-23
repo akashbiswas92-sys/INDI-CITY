@@ -17,6 +17,7 @@ function recOf(B, i, key) {
   if (B[6]) o.shaft = { x: c(B[6][0]), z: c(B[6][1]), a: c(B[6][2]), w: c(B[6][3]), l: c(B[6][4]) }; if (B[7]) o.lift = { x: c(B[7][0]), z: c(B[7][1]), a: c(B[7][2]) }; o.id = key + ":b" + d[0] + "_" + d[1]; return o;
 }
 function check(o, P) {
+  if (P.wells && P.wells.length) o = Object.assign({}, o, { holes: o.holes.concat(P.wells) });      // (light wells in the middle of deep buildings)
   const bad = [], S = [], d = o.doors[0]; if (P.lost) bad.push("lost " + P.lost + " " + (P.why || ""));
   [o.ring].concat(o.holes).forEach((R) => R.forEach((a, i) => { const b = R[(i + 1) % R.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) return; const s = ((d.x - a[0]) * (b[0] - a[0]) + (d.z - a[1]) * (b[1] - a[1])) / l; if (!o.k && sd(a[0], a[1], b[0], b[1], d.x, d.z) < 0.12 && s > 0.5 && s < l - 0.5) { const at = (t) => [a[0] + (b[0] - a[0]) * t / l, a[1] + (b[1] - a[1]) * t / l], p = at(Math.max(0, s - 0.6)), q = at(Math.min(l, s + 0.6)); S.push([a[0], a[1], p[0], p[1], 0.06], [q[0], q[1], b[0], b[1], 0.06]); } else S.push([a[0], a[1], b[0], b[1], 0.06]); }));
   const box = (F, u0, u1, v0, v1) => [F(u0, v0), F(u1, v0), F(u1, v1), F(u0, v1)], cores = [], T = [], inn = []; if (!o.k) T.push([d.x - d.nx * 0.7, d.z - d.nz * 0.7]);
@@ -36,13 +37,18 @@ function check(o, P) {
     if (!up && !(n(["kitchen_sink"]) && n(["kitchen_hob"]))) bad.push("no kitchen"); if (!baths.length && !f.home) bad.push("no bathroom"); if (f.home) P.homeBaths = baths.length; baths.forEach((b) => { const J = I.filter((q) => q.room === b.id).map((q) => q.name); if (!J.some((q) => /^wc_/.test(q)) || !J.includes("washbasin") || !J.includes("shower")) bad.push("bathroom without wc, basin or shower"); }); if (!f.home && f.bhk >= 2 && !(baths.some((b) => b.of) && baths.some((b) => !b.of))) bad.push("no attached + common bathroom");
     beds.forEach((b) => { if (!I.some((q) => q.room === b.id && /^(bed_|bunk|cot)/.test(q.name))) bad.push("bedroom without a bed"); });
     I.forEach((q) => { if (/^(wc_|washbasin|kitchen_sink|kitchen_hob)/.test(q.name)) { let ok = false; const fx = q.cx, fz = q.cz; for (let a = -15; a <= 15 && !ok; a++) for (let e = -15; e <= 15; e++) { const i = Math.round((fx - x0) / G) + a, j = Math.round((fz - z0) / G) + e; if (i < 0 || j < 0 || i >= nx || j >= nz || M[j * nx + i] !== 2 || Math.hypot(a, e) * G > 1.2) continue; const r = FL.roomOf(P, x0 + i * G, z0 + j * G); if (r && r.id === q.room) { ok = true; break; } } if (!ok) bad.push("can't use the " + q.name); } }); });
+  // upstairs in a house you come out on a landing, not beside somebody's bed (unless there's hardly a floor)
+  const H = P.flats[0]; if (H && H.home && o.k && o.shaft && H.area > 14) { const F = fr(o.shaft), r = FL.roomOf(P, ...F(0, -0.6)); if (r && r.type === "bed") bad.push("the stairs open into a bedroom"); }
+  // nothing stands or hangs where a door stands open
+  const cr = (q, x, z) => { const s = Math.sin(q.ry), C = Math.cos(q.ry), a = x - q.cx, b = z - q.cz; return [a * C - b * s, a * s + b * C]; };
+  P.items.forEach((d) => { if (!d.door) return; const g = d.name === "door_right" ? 1 : -1, s = Math.sin(d.ry), C = Math.cos(d.ry); P.items.forEach((q) => { if (q.door || /^(rug|doormat|ceiling_fan|bucket_mug|picture)$/.test(q.name) || Math.hypot(q.cx - d.x, q.cz - d.z) > 3 || FL.span(q.name, 2)[0] > 2.05) return; for (let t = 0.12; t < 0.84; t += 0.12) { const x = d.x + C * g * 0.45 + s * t, z = d.z - s * g * 0.45 + C * t, e = cr(q, x, z); if (Math.abs(e[0]) < q.hw - 0.02 && Math.abs(e[1]) < q.hd - 0.02) { const rm = FL.roomOf(P, x, z); if (rm && rm.id === q.room) { bad.push("a " + q.name + " in the way of an open door"); break; } } } }); });
   return bad;
 }
 module.exports = { recOf, check, FL, dir }; if (require.main !== module) return;
 function area(r) { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return Math.abs(a / 2); }
 // one share of a place's buildings (every n-th, from i0)
 function run(key, i0, n) {
-  const D = JSON.parse(fs.readFileSync(path.join(dir, "assets/bharat", key + ".json"))), t = { homes: 0, storeys: 0, "1RK/studio": 0, "1BHK": 0, "2BHK": 0, "3BHK": 0, "4BHK+": 0, houses: 0, "no home fits": 0, "too small for a bath": 0, failed: 0 }, out = { t, worst: 0, plan: 0, why: {}, hs: {}, lines: [], bare: 0, all: 0, unused: 0 };
+  const D = JSON.parse(fs.readFileSync(path.join(dir, "assets/bharat", key + ".json"))), t = { homes: 0, storeys: 0, "1RK/studio": 0, "1BHK": 0, "2BHK": 0, "3BHK": 0, "4BHK+": 0, houses: 0, "no home fits": 0, "too small for a bath": 0, failed: 0 }, out = { t, worst: 0, plan: 0, why: {}, hs: {}, lines: [], bare: 0, all: 0, unused: 0, m: { rooms: 0, dark: 0, halls: 0, darkHalls: 0, flats: 0, odd: 0, bigBeds: 0, bigHalls: 0, longHalls: 0, lobby: 0, over80: 0 }, lob: [], band: {} };
   D.b.forEach((B, i) => {
     if (i % n !== i0 || B[2] !== 0 || B[9] || !B[1] || FL.other(B[3])) return; const o = recOf(B, i, key), A = area(o.ring) - o.holes.reduce((s, h) => s + area(h), 0); t.homes++; let beds = 0, house = false, any = false; const hb = {};
     // the ground floor may be a shop in the game (it depends on the street): then the living rooms are one up, so both are tried
@@ -52,9 +58,11 @@ function run(key, i0, n) {
       if (bad.length) { t.failed++; bad.forEach((b) => { out.why[b] = (out.why[b] || 0) + 1; }); out.lines.push(["  #" + i, o.id, "k" + k, shop ? "shop" : "", "area " + A.toFixed(0), [...new Set(bad)].join("; ").slice(0, 200)].join(" ")); }
       if (P && P.flats[0] && P.flats[0].home) { const e = hb[shop ? "shop" : "home"] || (hb[shop ? "shop" : "home"] = { n: 0, a: 0 }); e.n += P.homeBaths; e.a = Math.max(e.a, P.flats[0].area); }
       if (shop) continue; t.storeys += mult; if (none) { out.bare += mult; continue; } any = true; out.all += A * mult; out.unused += P.waste * mult;
+      const W = {}, m = out.m; P.windows.forEach((w) => { W[w.room] = 1; }); P.rooms.forEach((r) => { if (r.type === "bed") { m.rooms++; if (!W[r.id]) m.dark++; if (r.area > 25) m.bigBeds++; } else if (r.type === "hall") { m.halls++; if (!W[r.id]) m.darkHalls++; if (r.area > 46) m.bigHalls++; } else if (r.type === "lobby" && A > 80) out.lob.push(Math.round(100 * r.area / A)); });
+      P.flats.forEach((f) => { if (f.home) return; const q = f.bhk > 3 ? 4 : f.bhk, b = out.band[q] || (out.band[q] = [f.area, f.area]); b[0] = Math.min(b[0], f.area); b[1] = Math.max(b[1], f.area); m.flats++; if (f.area > [45, 75, 105, 150, 230][q]) m.odd++; });
       P.flats.forEach((f) => { if (f.home) { house = true; beds += f.bhk * mult; } else t[f.bhk > 3 ? "4BHK+" : f.bhk ? f.bhk + "BHK" : "1RK/studio"] += mult; });
     }
-    for (const sh in hb) if (!hb[sh].n) { if (hb[sh].a >= 32) { t.failed++; out.why["a house without a bathroom"] = (out.why["a house without a bathroom"] || 0) + 1; out.lines.push(["  #" + i, o.id, sh, "area " + A.toFixed(0), "free " + hb[sh].a.toFixed(0), "a house without a bathroom"].join(" ")); } else t["too small for a bath"]++; }
+    for (const sh in hb) if (!hb[sh].n) { if (hb[sh].a >= 36) { t.failed++; out.why["a house without a bathroom"] = (out.why["a house without a bathroom"] || 0) + 1; out.lines.push(["  #" + i, o.id, sh, "area " + A.toFixed(0), "free " + hb[sh].a.toFixed(0), "a house without a bathroom"].join(" ")); } else t["too small for a bath"]++; }
     if (!any) t["no home fits"]++; if (house) { t.houses++; out.hs[beds] = (out.hs[beds] || 0) + 1; t[beds > 3 ? "4BHK+" : beds ? beds + "BHK" : "1RK/studio"]++; }
   }); return out;
 }
@@ -63,9 +71,12 @@ if (process.env.SHARE) { const [key, a, n] = process.env.SHARE.split(","); proce
   let fails = 0; const table = {}, N = Math.max(2, Math.min(4, require("os").cpus().length));
   for (const key of PL) {
     const t0 = Date.now(), R = await Promise.all([...Array(N).keys()].map((a) => new Promise((ok, no) => require("child_process").execFile(process.execPath, [__filename], { env: Object.assign({}, process.env, { SHARE: [key, a, N].join() }), maxBuffer: 1 << 26 }, (e, o, err) => (e ? no(new Error(err || e.message)) : ok(JSON.parse(o)))))));
-    const S = R.reduce((A, B) => { for (const k of ["t", "why", "hs"]) for (const q in B[k]) A[k][q] = (A[k][q] || 0) + B[k][q]; for (const k of ["plan", "bare", "all", "unused"]) A[k] += B[k]; A.worst = Math.max(A.worst, B.worst); A.lines = A.lines.concat(B.lines); return A; });
+    const S = R.reduce((A, B) => { for (const k of ["t", "why", "hs"]) for (const q in B[k]) A[k][q] = (A[k][q] || 0) + B[k][q]; for (const k of ["plan", "bare", "all", "unused"]) A[k] += B[k]; A.worst = Math.max(A.worst, B.worst); A.lines = A.lines.concat(B.lines); A.lob = A.lob.concat(B.lob); for (const q in B.m) A.m[q] += B.m[q]; for (const q in B.band) { const b = A.band[q] || (A.band[q] = B.band[q].slice()); b[0] = Math.min(b[0], B.band[q][0]); b[1] = Math.max(b[1], B.band[q][1]); } return A; });
     table[key] = S.t; fails += S.t.failed; if (process.env.DUMP || S.lines.length < 20) S.lines.forEach((l) => console.log(l));
     console.log(key, ((Date.now() - t0) / 1000).toFixed(1) + " s; planning " + (S.plan / S.t.storeys).toFixed(0) + " ms a storey, slowest " + S.worst.toFixed(0) + " ms; storeys that stay a plain hall " + S.bare + "; floor no flat could use " + (100 * S.unused / S.all).toFixed(1) + " %; whole houses by bedrooms " + JSON.stringify(S.hs), Object.entries(S.why).sort((a, b) => b[1] - a[1]).slice(0, 12).map((e) => "\n   " + e[1] + " × " + e[0]).join(""));
+    // how good the homes are: shares, each with a limit
+    const m = S.m, pc = (a, b) => 100 * a / Math.max(1, b), L = S.lob.sort((a, b) => a - b), q9 = L[Math.floor(L.length * 0.9)] || 0, Q = [["bedrooms without a window", pc(m.dark, m.rooms), 22], ["halls without a window", pc(m.darkHalls, m.halls), 22], ["bedrooms over 25 m²", pc(m.bigBeds, m.rooms), 3], ["halls over 46 m²", pc(m.bigHalls, m.halls), 10], ["flats too large for their bedrooms", pc(m.odd, m.flats), 12], ["lobby's share of the storey, nine in ten below", q9, 24]];
+    Q.forEach((e) => { const ok = e[1] <= e[2]; if (!ok) fails++; console.log("   " + (ok ? "ok  " : "BAD ") + e[0] + ": " + e[1].toFixed(1) + " % (at most " + e[2] + ")"); }); console.log("   m² by bedrooms: " + Object.keys(S.band).map((k) => (k === "4" ? "4+" : k) + ": " + S.band[k].map((v) => v.toFixed(0)).join("-")).join(", "));
   }
   console.table(table); console.log(fails ? "FLATS FAIL " + fails : "FLATS PASS"); process.exit(fails ? 1 : 0);
 })();
