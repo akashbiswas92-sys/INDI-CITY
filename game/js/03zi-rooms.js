@@ -26,10 +26,10 @@ LVS.Rooms = (function () {
       var ux = (e.b[0] - e.a[0]) / e.l, uz = (e.b[1] - e.a[1]) / e.l, nx = -uz, nz = ux, mx = (e.a[0] + e.b[0]) / 2, mz = (e.a[1] + e.b[1]) / 2; if (!I.has(ring, mx + nx * 0.15, mz + nz * 0.15)) { nx = -nx; nz = -nz; }
       var fwd = ux * nz - uz * nx > 0, o = fwd ? e.a : e.b, n = Math.max(1, Math.round(e.l / 3.2)), bay = e.l / n, B = Q.bays || (bay < Q.min ? 2 : 1); if (B * bay > Q.max) B = 1; if (B * bay < Q.min) return;
       Q.deep.forEach(function (deep) { if (out.length > 1 && deep !== Q.deep[0] && out[0].D !== deep) return; for (var i = 0; i + B <= n; i++) {
-        var ry = Math.atan2(nx, nz), q = { W: bay * B, D: deep, c: Math.cos(ry), s: Math.sin(ry), ry: ry, bay: bay, bays: B }; q.x = o[0] + q.c * i * bay; q.z = o[1] - q.s * i * bay; q.at = (function (q) { return function (u, v) { return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c]; }; })(q);
+        var ry = Math.atan2(nx, nz), q = { W: bay * B, D: deep, c: Math.cos(ry), s: Math.sin(ry), ry: ry, bay: bay, bays: B }; q.x = o[0] + q.c * i * bay; q.z = o[1] - q.s * i * bay; q.at = (function (q) { return function (u, v) { if (q.flip) u = q.W - u; return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c]; }; })(q);
         var ok = !way.some(function (w) { return inside(q, w[0], w[1], 0.75); }), u, v, p; for (v = 0.3; ok && v < q.D + 1.25; v += 0.45) for (u = 0.3; ok && u <= q.W - 0.25; u += (q.W - 0.6) / Math.ceil((q.W - 0.6) / 0.5)) { p = q.at(u, v); if (!A.ok(p[0], p[1], 0.2)) ok = false; else if (out.some(function (r) { return inside(r, p[0], p[1], 0.04, v < q.D ? 1.2 : 0); })) ok = false; }
         if (ok && !k) { p = q.at(q.W / 2, q.D / 2); if (Math.hypot(p[0] - d0.x, p[1] - d0.z) < 8.5) ok = false; }      // (on the ground floor, room for the way in)
-        if (ok) { out.push(q); i += B - 1; }
+        if (ok) { p = q.at(-0.6, q.D / 2); u = q.at(q.W + 0.6, q.D / 2); q.end = !A.ok(p[0], p[1], 0.05) || !A.ok(u[0], u[1], 0.05); q.flip = q.end && !A.ok(p[0], p[1], 0.05); out.push(q); i += B - 1; }      // (a room at the corner is laid out the other way round, its bed and bath on the inner wall)
       } });
     });
     out.forEach(function (q) { q.has = function (x, z, m) { return inside(q, x, z, m || 0); }; }); return out;
@@ -61,8 +61,8 @@ LVS.Rooms = (function () {
 
   /* the walls of one room: [u0, v0, u1, v1, doorway's middle?, its half width] */
   function wallsOf(kind, q) {
-    var W = q.W, D = q.D, BV = D - BL, BD = D - 0.74, L = [[T / 2, 0, T / 2, D], [W - T / 2, 0, W - T / 2, D]];
-    if (kind === "hotel") { L.push([0, D - T / 2, W, D - T / 2, q.door, DOOR], [BW, BV, BW, D, BD - BV, DOOR], [0, BV, BW, BV]); } else L.push([0, D - T / 2, W, D - T / 2, W / 2, 0.85]);
+    var W = q.W, D = q.D, BV = D - BL, BD = D - 0.74, L = [[T / 2, 0, T / 2, D - T], [W - T / 2, 0, W - T / 2, D - T]];
+    if (kind === "hotel") { L.push([0, D - T / 2, W, D - T / 2, q.door, DOOR], [BW, BV, BW, D - T, BD - BV, DOOR], [0, BV, BW, BV]); } else L.push([0, D - T / 2, W, D - T / 2, W / 2, 0.85]);
     return L;
   }
   var BW = 1.75, BL = 1.88;            // the bathroom: its width and length
@@ -70,12 +70,13 @@ LVS.Rooms = (function () {
   function fill(kind, q, n) {
     var W = q.W, D = q.D, L = [], i, BV = D - BL, BD = D - 0.74, small = D < 5, bed = small ? 1.17 : 1.95;
     if (kind === "hotel") {
+      if (!q.end) L.push(["picture", W - T, small ? 1.3 : 2.35, -PI / 2, n]);
       L.push(["bed", T + 0.13, bed, PI / 2, n, 1], ["=wardrobe", 0.82, BV - 0.06, PI, n >> 1, 1], small ? ["nightstand", W - T - 0.02, 0.36, -PI / 2, n] : ["=armchair", W - T - 0.02, 0.98, -PI / 2, n >> 1, 1]);
-      L.push(["curtain_window", W / 2, 0.08, 0, n], ["picture", W - T, small ? 1.3 : 2.35, -PI / 2, n], ["wall_ac", W - T, small ? 2.3 : 3.3, -PI / 2, 0], ["ceiling_fan", W / 2 + 0.2, bed, 0, 0], ["door_wood", q.door, D - T, PI, n % 2], ["doormat", q.door, D + 0.35, PI, 0]);
+      L.push(["curtain_window", W / 2, 0.08, 0, n], ["wall_ac", W - T, small ? 2.3 : 3.3, -PI / 2, 0], ["ceiling_fan", W / 2 + 0.2, bed, 0, 0], ["door_wood", q.door, D - T, PI, n % 2], ["doormat", q.door, D + 0.35, PI, 0]);
       L.push(["door_wood", BW, BD, -PI / 2, 2], ["wc_western", T, BV + 0.52, PI / 2, 0], ["washbasin", 1.28, BV + T, 0, n], ["shower", T, BV + 1.36, PI / 2, 0], ["geyser", T, BV + 0.52, PI / 2, 0], ["towel_rail", 1.3, D - T, PI, n]); return L;
     }
     var nb = Math.max(1, Math.floor((W - 0.16) / 2.12)), g = (W - 0.16) / nb, side = W / 2 - 0.85; for (i = 0; i < nb; i++) { L.push(["ward", 0.08 + (i + 0.5) * g + 0.24, 0.13, 0, n + i, 1]); if (i) L.push(["ward_curtain", 0.08 + i * g, 0.1, 0, n]); } if (side > 2.12) [side / 2 + 0.04, W - side / 2 - 0.04].forEach(function (u) { L.push(["ward", u - 0.24, D - T - 0.07, PI, n, 1]); });
-    L.push(["washbasin", T, D / 2 + 0.02, PI / 2, 0], ["clock", W - T, D / 2, -PI / 2, 0], ["tube_light", T, D / 2, PI / 2, 0], ["ceiling_fan", W / 2, D / 2, 0, 0]); return L;
+    L.push(["washbasin", T, D / 2 + 0.02, PI / 2, 0], ["clock", W / 2 + 1.2, D - T, PI, 0], ["tube_light", T, D / 2, PI / 2, 0], ["ceiling_fan", W / 2, D / 2, 0, 0]); return L;
   }
 
   /* s: the pen the walls are drawn with; mk(kind, x, z, ry, false, id, room) makes a piece you can move. Returns the rooms made */
@@ -89,14 +90,14 @@ LVS.Rooms = (function () {
     L.forEach(function (q, n) {
       var t = A.ox, tz = A.oz, seed = Math.round(Math.abs(q.x * 3 + q.z * 5)), room = { R: R, y: y, at: q.at(q.W / 2, q.D / 2), list: [], G: null, q: q }, box = function (c, u0, v0, u1, v1, y0, y1) { var p = q.at((u0 + u1) / 2, (v0 + v1) / 2); s.box(c, p[0] - t, (y0 + y1) / 2, p[1] - tz, Math.abs(u1 - u0), y1 - y0, Math.abs(v1 - v0), q.ry); };
       wallsOf(kind, q).forEach(function (w) {
-        var along = w[2] > w[0] + 1e-3 && Math.abs(w[3] - w[1]) < 1e-3, l = along ? w[2] - w[0] : w[3] - w[1], put = function (a, b, y0, y1) { if (b - a < 0.02) return; if (along) box("cream", w[0] + a, w[1] - T / 2, w[0] + b, w[1] + T / 2, y0, y1); else box("cream", w[0] - T / 2, w[1] + a, w[0] + T / 2, w[1] + b, y0, y1); };
+        var along = w[2] > w[0] + 1e-3 && Math.abs(w[3] - w[1]) < 1e-3, l = along ? w[2] - w[0] : w[3] - w[1], put = function (a, b, y0, y1) { if (b - a < 0.02) return; a -= 0.003; b += 0.003; if (along) box("cream", w[0] + a, w[1] - T / 2, w[0] + b, w[1] + T / 2, y0, y1); else box("cream", w[0] - T / 2, w[1] + a, w[0] + T / 2, w[1] + b, y0, y1); };
         if (w[4] === undefined) put(0, l, y, top); else { put(0, w[4] - w[5], y, top); put(w[4] + w[5], l, y, top); put(w[4] - w[5], w[4] + w[5], y + (kind === "hotel" ? 2.1 : 2.3), top); }
       });
       if (kind === "hotel") {      // the bathroom: tiled floor and walls to 2.1 m
         var h = y + 2.1, e = 0.012, BV = q.D - BL, BD = q.D - 0.74; box("tile", T, BV + T / 2, BW - T / 2, q.D - T, y, y + 0.014); box("tile", T, BV + T / 2, BW - T / 2, BV + T / 2 + e, y, h); box("tile", T, q.D - T - e, BW - T / 2, q.D - T, y, h); box("tile", T, BV + T / 2, T + e, q.D - T, y, h); box("tile", BW - T / 2 - e, BV + T / 2, BW - T / 2, BD - DOOR - 0.05, y, h); box("tile", BW - T / 2 - e, BD + DOOR + 0.05, BW - T / 2, q.D - T, y, h);
       }
       fill(kind, q, seed + n).forEach(function (e, i) {
-        var p = q.at(e[1], e[2]), ry = q.ry + e[3]; if (e[5]) { mk(e[0], p[0], p[1], ry, false, "r" + n + "." + i, room); return; } var N = F.NAMES[e[0]], hy = N.y !== undefined ? N.y : 0; if (e[0] === "ceiling_fan") hy = top - y; if (hy > top - y - 0.15 && e[0] !== "ceiling_fan") return;
+        var p = q.at(e[1], e[2]), ry = q.ry + (q.flip ? -e[3] : e[3]); if (e[5]) { mk(e[0], p[0], p[1], ry, false, "r" + n + "." + i, room); return; } var N = F.NAMES[e[0]], hy = N.y !== undefined ? N.y : 0; if (e[0] === "ceiling_fan") hy = top - y; if (hy > top - y - 0.15 && e[0] !== "ceiling_fan") return;
         room.list.push({ name: e[0], variant: e[4], m: F.matrix(p[0] - A.ox, y + hy, p[1] - A.oz, ry) });
         if (N.solid) { var c = Math.cos(ry), z = Math.sin(ry), r = Math.min(N.w, N.d) / 2 * 0.85, m = N.d / 2, x = Math.max(0, N.w / 2 - r); A.wall(p[0] + m * z - x * c, p[1] + m * c + x * z, p[0] + m * z + x * c + 1e-3, p[1] + m * c - x * z, y - 0.1, y + N.h, r); }
       });
@@ -111,7 +112,7 @@ LVS.Rooms = (function () {
     if ((wait -= dt) > 0) return; wait = 0.2; var p = LVS.State.state.player, L = [], F = LVS.Fittings; LVS.Interiors.live().forEach(function (R) {
       if (!R.suites || !R.group || R.suitesOf !== R.group) return; R.suites.forEach(function (q) { var d = Math.abs(q.y - p.y) < 1.9 ? Math.hypot(q.at[0] - p.x, q.at[1] - p.z) : 1e9; if (q.G && d > FAR) { q.G.userData.dispose(); q.G = null; } if (d < NEAR || q.G) L.push([d, q]); });
     });
-    var most = MOST[LVS.Quality.effective()] || 6; L.sort(function (a, b) { return a[0] - b[0]; }); L.forEach(function (e, i) { var q = e[1]; if (i >= most) { if (q.G) { q.G.userData.dispose(); q.G = null; } } else if (!q.G && q.list.length) { q.G = F.batch(q.list, { later: true }); q.R.group.add(q.G); } });
+    var most = MOST[LVS.Quality.effective()] || 6; L.sort(function (a, b) { return a[0] - b[0]; }); var i = 0; L.forEach(function (e) { var q = e[1]; if (q.q) i++; if (i > most && q.q) { if (q.G) { q.G.userData.dispose(); q.G = null; } } else if (!q.G && q.list.length) { q.G = F.batch(q.list, { later: true }); q.R.group.add(q.G); } });
   }
   return { build: build, plan: plan, update: update };
 })();
