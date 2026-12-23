@@ -1015,11 +1015,21 @@ LVS.Skills = (function () {
     this.def = def; this.T = o.target; this.tol = o.tol || 0.5; this.rng = o.rng || Math.random; this.measure = o.measure || "distance";
     this.base = enc(def, start); this.best = null; this.sigma = o.sigma || 0.15; this.hist = []; this.cand = null; this.forced = null; this.okN = 0; this.ex = o.ex || null;
     this.fixed = o.fixed || {}; this.baseF = Infinity; this.baseN = 0; this.since = 0; this.repeat = false;
+    // (opt-in, js/06za-skillkit.js) w: how much each parameter matters for this skill (how often it is changed and by how
+    // much; 0: left as it is); revert: a correction that made it worse is undone (back to what was really done)
+    this.w = o.w || null; this.revert = !!o.revert; this.fromCorr = false; this.bisect = !!o.bisect; this.fixBase = !!o.fixBase; this.noImp = 0; this.keepOk = !!o.keepOk;
+    if (this.w) { var tw = 0; for (var wi = 0; wi < this.w.length; wi++) tw += this.w[wi]; this.wSum = tw; }
   }
+  Learner.prototype.pick = function () {
+    if (!this.w || !(this.wSum > 0)) return Math.floor(this.rng() * this.base.length);
+    var u = this.rng() * this.wSum;
+    for (var i = 0; i < this.w.length; i++) { u -= this.w[i]; if (u <= 0) return i; }
+    return this.w.length - 1;
+  };
   Learner.prototype.next = function () {
     var x;
-    this.repeat = false;
-    if (this.forced) { x = this.forced; this.forced = null; }
+    this.repeat = false; if (!this.wasForced) this.bisN = 0; this.wasForced = false;
+    if (this.forced) { x = this.forced; this.forced = null; this.wasForced = true; }
     else if (!this.hist.length) x = this.base.slice();
     // what worked once is tried again (a lucky throw isn't a skill): the base, until it has 3 tries
     else if (this.best && this.baseN < 3 && this.since >= 2) { x = this.base.slice(); this.repeat = true; }
@@ -1027,7 +1037,7 @@ LVS.Skills = (function () {
       // a few of the parameters at a time (a person changes one or two things, not everything)
       x = this.base.slice();
       var n = x.length, k = 2 + Math.floor(this.rng() * 3);
-      for (var j = 0; j < k; j++) { var i = Math.floor(this.rng() * n); if (!this.fixed[this.def.params[i][0]]) x[i] = clamp(x[i] + this.sigma * 1.6 * gauss(this.rng), 0, 1); }
+      for (var j = 0; j < k; j++) { var i = this.pick(); if (!this.fixed[this.def.params[i][0]]) x[i] = clamp(x[i] + this.sigma * 1.6 * (this.w ? Math.sqrt(this.w[i]) : 1) * gauss(this.rng), 0, 1); }
     }
     this.cand = x;
     return dec(this.def, x);
@@ -1038,6 +1048,13 @@ LVS.Skills = (function () {
     this.hist.push(e);
     if (e.ok) this.okN++;
     if (this.repeat) {
+      // the correction they made after their best try did worse than that try: back to what they really did
+      // (and half of it is the next try: maybe it went too far)
+      if (this.revert && this.fromCorr && this.best && f > this.best.f + 0.05) {
+        var xb = enc(def, this.best.p), xc = this.base, half = xb.map(function (v, i) { return v + 0.5 * (xc[i] - v); });
+        this.fromCorr = false; this.base = xb; this.baseF = this.best.f; this.baseN = 1; this.since = 2; this.cand = null; this.forced = half; return e;
+      }
+      this.fromCorr = false;
       // how the version they keep really does, on average
       this.baseF = (this.baseF * this.baseN + f) / (this.baseN + 1); this.baseN++; this.since = 0;
       if (this.best && f <= this.best.f) this.best = e;             // (the version they keep, as it really went)
@@ -1047,13 +1064,29 @@ LVS.Skills = (function () {
     this.since++;
     var better = !this.best || f < this.baseF;
     if (better) {
-      this.best = e; this.baseF = f; this.baseN = 1; this.sigma = Math.min(0.3, this.sigma * 1.3);
+      this.best = e; this.baseF = f; this.baseN = 1; this.sigma = Math.min(0.3, this.sigma * 1.3); this.noImp = 0; this.bisN = 0;
       var q = def.correct ? def.correct(def, dec(def, x), res, this.T) : dec(def, x);
       this.base = enc(def, q);
+      if (this.revert) { var moved = false; for (var bi = 0; bi < x.length; bi++) if (Math.abs(this.base[bi] - x[bi]) > 1e-4) moved = true; this.fromCorr = moved; }
     } else {
       this.sigma = Math.max(0.015, this.sigma * 0.85);
       // what went wrong teaches them even when it wasn't their best try (it slipped, they fell)
-      if (def.lesson) this.base = enc(def, def.lesson(dec(def, this.base), dec(def, x), res));
+      // ((opt-in) keepOk: not once what they keep already works — a wild try's fall doesn't spoil it)
+      if (def.lesson && !(this.keepOk && this.best && this.best.ok)) this.base = enc(def, def.lesson(dec(def, this.base), dec(def, x), res));
+      // (opt-in) short with their best, too far with this one: the next try in between
+      var eb = this.best && this.best.res ? this.best.res.err : NaN, ex = res.err;
+      // (a few times at most: a jump that goes from short to far with no in-between isn't found by halving)
+      if (this.bisect && !this.forced && (this.bisN || 0) < 3 && isFinite(eb) && isFinite(ex) && eb * ex < 0 && Math.abs(ex) > this.tol && Math.abs(eb) > this.tol) {
+        this.bisN = (this.bisN || 0) + 1;
+        var xb2 = enc(def, this.best.p), tb = clamp(eb / (eb - ex), 0.25, 0.75);
+        this.forced = xb2.map(function (v, i) { return v + tb * (x[i] - v); });
+      }
+      // (opt-in) stuck a while with a best that still doesn't work: what its own note says, done more boldly each time
+      if (this.fixBase && !this.forced && this.best && !this.best.ok && def.correct && ++this.noImp % 8 === 0) {
+        var qf = dec(def, enc(def, this.best.p)), nf = Math.min(4, this.noImp / 8);
+        for (var fi = 0; fi < nf; fi++) qf = def.correct(def, qf, this.best.res, this.T);
+        this.forced = enc(def, qf);
+      }
     }
     // stuck: a wider look round the best
     var last = this.hist.slice(-10);

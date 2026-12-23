@@ -134,6 +134,12 @@ var B = body(1); _.setRefBody(B);
   var sk = L && L.skill, other = function (e) { return e.kind === "used" && e.skill === sk && e.who !== L.who; }, used = run(900, function () { return KT.log().some(other); });
   var U2 = KT.log().filter(other)[0];
   check(used && !!U2, "another one later just uses it (the city knows it)", U2 ? U2.text : JSON.stringify(Object.keys(seen)));
+  // they fitted it to their own body first (tries in the head), and that fit is kept for them (lvs-skills-people)
+  var kept = U2 && JSON.parse(store["lvs-skills-people"] || "{}")[U2.rid], cal = kept && kept[sk] && kept[sk].cal;
+  check(!!(cal && cal.d && cal.v), "the one who used it kept their own fit of it", cal ? JSON.stringify(cal) : JSON.stringify(kept));
+  var usedLog = KT.log().filter(function (e) { return e.kind === "used"; }), perWho = {};
+  usedLog.forEach(function (e) { perWho[e.rid + e.skill] = (perWho[e.rid + e.skill] || 0) + 1; });
+  check(Object.keys(perWho).every(function (k) { return perWho[k] <= 2; }), "the log keeps only a person's first 2 uses of a skill", JSON.stringify(perWho));
   // a delivery at the shop: the shopkeeper needs to carry boxes
   shop.x = 20; KT.sessions().slice().forEach(k_.endKit); all.forEach(function (R) { R._kitT = -1e9; });
   kids.forEach(function (R) { R.act = "home"; });
@@ -146,6 +152,73 @@ var B = body(1); _.setRefBody(B);
   check(scene.children.filter(function (o) { return /^kit-/.test(o.name); }).length <= 12, "props are few (shared geometry)", scene.children.filter(function (o) { return /^kit-/.test(o.name); }).map(function (o) { return o.name; }).join(", "));
   KT.sessions().slice().forEach(k_.endKit);
   delete LVS.Population; delete LVS.City; Math.random = mathRandom;
+})();
+
+/* ---------------- 6b. 🎯 someone else's skill on one's own body: fitted before the first try, kept, refined ---------------- */
+(function () {
+  wipe();
+  var elder = function () { return new _.Body(makeRig(0.97), {}, { old: true, name: "elder" }); };
+  var bodies = { "child .72": function () { return body(0.72, { kid: true }); }, "child .85": function () { return body(0.85, { kid: true }); }, "adult": function () { return body(1); }, "adult 1.1": function () { return body(1.1); }, "elder": elder };
+  var rows = [], t0 = Date.now(), stats = {};
+  [["kick", "child .72"], ["kick", "adult"], ["kick", "elder"], ["jump", "adult"], ["jump_far", "adult"], ["jump_over", "child .72"]].forEach(function (c) {
+    var id = c[0], LB = bodies[c[1]]();
+    wipe(); k_.kitRec(id);
+    var L = KT.learn(LB, id, { seed: 5, max: 200, toLearned: true });
+    L.learner.hist.forEach(function (e) { _.remember(id, e, "Sara"); }); var s = _.mem().skills[id]; s.learned = true; s.best.h = LB.measure().height;
+    var st = stats[id] || (stats[id] = { n: 0, good: 0, old: 0, second: 0, worse: 0 });
+    Object.keys(bodies).forEach(function (bn) {
+      if (bn === c[1]) return;
+      var B = bodies[bn](), m = k_.measureOf(id, B), ps = _.personal("p:" + bn, id), base = KT.DEFS[s.base];
+      var old = k_.attempt(B, s.base, k_.adaptKit(id, B, null), m.target, { measure: m.kind, tol: m.tol });
+      var p = k_.fitKit(id, B, ps, m), res = k_.attempt(B, s.base, Object.assign({}, p), m.target, { measure: m.kind, tol: m.tol });
+      var g = near(m, res), g0 = near(m, old); st.n++; if (g.ok) st.good++; if (g0.ok) st.old++;
+      k_.personalKit(ps, res, m.target, base.ok(res, m.target, m.tol), { p: p, id: id, body: B });
+      var p2 = k_.fitKit(id, B, ps, m), res2 = k_.attempt(B, s.base, Object.assign({}, p2), m.target, { measure: m.kind, tol: m.tol }), g2 = near(m, res2);
+      if (g2.ok) st.second++; if (g2.e > g.e + 0.05) st.worse++;
+      rows.push(id + " " + c[1] + "→" + bn + ": " + g0.say + " → " + g.say + " → " + g2.say);
+    });
+  });
+  if (V) rows.forEach(function (x) { console.log("   ", x); });
+  var say = function (id) { var q = stats[id]; return id + " " + q.good + "/" + q.n + " (was " + q.old + "/" + q.n + ")"; };
+  check(stats.kick.good >= Math.ceil(stats.kick.n * 0.75) && stats.kick.good > stats.kick.old, "a kick learned on another body: the first try lands within 1 m for most bodies", say("kick"));
+  check(stats.jump.good + stats.jump_far.good >= Math.ceil((stats.jump.n + stats.jump_far.n) * 0.75), "a jump learned on another body: within 25% at the first try", say("jump") + ", " + say("jump_far"));
+  check(stats.jump_over.good >= Math.ceil(stats.jump_over.n * 0.5), "over the bar on another body at the first try", say("jump_over"));
+  var all = Object.keys(stats).reduce(function (a, k) { a.n += stats[k].n; a.second += stats[k].second; a.good += stats[k].good; a.worse += stats[k].worse; return a; }, { n: 0, second: 0, good: 0, worse: 0 });
+  check(all.second >= all.good && all.worse <= Math.ceil(all.n * 0.1), "the second use (their kept fit, corrected by the first) is as good or better", all.second + "/" + all.n + " good the second time vs " + all.good + "/" + all.n + " the first; worse " + all.worse + " · " + r((Date.now() - t0) / 1000) + " s");
+  // kept: the next use needs no rehearsal; in the city the rehearsal goes on a little each frame and the frame's pose is put back
+  var B = body(0.85, { kid: true }), m = k_.measureOf("jump_over", B), ps = _.personal("p:kept", "jump_over");
+  var F1 = new k_.Fit("jump_over", B, ps, m); F1.step(Infinity); _.savePeople();
+  var F2 = new k_.Fit("jump_over", B, _.personal("p:kept", "jump_over"), m);
+  check(F2.done && F2.cached && JSON.stringify(F2.p) === JSON.stringify(F1.p) && /"cal"/.test(store["lvs-skills-people"] || ""), "their fit is kept (lvs-skills-people): the next time, no tries in the head", F1.n + " tries in the head the first time, " + (F2.cached ? 0 : "?") + " the next");
+  wipe(); k_.kitRec("kick"); var Lk = KT.learn(body(1), "kick", { seed: 5, max: 200, toLearned: true });
+  Lk.learner.hist.forEach(function (e) { _.remember("kick", e, "Sara"); }); _.mem().skills.kick.learned = true; _.mem().skills.kick.best.h = body(1).measure().height;
+  var Bk = body(0.72, { kid: true }), mk = k_.measureOf("kick", Bk), whole = k_.fitKit("kick", Bk, null, mk);
+  Bk.x = 3; Bk.z = -2; Bk.yaw = 0.4; Bk.pose({ thLX: -0.5, uArmLX: -1 }, 0);
+  var snap = function () { return JSON.stringify(Bk.rig.bones.map(function (b) { return [b.position.toArray(), b.quaternion.toArray()]; })) + JSON.stringify([Bk.x, Bk.z, Bk.yaw]); }, s0 = snap();
+  var F = new k_.Fit("kick", Bk, null, mk), slices = 0, worst = 0, kept = true; F.at = { x: 0, z: 0, yaw: 0 };
+  while (!F.done && slices < 2000) { var a = performance.now(); F.step(1.5); worst = Math.max(worst, performance.now() - a); slices++; if (snap() !== s0) kept = false; }
+  check(F.done && JSON.stringify(F.p) === JSON.stringify(whole) && kept, "in the city: the tries in the head a slice a frame, the same result, the person's pose left as it was", slices + " slices, " + F.n + " tries in the head");
+  check(worst < 3, "a slice stays within its share of a frame (1.5 ms asked)", r(worst) + " ms at most");
+  function near(m, res) {
+    if (m.kind === "over") { var ok = !res.fell && res.clear >= 0.02 && !res.hitBar && !res.short; return { ok: ok, e: ok ? 0 : 1, say: ok ? "over" : res.note.split(",")[0] }; }
+    if (m.kind === "rest") { var e = res.hits ? Math.abs(res.err) : 99; return { ok: e <= 1 && !res.fell, e: e, say: res.hits ? (res.err > 0 ? "+" : "") + r(res.err) + " m" + (res.fell ? " (fell)" : "") : "missed" }; }
+    var q = Math.abs(res.err) / m.target; return { ok: q <= 0.25 && !res.fell && res.left, e: q, say: Math.round(100 * res.err / m.target) + "%" + (res.fell ? " (fell)" : "") };
+  }
+})();
+
+/* ---------------- 6c. 🏃 learning from what the city knows: few tries, and it gets there ---------------- */
+(function () {
+  wipe();
+  var t0 = Date.now(), elder = new _.Body(makeRig(0.97), {}, { old: true, name: "elder" });
+  var cases = [["jump_over", body(1), 8, 40], ["jump_over", body(0.72, { kid: true }), 8, 50], ["jump_far", body(1), 8, 50], ["jump_far", elder, 6, 80], ["carry", body(1), 6, 50]], out = [], allOk = true;
+  cases.forEach(function (c) {
+    var tries = [];
+    for (var sd2 = 1; sd2 <= c[2]; sd2++) { wipe(); var L = KT.learn(c[1], c[0], { seed: sd2, max: 150, toLearned: true }); tries.push(L.learner.learned() ? L.attempts : 0); }
+    var fails = tries.filter(function (x) { return !x; }).length, md = med(tries);
+    if (fails > 0 || md > c[3]) allOk = false;
+    out.push(c[0] + " (" + (c[1].kid ? "child" : c[1].old ? "elder" : "adult") + "): median " + md + ", failed " + fails + "/" + c[2]);
+  });
+  check(allOk, "learned in few tries, every time (over the bar, forward, carry)", out.join("; ") + " · " + r((Date.now() - t0) / 1000) + " s");
 })();
 
 /* ---------------- 7. ✨ a new skill from words, or from the AI: only what can be measured ---------------- */
@@ -238,8 +311,8 @@ var B = body(1); _.setRefBody(B);
     check(o.rejected.length === 1 && /intimate/.test(o.rejected[0].why), "its bad skill left out with the reason", o.rejected[0] && o.rejected[0].why);
     // (the toast comes a moment later, after the 👥 Cast's own "… is in the city")
     var toastP = new Promise(function (r) { setTimeout(function () { r(toasts.slice()); }, 2500); });
-    var kick = k_.attempt(body(0.93), "kick", k_.adaptKit("rina_kick", body(0.93), null), 5, { measure: "rest" });
-    check(kick.hits, "fitted to another body, it works at once", kick.note);
+    var kick = k_.attempt(body(0.93), "kick", k_.fitKit("rina_kick", body(0.93), null), 5, { measure: "rest" });
+    check(kick.hits && Math.abs(kick.err) <= 1 && !kick.fell, "fitted to another body (tries in the head first), it works at once", kick.note);
     var sc = KT.validatePack(mpack, {}), b2 = glb({ asset: { version: "2.0" }, scenes: [{ extras: { lvsSkills: { format: "lvs-skills", v: 1, skills: [mpack.skills[1]] } } }] });
     check(sc.skills.length === 2 && k_.packsIn(k_.gltfJson(b2)).length === 1, "a scene's extras are read too");
     wipe(); toasts.length = 0;
