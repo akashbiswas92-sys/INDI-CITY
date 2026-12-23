@@ -217,6 +217,7 @@ LVS.Talk = (function () {
     // 👁 looking away (embarrassed, or a child turning from something), a curious tilt of the head
     var hx = LVS.Sight && !lying ? LVS.Sight.head(R) : null;
     if (hx && hx.away) { ty = (ty > 0.05 ? -1 : 1) * 0.95; tp = 0.3; }
+    else if (hx && hx.pitch) tp += hx.pitch;                         // (startled: the head pulls back a little)
     var k = Math.min(1, dt * 5);
     R.lookY = (R.lookY || 0) + (ty - (R.lookY || 0)) * k;
     R.lookP = (R.lookP || 0) + (tp - (R.lookP || 0)) * k;
@@ -245,13 +246,13 @@ LVS.Talk = (function () {
     if (!R.faceParts) { R.faceParts = buildFace(R, draw); if (!R.faceParts) return; faced.push(R); }
     var fp = R.faceParts;
     fp.g.visible = true; fp.frame = frameN;
-    // blinking (shut while asleep); 👁 a reaction (js/06s-sight.js): eyes wide (no blinks), lids a little down, the mouth open
+    // blinking (shut while asleep); 👁 a reaction (js/06s-sight.js): no blinks while startled, its own blinks, lids a little down, the mouth open
     var shut = 0, bf = LVS.Sight ? LVS.Sight.baseFace(R) : null;
     if (lying || R.eyesShut) shut = 1;
     else {
       R.blinkT = (R.blinkT === undefined ? Math.random() * 4 : R.blinkT) - dt;
       if (R.blinkT < 0) { var ph = -R.blinkT; shut = ph < 0.06 ? ph / 0.06 : Math.max(0, 1 - (ph - 0.06) / 0.1); if (ph > 0.16) R.blinkT = 2 + Math.random() * 4.5; }
-      if (bf) { if (bf.wide) shut = 0; shut = Math.max(shut, bf.lids * 0.55); }
+      if (bf) { if (bf.wide) shut = 0; shut = Math.max(shut, bf.lids * 0.55, bf.blink || 0); }
     }
     for (var i = 0; i < 2; i++) { fp.lids[i].visible = shut > 0.02; fp.lids[i].rotation.x = -1.3 * (1 - shut); }
     // talking

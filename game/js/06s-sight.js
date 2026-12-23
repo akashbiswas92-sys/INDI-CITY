@@ -29,8 +29,12 @@
 
    express(O, name, intensity) shows one of a fixed set of reactions on
    the face: surprise, shock, disgust, fear, anger, amusement,
-   embarrassment, curiosity, calm. In ~0.2-0.5 s, held ~2 s, out ~1 s,
-   then back to their own living face. 🛡 Only FACE keys (brows, eyes,
+   embarrassment, curiosity, calm, the way real people's faces react:
+   mostly small (the intensity only picks how much of a strong but genuine
+   reaction shows, by how expressive that person is), fast in for a start
+   (0.1-0.2 s) and slower for a smile (~0.5 s), a short peak, down to a
+   softer lingering face, then back to their own living face; a little
+   lopsided, blinking on, one face blending into the next. 🛡 Only FACE keys (brows, eyes,
    lids, mouth, lips, jaw, cheeks, nose, visemes), eye look, the head and
    Breath are ever driven from here (allowKey: an allowlist, plus a second
    check that refuses anything intimate, body-shape or corrective). A
@@ -205,59 +209,202 @@ LVS.Sight = (function () {
     return [b.x, (b.y || 0) + hh, b.z];
   }
 
-  /* ---------------- expressions ---------------- */
-  /* ch: the made face's channels (js/06g-face.js CH); keys: the model's own keys, by the women's
-     bodies' names (js/06t-women.js), found on any other model by a loose match of the name.
-     wide: eyes wide (no blinks on the base faces), lids: lids partly down, jaw: mouth open,
-     breath: breathing faster, tilt: head tilt, away: look away. */
+  /* ---------------- expressions: the way real faces react ----------------
+     Each reaction is a few muscle movements together, on the model's own keys (named as on the
+     women's bodies, js/06t-women.js; found on any other model by a loose match of the name):
+     - surprise: brows up, upper lids up (eyes a little wider), the jaw drops a touch;
+     - shock: the same, bigger, the mouth open and stretched;
+     - fear / worry: the inner brows up, eyes wider, the lips pulled sideways;
+     - disgust: the nose wrinkles, the upper lip lifts, brows down, a squint;
+     - anger: brows down and together, lids tight, a slight sneer;
+     - amusement: a real smile, the cheeks lift and the eyes narrow with it (a beat after the mouth);
+     - embarrassment: a held-back, lopsided smile, the inner brows up, eyes down;
+     - curiosity: one brow up, a little squint, the head tilts.
+     The numbers are a strong but genuine reaction (gain 1). The intensity (0..1, scripted or
+     the AI's) only sets how much of that shows: 30 % at 0, ~55 % at 0.5, 100 % at 1, times
+     how expressive this person is (by their seed, chattiness, age, mood and bravery: about
+     0.75-1.25), never the full range of the keys. A child: at most 85 %.
+     ch: the made face's channels (js/06g-face.js CH); wide: eyes open (the base faces skip
+     blinks during the peak), lids: lids partly down, jaw: mouth open (base faces), head: the
+     head pulled back (radians), breath: breathing faster, tilt: head tilt, away: look away. */
   var EXPR = {
-    surprise: { ch: { browUp: 1, jaw: 0.35 }, keys: { Surprise: 0.7, BrowInnerUp: 0.6, BrowOuterUp_L: 0.7, BrowOuterUp_R: 0.7, EyeWide_L: 0.8, EyeWide_R: 0.8, JawOpen: 0.25 }, wide: 1, jaw: 0.35 },
-    shock: { ch: { browUp: 1, jaw: 0.75, browInL: 0.4, browInR: 0.4 }, keys: { Surprise: 1, EyeWide_L: 1, EyeWide_R: 1, BrowInnerUp: 0.8, BrowOuterUp_L: 0.8, BrowOuterUp_R: 0.8, JawOpen: 0.55, MouthStretch_L: 0.3, MouthStretch_R: 0.3 }, wide: 1, jaw: 0.7, breath: 1 },
-    disgust: { ch: { sneer: 1, frown: 0.4, squint: 0.3, furrow: 0.4 }, keys: { Disgust: 0.9, NoseSneer_L: 0.6, NoseSneer_R: 0.6, UpperLipUp: 0.4, BrowDown_L: 0.4, BrowDown_R: 0.4, EyeSquint_L: 0.3, EyeSquint_R: 0.3 }, lids: 0.3 },
-    fear: { ch: { browInL: 0.8, browInR: 0.8, browUp: 0.5, pain: 0.3, jaw: 0.25, frown: 0.3 }, keys: { Fear: 0.9, EyeWide_L: 0.8, EyeWide_R: 0.8, BrowInnerUp: 1, MouthStretch_L: 0.4, MouthStretch_R: 0.4, JawOpen: 0.15 }, wide: 1, jaw: 0.2, breath: 1 },
-    anger: { ch: { angry: 1, furrow: 0.6, sneer: 0.4 }, keys: { Angry: 0.9, BrowDown_L: 0.8, BrowDown_R: 0.8, NoseSneer_L: 0.4, NoseSneer_R: 0.4, EyeSquint_L: 0.3, EyeSquint_R: 0.3 }, lids: 0.25, breath: 1 },
-    amusement: { ch: { smile: 1, cheekL: 0.5, cheekR: 0.5, squint: 0.2, jaw: 0.15 }, keys: { Happy: 0.8, BigSmile: 0.4, MouthSmile_L: 0.6, MouthSmile_R: 0.6, CheekSquint_L: 0.4, CheekSquint_R: 0.4 }, lids: 0.15, jaw: 0.15 },
-    embarrassment: { ch: { smile: 0.35, browInL: 0.3, browInR: 0.3 }, keys: { MouthSmile_L: 0.3, MouthSmile_R: 0.2, BrowInnerUp: 0.4, EyeLook_Down: 0.6 }, away: 1, burst: 1 },
-    curiosity: { ch: { browOutL: 0.6, squint: 0.3 }, keys: { Thinking: 0.5, BrowOuterUp_L: 0.6, EyeSquint_R: 0.3, EyeSquint_L: 0.15 }, tilt: 0.18, lids: 0.15 },
+    surprise: { ch: { browUp: 0.65, jaw: 0.2 }, keys: { BrowInnerUp: 0.55, BrowOuterUp_L: 0.6, BrowOuterUp_R: 0.6, EyeWide_L: 0.5, EyeWide_R: 0.5, JawOpen: 0.2, LowerLipDown: 0.06, Surprise: 0.12 }, wide: 1, jaw: 0.22, head: -0.05 },
+    shock: { ch: { browUp: 0.9, jaw: 0.5, browInL: 0.3, browInR: 0.3 }, keys: { BrowInnerUp: 0.75, BrowOuterUp_L: 0.7, BrowOuterUp_R: 0.7, EyeWide_L: 0.78, EyeWide_R: 0.78, JawOpen: 0.42, MouthStretch_L: 0.2, MouthStretch_R: 0.2, LowerLipDown: 0.15, Surprise: 0.3 }, wide: 1, jaw: 0.5, head: -0.09, breath: 1 },
+    disgust: { ch: { sneer: 0.7, frown: 0.25, squint: 0.25, furrow: 0.35 }, keys: { NoseSneer_L: 0.55, NoseSneer_R: 0.5, UpperLipUp: 0.45, BrowDown_L: 0.3, BrowDown_R: 0.3, EyeSquint_L: 0.28, EyeSquint_R: 0.25, CheekSquint_L: 0.2, CheekSquint_R: 0.15, MouthFrown_L: 0.2, MouthFrown_R: 0.2, Disgust: 0.2 }, lids: 0.22, head: 0.03 },
+    fear: { ch: { browInL: 0.7, browInR: 0.7, browUp: 0.3, pain: 0.2, jaw: 0.12, frown: 0.2 }, keys: { BrowInnerUp: 0.7, BrowOuterUp_L: 0.2, BrowOuterUp_R: 0.2, EyeWide_L: 0.5, EyeWide_R: 0.5, MouthStretch_L: 0.35, MouthStretch_R: 0.35, JawOpen: 0.1, MouthFrown_L: 0.15, MouthFrown_R: 0.15, Fear: 0.22 }, wide: 1, jaw: 0.12, head: -0.06, breath: 1 },
+    anger: { ch: { angry: 0.7, furrow: 0.5, sneer: 0.2 }, keys: { BrowDown_L: 0.6, BrowDown_R: 0.6, EyeSquint_L: 0.3, EyeSquint_R: 0.3, NoseSneer_L: 0.2, NoseSneer_R: 0.2, UpperLipUp: 0.1, MouthFrown_L: 0.15, MouthFrown_R: 0.15, Angry: 0.2 }, lids: 0.2, head: 0.04, breath: 1 },
+    amusement: { ch: { smile: 0.75, cheekL: 0.5, cheekR: 0.5, squint: 0.25, jaw: 0.08 }, keys: { MouthSmile_L: 0.7, MouthSmile_R: 0.7, CheekSquint_L: 0.45, CheekSquint_R: 0.45, EyeSquint_L: 0.25, EyeSquint_R: 0.25, Happy: 0.45, BigSmile: 0.1, JawOpen: 0.06 }, lids: 0.18, jaw: 0.08 },
+    embarrassment: { ch: { smile: 0.3, browInL: 0.25, browInR: 0.25 }, keys: { MouthSmile_L: 0.3, MouthSmile_R: 0.14, BrowInnerUp: 0.3, CheekSquint_L: 0.15, CheekSquint_R: 0.1, EyeLook_Down: 0.5 }, away: 1, burst: 1 },
+    curiosity: { ch: { browOutL: 0.5, squint: 0.2 }, keys: { BrowOuterUp_L: 0.45, BrowInnerUp: 0.15, EyeSquint_R: 0.2, EyeSquint_L: 0.1, Thinking: 0.1 }, tilt: 0.12, lids: 0.12 },
     calm: { ch: {}, keys: {} }
   };
+  /* when (seconds, an average person; each person 0.85-1.15 times, tired slower):
+     on: onset (fast for surprise, shock and fear, slower for a smile), apex: held at the peak
+     (longer when stronger), fall: down to what lingers, linger: how much of the peak stays,
+     stay: for how long (longer when stronger), off: back to their own face.
+     lag: keys that follow a beat later (and so also let go a beat later), by name.
+     blink: "release" one blink as it lets go (blinks are held while startled). */
+  var TIME = {
+    surprise: { on: 0.15, apex: 0.45, fall: 0.9, linger: 0.22, stay: 1.0, off: 0.8, snap: 1, lag: [[/jaw|lip/i, 0.05], [/brow/i, 0.09]], blink: "release" },
+    shock: { on: 0.12, apex: 0.8, fall: 1.3, linger: 0.4, stay: 1.8, off: 1.2, snap: 1, lag: [[/jaw|lip|mouth/i, 0.06], [/brow/i, 0.1]], blink: "release" },
+    fear: { on: 0.2, apex: 0.9, fall: 1.4, linger: 0.45, stay: 2.2, off: 1.5, snap: 1, lag: [[/mouth|frown/i, 0.1]], blink: "release" },
+    disgust: { on: 0.3, apex: 0.7, fall: 1.0, linger: 0.3, stay: 1.4, off: 1.0, lag: [[/brow|squint/i, 0.1]] },
+    anger: { on: 0.4, apex: 1.2, fall: 1.5, linger: 0.45, stay: 2.2, off: 1.5, lag: [[/squint|sneer|lip|frown/i, 0.12]] },
+    amusement: { on: 0.5, apex: 1.1, fall: 1.4, linger: 0.4, stay: 2.2, off: 1.5, lag: [[/cheek|squint/i, 0.15]] },
+    embarrassment: { on: 0.45, apex: 1.0, fall: 1.2, linger: 0.35, stay: 1.4, off: 1.2, lag: [[/brow/i, 0.12]] },
+    curiosity: { on: 0.35, apex: 1.1, fall: 1.0, linger: 0.5, stay: 1.8, off: 1.0, lag: [[/squint/i, 0.15]] },
+    calm: { on: 0.3, apex: 0, fall: 0, linger: 0, stay: 0, off: 0 }
+  };
   var FACES = Object.keys(EXPR);
-  var KID_FACES = ["surprise", "amusement", "fear", "curiosity", "calm"], KID_MAP = { shock: "surprise" };
-  var ALIAS = { surprised: "surprise", shocked: "shock", disgusted: "disgust", scared: "fear", afraid: "fear", frightened: "fear", angry: "anger", mad: "anger",
-    amused: "amusement", happy: "amusement", smile: "amusement", smiling: "amusement", laugh: "amusement", embarrassed: "embarrassment", shy: "embarrassment",
+  var KID_FACES = ["surprise", "amusement", "fear", "curiosity", "calm"], KID_MAP = { shock: "surprise" }, KID_GAIN = 0.85;
+  var ALIAS = { surprised: "surprise", startled: "surprise", shocked: "shock", disgusted: "disgust", grossed: "disgust", scared: "fear", afraid: "fear", frightened: "fear",
+    worried: "fear", worry: "fear", nervous: "fear", anxious: "fear", concerned: "fear", angry: "anger", mad: "anger", annoyed: "anger", irritated: "anger",
+    amused: "amusement", happy: "amusement", smile: "amusement", smiling: "amusement", laugh: "amusement", grin: "amusement", embarrassed: "embarrassment", shy: "embarrassment",
     curious: "curiosity", neutral: "calm", none: "calm" };
   function faceName(n) { if (typeof n !== "string") return null; n = n.toLowerCase().trim(); n = ALIAS[n] || n; return EXPR[n] ? n : null; }
   function facesFor(O) { return isChild(O) ? KID_FACES.slice() : FACES.slice(); }
   function kidFace(n) { if (KID_FACES.indexOf(n) >= 0) return n; return KID_MAP[n] || null; }
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  function easeOut(x) { x = 1 - clamp(x, 0, 1); return 1 - x * x; }
+
+  // each expression's keys and channels, ready to drive: [name, weight, side (+1 left, -1 right), lag, part (0 brows, 1 eyes, 2 mouth)]
+  function prep(m, T) {
+    var out = [], lg = T.lag || [];
+    for (var k in m) {
+      var lag = 0;
+      for (var j = 0; j < lg.length; j++) if (lg[j][0].test(k)) { lag = lg[j][1]; break; }
+      out.push([k, m[k], /(?:_L|[a-z]L)$/.test(k) ? 1 : /(?:_R|[a-z]R)$/.test(k) ? -1 : 0, lag, /brow/i.test(k) ? 0 : /eye|squint|lid/i.test(k) ? 1 : 2]);
+    }
+    return out;
+  }
+  FACES.forEach(function (n) { var E = EXPR[n]; E._k = prep(E.keys, TIME[n]); E._c = prep(E.ch, TIME[n]); });
+
+  /* who they are shows in how they react: { e: how expressive (gain), m: by emotion, slow:
+     timing, asym: one side a little more (+ left), part: [brows, eyes, mouth] each a little more or less } */
+  var MOODS = [
+    [/happy|cheer|joy|excit|great|playful|upbeat|content|elated|good/i, { amusement: 1.2, curiosity: 1.1, anger: 0.85, fear: 0.9, disgust: 0.9 }, 0.95],
+    [/sad|low|down|worr|anx|nerv|tense|stress|gloom|lonely|upset/i, { fear: 1.2, amusement: 0.75, embarrassment: 1.1, curiosity: 0.9 }, 1.05],
+    [/angry|irrit|annoy|grump|cranky|frustrat|furious|moody|sour/i, { anger: 1.25, disgust: 1.15, amusement: 0.8 }, 1],
+    [/tired|sleepy|bored|lazy|calm|relaxed|sluggish|drowsy|exhaust|sick/i, { all: 0.85 }, 1.15]
+  ];
+  function persona(O) {
+    var s = O.seed || O._sid || O._fseed || (O._fseed = 1 + Math.random() * 997), b = O.brain || null, e = 0.82 + 0.3 * rf(s * 4.13), slow = 0.87 + 0.26 * rf(s * 2.71), m = {};
+    if (b && isFinite(b.chatty)) e += 0.25 * (clamp(+b.chatty, 0, 1) - 0.5);                 // outgoing people show more
+    if (O.role === "elder" || (typeof O.age === "number" && O.age >= 60)) { e *= 0.88; slow *= 1.1; }   // older faces move less, and slower
+    else if (typeof O.age === "number" && O.age >= 45) e *= 0.95;
+    else if (isChild(O)) { e *= 1.05; slow *= 0.9; }
+    var md = b && b.plan && typeof b.plan.mood === "string" ? b.plan.mood : "";
+    for (var i = 0; md && i < MOODS.length; i++) if (MOODS[i][0].test(md)) { m = MOODS[i][1]; slow *= MOODS[i][2]; break; }
+    var br = brave01(O);
+    return { e: e, m: m, slow: slow, brave: br, asym: (rf(s * 5.37) * 2 - 1) * 0.07, part: [0.85 + 0.3 * rf(s * 6.1), 0.85 + 0.3 * rf(s * 7.3), 0.85 + 0.3 * rf(s * 8.9)] };
+  }
+  /* the gain: the AI's (or the script's) intensity 0..1 onto a natural range, for this person */
+  function gainOf(O, n, i, pz) {
+    if (n === "calm") return 0;
+    var g = pz.e * (pz.m[n] || pz.m.all || 1) * (0.3 + 0.7 * Math.pow(i, 1.4));
+    if (n === "fear") g *= 1.15 - 0.3 * pz.brave;                                              // the brave show less fear …
+    if (n === "anger") g *= 0.9 + 0.2 * pz.brave;                                              // … and a little more anger
+    return g;
+  }
+
+  // the shape of a reaction over time, 0..1 of its peak (t: seconds since it began)
+  function env(X, t) {
+    var P = X.P;
+    if (t <= 0) return X.from;
+    if (t < P.on) return X.from + (1 - X.from) * (P.snap ? easeOut(t / P.on) : smooth(t / P.on));
+    t -= P.on; if (t < P.apex) return 1;
+    t -= P.apex; if (t < P.fall) return 1 - (1 - P.linger) * smooth(t / P.fall);
+    t -= P.fall; if (t < P.stay) return P.linger;
+    t -= P.stay; if (t < P.off) return P.linger * (1 - smooth(t / P.off));
+    return 0;
+  }
+  // a living face is never quite still: a few % of slow drift once it's up
+  function micro(X, t) { return t < X.P.on ? 1 : 1 + 0.035 * Math.sin(t * 2.3 + X.ph) * Math.sin(t * 0.9 + X.ph * 1.7); }
+
   function express(O, name, intensity, o) {
     o = o || {};
     var n = faceName(name); if (!O || !n) return false;
     if (isChild(O)) { if (o.bare) n = null; else n = kidFace(n); }             // 🛡 a child: simple faces only, nothing about someone undressed
     if (!n) { if (o.away) O.sightAway = now() + 2.5; return false; }
-    var i = +intensity; if (!isFinite(i)) i = 0.7; i = Math.max(0, Math.min(1, i));
-    var E = EXPR[n];
-    O.sx = { n: n, i: i, t0: now(), inT: 0.2 + 0.3 * (1 - i), hold: o.hold || 2.2, outT: 1.0, away: !!(E.away || o.away), burst: !!E.burst };
-    if (O.sx.away) O.sightAway = now() + O.sx.inT + O.sx.hold;
+    var i = +intensity; if (!isFinite(i)) i = 0.7; i = clamp(i, 0, 1);
+    var E = EXPR[n], T = TIME[n], t = now(), pz = persona(O), cur = live(O), kNow = cur ? amount(cur, t, 0) : 0;
+    var g = Math.min(isChild(O) ? KID_GAIN : 1.2, gainOf(O, n, i, pz) * (0.93 + 0.14 * Math.random())), sp = pz.slow * (0.92 + 0.16 * Math.random());
+    var P = { on: T.on * (T.snap ? Math.sqrt(sp) : sp), apex: T.apex * sp * (0.7 + 0.6 * i), fall: T.fall * sp, linger: T.linger, stay: T.stay * sp * (0.6 + 0.8 * i) + (o.hold || 0), off: T.off * sp, snap: T.snap };
+    // what was showing doesn't snap away: another face fades out as this one comes in; the same face goes on from where it is
+    var from = 0;
+    if (cur && cur.n === n) { if (kNow > g) g = kNow; from = g > 0 ? clamp(kNow / g, 0, 1) : 0; }     // (a weaker one doesn't pull it down)
+    else if (cur && kNow > 0.01) {
+      var PV = (O.sxP || []).filter(function (p) { return t - p.t < p.dur; });
+      PV.push({ n: cur.n, k: kNow, asym: cur.asym, part: cur.part, t: t, dur: clamp(P.on * 2.2, 0.3, 0.9) });
+      O.sxP = PV.slice(-2);
+    }
+    var lagMax = 0; E._k.concat(E._c).forEach(function (e) { if (e[3] > lagMax) lagMax = e[3]; });
+    O.sx = { n: n, i: i, g: g, t0: t, from: from, P: P, end: P.on + P.apex + P.fall + P.stay + P.off + lagMax, asym: pz.asym + (Math.random() * 2 - 1) * 0.03, part: pz.part,
+      ph: Math.random() * 6.283, away: !!(E.away || o.away), burst: !!E.burst, blinkAt: T.blink === "release" ? P.on + P.apex + 0.05 : -1 };
+    if (O.sx.away) O.sightAway = t + P.on + P.apex + P.fall * 0.6;
     stats.faces++;
     return true;
   }
-  function smooth(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
-  // how much of their expression shows now (0 when there's none)
-  function level(O) {
-    var X = O && O.sx; if (!X) return 0;
+  // the reaction now showing (null when it's over)
+  function live(O) {
+    var X = O && O.sx; if (!X) return null;
     var t = now() - X.t0;
     if (t < 0) { X.t0 = now(); t = 0; }
-    var k = t < X.inT ? smooth(t / X.inT) : t < X.inT + X.hold ? 1 : 1 - smooth((t - X.inT - X.hold) / X.outT);
-    if (t > X.inT + X.hold + X.outT) { O.sx = null; return 0; }
-    return k * X.i;
+    if (t > X.end) { O.sx = null; return null; }
+    return X;
   }
-  // a blink burst (embarrassment): three quick blinks at the start
+  // how much of it shows at time t (a key lag seconds behind): its gain times where it is in time
+  function amount(X, t, lag) { var el = t - X.t0; return X.g * env(X, el - lag) * micro(X, el); }
+  // how much of the reaction shows now (0 when there's none), as a share of a strong one
+  function level(O) { var X = live(O); return X ? amount(X, now(), 0) : 0; }
+  // a face that was showing when another came in, fading out
+  function fadeOf(p, t) { var u = (t - p.t) / p.dur; return u >= 1 ? 0 : p.k * (1 - smooth(u)); }
+  /* every key (which: "_k") or channel ("_c") the reactions move now, through put(name, value):
+     the current one by its timing, any earlier ones fading out under it */
+  function drive(O, which, put) {
+    var X = live(O), t = now(), any = false;
+    if (X) {
+      var L = EXPR[X.n][which], el = t - X.t0, mv = micro(X, el);
+      for (var i = 0; i < L.length; i++) {
+        var e = L[i], v = e[1] * X.g * env(X, el - e[3]) * mv * (1 + e[2] * X.asym) * X.part[e[4]];
+        if (v > 0.002) { put(e[0], Math.min(1, v)); any = true; }
+      }
+    }
+    var PV = O.sxP;
+    if (PV) {
+      for (var j = PV.length - 1; j >= 0; j--) {
+        var p = PV[j], f = fadeOf(p, t);
+        if (f <= 0.002) { PV.splice(j, 1); continue; }
+        var Lp = EXPR[p.n][which];
+        for (var q = 0; q < Lp.length; q++) { var ep = Lp[q], vp = ep[1] * f * (1 + ep[2] * p.asym) * p.part[ep[4]]; if (vp > 0.002) { put(ep[0], Math.min(1, vp)); any = true; } }
+      }
+      if (!PV.length) O.sxP = null;
+    }
+    return any;
+  }
+  // how strongly a face other than a smile shows now (the everyday smile gives way to it, smoothly)
+  function unsmile(O) {
+    var X = live(O), t = now(), k = X && X.n !== "amusement" && X.n !== "embarrassment" ? amount(X, t, 0) * smooth((t - X.t0) / 0.35) : 0;
+    (O.sxP || []).forEach(function (p) { if (p.n !== "amusement" && p.n !== "embarrassment") k = Math.max(k, fadeOf(p, t)); });
+    return Math.min(1, k / 0.35);
+  }
+  // a property of the faces showing (jaw, lids, head, tilt), by how much each shows
+  function propOf(O, prop) {
+    var X = live(O), t = now(), v = X && EXPR[X.n][prop] ? EXPR[X.n][prop] * amount(X, t, 0) : 0;
+    (O.sxP || []).forEach(function (p) { var a = EXPR[p.n][prop]; if (a && Math.abs(a * fadeOf(p, t)) > Math.abs(v)) v = a * fadeOf(p, t); });
+    return v;
+  }
+  // blinks of a reaction: three quick ones at the start of embarrassment, one as a start lets go
   function burst(O) {
-    var X = O && O.sx; if (!X || !X.burst) return 0;
-    var t = now() - X.t0; if (t > 1.0) return 0;
-    var ph = (t % 0.33) / 0.33; return ph < 0.4 ? Math.sin(ph / 0.4 * Math.PI) : 0;
+    var X = live(O); if (!X) return 0;
+    var t = now() - X.t0, b = 0;
+    if (X.burst && t < 1.0) { var ph = (t % 0.33) / 0.33; b = ph < 0.4 ? Math.sin(ph / 0.4 * Math.PI) : 0; }
+    if (X.blinkAt >= 0) { var q = t - X.blinkAt; if (q >= 0 && q < 0.16) b = Math.max(b, q < 0.06 ? q / 0.06 : 1 - (q - 0.06) / 0.1); }
+    return b;
   }
-
+  // startled: eyes held open, no blinking, from the start until the peak is over
+  function staring(O) { var X = live(O); if (!X || !EXPR[X.n].wide) return false; var t = now() - X.t0; return t < X.P.on + X.P.apex && amount(X, now(), 0) > 0.15; }
   /* 🛡 which shape keys sight and the AI may move: an allowlist of face words (after a model's
      own prefixes: "Face.", "Genesis8Female__", "eCTRL", "facs_bs_", "Fcl_MTH_", "A25_" …),
      and Breath. A second check refuses anything intimate, body-shape or corrective, whatever
@@ -287,33 +434,33 @@ LVS.Sight = (function () {
     return M;
   }
 
-  // the made face (js/06g-face.js updateNpc): channels, eyes on what they look at, a blink burst
+  // the made face (js/06g-face.js updateNpc): channels, eyes on what they look at, reaction blinks
   function faceChannels(O, w) {
-    var k = level(O), X = O.sx;
-    if (k > 0.002) {
-      var ch = EXPR[X.n].ch;
-      for (var c in ch) w[c] = Math.max(w[c] || 0, ch[c] * k);
-      if (X.n !== "amusement" && X.n !== "embarrassment") w.smile = Math.min(w.smile || 0, 0.1);
+    var us = unsmile(O);
+    if (us > 0 && w.smile) w.smile *= 1 - 0.85 * us;                       // their everyday smile gives way
+    var any = drive(O, "_c", function (c, v) { w[c] = Math.max(w[c] || 0, v); });
+    if (any) {
       var b = burst(O); if (b > 0) w.shut = Math.max(w.shut || 0, b);
       w.sight = true;
     }
     var lp = lookPoint(O);
     if (lp && window.THREE && !(O.sightAway > now())) w.look = new THREE.Vector3(lp[0], lp[1], lp[2]);
-    return k;
+    return level(O);
   }
   // the women's bodies and any model with its own face keys (js/06t-women.js resident):
-  // adds allowlisted keys to w; tells how to breathe and where the eyes go
+  // adds allowlisted keys to w; tells how to breathe, where the eyes go and whether to hold blinks
+  var SMILEK = ["Happy", "MouthSmile_L", "MouthSmile_R"];
   function faceKeys(O, root, w) {
-    var k = level(O), X = O.sx, out = { puffed: false, eye: null, k: k };
-    if (k > 0.002) {
-      var M = keyMap(root), K = EXPR[X.n].keys;
-      for (var n in K) {
-        var real = M[normK(n)];
-        if (real && allowKey(real)) w[real] = Math.max(w[real] || 0, K[n] * k);
-      }
-      if (X.n !== "amusement" && X.n !== "embarrassment") ["Happy", "MouthSmile_L", "MouthSmile_R"].forEach(function (q) { if (w[q]) w[q] *= 0.2; });
-      var b = burst(O); if (b > 0) { var bk = M[normK("Blink")]; if (bk) w[bk] = Math.max(w[bk] || 0, b); }
-      out.puffed = !!EXPR[X.n].breath && k > 0.2;
+    var k = level(O), X = O.sx, out = { puffed: false, eye: null, k: k, stare: false };
+    if (X || O.sxP) {
+      var M = keyMap(root), u = root.userData, RK = u._sightR || (u._sightR = {});
+      var real = function (n) { var r = RK[n]; if (r === undefined) { r = M[normK(n)]; r = RK[n] = r && allowKey(r) ? r : null; } return r; };
+      var us = unsmile(O);
+      if (us > 0) for (var s = 0; s < SMILEK.length; s++) { var sk = real(SMILEK[s]); if (sk && w[sk]) w[sk] *= 1 - 0.8 * us; }
+      drive(O, "_k", function (n, v) { var r = real(n); if (r) w[r] = Math.max(w[r] || 0, v); });
+      var b = burst(O); if (b > 0) { var bk = real("Blink"); if (bk) w[bk] = Math.max(w[bk] || 0, b); }
+      out.puffed = !!(X && EXPR[X.n].breath) && k > 0.2;
+      out.stare = staring(O);
     }
     var lp = lookPoint(O);
     if (lp && !(O.sightAway > now())) {
@@ -325,15 +472,14 @@ LVS.Sight = (function () {
   }
   // the residents' base faces (js/06e-talk.js: lids and a mouth only)
   function baseFace(O) {
-    var k = level(O), X = O.sx;
-    if (k <= 0.002) return null;
-    var E = EXPR[X.n];
-    return { jaw: (E.jaw || 0) * k, lids: Math.max((E.lids || 0) * k, burst(O)), wide: !!E.wide && k > 0.3 };
+    if (!live(O) && !O.sxP) return null;
+    var jaw = Math.max(0, propOf(O, "jaw")), lids = Math.max(0, propOf(O, "lids")), b = burst(O);
+    if (jaw < 0.002 && lids < 0.002 && b <= 0 && !staring(O)) return null;
+    return { jaw: jaw, lids: lids, blink: b, wide: staring(O) };
   }
-  // the head: a tilt (curiosity), looking away (embarrassment, or a child turning from something)
+  // the head: a tilt (curiosity), pulled back a little when startled, looking away (embarrassment, or a child turning from something)
   function head(O) {
-    var k = level(O), X = O.sx;
-    return { roll: X && EXPR[X.n].tilt ? EXPR[X.n].tilt * k : 0, away: O.sightAway > now() };
+    return { roll: propOf(O, "tilt"), pitch: propOf(O, "head"), away: O.sightAway > now() };
   }
 
   /* ---------------- words for the AI ---------------- */
@@ -457,6 +603,7 @@ LVS.Sight = (function () {
     light: light, litAt: litAt, express: express, level: level, faceChannels: faceChannels, faceKeys: faceKeys, baseFace: baseFace, head: head,
     allowKey: allowKey, filterKeys: filterKeys, validate: validate, perform: perform, tick: tick, words: words, where: where, debug: debug,
     isChild: isChild, faceName: faceName, facesFor: facesFor, gestures: gestures,
+    persona: persona, staring: staring, TIME: TIME, KID_GAIN: KID_GAIN,
     ACTIONS: ACTIONS, ACTION_HELP: ACTION_HELP, FACES: FACES, KID_FACES: KID_FACES, EXPR: EXPR,
     stats: function () { return Object.assign({}, stats); }, debugHour: function (h) { forcedH = typeof h === "number" ? h : null; }, _compute: compute };
 })();

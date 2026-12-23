@@ -125,15 +125,122 @@ S.FACES.forEach(function (f) {
 });
 var drove = Object.keys(all), wrong = drove.filter(function (k) { return !S.allowKey(k) || names.indexOf(k) < 0; });
 ok(drove.length > 6 && !wrong.length, "every expression drives only allowed keys the model has", drove);
-W.sx = null; S.express(W, "surprise", 1); st.elapsed += 0.8; var sw = {}; S.faceKeys(W, root, sw);
-ok(sw.EyeWide_L > 0.5 && sw.BrowInnerUp > 0.3 && sw.JawOpen > 0.1 && sw.Surprise > 0.4, "surprise: eyes wide, brows up, jaw a little open", sw);
-W.sx = null; S.express(W, "fear", 1); st.elapsed += 0.8; var fo = S.faceKeys(W, root, {}); ok(fo.puffed, "fear: breathing faster");
-// blending: in, hold, out, gone
-W.sx = null; var tA = st.elapsed; S.express(W, "disgust", 1); var lv = [];
-[0.05, 0.3, 1.5, 2.9, 3.2, 3.8].forEach(function (dt) { st.elapsed = tA + dt; lv.push(+S.level(W).toFixed(2)); });
-ok(lv[0] > 0 && lv[0] < lv[1] && lv[2] === 1 && lv[3] < 1 && lv[3] > 0 && lv[5] === 0 && W.sx === null, "blends in (~0.2 s), holds, fades out (~1 s), then back to their own face", lv);
+W.sx = null; S.express(W, "surprise", 1); st.elapsed += 0.4; var sw = {}; S.faceKeys(W, root, sw);
+ok(sw.EyeWide_L > 0.3 && sw.BrowInnerUp > 0.3 && sw.JawOpen > 0.1 && sw.Surprise > 0.05 && sw.Surprise < 0.3, "surprise: eyes wider, brows up, jaw a little open (the mood key only a touch)", sw);
+W.sx = null; S.express(W, "fear", 1); st.elapsed += 0.5; var fo = S.faceKeys(W, root, {}); ok(fo.puffed, "fear: breathing faster");
+// blending: in, a peak, down to what lingers, then gone
+W.sx = null; W.sxP = null; var tA = st.elapsed; S.express(W, "disgust", 1); var lv = [], gD = W.sx.g, PD = W.sx.P;
+[0.05, PD.on + 0.05, PD.on + PD.apex + PD.fall + 0.1, W.sx.end + 0.1].forEach(function (dt) { st.elapsed = tA + dt; lv.push(+(S.level(W) / gD).toFixed(2)); });
+ok(lv[0] > 0 && lv[0] < 0.5 && lv[1] > 0.9 && lv[2] > 0.2 && lv[2] < 0.45 && lv[3] === 0 && W.sx === null, "blends in, peaks, softens to what lingers, then back to their own face", lv);
 var mc = {}; W.sx = null; S.express(W, "anger", 0.8); st.elapsed += 0.6; S.faceChannels(W, mc);
-ok(mc.angry > 0.5 && mc.furrow > 0.2 && mc.sight === true, "the made face's channels (anger: angry brows, furrow)", mc);
+ok(mc.angry > 0.3 && mc.angry < 0.85 && mc.furrow > 0.2 && mc.sight === true, "the made face's channels (anger: angry brows, furrow)", mc);
+
+// --- 🙂 natural faces: real peaks, real timing, blending, people differ, children softer
+var NAINA = ["EyeLook_Left", "EyeLook_Right", "EyeLook_Up", "EyeLook_Down", "JawOpen", "EyeBlink_L", "EyeWide_L", "EyeSquint_L", "MouthSmile_L", "MouthFrown_L", "MouthStretch_L", "BrowOuterUp_L", "BrowDown_L", "NoseSneer_L", "CheekSquint_L",
+  "EyeBlink_R", "EyeWide_R", "EyeSquint_R", "MouthSmile_R", "MouthFrown_R", "MouthStretch_R", "BrowOuterUp_R", "BrowDown_R", "NoseSneer_R", "CheekSquint_R", "BrowInnerUp", "MouthPucker", "MouthClose", "UpperLipUp",
+  "LowerLipDown", "LowerLipTuck", "TongueOut", "Happy", "BigSmile", "Sad", "Angry", "Surprise", "Fear", "Disgust", "Contempt", "Smirk", "Wink_L", "Wink_R", "Blink", "Kiss", "Pout", "Thinking", "Tease", "Breath"];
+LVS.Women = { names: function (r) { return r && r.userData.all ? NAINA : names; } };
+var NR = { userData: { all: 1 } };
+function keysAt(P, f, i, dt, rt) { P.sx = null; P.sxP = null; var t0 = st.elapsed; S.express(P, f, i); st.elapsed = t0 + dt; var w = {}; S.faceKeys(P, rt || NR, w); return w; }
+// a reaction's curve, sampled at 60 fps: [{t, w}]
+function curve(P, f, i, secs) {
+  P.sx = null; P.sxP = null; var t0 = st.elapsed; S.express(P, f, i); var out = [];
+  for (var q = 0; q <= secs * 60; q++) { st.elapsed = t0 + q / 60; var w = {}; S.faceKeys(P, NR, w); out.push({ t: q / 60, w: w, live: !!P.sx }); }
+  return out;
+}
+function peakOf(c, k) { var m = 0, at = 0; c.forEach(function (s) { if ((s.w[k] || 0) > m) { m = s.w[k]; at = s.t; } }); return { v: m, t: at }; }
+function ppl(n, o) { var a = []; for (var q = 0; q < n; q++) a.push(R(0, 0, 0, Object.assign({ seed: 10 + q * 3.17 }, o || {}))); return a; }
+var P0 = R(0, 0, 0, { seed: 21 });
+// realistic peaks: an everyday surprise (0.75) shows eyes a little wider, nothing like the whole key
+var surP = ppl(30).map(function (P) { var c = curve(P, "surprise", 0.75, 1.0); return peakOf(c, "EyeWide_L").v; });
+var avgS = surP.reduce(function (a, b) { return a + b; }, 0) / surP.length, inS = surP.filter(function (v) { return v >= 0.22 && v <= 0.5; }).length;
+ok(avgS > 0.28 && avgS < 0.45 && inS >= 27, "an everyday surprise: eyes wider by ~0.25-0.45 (not the whole key)", { avg: +avgS.toFixed(2), inRange: inS + "/30", min: +Math.min.apply(null, surP).toFixed(2), max: +Math.max.apply(null, surP).toFixed(2) });
+var cS = curve(P0, "surprise", 0.75, 1.0), cK = curve(P0, "shock", 1, 1.4);
+ok(peakOf(cS, "BrowInnerUp").v > 0.25 && peakOf(cS, "JawOpen").v > 0.06 && peakOf(cS, "JawOpen").v < 0.25, "surprise: brows up and the jaw only slightly open", { brow: +peakOf(cS, "BrowInnerUp").v.toFixed(2), jaw: +peakOf(cS, "JawOpen").v.toFixed(2) });
+ok(peakOf(cK, "EyeWide_L").v > 0.55 && peakOf(cK, "JawOpen").v > 0.3, "a real shock is big: eyes wide, mouth open", { eye: +peakOf(cK, "EyeWide_L").v.toFixed(2), jaw: +peakOf(cK, "JawOpen").v.toFixed(2) });
+var mx = 0, mxk = "";
+ppl(20).forEach(function (P) { S.FACES.forEach(function (f) { if (f === "shock") return; curve(P, f, 0.8, 1.6).forEach(function (s) { for (var k in s.w) if (k !== "Blink" && s.w[k] > mx) { mx = s.w[k]; mxk = f + " " + k; } }); }); });
+ok(mx < 0.85, "no everyday reaction (intensity 0.8, all but shock, 20 people) drives a key past 0.85", { max: +mx.toFixed(2), at: mxk });
+// the intensity picks how much shows, on a natural range: subtle at 0, strong at 1, always in order
+var g0 = keysAt(P0, "surprise", 0, 0.3).BrowInnerUp, g5 = keysAt(P0, "surprise", 0.5, 0.3).BrowInnerUp, g1 = keysAt(P0, "surprise", 1, 0.3).BrowInnerUp;
+ok(g0 > 0.05 && g0 < g5 && g5 < g1 && g0 / g1 < 0.4, "intensity 0..1 onto a natural range (0: subtle, 1: strong)", [+g0.toFixed(2), +g5.toFixed(2), +g1.toFixed(2)]);
+// real timing: a start is fast, a smile comes on slower
+var pS = peakOf(cS, "EyeWide_L"), at90 = cS.filter(function (s) { return (s.w.EyeWide_L || 0) >= 0.9 * pS.v; })[0].t;
+var cA = curve(P0, "amusement", 0.75, 2.0), pA = peakOf(cA, "MouthSmile_L"), a90 = cA.filter(function (s) { return (s.w.MouthSmile_L || 0) >= 0.9 * pA.v; })[0].t;
+ok(at90 >= 0.08 && at90 <= 0.25, "surprise: the eyes are up within ~0.1-0.25 s", at90.toFixed(2));
+var cF = curve(P0, "fear", 0.75, 1.0), pF = peakOf(cF, "BrowInnerUp"), f90 = cF.filter(function (s) { return (s.w.BrowInnerUp || 0) >= 0.9 * pF.v; })[0].t;
+ok(f90 >= 0.1 && f90 <= 0.3, "fear: up within ~0.1-0.3 s", f90.toFixed(2));
+ok(a90 >= 0.35 && a90 <= 0.8, "a smile comes on slower (~0.4-0.8 s)", a90.toFixed(2));
+// a genuine smile: the cheeks lift and the eyes narrow with it, a beat after the mouth
+var cAt = function (t) { return cA[Math.round(t * 60)].w; }, early = cAt(0.25), peakA = cAt(a90 + 0.3);
+ok(peakA.CheekSquint_L > 0.15 && peakA.EyeSquint_L > 0.08 && peakA.MouthSmile_L > 0.25, "a real smile: mouth corners, cheeks up, eyes narrow", peakA);
+ok(early.CheekSquint_L / early.MouthSmile_L < peakA.CheekSquint_L / peakA.MouthSmile_L, "the cheeks follow the mouth a beat later", [+(early.CheekSquint_L / early.MouthSmile_L).toFixed(2), +(peakA.CheekSquint_L / peakA.MouthSmile_L).toFixed(2)]);
+var dW = keysAt(P0, "disgust", 0.8, 0.6);
+ok(dW.NoseSneer_L > 0.2 && dW.UpperLipUp > 0.15 && dW.BrowDown_L > 0.1, "disgust: the nose wrinkles, the upper lip lifts, brows down", dW);
+var wW = keysAt(P0, "worried", 0.3, 0.6);
+ok(wW.BrowInnerUp > 0.15 && wW.BrowInnerUp < 0.45 && wW.MouthStretch_L > 0.05 && (wW.EyeWide_L || 0) < 0.3, "worry (fear, a little): inner brows up, lips drawn a touch, eyes hardly wider", wW);
+// a short peak, a gradual decay to a softer lingering face, then neutral, never a jump
+var cL = curve(P0, "surprise", 0.75, 5), Xs = (P0.sx = null, S.express(P0, "surprise", 0.75), P0.sx), Pp = Xs.P;
+var vAt = function (t) { return cL[Math.min(cL.length - 1, Math.round(t * 60))].w.EyeWide_L || 0; }, apexEnd = Pp.on + Pp.apex;
+ok(Pp.apex > 0.2 && Pp.apex < 0.8, "surprise: a short peak (0.2-0.8 s)", +Pp.apex.toFixed(2));
+var mid = vAt(apexEnd + Pp.fall * 0.5), ling = vAt(apexEnd + Pp.fall + Pp.stay * 0.5);
+ok(mid < pS.v && mid > ling && ling > 0.1 * pS.v && ling < 0.4 * pS.v, "then down gradually to a softer lingering face", [+pS.v.toFixed(2), +mid.toFixed(2), +ling.toFixed(2)]);
+var jump = 0; ["EyeWide_L", "BrowInnerUp", "JawOpen"].forEach(function (k) { var pk = peakOf(cL, k).v; for (var q = 1; q < cL.length; q++) jump = Math.max(jump, Math.abs((cL[q].w[k] || 0) - (cL[q - 1].w[k] || 0)) / pk); });
+var lastLive = cL.filter(function (s) { return s.live; }).pop().t;
+ok(jump < 0.3, "no snapping: no frame (60 fps) moves a key 30 % of its peak, even at the fast onset", +jump.toFixed(3));
+ok(lastLive > 2.2 && lastLive < 4.8 && !cL[cL.length - 1].live && Object.keys(cL[cL.length - 1].w).length === 0, "back to their own face in ~2.5-4.5 s", lastLive.toFixed(2));
+// blinks go on: held while startled, one as it lets go, the usual ones after
+P0.sx = null; S.express(P0, "surprise", 0.75); var tb = st.elapsed, sxb = P0.sx;
+st.elapsed = tb + 0.1; var stare1 = S.staring(P0); st.elapsed = tb + sxb.P.on + sxb.P.apex + 0.3; var stare2 = S.staring(P0);
+var bl = 0; for (var q = 0; q < 60; q++) { st.elapsed = tb + sxb.blinkAt - 0.1 + q / 120; var wb = {}; S.faceKeys(P0, NR, wb); bl = Math.max(bl, wb.Blink || 0); }
+ok(stare1 && !stare2 && bl > 0.8, "blinks: held for the startled moment, a blink as it lets go, then as usual", [stare1, stare2, +bl.toFixed(2)]);
+// a little lopsided, not much
+var aw = keysAt(P0, "surprise", 0.75, 0.3), asy = Math.abs(aw.EyeWide_L - aw.EyeWide_R) / Math.max(aw.EyeWide_L, aw.EyeWide_R);
+var asyAll = ppl(20).map(function (P) { var w = keysAt(P, "amusement", 0.7, 1.0); return Math.abs(w.MouthSmile_L - w.MouthSmile_R) / Math.max(w.MouthSmile_L, w.MouthSmile_R); });
+ok(Math.max.apply(null, asyAll) < 0.22 && asyAll.filter(function (v) { return v > 0.02; }).length >= 8, "left and right differ a little (under ~20 %)", { max: +Math.max.apply(null, asyAll).toFixed(2), surprise: +asy.toFixed(2) });
+// blending: a new face doesn't snap the last one away
+P0.sx = null; P0.sxP = null; S.express(P0, "amusement", 0.8); st.elapsed += 1.0; var bw = {}; S.faceKeys(P0, NR, bw);
+S.express(P0, "surprise", 0.75); st.elapsed += 1 / 60; var bw2 = {}; S.faceKeys(P0, NR, bw2); st.elapsed += 1.0; var bw3 = {}; S.faceKeys(P0, NR, bw3);
+ok(bw2.MouthSmile_L > 0.75 * bw.MouthSmile_L && bw2.EyeWide_L > 0 && !(bw3.MouthSmile_L > 0.02) && bw3.BrowInnerUp > 0, "one face blends into the next (the smile fades as surprise comes in)", [+bw.MouthSmile_L.toFixed(2), +bw2.MouthSmile_L.toFixed(2), +(bw3.MouthSmile_L || 0).toFixed(2)]);
+P0.sx = null; P0.sxP = null; S.express(P0, "fear", 0.8); st.elapsed += 0.5; var cw = {}; S.faceKeys(P0, NR, cw); S.express(P0, "calm", 0); st.elapsed += 1 / 60; var cw2 = {}; S.faceKeys(P0, NR, cw2); st.elapsed += 1.2; var cw3 = {}; S.faceKeys(P0, NR, cw3);
+ok(cw2.BrowInnerUp > 0.8 * cw.BrowInnerUp && !cw3.BrowInnerUp, "calm: the face relaxes, it doesn't snap", [+cw.BrowInnerUp.toFixed(2), +cw2.BrowInnerUp.toFixed(2), cw3.BrowInnerUp || 0]);
+P0.sx = null; P0.sxP = null; S.express(P0, "amusement", 0.5); st.elapsed += 1.5; var r1 = S.level(P0); S.express(P0, "amusement", 0.9); st.elapsed += 1 / 60; var r2 = S.level(P0);
+ok(r2 >= r1 * 0.95, "the same face again goes on from where it is (no dip back to nothing)", [+r1.toFixed(2), +r2.toFixed(2)]);
+S.express(P0, "amusement", 0.1); st.elapsed += 1 / 60; var r3 = S.level(P0);
+ok(r3 >= r2 * 0.95, "…and a weaker one doesn't pull it down at once", [+r2.toFixed(2), +r3.toFixed(2)]);
+// the everyday smile gives way smoothly
+var sm = { Happy: 0.4, MouthSmile_L: 0.22, MouthSmile_R: 0.22 }; P0.sx = null; P0.sxP = null; S.express(P0, "fear", 0.7); st.elapsed += 0.02; S.faceKeys(P0, NR, sm);
+var sm2 = { Happy: 0.4, MouthSmile_L: 0.22, MouthSmile_R: 0.22 }; st.elapsed += 0.6; S.faceKeys(P0, NR, sm2);
+ok(sm.Happy > 0.3 && sm2.Happy < 0.15, "their everyday smile fades as another face comes in (not cut at once)", [+sm.Happy.toFixed(2), +sm2.Happy.toFixed(2)]);
+// people differ: by who they are, their age, mood and bravery
+var pk = ppl(30).map(function (P) { return keysAt(P, "surprise", 0.75, 0.3).EyeWide_L; });
+ok(Math.max.apply(null, pk) / Math.min.apply(null, pk) > 1.3, "the same surprise differs from person to person", [+Math.min.apply(null, pk).toFixed(2), +Math.max.apply(null, pk).toFixed(2)]);
+var avg = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+var adultsG = ppl(20).map(function (P) { return S.persona(P).e; }), eldersG = ppl(20, { role: "elder" }).map(function (P) { return S.persona(P).e; });
+ok(avg(eldersG) < avg(adultsG), "older faces move less", [+avg(adultsG).toFixed(2), +avg(eldersG).toFixed(2)]);
+var happyP = R(0, 0, 0, { seed: 31, brain: { chatty: 0.5, bravery: 0.5, plan: { mood: "cheerful" } } }), sadP = R(0, 0, 0, { seed: 31, brain: { chatty: 0.5, bravery: 0.5, plan: { mood: "worried" } } });
+var hs = keysAt(happyP, "amusement", 0.7, 1.0).MouthSmile_L, ss = keysAt(sadP, "amusement", 0.7, 1.0).MouthSmile_L;
+ok(hs > ss * 1.25, "in a cheerful mood they smile more than when worried", [+hs.toFixed(2), +ss.toFixed(2)]);
+LVS.Brain = { bravery: function (O) { return O.brain.bravery * 1.6; } };
+var braveP = R(0, 0, 0, { seed: 31, brain: { chatty: 0.5, bravery: 1 } }), timidP = R(0, 0, 0, { seed: 31, brain: { chatty: 0.5, bravery: 0 } });
+var bf = keysAt(braveP, "fear", 0.8, 0.5).BrowInnerUp, tf = keysAt(timidP, "fear", 0.8, 0.5).BrowInnerUp;
+var talkP = R(0, 0, 0, { seed: 31, brain: { chatty: 1, bravery: 0.5 } }), quietP = R(0, 0, 0, { seed: 31, brain: { chatty: 0, bravery: 0.5 } });
+ok(tf > bf * 1.15 && S.persona(talkP).e > S.persona(quietP).e, "the timid show more fear than the brave; outgoing people show more", [+tf.toFixed(2), +bf.toFixed(2)]);
+delete LVS.Brain;
+// children: their few faces, a little softer, never more
+var kids = ppl(20, { role: "kid", kind: "boy", age: 9 }), kmax = 0, kfaces = {};
+kids.forEach(function (K) { S.FACES.forEach(function (f) { K.sx = null; K.sxP = null; if (S.express(K, f, 1)) { kfaces[K.sx.n] = 1; kmax = Math.max(kmax, K.sx.g); } }); });
+ok(kmax <= S.KID_GAIN + 1e-9 && Object.keys(kfaces).every(function (f) { return S.KID_FACES.indexOf(f) >= 0; }), "a child: only their faces, at most " + S.KID_GAIN * 100 + " % of a strong reaction", { gain: +kmax.toFixed(2), faces: Object.keys(kfaces) });
+var kw = keysAt(kids[0], "shock", 1, 0.3), kwBad = Object.keys(kw).filter(function (k) { return !S.allowKey(k); });
+ok(!kwBad.length && kw.EyeWide_L < 0.5 && !kw.MouthStretch_L, "a child's shock is a plain surprise, on face keys only", kw);
+// still only face keys, whatever blends
+var allK = {}; ppl(5).forEach(function (P) { ["amusement", "shock", "disgust", "fear", "embarrassment"].forEach(function (f) { S.express(P, f, 1); st.elapsed += 0.3; var w = {}; S.faceKeys(P, NR, w); for (var k in w) allK[k] = 1; }); });
+ok(Object.keys(allK).every(function (k) { return S.allowKey(k) && NAINA.indexOf(k) >= 0 && k !== "Breath"; }), "blended faces drive only allowed face keys (never Breath or body keys)", Object.keys(allK));
+// cost: a crowd of faces each frame
+var crowd = ppl(60); crowd.forEach(function (P, q) { S.express(P, S.FACES[q % 8], 0.7); });
+var tc = Date.now(); for (var fr = 0; fr < 300; fr++) { st.elapsed += 1 / 60; crowd.forEach(function (P) { var w = {}; S.faceKeys(P, NR, w); S.head(P); S.baseFace(P); }); }
+var per = (Date.now() - tc) / (300 * 60) * 1000;
+ok(per < 20, "cheap: a face per person per frame in microseconds", per.toFixed(2) + " µs");
 
 // --- children: simple faces only, nothing for someone undressed
 var kid = R(0, 0, 0, { role: "kid", kind: "girl", age: 8 });
