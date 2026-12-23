@@ -146,9 +146,9 @@ LVS.CityLife = (function () {
           left--; if (block === "gap") { s += 5; continue; }
           var two = block === "two", k = two ? (R() < 0.55 ? "bike" : "scooter") : block === "taxi" ? "taxi" : block === "auto" ? "auto" : (function (v) { return v < 0.4 ? "hatch" : v < 0.68 ? "sedan" : v < 0.94 ? "suv" : "taxi"; })(R()), strip = two && city !== "mumbai", hw = strip ? 0.36 : two ? 0.95 : 0.92, step = strip ? 2.05 : two ? 0.85 : block === "auto" ? 3.2 : 4.75 + R() * 0.5, cx = s + step / 2; at(C, cx, o); var nx = o.dz * side, nz = -o.dx * side, half = 0;
           s += step; if (Math.abs(o.x) > 388 || Math.abs(o.z) > 388) continue; for (var h = 1; h < 9; h += 0.25) { if (kind(P, o.x + nx * h, o.z + nz * h) !== 1) break; half = h; } if (half < (strip ? 1 : 2) || half > 8.5) continue;
-          var d = strip ? half + 0.62 : half - hw - 0.12, x = o.x + nx * d, z = o.z + nz * d, yaw = Math.atan2(o.dx * side, o.dz * side) + (R() - 0.5) * 0.04, rad = two ? 0.5 : 0.9; if (two && !strip) yaw -= Math.PI / 2; if (R() < (two ? 0.12 : big ? 0.5 : 0.16)) continue;
+          var d = strip ? half + 0.62 : half - hw - 0.12, x = o.x + nx * d, z = o.z + nz * d, yaw = Math.atan2(o.dx * side, o.dz * side) + (R() - 0.5) * 0.04, rad = two ? 0.5 : 0.9; if (two && !strip) yaw -= Math.PI / 2; if (R() < (strip ? 0.72 : two ? 0.12 : big ? 0.5 : 0.16)) continue;
           if (inlane(x, z, strip ? 1.45 : hw + 1.12) || nodes.some(function (n) { return hyp(n.x - x, n.z - z) < n.w * 0.5 + 6; }) || doors.some(function (v) { return hyp(v[0] - x, v[1] - z) < (two ? 2.4 : 3.6); }) || keep.some(function (v) { return hyp(v[0] - x, v[1] - z) < v[2]; })) continue;
-          if (strip) rad = 0.42; var ax = Math.sin(yaw), az = Math.cos(yaw), e = two ? 0.6 : 1.45, ok = true; [-e, 0, e].forEach(function (t) { var px = x + ax * t, pz = z + az * t; if (!ok || hits(P, px, pz, rad).hit || built(P, px, pz, rad) || !dry(P, px, pz) || near(px, pz, two ? 0.05 : 0.5)) ok = false; }); if (!ok) continue;
+          if (strip) rad = 0.54; var ax = Math.sin(yaw), az = Math.cos(yaw), e = two ? 0.6 : 1.45, ok = true; [-e, 0, e].forEach(function (t) { var px = x + ax * t, pz = z + az * t; if (!ok || hits(P, px, pz, rad).hit || built(P, px, pz, rad) || !dry(P, px, pz) || near(px, pz, two ? 0.05 : 0.5)) ok = false; }); if (!ok) continue;
           var K = LVS.StreetCars.kind(k); if (!K) continue; var c = { k: k, x: x, z: z, yaw: yaw, y: 0, r: two ? 0.38 : 1.7, parked: true, look: { tint: two ? TWO[R() * TWO.length | 0] : k === "taxi" || k === "auto" ? null : PAINT[R() * PAINT.length | 0], plate: k === "taxi" || k === "auto" ? 12 + (R() * 12 | 0) : R() * 12 | 0, grime: R() * 8 | 0, steer: R() < 0.3 ? (R() - 0.5) * 0.5 : 0, spin: R() * 6, roll: two ? (R() < 0.5 ? 0.14 : 0.12) : 0, driver: k === "taxi" && R() < 0.3 } };
           settle(P, c); (lots[Math.round(x / 6) + "," + Math.round(z / 6)] = lots[Math.round(x / 6) + "," + Math.round(z / 6)] || []).push(c); L.push(c);
         }
@@ -185,6 +185,11 @@ LVS.CityLife = (function () {
     }
     function clear(ax, az, bx, bz) { var l = hyp(bx - ax, bz - az), n = Math.ceil(l / 0.45); for (var k = 1; k < n; k++) if (!free(ax + (bx - ax) * k / n, az + (bz - az) * k / n, 0.36)) return false; return true; }
     W.clear = clear; W.free = free;
+    // squares, temple courts, the ghats: a loose net of ways over open paved ground, away from the roads' own
+    var taken = {}, sq = {}, gh = !!P.data.ghat, cell = 13; W.ways.forEach(function (g) { for (var k = 0; k < g.n; k++) taken[Math.floor(g.X[k] / 7) + "," + Math.floor(g.Z[k] / 7)] = 1; });
+    function openAt(x, z) { return (kind(P, x, z) === 2 || gh && kind(P, x, z) !== 1 && LVS.Bharat.shore && !dry(P, x + 30, z) && dry(P, x + 2, z)) && !taken[Math.floor(x / 7) + "," + Math.floor(z / 7)] && free(x, z, 0.9); }
+    for (i = -29; i < 30; i++) { for (j = -29; j < 30; j++) { var gx = i * cell + ((j * 7919) % 5) - 2, gz = j * cell + ((i * 6007) % 5) - 2; if (openAt(gx, gz)) sq[i + "," + j] = [gx, gz]; } yield; }
+    for (i = -29; i < 30; i++) { for (j = -29; j < 30; j++) { var s0 = sq[i + "," + j]; if (s0) [[1, 0], [0, 1]].forEach(function (d) { var s1 = sq[(i + d[0]) + "," + (j + d[1])]; if (s1 && clear(s0[0], s0[1], s1[0], s1[1])) put(resample([s0, s1], 1.6)); }); } if (i % 4 === 0) yield; }
     // from one stretch to the next: round the corner, or across the road
     var E = [], grid = {}; W.ways.forEach(function (g) { E.push({ g: g, e: 0, x: g.X[0], z: g.Z[0] }, { g: g, e: 1, x: g.X[g.n - 1], z: g.Z[g.n - 1] }); });
     E.forEach(function (v) { var k = Math.floor(v.x / 16) + "," + Math.floor(v.z / 16); (grid[k] = grid[k] || []).push(v); });
@@ -282,7 +287,7 @@ LVS.CityLife = (function () {
     if (g.axis >= 0 && a.P.phase >= 0) { var on = [[2, 0], [1, 0], [0, 2], [0, 1]][a.P.phase][g.axis]; if (on === 0 || on === 1 && dist > m.v * m.v / 5) { m.why = "red"; return false; } }
     if (!n.many) { m.held = null; return true; } var h = t.next[0], last = null, i, r = m.K.len + 1.6, patient = m.still < 9;
     for (i = 0; i < h.on.length; i++) if (!last || h.on[i].s < last.s) last = h.on[i]; if (last && patient && h.len > r + 2 && last.s - last.K.len < r && last.v < 2) { m.why = "full"; return false; }
-    for (i = 0; i < n.on.length; i++) { var q = n.on[i]; if (q !== m && q.way && clash(t, q.way) && (m.still < 14 || hyp(q.x - m.x, q.z - m.z) < 9)) { m.why = "junction"; return false; } }
+    for (i = 0; i < n.on.length; i++) { var q = n.on[i]; if (q !== m && q.way && clash(t, q.way) && (m.still < 12 || m.still < 17 && q.g.turn && hyp(q.x - m.x, q.z - m.z) < 9)) { m.why = "junction"; return false; } }
     free(m); n.on.push(m); m.held = n; m.way = t; return true;
   }
   function ahead(a, m) {              // the nearest thing in its way, along the road: { gap, v }
@@ -356,6 +361,7 @@ LVS.CityLife = (function () {
   }
 
   /* ---------------- each frame ---------------- */
+  var YOU = { kind: "tee", top: [0.75, 0.75, 0.74], bottom: [0.12, 0.2, 0.36], trim: [0.1, 0.1, 0.1], skin: 0.3, size: 1, helmet: [0.55, 0.02, 0.03] };
   function draw(a) {
     var F = a.cars, C = a.crowd, q = LVS.Quality.draw(), i, m, ti = night(), wet = rain(), wtime = st.elapsed, bus = mins() / 60; F.begin(st.camera, q); C.begin(st.camera, q);
     for (i = 0; i < a.parked.length; i++) { m = a.parked[i]; F.add(m.k, m.x, m.y, m.z, m.yaw, m.look); }
@@ -364,6 +370,7 @@ LVS.CityLife = (function () {
       if (TWOW[m.k]) { z = m.k === "bike" ? [0.80, -0.26, 0.82, -0.62] : [0.745, -0.24, 0.775, -0.62]; var ro = m.look.roll || 0, sx = -Math.sin(ro) * 0.8; C.add(m.who, m.x + s * z[1] + c * sx, m.y + z[0], m.z + c * z[1] - s * sx, m.yaw, m.k === "bike" ? "ride" : "scoot", 0, true); if (m.back) C.add(m.back, m.x + s * z[3] + c * sx, m.y + z[2], m.z + c * z[3] - s * sx, m.yaw, "pillion", 0, true); }
       else { m.ph += m.v * (a.dt || 0) / 1.4; C.add(m.who, m.x - s * 1.72, m.y, m.z - c * 1.72, m.yaw, "push", m.ph); }
     }
+    if (strays) strays.list.forEach(function (c) { var v = c.car; if (!v.isPlayer || !TWOW[c.k]) return; var g = v.mesh.position, s = Math.sin(v.yaw), k = Math.cos(v.yaw), b = c.k === "bike", z = b ? -0.26 : -0.24, l = -Math.sin(c.look.roll || 0) * 0.8; C.add(YOU, g.x - a.P.ox + s * z + k * l, g.y + (b ? 0.8 : 0.745), g.z - a.P.oz + k * z - s * l, v.yaw, b ? "ride" : "scoot", 0, true); });      // you, in the saddle
     for (i = 0; i < a.walkers.length; i++) { m = a.walkers[i]; C.add(m.who, m.x, m.y, m.z, m.yaw, m.move || "idle", m.ph); }
     var few = ti ? 0.35 : 1, S = a.W.spots, px = st.player.x - a.P.ox, pz = st.player.z - a.P.oz; a.stand = 0; if (bus > 23.5 || bus < 5) few = 0.08; for (i = 0; i < S.length; i++) { m = S[i]; var d = hyp(m.x - px, m.z - pz); if (d > 90 || m.hr > few * (m.move === "sit" ? 0.8 : 0.75) || wet > 0.25 && m.move === "sit" || a.stand > 15) { m.on = false; continue; } if (m.move !== "sit" && d < 0.9) { m.x += (m.x - px) * 0.1; m.z += (m.z - pz) * 0.1; } a.stand++; m.on = true; m.who.umbrella = wet > 0.25 && m.hr < 0.6 ? m.who.brolly : null; C.add(m.who, m.x, m.y, m.z, m.yaw, m.who.umbrella ? "brolly" : m.move, m.who.umbrella ? 0.1 : m.ph + wtime * (m.move === "talk" ? 0.3 : 0.36), m.move === "sit"); }
     F.end(); C.end();
