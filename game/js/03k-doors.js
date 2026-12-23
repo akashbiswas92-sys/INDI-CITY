@@ -168,7 +168,7 @@ LVS.Doors = (function () {
     var p = st.player, t = st.elapsed, px = p.inVehicle ? 1e6 : p.x, pz = p.inVehicle ? 1e6 : p.z;
     // who's walking up to a door (you every frame, residents near you a few times a second)
     if (dirty) rebuild();
-    if (!p.inVehicle && !st.instructor) bump(px, pz, true, t, p.y);      // 🎓 unseen, you don't push doors
+    if (!p.inVehicle && !st.instructor && !st.away) bump(px, pz, true, t, p.y);      // 🎓 unseen (🎬 or away in a studio), you don't push doors
     tick += dt;
     if (tick > 0.2) {
       tick = 0;

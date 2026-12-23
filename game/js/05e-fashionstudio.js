@@ -270,8 +270,8 @@ LVS.FashionStudio = (function () {
   var _v = null;
   function camHook(cam) {
     var p = st().player; if (!open || !keep) return false;
-    // she stands still while you dress her
-    p.x = keep.x; p.z = keep.z; p.yaw = keep.yaw; if (p.vx !== undefined) { p.vx = 0; p.vz = 0; }
+    // she stands still while you dress her, away from the city (js/01d-studioplace.js)
+    LVS.StudioPlace.pin(); LVS.StudioPlace.hideWorld([backdrop, playerRoot()]);   // (the city's people show themselves again each frame)
     if (spin) nav.yaw += 0.35;
     var hs = (p.customSrc && p.customSrc.userData.heroScale) || 1, f = FR[frame] || FR.full, ty = (p.y || 0) + f.y * hs;
     // close-ups aim at her own head / chest / feet
@@ -297,7 +297,7 @@ LVS.FashionStudio = (function () {
   function redress(now) {
     clearTimeout(dressT);
     dressT = setTimeout(function () {
-      var r = rig(), p = st().player; if (!r) return;
+      var r = rig(), p = st().player; if (!r || !open || !look) return;   // (closed again before it ran)
       var o = outfitOf(look, keyOf(r), false);
       pending++; render();
       LVS.Wardrobe.dress(r, p.joints, o);
@@ -687,6 +687,8 @@ LVS.FashionStudio = (function () {
     var r = rig();
     if (open && !r) { open = false; toast("Play as a character to use the Fashion Studio"); return; }
     if (open && st().player.resident && st().player.resident.role === "kid") { open = false; toast("The Fashion Studio is for adults; children stay dressed"); return; }
+    // 🎬 a private place: nobody in the city sees her while she's here (or not now: in a car, the sea, a fight…)
+    if (open && !LVS.StudioPlace.enter("fashion")) { open = false; return; }
     if (open) {
       if (LVS.FaceStudio && LVS.FaceStudio.isOpen()) LVS.FaceStudio.toggle(false);
       var p = st().player;
@@ -724,6 +726,7 @@ LVS.FashionStudio = (function () {
         cosmetics(r, L0 || {});
       }
       keep = null;
+      LVS.StudioPlace.leave("fashion");              // back on her spot in the city, dressed again
     }
     if (btn) btn.style.background = open ? "rgba(224,69,123,0.9)" : "rgba(27,30,39,0.85)";
   }

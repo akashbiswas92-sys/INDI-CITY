@@ -170,11 +170,11 @@ LVS.Traffic = (function () {
     var c = v.c, m = c.mesh.position, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), half = v.kind === "bus" ? 1.3 : 1.0;
     function test(x, z, r) { var dx = x - m.x, dz = z - m.z, f = dx * fx + dz * fz; if (f < 0.5 || f > look) return false; return Math.abs(dx * fz - dz * fx) < half + r; }
     var p = st.player;
-    if (!st.instructor && !p.inVehicle && !p.swim && !p.ferry && test(p.x, p.z, 0.35)) return "player";
+    if (!st.instructor && !st.away && !p.inVehicle && !p.swim && !p.ferry && test(p.x, p.z, 0.35)) return "player";   // (🎬 away in a studio: not there)
     for (var i = 0; i < st.cars.length; i++) { var o = st.cars[i]; if (o !== c && !o.onFerry && test(o.mesh.position.x, o.mesh.position.z, 0.9)) return "car"; }
-    if (st.peds) for (var j = 0; j < st.peds.length; j++) { var q = st.peds[j]; if (!q.off && test(q.x, q.z, 0.3)) return "ped"; }
+    if (st.peds) for (var j = 0; j < st.peds.length; j++) { var q = st.peds[j]; if (!q.off && !q.studioAway && test(q.x, q.z, 0.3)) return "ped"; }
     var R = st.residents || [];
-    for (var k = 0; k < R.length; k++) { var r = R[k]; if (!r.ride && !r.inside && test(r.x, r.z, 0.3)) return "ped"; }
+    for (var k = 0; k < R.length; k++) { var r = R[k]; if (!r.ride && !r.inside && !r.studioAway && test(r.x, r.z, 0.3)) return "ped"; }
     return false;
   }
   function drive(v, dt) {
@@ -417,7 +417,7 @@ LVS.Traffic = (function () {
       J.still = Math.abs(c.speed) < 1.2 ? (J.still || 0) + dt : 0;
       if (!c.isPlayer && p.inVehicle !== c) {
         // you got out: if you're near, they go for you; else they get back in
-        if (Math.hypot(p.x - R.x, p.z - R.z) < 9 && !st.instructor && LVS.Fight && LVS.Fight.provoke && !J.fought) { J.fought = true; run(R, false); LVS.Fight.provoke(R); shout(R, "You think you can steal from me?!"); return; }
+        if (Math.hypot(p.x - R.x, p.z - R.z) < 9 && !st.instructor && !st.away && LVS.Fight && LVS.Fight.provoke && !J.fought) { J.fought = true; run(R, false); LVS.Fight.provoke(R); shout(R, "You think you can steal from me?!"); return; }
         if (d < 2.5) { (v.board || boardDriver)(R); shout(R, "Mine! Don't you dare."); return; }
         R.path = [world(v, { x: seatOf(v).x - 1.5, z: seatOf(v).z })]; R.state = "walk"; R.then = { act: R.act };
         return;
@@ -459,7 +459,7 @@ LVS.Traffic = (function () {
     return "c" + ((p.customSrc && p.customSrc.userData && p.customSrc.userData.charId) || "hero");
   }
   function grudges() {
-    var p = st.player, pp = P(); if (!pp || !pp.residents || st.instructor || p.inVehicle || !LVS.Fight || !LVS.Fight.provoke) return;
+    var p = st.player, pp = P(); if (!pp || !pp.residents || st.instructor || st.away || p.inVehicle || !LVS.Fight || !LVS.Fight.provoke) return;
     if (p.resident && p.resident.role === "kid") return;
     var me = whoYou();
     pp.residents().forEach(function (R) {

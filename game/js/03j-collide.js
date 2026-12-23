@@ -43,17 +43,20 @@ LVS.Collide = (function () {
   var hitT = new WeakMap();
   function people(R0) {
     var out = [], p = st.player;
-    if (!p.inVehicle) out.push({ who: "player", x: p.x, z: p.z, r: 0.33, mover: true, set: function (x, z) { p.x = x; p.z = z; if (p.root) { p.root.position.x = x; p.root.position.z = z; } } });
+    // 🎬 away in a studio (js/01d-studioplace.js): nothing in the city touches you, and no car's
+    // knock counts for a moment after you're back (hitT: once per 1.5 s)
+    if (st.away) hitT.set(p, performance.now());
+    else if (!p.inVehicle) out.push({ who: "player", x: p.x, z: p.z, r: 0.33, mover: true, set: function (x, z) { p.x = x; p.z = z; if (p.root) { p.root.position.x = x; p.root.position.z = z; } } });
     var P = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
     if (P) P.residents().forEach(function (R) {
-      if (!R.root || !R.root.visible || R.inCar || R.driving || R.ride || R.state === "ride" || R.grabbed) return;      // riding in an auto: part of it, never run over by it
+      if (!R.root || !R.root.visible || R.inCar || R.driving || R.ride || R.state === "ride" || R.grabbed || R.studioAway) return;      // riding in an auto: part of it, never run over by it (🎬 on a studio stage: not here)
       if (Math.abs(R.x - p.x) > R0 || Math.abs(R.z - p.z) > R0) return;
       var pair = R.gest && (R.gest.pair || R.gest.target);
       out.push({ who: R, x: R.x, z: R.z, r: 0.26, mover: R.state === "walk" && !pair, fixed: !!(R.lie || R.seat !== undefined && R.state === "stay" || R.bathing || pair),
         set: function (x, z) { R.x = x; R.z = z; } });
     });
     (st.peds || []).forEach(function (q) {
-      if (q.off || !q.mesh || !q.mesh.visible) return;
+      if (q.off || !q.mesh || !q.mesh.visible || q.studioAway) return;
       if (Math.abs(q.x - p.x) > R0 || Math.abs(q.z - p.z) > R0) return;
       out.push({ who: q, x: q.x, z: q.z, r: q.r || 0.28, mover: true, set: function (x, z) { q.x = x; q.z = z; } });
     });

@@ -593,11 +593,14 @@ LVS.Brain = (function () {
   function note(kind, text, x, z, o) {
     o = o || {};
     var pp = P(); if (!st || !pp || !pp.ready || !pp.ready() || !on()) return;
+    // 🎬 away in a studio (js/01d-studioplace.js): what you and the people on the stage do there stays there
+    var stage = !!(st.away && (text.indexOf("{you}") >= 0 || (o.by && o.by.studioAway)));
     if (text.indexOf("{you}") >= 0) text = text.split("{you}").join(playerTag());
     var at = absMin(), r = o.r || 20, speech = kind === "say", inB = bldg(x, z);
-    log.push({ at: at, kind: kind, t: text, x: x, z: z }); if (log.length > 80) log.shift();
+    if (!stage) { log.push({ at: at, kind: kind, t: text, x: x, z: z }); if (log.length > 80) log.shift(); }
     pp.all().forEach(function (R) {
       if (!R.brain || R.played || R === o.by || (o.skip && o.skip.indexOf(R) >= 0) || !R.root) return;
+      if (st.away && !!R.studioAway !== stage) return;
       var d = Math.hypot(R.x - x, R.z - z), heard = false;
       if (d > r) return;
       if (sleeping(R)) { if (speech || d > r * 0.4) return; heard = true; }
@@ -639,7 +642,7 @@ LVS.Brain = (function () {
   function surroundings(R) {
     var pp = P(), me = st.player.resident, inB = bldg(R.x, R.z), ppl = [];
     pp.all().forEach(function (O) {
-      if (O === R || O === me || !O.root) return;
+      if (O === R || O === me || !O.root || !!O.studioAway !== !!R.studioAway) return;     // (🎬 the stage and the city don't see each other)
       var d = Math.hypot(O.x - R.x, O.z - R.z);
       if (d > (inB ? 12 : 20) || bldg(O.x, O.z) !== inB) return;
       ppl.push({ O: O, d: d });

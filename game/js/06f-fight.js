@@ -155,7 +155,7 @@ LVS.Fight = (function () {
   ];
 
   /* ================= the player ================= */
-  function canAct() { var p = st.player; return st.appMode === "game" && !st.instructor && !p.inVehicle && !me.down && p.onGround !== false; }   // 🎓 unseen: no fists
+  function canAct() { var p = st.player; return st.appMode === "game" && !st.instructor && !st.away && !p.inVehicle && !me.down && p.onGround !== false; }   // 🎓 unseen: no fists
   function punch() {
     if (!canAct()) return;
     if (me.move) { if (me.move.t > me.move.def.hitAt) me.queued = "combo"; return; }
@@ -317,7 +317,7 @@ LVS.Fight = (function () {
     var said = 0, kidSaid = 0;
     function say(O, t, kid) { if (kid ? kidSaid++ < 1 : said++ < 3) shout(O, t); }
     P.residents().forEach(function (O) {
-      if (O === V || !O.root || O.ctl || O.ride || O.bathing || (O.lie && O.state === "stay")) return;
+      if (O === V || !O.root || O.ctl || O.ride || O.bathing || O.studioAway || (O.lie && O.state === "stay")) return;
       var d = Math.hypot(O.x - V.x, O.z - V.z);
       if (O.role === "kid") { if (d < 18) { take(O, "flee"); if (d < 10) say(O, O.family === V.family ? (V.kind === "man" ? "Papa!" : "Mummy!") : "Run!", true); } return; }
       if (O.family === V.family && d < 22 && O.role === "adult" && brave(O) > 0.45) {
@@ -330,7 +330,7 @@ LVS.Fight = (function () {
     });
   }
   function callPolice() {
-    if (!(st.wanted > 0)) return;
+    if (!(st.wanted > 0) || st.away) return;                  // 🎬 away in a studio: nobody knows where you are
     var p = st.player;
     P.residents().forEach(function (R) {
       if (!R.root || !R.job || R.job.kind !== "police" || R.ctl || R.ride || (R.lie && R.state === "stay") || R.bathing) return;
@@ -362,7 +362,7 @@ LVS.Fight = (function () {
       return;
     }
     // fight (🎓 there's nobody to fight while you're unseen: they calm down at once)
-    if (st.instructor) { R.ctlClip = null; return release(R); }
+    if (st.instructor || st.away) { R.ctlClip = null; return release(R); }     // (🎬 or away in a studio: js/01d-studioplace.js)
     if (p.inVehicle || me.down || d > (c.police ? 60 : 30)) {
       c.calm += dt;
       R.ctlClip = null;
@@ -401,7 +401,7 @@ LVS.Fight = (function () {
     // blocked by a wall for a while: give up
     var c = R.ctl;
     if (c) { if (Math.hypot(R.x - ox, R.z - oz) < spd * dt * 0.3) c.stuck = (c.stuck || 0) + dt; else c.stuck = 0; if (c.stuck > 2.5) { release(R); return; } }
-    var so = st.instructor ? null : PH.separate(R.x, R.z, 0.25, st.player.x, st.player.z, 0.35); if (so) { R.x = so.x; R.z = so.z; }
+    var so = st.instructor || st.away ? null : PH.separate(R.x, R.z, 0.25, st.player.x, st.player.z, 0.35); if (so) { R.x = so.x; R.z = so.z; }
     if (LVS.Islands && LVS.Islands.stand && !LVS.Islands.stand(R.x, R.z)) { R.x = ox; R.z = oz; }      // never off into the sea
     R.face = Math.atan2(ax, az);
     R.ctlMove = true; R.ctlSpeed = spd; R.ctlClip = null;

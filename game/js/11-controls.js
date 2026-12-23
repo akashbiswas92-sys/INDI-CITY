@@ -8,6 +8,7 @@ LVS.Controls = (function () {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;   // typing (a chat, a name) never moves you
       st.keys[e.code] = true;
       if (st.appMode !== "game") return;
+      if (st.away) return;           // 🎬 in a studio (js/01d-studioplace.js): no jumping, driving, boarding or using things in the city
       if (e.code === "Space" && st.player.onGround && !st.player.inVehicle && !driving()) { st.player.vy = 7.0; st.player.onGround = false; LVS.Audio.jump(); }
       if (e.code === "KeyE") { if (st.player.swim && LVS.Swim) LVS.Swim.dive(); else st.emoteTimer = 2.4; }      // in the water: 🤿 dive
       if (e.code === "KeyF") LVS.Vehicles.toggleEnterExit(st);

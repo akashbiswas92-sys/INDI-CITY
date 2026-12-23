@@ -276,10 +276,10 @@ LVS.React = (function () {
      you stopped playing (js/06c-cast.js: { id, name, first, x, z, role }). */
   function witnessBare(S, k, t) {
     var pp = P(), B = LVS.Brain, R = S;
-    if (!pp || !pp.residents) return;
+    if (!pp || !pp.residents || R.studioAway) return;              // 🎬 on a studio stage: nobody in the city sees them
     if (t - lastShout < 1.3) return;
       var L = LINES[k], ob = pp.residents().filter(function (O) {
-        if (O === R || !O.root || O.played || O.ctl || O.bathing || O.talk || (O.lie && O.state === "stay") || asleep(O)) return false;
+        if (O === R || !O.root || O.played || O.ctl || O.bathing || O.talk || O.studioAway || (O.lie && O.state === "stay") || asleep(O)) return false;
         if (bldg(O.x, O.z) !== bldg(R.x, R.z)) return false;
         var d = Math.hypot(O.x - R.x, O.z - R.z); O._rd = d;
         return d < 13 && !(O.reactT && O.reactT["r" + R.id] > t - 60);
@@ -303,7 +303,7 @@ LVS.React = (function () {
         if (LVS.Gestures) LVS.Gestures.play(ob, pick(GEST[k]));
       }
       if (LVS.Minds && LVS.Minds.react) (st.peds || []).forEach(function (q) {
-        if (q.off || !q.mind || q.kind !== "walk" || Math.hypot(q.x - R.x, q.z - R.z) > 11 || (q.reactT && q.reactT["r" + R.id] > t - 40)) return;
+        if (q.off || !q.mind || q.kind !== "walk" || q.studioAway || Math.hypot(q.x - R.x, q.z - R.z) > 11 || (q.reactT && q.reactT["r" + R.id] > t - 40)) return;
         (q.reactT = q.reactT || {})["r" + R.id] = t;
         LVS.Minds.react(q, pick(L.ped), Math.random() < L.flee * 0.5, L.memo);
       });
@@ -312,6 +312,7 @@ LVS.React = (function () {
   function selfAware(t) {
     var pp = P(), B = LVS.Brain;
     pp.residents().forEach(function (R) {
+      if (R.studioAway) return;                                  // 🎬 on a studio stage (js/01d-studioplace.js): back in the city later
       if (R.role !== "kid" && comfort(R, t)) return;
       var k = exposedOf(R);
       if (!k) { if (R.bareSince) { R.bareSince = null; R.goHome = false; } dropGoal(R); return; }
@@ -372,7 +373,7 @@ LVS.React = (function () {
     var pp = P(); if (!pp || !pp.ready || !pp.ready()) return;
     selfAware(now());
     var aiOn0 = LVS.Brain && LVS.Brain.on && LVS.Brain.on();
-    if (st.instructor) return;          // 🎓 unseen: there's no you to react to
+    if (st.instructor || st.away) return;          // 🎓 unseen, 🎬 away in a studio (js/01d-studioplace.js): there's no you to react to
     var key = spectacle();
     if (!key) { if (!greet(now(), aiOn0) && aiOn0) glance(now()); return; }
     var L = LINES[key], p = st.player, inB = bldg(p.x, p.z), t = now(), shouted = 0;

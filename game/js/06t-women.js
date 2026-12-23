@@ -71,7 +71,7 @@ LVS.Women = (function () {
   function names(root) {
     var K = keysOf(root), seen = {}, out = [];
     if (!K) return out;
-    K.list.forEach(function (m) { Object.keys(m.morphTargetDictionary).forEach(function (n) { if (!seen[n]) { seen[n] = 1; out.push(n); } }); });
+    K.list.forEach(function (m) { Object.keys(m.morphTargetDictionary || {}).forEach(function (n) { if (!seen[n]) { seen[n] = 1; out.push(n); } }); });   // (a mesh whose keys js/06g-face.js took off since)
     return out;
   }
   /* set the keys: w = {name: 0..1}; the person's resting face underneath */

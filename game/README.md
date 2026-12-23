@@ -337,6 +337,9 @@ js/05-character.js    default hero + .glb/.gltf/.obj importer & normalizer
 js/05b-wardrobe.js    modern outfits: garment shells, hems, fabric shaders
 js/05c-outfitphoto.js outfit generator from a photo (MediaPipe pose + mask)
 js/05d-glbcloth.js    3D clothes from GLB files: fitting, soft cloth, heels
+js/01d-studioplace.js 🎬 a studio is a private place: while 👠 Fashion, 🪞 Look, 👪 Citizens or
+                      🎞 Keyframe → 🎬 Studio is open, nobody in the city sees, hears, greets,
+                      bumps or fights you (or the people on the stage); you come back on your spot
 js/05e-fashionstudio.js Fashion Studio: wear and fix 3D clothes and shoes, nail polish, makeup
 js/06-pedestrians.js  the crowd: realistic skinned people, collisions, animation
 js/06b-minds.js       NPC minds: needs, goals, routing, learning, memories, UI
@@ -586,7 +589,10 @@ bones, and the mask is glossy, deep red in the body shader.
 
 ### Fashion Studio (`js/05e-fashionstudio.js`)
 Open **🎛 Studios → 👠 Fashion Studio** while playing a character. She stands in a grey
-studio (the city and the HUD are hidden while it is open) with a 360° camera:
+studio (the city and the HUD are hidden while it is open, and it's a private place: nobody in
+the city sees her there, talks to her or reacts, cars don't stop or honk for her, no wanted star
+comes or goes; she comes back on the same spot when it closes; it doesn't open in a vehicle, in
+the sea, on the ferry, mid-jump or in a fight: js/01d-studioplace.js) with a 360° camera:
 drag to turn, pinch or wheel to zoom, two fingers or right-drag to move.
 The buttons give Front, Side, Back, **Top** (straight down) and **Bottom**
 (straight up, through the floor) views, close-ups of the face and feet, and

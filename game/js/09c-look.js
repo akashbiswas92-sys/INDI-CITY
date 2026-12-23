@@ -1406,7 +1406,7 @@ LVS.Look = (function () {
   var FR = { full: { d: 3.2 }, face: { d: 0.72 } }, _v = null;
   function camHook(cam) {
     var s = S(), p = s.player; if (!open || !SD) return false;
-    p.x = SD.keep.x; p.z = SD.keep.z; p.yaw = SD.keep.yaw; if (p.vx !== undefined) { p.vx = 0; p.vz = 0; }
+    LVS.StudioPlace.pin(); LVS.StudioPlace.hideWorld([backdrop, playerRoot()]);   // 🎬 on your spot, away from the city (js/01d-studioplace.js)
     if (spin) nav.yaw += 0.35;
     var r = SD.who.rig, B = r.bones, v = _v || (_v = V3()), hs = standH(r) / 1.75, f = FR[frame] || FR.full, ty = (p.y || 0) + 0.9 * hs;
     var wy = function (i) { return B[i] ? B[i].getWorldPosition(v).y : null; };
@@ -1430,6 +1430,7 @@ LVS.Look = (function () {
       if (!w) { toast("🪞 Play as a character (or load a body) to use the Look Studio", 2400); return; }
       if (LVS.FaceStudio && LVS.FaceStudio.isOpen && LVS.FaceStudio.isOpen()) LVS.FaceStudio.toggle(false);
       if (LVS.FashionStudio && LVS.FashionStudio.isOpen && LVS.FashionStudio.isOpen()) LVS.FashionStudio.toggle(false);
+      if (!LVS.StudioPlace.enter("look")) return;      // 🎬 a private place (or not now: in a car, the sea, a fight…)
       var p = S().player;
       open = true;
       SD = { who: w, keep: { x: p.x, z: p.z, yaw: p.yaw }, look: lookFor(w) || blank(), dirty: true, last: 0, mark: null, info: wearer(w) };
@@ -1467,6 +1468,7 @@ LVS.Look = (function () {
       // what was saved goes back on
       var w2 = SD && SD.who; SD = null;
       if (w2 && w2.rig) { try { applyLook(w2, lookFor(w2)); } catch (e) { warn("close", e); } }
+      LVS.StudioPlace.leave("look");                   // back on your spot in the city
     }
   }
   function studioTick() {

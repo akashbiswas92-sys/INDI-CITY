@@ -696,6 +696,8 @@ LVS.Main = (function () {
     var ix = (st.keys["KeyD"] || st.keys["ArrowRight"] ? 1 : 0) - (st.keys["KeyA"] || st.keys["ArrowLeft"] ? 1 : 0) + st.joyX;
     var iz = (st.keys["KeyS"] || st.keys["ArrowDown"] ? 1 : 0) - (st.keys["KeyW"] || st.keys["ArrowUp"] ? 1 : 0) + st.joyY;
     var mag = Math.min(1, Math.hypot(ix, iz));
+    // 🎬 away in a studio (js/01d-studioplace.js): you stand still on your spot, whatever the keys say
+    if (st.away) { ix = iz = mag = 0; st.autoWalk = null; }
     // 🚶 walking yourself over to someone (👥 Cast → Approach); any input of yours takes over
     var aw = st.autoWalk, auto = null;
     if (aw && mag > 0.08) { st.autoWalk = aw = null; }
@@ -703,7 +705,7 @@ LVS.Main = (function () {
     if (auto) { ix = auto.ix; iz = auto.iz; mag = auto.mag; }
     // a punch or kick slows you down but you keep walking (js/06f-fight.js); a hit or a fall stops you
     if (st.fightLock && !st.fightSlow) mag = 0; else if (st.fightSlow) mag *= 0.55; else if (st.blocking) mag = Math.min(mag, 0.35);
-    var sprint = st.sprinting || st.keys["ShiftLeft"] || st.keys["ShiftRight"] || (auto && st.sprintAuto);
+    var sprint = !st.away && (st.sprinting || st.keys["ShiftLeft"] || st.keys["ShiftRight"] || (auto && st.sprintAuto));
     var spd = mag > 0.08 ? (sprint ? 8.8 : 4.4) * mag : 0;
     // ⚖ heavy objects added to your body (🦴 Rig Studio → ➕ Add object): you turn and speed up a little slower (js/09b-modelparts.js)
     var LD = LVS.ModelParts ? LVS.ModelParts.load(p) : null;

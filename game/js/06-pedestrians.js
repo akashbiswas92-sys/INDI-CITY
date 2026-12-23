@@ -617,7 +617,7 @@ LVS.Pedestrians = (function () {
         var rs = PH.resolveCircle(p.x, p.z, p.r);
         p.x = rs.x; p.z = rs.z;
         // give way to the player / player's car
-        var sp = st.instructor ? null : PH.separate(p.x, p.z, p.r, px, pz, pr);   // 🎓 unseen: nothing to bump into
+        var sp = st.instructor || st.away ? null : PH.separate(p.x, p.z, p.r, px, pz, pr);   // 🎓 unseen, 🎬 away in a studio: nothing to bump into
         if (sp) { p.x = sp.x; p.z = sp.z; }
         // and to the traffic
         for (j = 0; j < st.cars.length; j++) {

@@ -652,7 +652,7 @@ LVS.Vehicles = (function () {
   /* 🎫 BOARD: ride as a passenger (🚗 ENTER VEHICLE takes the wheel). Near a bus at its stop, an
      auto with its driver, or the end of the ferry's pier while her door is down. */
   function boardTarget(st) {
-    var p = st.player; if (p.inVehicle || p.swim || p.ferry || st.instructor) return null;
+    var p = st.player; if (p.inVehicle || p.swim || p.ferry || st.instructor || st.away) return null;
     var bus = LVS.Traffic && LVS.Traffic.busNear ? LVS.Traffic.busNear() : null;
     if (bus) return { kind: "bus", label: "🎫 BOARD BUS · ₹" + (LVS.Traffic.BUS_FARE || 15) };
     var fs = LVS.Ferry && LVS.Ferry.boardSpot ? LVS.Ferry.boardSpot(p.x, p.z) : null;
@@ -962,7 +962,7 @@ LVS.Vehicles = (function () {
         var lookZ = c.mesh.position.z + ahead * (c.radius + 5.5);
         var blocked = false;
         // player (on foot or driving) ahead in my lane?
-        if (!st.instructor && Math.abs(px - c.lane) < 1.6 && (lookZ - pz) * ahead > -6 && Math.abs(lookZ - pz) < 7) blocked = true;
+        if (!st.instructor && !st.away && Math.abs(px - c.lane) < 1.6 && (lookZ - pz) * ahead > -6 && Math.abs(lookZ - pz) < 7) blocked = true;
         // people crossing in my lane (drivers see them late, so near misses happen)
         if (!blocked && st.peds) {
           for (var q = 0; q < st.peds.length; q++) {
@@ -1009,7 +1009,7 @@ LVS.Vehicles = (function () {
       var flash = Math.floor(st.elapsed * 8) % 2 === 0;
       if (p.mesh.userData.lb1) p.mesh.userData.lb1.visible = st.wanted > 0 && flash;
       if (p.mesh.userData.lb2) p.mesh.userData.lb2.visible = st.wanted > 0 && !flash;
-      if (st.wanted > 0) {
+      if (st.wanted > 0 && !st.away) {                 // (🎬 away in a studio: they've lost you)
         var dx = px - p.mesh.position.x, dz = pz - p.mesh.position.z;
         var dist = Math.hypot(dx, dz) || 1;
         if (dist > 6) {

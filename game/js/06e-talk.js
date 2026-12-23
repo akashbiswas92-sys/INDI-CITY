@@ -202,7 +202,7 @@ LVS.Talk = (function () {
       if (R.talk || (R.ctl && R.ctl.mode === "fight")) tgt = [p.x, p.y + 1.58, p.z];
       else if (R.lookAt && R.lookUntil > now() && R.lookAt.root) {
         var O = R.lookAt; tgt = [O.x, O.y + headH(O), O.z];
-      } else if (d2 < 12 && !p.inVehicle && R.state === "stay") tgt = [p.x, p.y + 1.58, p.z];
+      } else if (d2 < 12 && !p.inVehicle && R.state === "stay" && (!st.away || R.studioAway)) tgt = [p.x, p.y + 1.58, p.z];   // (🎬 away in a studio: only the stage sees you)
     }
     var ty = 0, tp = 0;
     if (tgt) {
@@ -294,6 +294,7 @@ LVS.Talk = (function () {
   // other way round) only half as loud. 0: too far to hear at all.
   function hearVol(R) {
     if (!st || !R) return 1;
+    if (st.away && !R.studioAway) return 0;            // 🎬 away in a studio (js/01d-studioplace.js): the city can't be heard there
     var c = st.camera && st.camera.position, lx = c ? c.x : st.player.x, lz = c ? c.z : st.player.z, ly = c ? c.y : 0;
     var d = Math.hypot((R.x || 0) - lx, (R.z || 0) - lz, ((R.y || 0) + 1.5 - ly) * 0.6);
     if (d >= 30) return 0;
@@ -504,7 +505,7 @@ LVS.Talk = (function () {
     if (!opts.length && grown.length >= 2) opts.push([[grown[0], "Kya haal hai?"], [grown[1], "All fine. And you?"]]);
     return opts.length ? rnd(opts) : null;
   }
-  function busy(R) { return R.ctl || R.talk || R.convo || (R.lie && R.state === "stay") || R.bathing; }
+  function busy(R) { return R.ctl || R.talk || R.convo || (R.lie && R.state === "stay") || R.bathing || R.studioAway; }   // (🎬 on a studio stage: not in the city's chats)
   function scan() {
     var p = st.player, near = [];
     P.residents().forEach(function (R) {
@@ -523,7 +524,7 @@ LVS.Talk = (function () {
         if (Math.hypot(O.x - R.x, O.z - R.z) < radius) G.push(O);
       });
       // a shopkeeper with no customer calls out to you
-      if (G.length === 1 && R.act === "work" && R.job.kind === "shopkeeper" && Math.hypot(R.x - p.x, R.z - p.z) < 6 && Math.random() < 0.5) {
+      if (G.length === 1 && R.act === "work" && R.job.kind === "shopkeeper" && !st.away && Math.hypot(R.x - p.x, R.z - p.z) < 6 && Math.random() < 0.5) {
         var sh = R.job.place.shop;
         var call1 = { grocery: "Aaiye, aaiye! Fresh vegetables, best price!", cafe: "Hot chai, hot samosa! Come, sit!", bakery: "Fresh pav, just out of the oven!",
           pharmacy: "Need anything? Just ask.", clothes: "New stock has come! Have a look!" }[sh] || "Come in, have a look!";
@@ -611,7 +612,7 @@ LVS.Talk = (function () {
   /* ================= talking to the player ================= */
   function candidate() {
     var p = st.player;
-    if (p.inVehicle || convo) return null;
+    if (p.inVehicle || convo || st.away) return null;        // (🎬 away in a studio: nobody's there to talk to)
     var best = null, bd = 2.4;
     P.residents().forEach(function (R) {
       if (!R.root || !R.root.visible || (R.lie && R.state === "stay") || R.bathing || R.ctl) return;
@@ -898,7 +899,7 @@ LVS.Talk = (function () {
     }
   }
   function open(R) {
-    if (!R || convo) return;
+    if (!R || convo || (st && st.away && !R.studioAway)) return;
     R.talk = true; R.convo = null; R.met = true;
     convo = { R: R, text: "", cam: null, t0: now() };
     lines = lines.filter(function (l) { return l.R !== R; });

@@ -356,7 +356,7 @@ LVS.Citizens = (function () {
   }
 
   /* ======================= 👪 the studio ======================= */
-  var open = false, panel = null, stage = null, nav = null, backdrop = null, group = null, hidden = [], keep = null;
+  var open = false, panel = null, stage = null, nav = null, backdrop = null, group = null, hidden = [];
   var draft = null, curCat = "w31", tab = "bodies", adding = false, pv = [], pvSeed = 1, pvDirty = true, pvT = 0, pvBuild = 0, thumbs = {}, thumbQ = [], personId = null, pvMsg = "";
   var BTN = "margin:2px;padding:6px 9px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:rgba(60,56,84,0.92);color:#fff;font:600 12px system-ui;cursor:pointer;";
   var ON = "background:rgba(200,120,60,0.95);";
@@ -596,7 +596,7 @@ LVS.Citizens = (function () {
   function camHook(cam) {
     var s = S(), p = s.player; if (!open) return false;
     hideCity();
-    p.x = keep.x; p.z = keep.z; p.yaw = keep.yaw; if (p.vx !== undefined) { p.vx = 0; p.vz = 0; }
+    LVS.StudioPlace.pin();                              // 🎬 on your spot, away from the city (js/01d-studioplace.js)
     var rowW = pvCols() * GAP + (wide() ? 0.4 : 0.4 + GAP / 2), W = window.innerWidth, H = window.innerHeight;
     var pw = panel ? panel.offsetWidth : 0, ph = panel ? panel.offsetHeight : 0;
     var freeW = wide() ? Math.max(200, W - pw - 12) : W, freeH = wide() ? H : Math.max(140, H - ph - 12);
@@ -620,7 +620,8 @@ LVS.Citizens = (function () {
     if (want) {
       if (!P()) { toast("👪 The city's people are still arriving: try again in a moment", 2400); return; }
       ["Look", "FashionStudio", "FaceStudio", "HairStudio"].forEach(function (k) { if (LVS[k] && LVS[k].isOpen && LVS[k].isOpen()) LVS[k].toggle(false); });
-      open = true; keep = { x: s.player.x, z: s.player.z, yaw: s.player.yaw };
+      if (!LVS.StudioPlace.enter("citizens")) return;  // 🎬 a private place (or not now: in a car, the sea, a fight…)
+      open = true;
       draft = clone(data()); fill(draft);
       var R0 = s.player.resident, c = R0 ? catOfR(R0) : null; if (c) curCat = c.id;
       adding = false; tab = "bodies"; personId = null; pvDirty = true; pvT = 1;
@@ -660,6 +661,7 @@ LVS.Citizens = (function () {
       if (s.studioCam === camHook) s.studioCam = null;
       draft = null; thumbQ = [];
       gcAt = 0;
+      LVS.StudioPlace.leave("citizens");               // back on your spot in the city
     }
   }
 

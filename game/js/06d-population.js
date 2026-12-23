@@ -1449,7 +1449,7 @@ LVS.Population = (function () {
             R.x += tx / dl * stepL; R.z += tz / dl * stepL;
             if (near && R.path.length > 1) {
               var rs = PH.resolveCircle(R.x, R.z, 0.24); R.x = rs.x; R.z = rs.z;
-              var so = st.instructor ? null : PH.separate(R.x, R.z, 0.24, px, pz, inCar ? 1.6 : 0.35); if (so) { R.x = so.x; R.z = so.z; }
+              var so = st.instructor || st.away ? null : PH.separate(R.x, R.z, 0.24, px, pz, inCar ? 1.6 : 0.35); if (so) { R.x = so.x; R.z = so.z; }
             }
             if (Math.hypot(R.x - ox, R.z - oz) < stepL * 0.25) { R.stuck += dt; if (R.stuck > 1.5) { R.path.shift(); R.stuck = 0; } } else R.stuck = 0;
             R.face = Math.atan2(R.vx, R.vz);

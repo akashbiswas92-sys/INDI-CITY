@@ -9,6 +9,7 @@ import "../js/00-boot.js";
 import "../js/01-state.js";
 import "../js/01b-quality.js";
 import "../js/01c-memsaver.js";    // 📱 Memory saver: smaller pictures, heavy characters drawn nearer (phones)
+import "../js/01d-studioplace.js";  // 🎬 a studio is a private place: nobody in the city sees you there
 import "../js/02-audio.js";
 import "../js/03-physics.js";
 import "../js/03-world.js";

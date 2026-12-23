@@ -220,11 +220,13 @@ LVS.KeyStudio = (function () {
     var o = Z.castList().filter(function (q) { return q.castId === castId; })[0]; if (!o) return;
     if (o.state === "living") { toast(o.name + " is living as " + o.living + " now: add " + o.living + " instead", 2400); return; }
     if (o.state !== "here") toast("⏳ " + o.name + " is on the way…", 2200);
-    var side = role === "receiver" ? 0 : (S.cast.length % 2 ? -0.9 : 0.9);
+    var side = role === "receiver" ? 0 : (S.cast.length % 2 ? -0.9 : 0.9), was = o.A ? wasOf(o.A) : null;
     Z.summon(castId, side).then(function (A) {
       if (!open) return;
       if (!A) { toast("Couldn't bring " + o.name + " (busy, or not loaded)", 2400); return; }
-      if (addMember(A, role)) { S.adding = false; toast("👥 " + A.name + " — " + (role === "receiver" && !Z.isChild(A) ? "🎯 Receiver" : "👀 Onlooker")); }
+      var m = addMember(A, role);
+      if (m && was && keep) m.was = was;                                          // (🎬 back to where they were, after the stage)
+      if (m) { S.adding = false; toast("👥 " + A.name + " — " + (role === "receiver" && !Z.isChild(A) ? "🎯 Receiver" : "👀 Onlooker")); }
       render();
     });
   }
@@ -232,10 +234,12 @@ LVS.KeyStudio = (function () {
     var Z = SC(); if (!Z || !A || A.kind === "player") return null;
     var kid = Z.isChild(A);
     if (kid && S.romantic) { toast("🛡 Not with a child: this is romantic"); return null; }
+    if (kid && keep && bareOnStage()) { toast("🛡 Not on the stage with a child: someone here isn't dressed", 2600); return null; }
     if (kid && role === "receiver") { toast("🛡 A child can only watch (a harmless reaction)"); role = "onlooker"; }
     var P0 = Z.pos(A), pl = Z.placeOf(anchor(), P0.x, P0.z);
     var m = into || { id: "", keys: [], react: [], face: "to" };
     m.id = A.id; m.ref = A; m.name = A.name; m.kid = kid; m.age = Z.ageText(A); m.role = role; m.home = { x: P0.x, z: P0.z, yaw: P0.yaw };
+    if (keep && !m.was) m.was = wasOf(A);                                       // 🎬 where they were in the city, for when the stage closes
     if (S.where === "studio") onStage(m);
     if (!into) {
       m.cur = rest();
@@ -262,12 +266,41 @@ LVS.KeyStudio = (function () {
       if (A && A.kind !== "player" && Z.free(A) && Math.hypot(Z.pos(A).x - p.x, Z.pos(A).z - p.z) < 25 && !(m.role === "receiver" && Z.isChild(A))) {
         m.ref = A; m.kid = Z.isChild(A); if (m.kid) m.keys = [];
         if (!m.home) { var P0 = Z.pos(A); m.home = { x: P0.x, z: P0.z, yaw: P0.yaw }; }
+        if (keep && !m.was) m.was = wasOf(A);
         m.h = Z.hold(A);
       } else m.ref = null;
     });
   }
-  /* ---------------- 🎬 the studio stage (as 🪞 Look / 👗 Fashion do it: js/09c-look.js) ---------------- */
+  /* ---------------- 🎬 the studio stage (as 🪞 Look / 👗 Fashion do it: js/09c-look.js) ----------------
+     A private place (js/01d-studioplace.js): you and the people on the stage are away from the city
+     while it's open (nobody there sees, hears or bumps into you), and when it closes (or you go back
+     to 🏙 City) everyone is put back on the spot they were on. */
   var stageEl = null, nav = null, backdrop = null, hid = [], keep = null, fogWas;
+  function wasOf(A) { var Z = SC(), P0 = Z.pos(A), r = A.ref; return { x: P0.x, z: P0.z, yaw: P0.yaw, inside: r && r.inside }; }
+  function stageMembers() { return S.cast.filter(function (m) { return m.h && !m.h.done && m.ref && m.ref.ref; }).map(function (m) { return m.ref.ref; }); }
+  function putBack(m) {
+    var w = m.was, A = m.ref, r = A && A.ref; m.was = null;
+    if (!w || !r || r.gone) return;
+    if (m.h) m.h.now = null;                                     // (held still: the hold doesn't carry them back to the stage)
+    r.x = w.x; r.z = w.z; r.vx = r.vz = 0;
+    if (A.kind === "ped") { r.wd = null; if (r.mesh) { r.mesh.position.set(w.x, LVS.Physics.groundY(w.x, w.z), w.z); r.mesh.rotation.y = w.yaw; } }
+    else { r.yaw = r.face = w.yaw; if (w.inside !== undefined) r.inside = w.inside; }
+  }
+  // 🛡 you or a grown-up on the stage undressed: no child on the stage
+  function bareOnStage() {
+    var B = LVS.Brain, X = LVS.React;
+    try {
+      var pl = B && B.playerLook ? B.playerLook() : "";
+      if (B && (pl === B.NAKED || /^only |nothing on top|nothing below|only a bra|only underwear/.test(pl))) return true;
+      if (LVS.FashionStudio && LVS.FashionStudio.isOpen()) return true;          // (👠 trying clothes on: she starts from her base two-piece)
+      return S.cast.some(function (m) { return m.ref && !m.kid && m.ref.kind === "res" && X && X.exposedOf && !!X.exposedOf(m.ref.ref); });
+    } catch (e) { return true; }
+  }
+  function kidsOff() {
+    if (!S.cast.some(function (m) { return m.kid; }) || !bareOnStage()) return;
+    for (var i = S.cast.length - 1; i >= 0; i--) if (S.cast[i].kid) { putBack(S.cast[i]); dropMember(i); }
+    toast("🛡 The child left the stage: someone here isn't dressed", 2600); render();
+  }
   // a child stays on their own spot: on the stage, that spot is pulled in near you
   function onStage(m) {
     var an = anchor(); if (!m.home) return;
@@ -302,7 +335,7 @@ LVS.KeyStudio = (function () {
   }
   function camHook(cam) {
     if (!open || S.where !== "studio" || !keep) return false;
-    var p = st.player; p.x = keep.x; p.z = keep.z; p.yaw = keep.yaw; if (p.vx !== undefined) { p.vx = 0; p.vz = 0; }
+    var p = st.player; LVS.StudioPlace.pin();                 // 🎬 on your spot, away from the city (js/01d-studioplace.js)
     stageVis();
     // round the middle of everyone on the stage
     var xs = [p.x], zs = [p.z];
@@ -327,8 +360,11 @@ LVS.KeyStudio = (function () {
     var sc = st && st.scene; if (!sc) return;
     if (on) {
       if (backdrop) return;
+      // 🎬 a private place: you and the people on the stage (or not now: in a car, the sea, a fight… → 🏙 City)
+      if (!LVS.StudioPlace.enter("keystudio", { members: stageMembers })) { S.where = "city"; S.drag = false; return; }
       var p = st.player;
       keep = { x: p.x, z: p.z, yaw: p.yaw || 0 };
+      S.cast.forEach(function (m) { if (m.h && !m.h.done && m.ref && !m.was) m.was = wasOf(m.ref); });
       backdrop = buildBackdrop(); sc.add(backdrop); fogWas = sc.fog; sc.fog = null; hid = [];
       if (!stageEl) {
         stageEl = document.createElement("div"); stageEl.id = "ks-stage";
@@ -347,22 +383,28 @@ LVS.KeyStudio = (function () {
       stageEl.style.display = "block";
       st.studioCam = camHook;
       S.tap = false;
+      kidsOff();
       S.cast.forEach(onStage);
     } else {
       if (!backdrop) return;
+      S.cast.forEach(putBack);                                   // everyone back on the spot they were on in the city
       hid.forEach(function (c) { if (c.userData.ksHid) { c.userData.ksHid = false; c.visible = true; } }); hid = [];
       sc.fog = fogWas; sc.remove(backdrop); LVS.Character.disposeObject(backdrop); backdrop = null; keep = null;   // 📉 its sky and floor leave the graphics card
       if (stageEl) stageEl.style.display = "none";
       document.body.classList.remove("lvs-ks-stage");
       if (st.studioCam === camHook) st.studioCam = null;
+      LVS.StudioPlace.leave("keystudio");
     }
   }
   // 🎥 the stage from the side, everyone in view
   function homeView() { if (nav && keep) { nav.yaw = keep.yaw * 180 / Math.PI + 70; nav.pitch = 10; nav.zoom = 1; nav.panX = 0; nav.panY = 0; } }
   function setWhere(w) { S.where = w === "studio" ? "studio" : "city"; if (S.where !== "studio") S.drag = false; showStage(open && S.where === "studio"); }
   // the scene's people, posed and placed, every frame while the studio is open
+  var kidT = 0;
   function studioTick(dt) {
     var Z = SC(); if (!Z || !S.cast.length) return;
+    var now = performance.now();                                                // (by the clock: a slow phone's frames don't stretch it)
+    if (keep && now - kidT > 1000) { kidT = now; kidsOff(); if (!S.cast.length) return; }
     var an = anchor(), mk = mkMap(), k = Math.min(1, dt * 12);
     S.cast.forEach(function (m) {
       if (!m.h || m.h.done) return;

@@ -281,12 +281,12 @@ LVS.Autos = (function () {
       return Math.abs(dx * fz - dz * fx) < 1.0 + r;
     }
     var p = st.player;
-    if (!p.inVehicle && test(p.x, p.z, 0.35)) return "player";
+    if (!p.inVehicle && !st.away && test(p.x, p.z, 0.35)) return "player";      // (🎬 away in a studio: not there)
     if (p.inVehicle && p.inVehicle !== a.car && test(p.inVehicle.mesh.position.x, p.inVehicle.mesh.position.z, 1)) return "car";
     for (var i = 0; i < st.cars.length; i++) { var c = st.cars[i]; if (c !== a.car && test(c.mesh.position.x, c.mesh.position.z, 0.9)) return "car"; }
-    if (st.peds) for (var j = 0; j < st.peds.length; j++) { var q = st.peds[j]; if (!q.off && test(q.x, q.z, 0.3)) return "ped"; }
+    if (st.peds) for (var j = 0; j < st.peds.length; j++) { var q = st.peds[j]; if (!q.off && !q.studioAway && test(q.x, q.z, 0.3)) return "ped"; }
     var R = st.residents || [];
-    for (var k = 0; k < R.length; k++) { var r = R[k]; if (!r.ride && !r.inside && test(r.x, r.z, 0.3)) return "ped"; }
+    for (var k = 0; k < R.length; k++) { var r = R[k]; if (!r.ride && !r.inside && !r.studioAway && test(r.x, r.z, 0.3)) return "ped"; }
     return false;
   }
   function drive(a, dt) {
@@ -362,7 +362,7 @@ LVS.Autos = (function () {
           else {                                             // waiting at the pickup
             c.speed *= Math.pow(0.02, dt); LVS.Vehicles.settle(c, dt);
             var r = a.job, seat = freeSeat(a);
-            var ready = r.who === "player" ? Math.hypot(p.x - m.x, p.z - m.z) < 9 && !p.inVehicle : (r.who.tripReady !== false && Math.hypot(r.who.x - m.x, r.who.z - m.z) < 12);
+            var ready = r.who === "player" ? Math.hypot(p.x - m.x, p.z - m.z) < 9 && !p.inVehicle && !st.away : (r.who.tripReady !== false && Math.hypot(r.who.x - m.x, r.who.z - m.z) < 12);
             if (ready && seat >= 0) {
               r.seat = seat; board(a, r.who, seat); r.status = "riding"; a.state = "carry";
               if (r.cb.boarded) r.cb.boarded(a);
