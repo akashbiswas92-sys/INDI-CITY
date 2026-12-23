@@ -272,5 +272,5 @@ LVS.Daily = (function () {
     if (k === "pool") return addPool(null, x, z, y, yaw, s); if (!h) return null; h.x = q[0]; h.z = q[1]; h.y = y; h.r = 1.3; extra.push(h); return h;
   }
   function unuse(h) { var i = extra.indexOf(h); pools = pools.filter(function (q) { return q !== h; }); if (i >= 0) extra.splice(i, 1); }
-  return { load: load, models: models, poolAt: poolAt, redo: redo, bake: bake, pen: pen, paint: paintMat, piece: piece, useAt: useAt, unuse: unuse, isStreet: function (k) { return !!THING[k]; }, init: init, build: build, furnish: furnish, update: update, leave: leave, USES: USES, FIT: FIT, _hots: function () { return cur ? cur.hots : []; }, nearest: nearest };
+  return { say: toast, clock: clock, load: load, models: models, poolAt: poolAt, redo: redo, bake: bake, pen: pen, paint: paintMat, piece: piece, useAt: useAt, unuse: unuse, isStreet: function (k) { return !!THING[k]; }, init: init, build: build, furnish: furnish, update: update, leave: leave, USES: USES, FIT: FIT, _hots: function () { return cur ? cur.hots : []; }, nearest: nearest };
 })();

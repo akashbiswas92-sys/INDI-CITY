@@ -39,6 +39,11 @@ import "../js/03wb-fittings.js";    // 🛋 what stands in a home: beds, sofas, 
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work
 import "../js/03zc-objects.js";    // 🧩 every building, tree, idol and piece of furniture as an object you can edit
+import "../js/03zg-tajkit.js";      // 🏨 the grand hotel by the Gateway: its marbles, carpets, light
+import "../js/03zg-tajrooms.js";    //    furniture and guest rooms
+import "../js/03zg-tajplan.js";     //    the floors as plain data
+import "../js/03zg-tajbuild.js";    //    halls, galleries, stairs
+import "../js/03zg-taj.js";         //    and all of it joined to the city
 import "../js/03x-gloss.js";        // 🪞 reflections in wet streets, polished floors and water
 import "../js/03v-climate.js";      // 🌦 weather, seasons, gravity, loose things
 import "../js/04-vehicles.js";

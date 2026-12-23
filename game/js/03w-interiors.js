@@ -46,9 +46,9 @@ LVS.Interiors = (function () {
   // a front from a to b on storey k, less its doorways: [ax, az, bx, bz, null] a stretch, [.., 1] a lintel
   function cut(R, a, b, k) {
     var l = Math.hypot(b[0] - a[0], b[1] - a[1]), out = [], ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, D = [], s0 = 0;
-    R.doors.forEach(function (d) { if ((d.k || 0) !== k && R.ringAt) return; var s = (d.x - a[0]) * ux + (d.z - a[1]) * uz, o = Math.abs((d.x - a[0]) * uz - (d.z - a[1]) * ux); if (o < 0.12 && s > DW - 0.1 && s < l - DW + 0.1) D.push([s, d.k || 0]); }); D.sort(function (p, q) { return p[0] - q[0]; });
+    R.doors.concat(R.links || []).forEach(function (d) { if ((d.k || 0) !== k && R.ringAt) return; var s = (d.x - a[0]) * ux + (d.z - a[1]) * uz, o = Math.abs((d.x - a[0]) * uz - (d.z - a[1]) * ux); if (o < (d.reach || 0.12) && s > DW - 0.1 && s < l - DW + 0.1) D.push([s, d.k || 0, d.w || DW]); }); D.sort(function (p, q) { return p[0] - q[0]; });
     function seg(s1, s2, t, dk) { if (s2 - s1 > 0.02) out.push([a[0] + ux * s1, a[1] + uz * s1, a[0] + ux * s2, a[1] + uz * s2, t, dk, s1, s2]); }
-    D.forEach(function (d) { seg(s0, d[0] - DW, null); seg(d[0] - DW, d[0] + DW, 1, d[1]); s0 = d[0] + DW; }); seg(s0, l, null); return out;
+    D.forEach(function (d) { seg(s0, d[0] - d[2], null); seg(d[0] - d[2], d[0] + d[2], 1, d[1]); s0 = d[0] + d[2]; }); seg(s0, l, null); return out;
   }
   function gates(R) { var L = R.lift; L.gates.forEach(function (g, k) { g.on = !(L.at === k && L.to === k); if (L.doors) L.doors[k].visible = g.on; }); }
 
@@ -61,22 +61,24 @@ LVS.Interiors = (function () {
     for (k = R.fl; k >= 0; k--) if (R.base + k * R.fh <= lim && (k === R.fl && R.roof ? has(R.roof, x, z) : inRec(R, Math.max(0, k - 1), x, z))) return R.base + k * R.fh;
     return null;
   }
-  function stepAt(R, x, z, yh) { var s = R.steps; if (!s) return null; var q = s.F.inv(x, z), i = Math.floor(q[1] / s.t) + 1; if (Math.abs(q[0]) > 0.8 || i < 1 || i >= s.n) return null; var y = R.base - i * s.rise; return yh === undefined || yh === null || y <= yh + 1.3 ? y : null; }      // the steps to its door
+  function stepAt(R, x, z, yh) { var s = R.steps; if (!s) return null; var q = s.F.inv(x, z), i = Math.floor(q[1] / s.t) + 1; if (Math.abs(q[0]) > (s.w || 0.8) || i < 1 || i >= s.n) return null; var y = R.base - i * s.rise; return yh === undefined || yh === null || y <= yh + 1.3 ? y : null; }      // the steps to its door
   function ground(x, z, yh) { var b = null; for (var i = 0; i < live.length; i++) { var R = live[i], g = R.ground ? R.ground(x, z, yh) : groundIn(R, x, z, yh); if (g === null) g = stepAt(R, x, z, yh); if (g !== null && (b === null || g > b)) b = g; } return b; }
   function cross(w, x0, z0, x1, z1) { var dx = x1 - x0, dz = z1 - z0, ex = w.bx - w.ax, ez = w.bz - w.az, d = dx * ez - dz * ex; if (Math.abs(d) < 1e-9) return -1; var t = ((w.ax - x0) * ez - (w.az - z0) * ex) / d, u = ((w.ax - x0) * dz - (w.az - z0) * dx) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : -1; }
+  var NO = [];                                    // (a big building hands over only the walls near you: R.near)
   function resolve(x, z, r, y) {
-    var hit = false, i, k, w, t;
-    if (last && Math.hypot(x - last.x, z - last.z) < 1.5) for (i = 0; i < live.length; i++) for (k = 0; k < (live[i].walls || []).length; k++) {      // never through a wall in one long step
-      w = live[i].walls[k]; if (!w.on || y > w.y1 - 0.05 || y + 1.5 < w.y0) continue; t = cross(w, last.x, last.z, x, z); if (t >= 0) { t = Math.max(0, t - 0.05); x = last.x + (x - last.x) * t; z = last.z + (z - last.z) * t; hit = true; }
+    var hit = false, i, k, w, t, m, L;
+    if (last && Math.hypot(x - last.x, z - last.z) < 1.5) for (i = 0; i < live.length; i++) for (m = 0; m < 2; m++) for (L = m ? live[i].near ? live[i].near(x, z, y) : NO : live[i].walls || NO, k = 0; k < L.length; k++) {      // never through a wall in one long step
+      w = L[k]; if (!w.on || y > w.y1 - 0.05 || y + 1.5 < w.y0) continue; t = cross(w, last.x, last.z, x, z); if (t >= 0) { t = Math.max(0, t - 0.05); x = last.x + (x - last.x) * t; z = last.z + (z - last.z) * t; hit = true; }
     }
     for (var pass = 0; pass < 3; pass++) { var mv = false; for (i = 0; i < live.length; i++) {
       if (live[i].solve) { var sv = live[i].solve(x, z, r, y); if (sv) { x = sv.x; z = sv.z; hit = true; } }
-      for (k = 0; k < (live[i].walls || []).length; k++) { w = live[i].walls[k]; if (!w.on || y > w.y1 - 0.05 || y + 1.5 < w.y0) continue; var n = segD(w.ax, w.az, w.bx, w.bz, x, z), R = r + w.t; if (n.d2 < R * R - 1e-6 && n.d2 > 1e-10) { var d = Math.sqrt(n.d2); x = n.x + (x - n.x) / d * R; z = n.z + (z - n.z) / d * R; mv = hit = true; } }
+      for (m = 0; m < 2; m++) for (L = m ? live[i].near ? live[i].near(x, z, y) : NO : live[i].walls || NO, k = 0; k < L.length; k++) { w = L[k]; if (!w.on || y > w.y1 - 0.05 || y + 1.5 < w.y0) continue; var n = segD(w.ax, w.az, w.bx, w.bz, x, z), R = r + w.t; if (n.d2 < R * R - 1e-6 && n.d2 > 1e-10) { var d = Math.sqrt(n.d2); x = n.x + (x - n.x) / d * R; z = n.z + (z - n.z) / d * R; mv = hit = true; } }
     } if (!mv) break; }
     return { x: x, z: z, hit: hit };
   }
+  function along(R, x0, y0, z0, x1, z1) { var L = R.walls || NO; if (!R.near) return L; for (var n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.5), i = 0; i <= n; i++) L = L.concat(R.near(x0 + (x1 - x0) * i / (n || 1), z0 + (z1 - z0) * i / (n || 1), y0)); return L; }
   // how far along a line of sight a camera can go (0..1)
-  function clear(x0, y0, z0, x1, y1, z1) { var b = 1; for (var i = 0; i < live.length; i++) (live[i].walls || []).forEach(function (w) { if (!w.on) return; var t = cross(w, x0, z0, x1, z1); if (t >= 0 && t < b) { var y = y0 + (y1 - y0) * t; if (y > w.y0 && y < w.y1) b = t; } }); return b; }
+  function clear(x0, y0, z0, x1, y1, z1) { var b = 1; for (var i = 0; i < live.length; i++) along(live[i], x0, y0, z0, x1, z1).forEach(function (w) { if (!w.on || w.low) return; var t = cross(w, x0, z0, x1, z1); if (t >= 0 && t < b) { var y = y0 + (y1 - y0) * t; if (y > w.y0 && y < w.y1) b = t; } }); return b; }
   function where() { var p = st.player; for (var i = 0; i < live.length; i++) { var R = live[i]; if (!R.fl || p.y > R.top - 0.6 || p.y < R.base - 0.7) continue; if (inRec(R, Math.max(0, Math.min(R.fl - 1, Math.floor((p.y - R.base + 0.3) / R.fh))), p.x, p.z)) return R; } return null; }
 
   /* ---------------- building the inside ---------------- */
@@ -103,10 +105,10 @@ LVS.Interiors = (function () {
   function C(h) { return new THREE.Color(h); }
   function rng(s) { s = Math.max(1, s | 0); return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
   function open(R) {
-    plan(R); live.push(R); if (R.leaf) R.leaf(false); if (!R.fl || R.group) return;
+    plan(R); live.push(R); if (R.leaf) R.leaf(false); if (R.with) R.with().forEach(function (q) { if (live.indexOf(q) < 0) open(q); }); if (!R.fl || R.group) return;
     R.pr = []; var G = R.group = new THREE.Group(), ox = R.rings[0][0][0], oz = R.rings[0][0][1], b = B(), fl = B(), win = B(), lit = B(), rnd = rng(Math.abs(ox * 73 + oz * 179)), walls = R.temple ? C({ temple: 0xe6cfa6, church: 0xf2ead8, mosque: 0xf4f3ee, gurudwara: 0xf7f5f0 }[R.temple.faith]) : C([0xf1e9d8, 0xe3eadf, 0xf3e0cf, 0xdfe6ee, 0xf0e6b8][rnd() * 5 | 0]), white = C(0xf4f1ea), stone = C(0xcfc7b8), dark = C(0x4a4038), wood = C(0x7a5232), k, i;
     var F0 = R.shaft && [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(function (q) { return R.shaft.F(q[0] * R.shaft.w / 2, q[1] * R.shaft.l); }), L0 = R.lift && [[-0.9, 0], [0.9, 0], [0.9, 1.8], [-0.9, 1.8]].map(function (q) { return R.lift.F(q[0], q[1]); }), holes = R.rings.slice(1);
-    for (k = 0; k < R.fl; k++) {
+    for (k = 0; k < (R.inside ? 0 : R.fl); k++) {      // (R.inside: its halls and rooms are built elsewhere, js/03zg-taj.js)
       var y = R.base + k * R.fh, yt = y + R.fh - 0.16, ring = ringOf(R, k), below = k ? ringOf(R, k - 1) : ring, h1 = holes.concat(k && F0 ? [F0] : [], k && L0 ? [L0] : []), h2 = holes.concat(F0 ? [F0] : [], L0 && k < R.fl - 1 ? [L0] : []);
       slab(fl, below, h1, y, 1, C(k ? 0xffffff : 0xe8e2d6), 1.6); slab(b, ring, h2, yt, -1, white, 1);
       [ring].concat(holes).forEach(function (P) { for (i = 0; i < P.length; i++) { var a = P[i], q = P[(i + 1) % P.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < 0.05) continue; var F = frame(a[0], a[1], Math.atan2(q[1] - a[1], q[0] - a[0]) + (0)), inn = has(ring, F(-0.1, l / 2)[0], F(-0.1, l / 2)[1]) !== (P !== ring) ? -1 : 1; if (P !== ring) inn = has(P, F(0.1, l / 2)[0], F(0.1, l / 2)[1]) ? -1 : 1;
@@ -128,11 +130,11 @@ LVS.Interiors = (function () {
       [[-h - 0.05, -h, 0, s.l], [h, h + 0.05, 0, s.l], [-h, h, s.l, s.l + 0.05]].forEach(function (q) { box(b, S, q[0], q[1], R.base, R.top, q[2], q[3], walls); }); box(b, S, 0.04, h, R.base, R.base + 2.4, -0.03, 0.03, walls);
     }
     if (R.lift) {
-      var L = R.lift, Q = L.F, met = C(0x9aa0a6); [[-0.95, -0.9, 0, 1.8], [0.9, 0.95, 0, 1.8], [-0.95, 0.95, 1.8, 1.85], [-0.95, -0.56, -0.04, 0], [0.56, 0.95, -0.04, 0]].forEach(function (q) { box(b, Q, q[0], q[1], R.base, R.top - 0.17, q[2], q[3], q[2] < 0 ? met : walls); }); L.doors = [];
+      var L = R.lift, Q = L.F, met = C(R.inside ? 0xb48a44 : 0x9aa0a6); [[-0.95, -0.9, 0, 1.8], [0.9, 0.95, 0, 1.8], [-0.95, 0.95, 1.8, 1.85], [-0.95, -0.56, -0.04, 0], [0.56, 0.95, -0.04, 0]].forEach(function (q) { box(b, Q, q[0], q[1], R.base, R.top - 0.17, q[2], q[3], q[2] < 0 ? met : walls); }); L.doors = [];
       for (k = 0; k < R.fl; k++) { y = R.base + k * R.fh; box(b, Q, -0.56, 0.56, y + 2.2, y + R.fh, -0.04, 0, met); var gb = B(); box(gb, Q, -0.56, -0.005, y, y + 2.2, -0.03, 0.01, met); box(gb, Q, 0.005, 0.56, y, y + 2.2, -0.03, 0.01, met); L.doors.push(mesh(gb, mats.plain, G, ox, oz)); box(lit, Q, 0.68, 0.76, y + 1.15, y + 1.3, -0.06, -0.04, C(0xffb14a)); }
       var cb = B(), cl = B(), oak = C(0xb08a5c); box(cb, Q, -0.86, 0.86, -0.1, 0, 0.03, 1.76, dark); box(cb, Q, -0.86, -0.82, 0, 2.3, 0.03, 1.76, oak); box(cb, Q, 0.82, 0.86, 0, 2.3, 0.03, 1.76, oak); box(cb, Q, -0.86, 0.86, 0, 2.3, 1.72, 1.76, oak); box(cb, Q, -0.86, 0.86, 2.3, 2.36, 0.03, 1.76, white); box(cl, Q, -0.35, 0.35, 2.27, 2.29, 0.6, 1.2, C(0xfff3d6)); L.car = new THREE.Group(); mesh(cb, mats.plain, L.car, ox, oz); mesh(cl, mats.light, L.car, ox, oz); L.car.position.y = L.y; G.add(L.car); gates(R);
     }
-    R.doors.forEach(function (d) { var F = frame(d.x, d.z, Math.atan2(-d.nz, -d.nx)), y = R.base + (d.k || 0) * R.fh; box(b, F, -DW, -DW + 0.05, y, y + 2.2, 0.08, 1.1, wood); });      // the door, standing open
+    R.doors.forEach(function (d) { if (d.glass) return; var F = frame(d.x, d.z, Math.atan2(-d.nz, -d.nx)), y = R.base + (d.k || 0) * R.fh; box(b, F, -DW, -DW + 0.05, y, y + 2.2, 0.08, 1.1, wood); });      // the door, standing open
     if (R.pr.length) G.add(LVS.Daily.models(R.pr)); mesh(b, mats.plain, G, ox, oz).castShadow = true; mesh(fl, R.kind === 1 ? mats.terrazzo : [mats.tiles, mats.terrazzo, mats.wood][rnd() * 3 | 0], G, ox, oz); mesh(win, mats.glow, G, ox, oz); mesh(lit, mats.light, G, ox, oz); G.position.set(ox, 0, oz); G.name = "inside"; st.scene.add(G);
   }
   function far(R, x, z, m) {                      // clear of the stairs, the lift, the door and the room openings
@@ -206,7 +208,7 @@ LVS.Interiors = (function () {
   function call(R, k) { R.lift.to = Math.max(0, Math.min(R.fl - 1, k)); gates(R); }
   function update(dt, recs) {
     var p = st.player, x = p.inVehicle ? 1e9 : p.x, z = p.z;
-    if ((tick -= dt) < 0) { tick = 0.15; live.slice().forEach(function (R) { if (recs.indexOf(R) < 0 || dist(R.rings[0], x, z) > 14 && !has(R.rings[0], x, z) && !(R.roof && has(R.roof, x, z))) close(R); }); var c = []; recs.forEach(function (R) { if (live.indexOf(R) >= 0) return; var b = R.box; if (x < b[0] - 8 || x > b[1] + 8 || z < b[2] - 8 || z > b[3] + 8) return; var d = has(R.rings[0], x, z) ? 0 : dist(R.rings[0], x, z); if (d < 8) c.push([d, R]); }); c.sort(function (a, b) { return a[0] - b[0]; }); c.slice(0, 2).forEach(function (q, i) { if (!i || q[0] < 3) open(q[1]); }); }
+    if ((tick -= dt) < 0) { tick = 0.15; live.slice().forEach(function (R) { if (recs.indexOf(R) < 0 || (R.with ? R.with() : [R]).every(function (q) { return dist(q.rings[0], x, z) > 14 && !has(q.rings[0], x, z) && !(q.roof && has(q.roof, x, z)); })) close(R); }); var c = []; recs.forEach(function (R) { if (live.indexOf(R) >= 0) return; var b = R.box; if (x < b[0] - 8 || x > b[1] + 8 || z < b[2] - 8 || z > b[3] + 8) return; var d = has(R.rings[0], x, z) ? 0 : dist(R.rings[0], x, z); if (d < 8) c.push([d, R]); }); c.sort(function (a, b) { return a[0] - b[0]; }); c.slice(0, 2).forEach(function (q, i) { if (!i || q[0] < 3) open(q[1]); }); }
     last = { x: p.x, z: p.z };
     var ui = "", R, k; for (var i = 0; i < live.length; i++) { R = live[i]; var L = R.lift; if (!L || !L.F) continue;
       var ty = R.base + L.to * R.fh; if (Math.abs(L.y - ty) > 0.001) { L.y += Math.sign(ty - L.y) * Math.min(Math.abs(ty - L.y), (R.fl > 7 ? 3.2 : 2) * dt); L.at = -1; } else if (L.at !== L.to) { L.at = L.to; gates(R); if (LVS.Audio && LVS.Audio.click) LVS.Audio.click(); } if (L.car) L.car.position.y = L.y;
@@ -217,5 +219,5 @@ LVS.Interiors = (function () {
     if (!ui) show("");
     var W = where(), n = LVS.Climate ? LVS.Climate.night() : 0, day = 0.12 + 0.88 * (1 - n); mats.glow.color.setScalar(day); lamp.intensity = W ? 3 + 7 * n : 0; if (W && lamp.castShadow) lamp.shadow.needsUpdate = true; if (W) lamp.position.set(p.x, Math.min(p.y + 2.5, W.top - 0.3), p.z);
   }
-  return { init: function (s) { st = s; setup(); }, update: update, ground: ground, resolve: resolve, clear: clear, where: where, cut: cut, frame: frame, has: has, dist: dist, call: call, live: function () { return live; }, open: function (R) { if (live.indexOf(R) < 0) open(R); }, reset: function () { live.slice().forEach(close); show(""); }, redo: function (R) { if (live.indexOf(R) >= 0) { close(R); open(R); } }, isLive: function (R) { return live.indexOf(R) >= 0; }, note: function () { last = { x: st.player.x, z: st.player.z }; }, DH: DH, DW: DW };
+  return { init: function (s) { st = s; setup(); }, update: update, ground: ground, groundIn: groundIn, resolve: resolve, clear: clear, where: where, cut: cut, frame: frame, has: has, dist: dist, call: call, live: function () { return live; }, open: function (R) { if (live.indexOf(R) < 0) open(R); }, reset: function () { live.slice().forEach(close); show(""); }, redo: function (R) { if (live.indexOf(R) >= 0) { close(R); open(R); } }, isLive: function (R) { return live.indexOf(R) >= 0; }, note: function () { last = { x: st.player.x, z: st.player.z }; }, DH: DH, DW: DW };
 })();
