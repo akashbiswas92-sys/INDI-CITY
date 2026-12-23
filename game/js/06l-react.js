@@ -453,7 +453,7 @@ LVS.React = (function () {
     // 👁 what can be heard as well as seen: sirens and shouting, a roaring engine (metres)
     var SG = sight(), loud = key === "chase" ? 16 : key === "speed" ? 12 : 0, so = loud ? { loud: loud } : null;
     // brained residents remember it, and pass it on (js/06k-brain.js)
-    var kidBare = KIDS.hasKidRole(p.resident) && (key === "naked" || key === "undies");   // 🛡 you play a child undressed: nobody is told (js/00c-children.js)
+    var kidBare = (KIDS.hasKidRole(p.resident) || KIDS.playerIsChild(st)) && (key === "naked" || key === "undies");   // 🛡 you play a child undressed: nobody is told (js/00c-children.js)
     if (LVS.Brain && LVS.Brain.note && !kidBare && !(lastNote[key] > t - 20)) {
       lastNote[key] = t;
       LVS.Brain.note("sight", L.news.replace("{car}", (p.inVehicle && p.inVehicle.desc) || "car"), p.x, p.z, { r: 18, target: "player", bare: bareKey(key), loud: loud });

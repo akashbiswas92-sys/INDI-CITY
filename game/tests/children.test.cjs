@@ -67,7 +67,7 @@ function load(f) {
 }
 function peek(f, s) { try { return peeks[f] ? peeks[f](s) : undefined; } catch (e) { return undefined; } }
 ["00-boot.js", "00c-children.js", "01-state.js", "06b-minds.js", "06a-bodies.js", "06d-population.js", "06e-talk.js", "06f-fight.js", "06k-brain.js", "06l-react.js", "06s-sight.js",
-  "06m-gestures.js", "06n-actionstudio.js", "06o-relations.js", "06p-society.js", "06q-ages.js", "06w-animset.js", "06x-scenes.js", "08-animator.js", "06z-skills.js", "06za-skillkit.js",
+  "06m-gestures.js", "06n-actionstudio.js", "06o-relations.js", "06p-society.js", "06q-ages.js", "06w-animset.js", "06x-scenes.js", "08-animator.js", "08d-modelinfo.js", "06z-skills.js", "06za-skillkit.js",
   "05e-fashionstudio.js", "05h-inventory.js", "05i-saree.js", "05f-softbody.js", "09b-modelparts.js", "09c-look.js", "06y-citizens.js", "10b-keystudio.js", "03o-swim.js", "12-main.js"]
   .forEach(function (f) { try { load(f); } catch (e) { ok(false, "loads " + f, String(e && e.message)); } });
 
@@ -390,6 +390,26 @@ if (process.env.CHILD_SNAPSHOT === "write") {
 } else {
   var want = fs.existsSync(SNAP) ? JSON.parse(fs.readFileSync(SNAP, "utf8")) : null;
   ok(!!want, "the snapshot exists (tests/children.snapshot.json)");
+  /* 🎮 made stricter on purpose (playerIsChild, after the snapshot): playing someone with a child's
+     form, body line, Society age, an age under 18 or no number, a baby or a toddler, you are now a
+     child here too. Only these entries may differ, only to these values (each one: child), and
+     every grown-up's decision stays as it was. */
+  var STRICTER = {
+    "brain.adult(player)": { formGirl: false, formPala: false, kindRey: false, societyKid: false },
+    "softbody.playerWho": { adult17: true, adultNullAge: true, adultStrAge: true, baby: true, toddler: true, formGirl: true, formPala: true, kindRey: true, societyKid: true, preview: true, noFirst: true }
+  };
+  if (want) Object.keys(STRICTER).forEach(function (k) {
+    var g = got[k], w = want[k], ch = [];
+    if (g && w && typeof g === "object") Object.keys(Object.assign({}, w, g)).forEach(function (x) {
+      if (JSON.stringify(g[x]) === JSON.stringify(w[x])) return;
+      if (x in STRICTER[k] && JSON.stringify(g[x]) === JSON.stringify(STRICTER[k][x])) { ch.push(x); return; }
+      ch.push("!" + x);
+    });
+    var bad = ch.filter(function (x) { return x[0] === "!"; });
+    ok(!bad.length && ["man30", "woman25", "elder70", "adult18", "police", "adultNoAge", "societyAdult"].every(function (x) { return JSON.stringify(g[x]) === JSON.stringify(w[x]); }),
+      "only stricter, only for a child, grown-ups as before: " + k, ch.join(", "));
+    if (!bad.length) { got[k] = w; }               // (checked above: the rest of it must equal the snapshot)
+  });
   if (want) Object.keys(want).forEach(function (k) {
     var a = JSON.stringify(got[k]), b = JSON.stringify(want[k]);
     if (a === b) { ok(true, "unchanged: " + k); return; }
@@ -433,6 +453,63 @@ if (C) {
   ok(!C.gestureKidSafe("push") && !C.gestureKidSafe("punch_combo") && C.gestureKidSafe("wave"), "a child only learns from child-safe moves");
   ok(C.nameCanBeKidSafe("kick the ball", "kick") && !C.nameCanBeKidSafe("kick and punch", "kick"), "a ball kick is a game, a fight is not");
   ok(!C.mayBeHit({ role: "kid" }) && C.neverDrowns({ role: "kid" }) && !C.maySwim({ role: "kid" }) && C.bathAct({ role: "kid" }, "bath") === "wash", "nobody hits a child; a child never drowns, never swims in the sea, never bathes here");
+
+  /* ---------------- 2b. 🎮 the model you play (playerIsChild) ----------------
+     st.player as 👥 Cast sets it: "Load 3D" (a file, or a link: the model's userData.fileName is the
+     file's own name, charId "c…", no srcUrl) then ▶ Play (playAs copies customSrc, rig … and the
+     resident is null); a resident you play (playResident: their own body, userData bodyKind and
+     residentId, or none: customSrc null); the hero (assets/hero.glb); the cast (charId zia, naina …). */
+  (function () {
+    var U = "https://example.org/indi/assets/", sw = peek("03o-swim.js", "child"), gt = peek("06w-animset.js", "grownTarget"), gi = peek("06k-brain.js", "guardInput");
+    peek("03o-swim.js", "st = LVS.State.state"); peek("05f-softbody.js", "st = LVS.State.state");
+    var CASES = [
+      // label, resident, the model's userData (null: no model of their own), a child?
+      ["the hero", null, { baseBody: true, srcUrl: U + "hero.glb" }, false],
+      ["Zia (cast)", null, { charId: "zia", srcUrl: U + "people/women/zia.glb" }, false],
+      ["Naina (cast)", null, { charId: "naina", srcUrl: U + "people/women/naina.glb" }, false],
+      ["your Rina.glb (Load 3D)", null, { charId: "c1", fileName: "Rina.glb", baseBody: true }, false],
+      ["a grown-up in their own body", "man30", { charId: "res-1", bodyKind: "man", residentId: 1, baseBody: true, srcUrl: U + "people/base/man.glb" }, false],
+      ["a grown-up in the crowd body", "man30", null, false],
+      ["a grown-up as the hero", "woman25", { baseBody: true, srcUrl: U + "hero.glb" }, false],
+      ["no model yet", null, null, false],
+      ["boy.glb (Load 3D, a file)", null, { charId: "c2", fileName: "boy.glb", baseBody: true }, true],
+      ["girl.glb (Load 3D, a link)", null, { charId: "c3", fileName: "girl.glb", baseBody: true }, true],
+      ["boy.glb, as a grown-up resident", "man30", { charId: "c2", fileName: "boy.glb", baseBody: true }, true],
+      ["a kids/ file", null, { charId: "c4", fileName: "sam.glb", srcUrl: U + "people/kids/sam.glb" }, true],
+      ["Male_Child_01 (Load 3D, a link)", null, { charId: "c5", fileName: "scene.gltf", srcUrl: U + "people/Male_Child_01/scene.gltf" }, true],
+      ["the base boy body (pop-boy)", "man30", { charId: "pop-boy", srcUrl: U + "people/base/boy.glb" }, true],
+      ["Rey's body line", "woman25", { bodyKind: "rey", baseBody: true }, true],
+      ["a child resident's own body", null, { charId: "res-4", bodyKind: "boy", residentId: 4, baseBody: true }, true],
+      ["a child resident in the crowd body", "boy9", null, true],
+      ["a 3D character living a child's life", null, { charId: "c9", fileName: "Tara.glb" }, true, function (on) { PEOPLE.girl15.bodyOf = on ? "c9" : undefined; }]
+    ];
+    var was = { r: st.player.resident, s: st.player.customSrc, g: st.player.rig };
+    function as(c, fn) {
+      st.player.resident = c[1] ? PEOPLE[c[1]] : null; st.player.customSrc = c[2] ? { userData: Object.assign({}, c[2]) } : null; st.player.rig = { root: {}, skeleton: {}, _charId: c[2] && c[2].charId };
+      if (c[4]) c[4](true);
+      try { return fn(); } finally { if (c[4]) c[4](false); st.player.resident = was.r; st.player.customSrc = was.s; st.player.rig = was.g; }
+    }
+    CASES.forEach(function (c) {
+      var r = as(c, function () {
+        var w = LVS.SoftBody._who();
+        return { pic: C.playerIsChild(st), adult: LVS.Brain.adult("player"), soft: !!(w && w.kid), swim: !!sw(), anim: gt("player"), input: !!gi(PEOPLE.woman25, "kiss me"),
+          note: C.talkerNote(LVS.Brain.adult) !== "", outfit: C.playerOutfitRefused(st, null, function () { return true; }) };
+      });
+      var k = c[3];
+      ok(r.pic === k && r.adult === !k && r.soft === k && r.swim === k && r.anim === !k && r.input === k && r.note === k && r.outfit === k,
+        (k ? "a child: " : "a grown-up, as before: ") + c[0], r);
+    });
+    // can't be checked while a model is played: careful (a child); no model: as before
+    var MI = LVS.ModelInfo; LVS.ModelInfo = null;
+    try {
+      ok(as(CASES[3], function () { return C.playerIsChild(st) && !LVS.Brain.adult("player"); }) && as(CASES[5], function () { return !C.playerIsChild(st) && LVS.Brain.adult("player"); }),
+        "a model that can't be checked counts as a child's; no model of your own: the resident decides");
+    } finally { LVS.ModelInfo = MI; }
+    // every place that asks about you also asks about the model you play
+    var SITES = { "05e-fashionstudio.js": 1, "12-main.js": 1, "03o-swim.js": 1, "04d-traffic.js": 1, "05f-softbody.js": 2, "06w-animset.js": 4, "06l-react.js": 1 };
+    var miss = Object.keys(SITES).filter(function (f) { var n = (fs.readFileSync(path.join(GAME, "js", f), "utf8").match(/playerIsChild|playerOutfitRefused/g) || []).length; return n < SITES[f]; });
+    ok(!miss.length, "the player's own checks ask playerIsChild too (fashion, outfits, swim, police, soft parts, animations, reactions; the Brain through adult(\"player\"))", miss);
+  })();
 
   /* ---------------- 3. frozen ---------------- */
   (function () {

@@ -779,7 +779,7 @@ LVS.Brain = (function () {
      The rules, word lists and checks are in js/00c-children.js (section 7: what a child says or is
      told, for every AI and every model; no setting turns them off). Here they are only called,
      with this module's own grown-up test and state. */
-  // 🛡 a grown-up: never a child, toddler or baby (any age under 18); "player": the resident you play (js/00c-children.js adult)
+  // 🛡 a grown-up: never a child, toddler or baby (any age under 18); "player": you, the resident and the model you play (js/00c-children.js adult, playerIsChild)
   function adult(X) { return KIDS.adult(X, st); }
   function aboutChild(text) { return KIDS.aboutChild(text, adult); }         // 🛡 js/00c-children.js
   function badForChild(text) { return KIDS.badForChild(text); }              // 🛡 js/00c-children.js

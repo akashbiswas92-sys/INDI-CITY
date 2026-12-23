@@ -687,7 +687,7 @@ LVS.FashionStudio = (function () {
     open = on === undefined ? !open : on;
     var r = rig();
     if (open && !r) { open = false; toast("Play as a character to use the Fashion Studio"); return; }
-    if (open && KIDS.fashionStudioRefused(st().player.resident)) { open = false;  // 🛡 js/00c-children.js
+    if (open && (KIDS.fashionStudioRefused(st().player.resident) || KIDS.playerIsChild(st()))) { open = false;  // 🛡 a child you play, or a child's model: js/00c-children.js
       toast("The Fashion Studio is for adults; children stay dressed"); return; }
     // 🎬 a private place: nobody in the city sees her while she's here (or not now: in a car, the sea, a fight…)
     if (open && !LVS.StudioPlace.enter("fashion")) { open = false; return; }

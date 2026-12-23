@@ -84,8 +84,9 @@ LVS.SoftBody = (function () {
   function kidR(R) { return KIDS.softPartsRefused(R); }
   function playerWho() {
     var p = st && st.player; if (!p || !p.rig || p.rig.isProcedural) return null;
-    if (p.resident) return kidR(p.resident) ? { kid: true, name: p.resident.name } : { key: "resident:" + p.resident.kind, woman: p.resident.kind === "woman", name: p.resident.name, R: p.resident };
+    if (p.resident) return kidR(p.resident) || KIDS.playerIsChild(st) ? { kid: true, name: p.resident.name } : { key: "resident:" + p.resident.kind, woman: p.resident.kind === "woman", name: p.resident.name, R: p.resident };
     var id = LVS.Cast && LVS.Cast.active ? LVS.Cast.active() : "hero", rec = LVS.Cast && LVS.Cast.recs ? LVS.Cast.recs[id] : null;
+    if (KIDS.playerIsChild(st)) return { kid: true, name: rec ? rec.name : "the hero" };   // 🛡 a child's model you play (js/00c-children.js)
     return { key: "cast:" + id, woman: id === "hero" || !!(rec && rec.def && !rec.def.added && rec.def.id !== undefined), name: rec ? rec.name : "the hero" };
   }
 

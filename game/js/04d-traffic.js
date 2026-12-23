@@ -461,7 +461,7 @@ LVS.Traffic = (function () {
   }
   function grudges() {
     var p = st.player, pp = P(); if (!pp || !pp.residents || st.instructor || st.away || p.inVehicle || !LVS.Fight || !LVS.Fight.provoke) return;
-    if (p.resident && !KIDS.mayHoldGrudge(p.resident)) return;              // 🛡 never against a child you play (js/00c-children.js)
+    if ((p.resident && !KIDS.mayHoldGrudge(p.resident)) || KIDS.playerIsChild(st)) return;   // 🛡 never against a child you play, or a child's model (js/00c-children.js)
     var me = whoYou();
     pp.residents().forEach(function (R) {
       var G = R.grudge; if (!G) return;

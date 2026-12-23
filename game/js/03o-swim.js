@@ -39,7 +39,7 @@ LVS.Swim = (function () {
     var city = x > 44 && x < 218 && z > -209 && z < 209;
     return city ? Math.max(0, (x - LVS.World.shoreX(z)) * 0.3) : 30;
   }
-  function child() { return KIDS.neverDrowns(st.player.resident); }        // 🛡 a child you play never drowns (js/00c-children.js)
+  function child() { return KIDS.neverDrowns(st.player.resident) || KIDS.playerIsChild(st); }   // 🛡 a child you play (or a child's model) never drowns (js/00c-children.js)
 
   /* ---------------- poses (clip frames for js/08-animator.js) ---------------- */
   function frames(n, fn) { var out = []; for (var k = 0; k <= n; k++) out.push(fn(k / n * Math.PI * 2)); return out; }

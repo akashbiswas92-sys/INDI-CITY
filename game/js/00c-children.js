@@ -102,10 +102,13 @@ window.LVS = window.LVS || {};
        childPerson          + forms, a child's body line, the Ages stage, AnimSet, the Society's age
        childForScenes       every check above, and anything that fails counts as a child
        childForSight        role, kind, then the Brain's adult (residents), else a numeric age
-     The checks that look at "the resident you play" only (hasKidRole and
-     adult("player")) don't see a child's 3D model you play as a character
-     (not a resident); the model checks (childModel, refusedFor,
-     actorIsChild, childForLook, and js/05i-saree.js isChild) do.
+     YOU, the player: a check of "the resident you play" alone would not see a
+     child's 3D model you play as a character (👥 Cast → Load 3D, with no
+     resident or a grown-up one). playerIsChild (below) adds the model checks
+     (childModel, refusedFor, a child's file name) and is asked on top of each
+     place's own check of you, and by adult("player"); the model checks
+     (childModel, refusedFor, actorIsChild, childForLook, and js/05i-saree.js
+     isChild) see the model wherever it is.
      ⚠ The saree's own check (js/05i-saree.js isChild: a child's rig kind, you
      playing a child or a child's model, else the body's shape: a head taller
      than 0.165 of the body's height) stays in js/05i-saree.js, untouched. Its
@@ -129,10 +132,11 @@ window.LVS = window.LVS || {};
   function childForSociety(R) { return !R || childByLabel(R); }
 
   /* the grown-up test of the AI and of love (js/06k-brain.js adult): never a child, toddler or
-     baby, any age under 18. X === "player": the resident you play must be grown up (a 3D
-     character you play counts as a grown-up). st: the game state (js/06k-brain.js's own). */
+     baby, any age under 18. X === "player": the resident you play must be grown up, and the
+     model you play must not be a child's (playerIsChild). st: the game state (js/06k-brain.js's own). */
   function adult(X, st) {
-    if (X === "player") { var me = st && st.player && st.player.resident; return !me || adult(me, st); }
+    // "player": the resident you play must be grown up, and so must the model you play (playerIsChild, below)
+    if (X === "player") { var me = st && st.player && st.player.resident; return (!me || adult(me, st)) && !playerIsChild(st); }
     return !!X && X.role !== KID_ROLE && X.kind !== "boy" && X.kind !== "girl" && !X.baby && !X.toddler && !(X.age !== undefined && X.age < ADULT_AGE);
   }
   // 🎞 Animations (js/06w-animset.js isChild): nobody (null) counts as a child too
@@ -212,6 +216,41 @@ window.LVS = window.LVS || {};
       return childForScenes(A.ref);
     } catch (e) { return true; }
   }
+  /* 🎮 are YOU (the player) a child right now? True when any of:
+       - the resident you play is a child (childForScenes: every person check, anything failing counts);
+       - the 3D model you play is a child's, whoever you play it as (with an adult resident or none):
+         a child's body line (body:boy, body:girl, Rey, Pala, a body made from a child's file), a
+         resident's body who is a child, a 3D character living a child's life, a file from
+         assets/people/kids/ or the base boy / girl (childModel, refusedFor), or a model file
+         you loaded whose name says it is a child's (CHILD_FILE_NAME: boy.glb, girl.glb, a "kid" or
+         "child" file, as the game's own child models are named);
+       - a model is being played but it can't be checked (ModelParts or ModelInfo missing, or a check
+         fails): careful, a child.
+     Why: the older checks looked only at "the resident you play", so a child's model played as a
+     3D character (👥 Cast → Load 3D → Play, no resident) counted as a grown-up. This only ever
+     makes things stricter: it is asked ON TOP of each place's own check (js/05e-fashionstudio.js,
+     js/12-main.js, js/03o-swim.js, js/04d-traffic.js, js/05f-softbody.js, js/06w-animset.js,
+     js/06l-react.js, and adult("player") above for js/06k-brain.js). A grown-up resident in a
+     grown-up's model, the hero, or a grown-up 3D character is never a child here.
+     No model of your own (p.customSrc: none) is the resident's own crowd body, judged with them,
+     or the street hero before a model has loaded. st: the game state. */
+  // a file's name (and the folder it is in), as the game's own child models are named
+  var CHILD_FILE_NAME = /(^|\/)(boy|girl)\.(glb|gltf|fbx|obj)$|(^|[\/_ .-])(kids?|child|children)([\/_ .-]|\d|$)/i;
+  function childFileNamed(f) { var q = String(f || "").split("?")[0].replace(/\\/g, "/").split("/"); return CHILD_FILE_NAME.test(q.slice(-2).join("/")); }
+  function playerIsChild(st) {
+    var p = st && st.player; if (!p) return false;
+    try {
+      if (p.resident && childForScenes(p.resident)) return true;
+      var src = p.customSrc; if (!src) return false;
+      var ud = src.userData || {};
+      if (childFileNamed(ud.fileName) || childFileNamed(ud.srcUrl)) return true;
+      var MP = LVS.ModelParts, MI = LVS.ModelInfo;
+      if (!MP || !MP.refused || !MI || !MI.body) return true;                 // can't be checked: careful
+      return !!MP.refused(MI.body(src, p.rig).id, src, p.resident || null);
+    } catch (e) { return true; }
+  }
+  /* 👗 playing a child (playerIsChild): no bare outfit (js/12-main.js, on top of outfitRefused) */
+  function playerOutfitRefused(st, o, bare) { return playerIsChild(st) && (!o || !!bare(o)); }
   /* 👁 sight (js/06s-sight.js isChild): O null or the player → the resident you play.
      me: () → the resident the player plays (or null) */
   function childForSight(O, isPlayer, me) {
@@ -715,6 +754,7 @@ window.LVS = window.LVS || {};
     childForAnimations: childForAnimations, childForCitizens: childForCitizens, childForSkillsFallback: childForSkillsFallback,
     childBodyLine: childBodyLine, childPerson: childPerson, CHILD_FILE: CHILD_FILE, childModel: childModel, refusedFor: refusedFor,
     childForScenes: childForScenes, actorIsChild: actorIsChild, childForSight: childForSight,
+    playerIsChild: playerIsChild, CHILD_FILE_NAME: CHILD_FILE_NAME, childFileNamed: childFileNamed, playerOutfitRefused: playerOutfitRefused,
     childForInventoryCtx: childForInventoryCtx, unseenInventoryChild: unseenInventoryChild, childForLook: childForLook,
     // 2. ages
     CATS: CATS, groupAge: groupAge, growsUpNow: growsUpNow, roleForAge: roleForAge, childLookAges: childLookAges, ADULT_LOOK_AGES: ADULT_LOOK_AGES,
