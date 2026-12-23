@@ -293,7 +293,7 @@ LVS.Flats = (function () {
         var a = s0 + k[0] * L, z = s0 + k[1] * L; if (z < m0 || a > m1) return; var D = doors.filter(function (d) { return d.o === r.o && Math.abs((r.o ? d.y : d.x) - at) < 0.02 && (r.o ? d.x : d.y) > a && (r.o ? d.x : d.y) < z; }).map(function (d) { var q = r.o ? d.x : d.y; return [q - d.w / 2, q + d.w / 2, d]; }).sort(function (x, y) { return x[0] - y[0]; });
         var at0 = a, j0 = false; D.concat([[z, z, null]]).forEach(function (d) { if (d[0] - at0 > 0.01) piece(at0, d[0], j0, !!d[2], 0); if (d[2]) piece(d[0], d[1], true, true, d[2]); at0 = d[1]; j0 = true; });
         // does the room go on past the end of this wall? then the wall turns a corner there; otherwise it ends just behind the wall it meets
-        function more(s, sd, id) { var t = at + sd * Q / 2, c = r.o ? G.at(s, t) : G.at(t, s); return c >= 0 && G.lab[c] === id; }
+        function more(s, sd, id) { var t = at + sd * Q / 2, c = r.o ? G.at(s, t) : G.at(t, s); return c >= 0 && (G.lab[c] === id || G.inn[c] === 2); }
         function piece(x, y, ja, jb, door) {
           if (!door) every.push(r.o ? [x, at, y, at] : [at, x, at, y]); if (!door && (r.A < 10000 && r.B < 10000 || Math.max(r.A, r.B) - 10000 === 0 || Math.max(r.A, r.B) - 10000 > f) && (f || Math.max(r.A, r.B) === 10999)) segs.push(r.o ? [x, at, y, at] : [at, x, at, y]);
           [[r.A, -1], [r.B, 1]].forEach(function (q) { if (q[0] >= 10000) return; var n = r.o ? [0, q[1]] : [q[1], 0], ea = ja ? 0.003 : more(x - Q / 2, q[1], q[0]) ? T : 0.012 - T, eb = jb ? 0.003 : more(y + Q / 2, q[1], q[0]) ? T : 0.012 - T, F = { room: q[0], nx: n[0], ny: n[1], kind: "wall", y0: door ? door.h : 0, ja: ja, jb: jb, off: T }; if (r.o) { F.ax = x - ea; F.bx = y + eb; F.ay = F.by = at + q[1] * T; } else { F.ay = x - ea; F.by = y + eb; F.ax = F.bx = at + q[1] * T; } F.ta = ea; F.tb = eb; faces.push(F); });
@@ -315,6 +315,16 @@ LVS.Flats = (function () {
       if (d < 0) along(e[0], e[1], e[2], e[3], nx, ny, RT, "out"); else { var n0 = faces.length; if (d > 0.62) along(e[0], e[1], e[0] + ux * (d - 0.6), e[1] + uy * (d - 0.6), nx, ny, RT, "out"); if (l - d > 0.62) along(e[0] + ux * (d + 0.6), e[1] + uy * (d + 0.6), e[2], e[3], nx, ny, RT, "out"); for (var q = n0; q < faces.length; q++) faces[q].noWin = true; n0 = faces.length; along(e[0] + ux * (d - 0.6), e[1] + uy * (d - 0.6), e[0] + ux * (d + 0.6), e[1] + uy * (d + 0.6), nx, ny, RT, "out"); for (q = n0; q < faces.length; q++) { faces[q].y0 = 2.25; faces[q].noWin = true; } }
     });
     G.core.forEach(function (r) { var h = r.w / 2, c = [r.F(-h, 0), r.F(h, 0), r.F(h, r.l), r.F(-h, r.l)]; [[1, 2], [2, 3], [3, 0]].forEach(function (k) { var a = c[k[0]], z = c[k[1]], l = Math.hypot(z[0] - a[0], z[1] - a[1]), nx = (z[1] - a[1]) / l, ny = -(z[0] - a[0]) / l, m = r.inv((a[0] + z[0]) / 2 + nx * 0.1, (a[1] + z[1]) / 2 + ny * 0.1); if (Math.abs(m[0]) < h && m[1] > 0 && m[1] < r.l) { nx = -nx; ny = -ny; } along(a[0], a[1], z[0], z[1], nx, ny, 0.055, "core"); }); });
+    // where two walls of a room stand at an angle, both run on to the corner (a hair past it), so no slit is left there
+    var long = faces.filter(function (w) { return !w.y0 && Math.hypot(w.bx - w.ax, w.by - w.ay) > 0.03; }).map(function (w) { var l = Math.hypot(w.bx - w.ax, w.by - w.ay); return { w: w, l: l, ax: w.ax, ay: w.ay, ux: (w.bx - w.ax) / l, uy: (w.by - w.ay) / l, e: [0, 0] }; });
+    long.forEach(function (p) {
+      [0, 1].forEach(function (end) {
+        if (p.w.kind === "wall" && (end ? p.w.jb : p.w.ja)) return; var best = 1; long.forEach(function (q) {
+          if (q === p || q.w.room !== p.w.room) return; var d = p.ux * q.uy - p.uy * q.ux; if (Math.abs(d) < 0.17) return; var x = q.ax - p.ax, y = q.ay - p.ay, t = (x * q.uy - y * q.ux) / d, v = (x * p.uy - y * p.ux) / d, over = end ? t - p.l : -t; if (over > -0.004 && over < 0.2 && over < best && v > -0.2 && v < q.l + 0.2) best = over;
+        }); if (best < 1) p.e[end] = Math.max(0, best) + 0.0015;
+      });
+    });
+    long.forEach(function (p) { p.w.ax -= p.ux * p.e[0]; p.w.ay -= p.uy * p.e[0]; p.w.bx += p.ux * p.e[1]; p.w.by += p.uy * p.e[1]; });
     faces.forEach(function (w) { w.l = Math.hypot(w.bx - w.ax, w.by - w.ay); w.ux = (w.bx - w.ax) / (w.l || 1); w.uy = (w.by - w.ay) / (w.l || 1); w.wins = []; }); return { segs: segs, every: every, faces: faces.filter(function (w) { return w.l > 0.03; }) };
   }
   // where a door goes in the wall two rooms share: near a corner, clear of the outer wall
