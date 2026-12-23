@@ -1533,7 +1533,7 @@ LVS.SkillKit = (function () {
   function setLedge(Lg, h) { Lg.h = h; Lg.sh.position.set(0, h, 0.32); Lg.po.scale.y = h; Lg.po.position.set(0, h / 2, 0.55); Lg.g.position.set(Lg.x, gAt(Lg.x, Lg.z), Lg.z); Lg.g.rotation.y = Lg.yaw; if (Lg.ball) Lg.ball.p.set(Lg.x + Math.sin(Lg.yaw) * 0.32, gAt(Lg.x, Lg.z) + h + 0.03 + Lg.ball.r, Lg.z + Math.cos(Lg.yaw) * 0.32); }
   function ballObj() { var b = football(); b.mesh = mesh("ball", "mBall", "football"); return b; }
   function samePlace(a, b) { return a === b || (!!a && !!b && (a.id && a.id === b.id || Math.hypot(a.x - b.x, a.z - b.z) < 0.5)); }
-  function inUse(o) { return ks.some(function (S) { return S.pile === o || S.barP === o || S.ledge === o; }); }
+  function inUse(o) { return ks.some(function (S) { return S.pile === o || S.barP === o || S.ledge === o; }) || helps.some(function (H) { return H.ledge === o; }); }
   // 📦🚧 the props: a delivery of boxes by a shop, a low bar and a ledge (a ball stuck on it) in the park — only near you
   function stock() {
     var C = LVS.City; if (!C || !C.places || !st.scene) return;
@@ -1571,12 +1571,24 @@ LVS.SkillKit = (function () {
     { id: "boxes", skill: "carry", why: "needed to carry boxes", test: function (c) { return !!c.pile && !c.kid && !c.frail && (c.shopJob || c.passing); } },
     { id: "ball", skill: "kick", why: "wanted to kick a ball about", test: function (c) { return c.park && c.playing && (c.kid || c.youth); } },
     { id: "hurdle", skill: "jump_over", why: "wanted to jump over the bar", test: function (c) { return !!c.bar && c.playing && (c.kid || c.youth); } },
-    { id: "stuck", skill: "jump_reach", why: "saw a ball stuck up on the ledge", test: function (c) { return !!c.ledge && !c.frail && !c.carrying; } },
+    // (an elder's legs don't get them that high: they ask someone younger to help; so does anyone who found they can't)
+    { id: "stuck", skill: "jump_reach", why: "saw a ball stuck up on the ledge", ask: true, test: function (c) { return !!c.ledge && !c.carrying; }, own: function (c) { return !c.frail; } },
     { id: "hop", skill: "jump", why: "was playing a jumping game", test: function (c) { return c.park && c.playing && c.kid; } },
     { id: "across", skill: "jump_far", why: "wanted to jump across", test: function (c) { return c.park && c.playing && c.youth; } }
   ];
+  // (c.cant: the skills this person found their body can't do — never practised again; where someone can help, they ask)
   function needsOf(R, c) {
-    return NEEDS.filter(function (n) { try { return n.test(c || {}); } catch (e) { return false; } }).map(function (n) { return { need: n.id, skill: n.skill, why: n.why + (c.where && n.id !== "ball" && n.id !== "hop" ? " " + c.where : n.id === "ball" || n.id === "hop" || n.id === "across" ? " in the park" : "") }; });
+    c = c || {};
+    var out = [];
+    NEEDS.forEach(function (n) {
+      try { if (!n.test(c)) return; } catch (e) { return; }
+      var self = (!n.own || n.own(c)) && !(c.cant && c.cant[n.skill]);
+      if (!self && !n.ask) return;
+      var q = { need: n.id, skill: n.skill, why: n.why + (c.where && n.id !== "ball" && n.id !== "hop" ? " " + c.where : n.id === "ball" || n.id === "hop" || n.id === "across" ? " in the park" : "") };
+      if (!self) q.help = true;
+      out.push(q);
+    });
+    return out;
   }
   function closest(list, R, d) { var b = null, bd = d; list.forEach(function (o) { var q = Math.hypot(o.x - R.x, o.z - R.z); if (q < bd && !inUse(o)) { bd = q; b = o; } }); return b; }
   function dayOf(R) {
@@ -1586,15 +1598,17 @@ LVS.SkillKit = (function () {
     var pile = closest(props.piles.filter(function (p) { return p.boxes.some(function (X) { return X.at === "pile"; }); }), R, 25);
     var shopJob = !!(R.job && R.job.place && R.job.place.kind === "shop" && R.act === "work" && pile && samePlace(pile.shop, R.job.place));
     return { kid: kid, frail: frail, youth: youth, playing: playing, park: park, pile: pile, shopJob: shopJob, passing: /errand|walk|visit|shop|work|market/.test(R.act || ""),
-      bar: park ? closest(props.bars, R, 25) : null, ledge: closest(props.ledges.filter(function (l) { return !l.down; }), R, 25), where: pile ? "at " + pile.label : park ? "in the park" : "" };
+      bar: park ? closest(props.bars, R, 25) : null, ledge: now() - (R._stuckT || -1e9) > 300 ? closest(props.ledges.filter(function (l) { return !l.down; }), R, 25) : null,
+      where: pile ? "at " + pile.label : park ? "in the park" : "", cant: cantOf(R) };
   }
   function knows(id, kid) { var s = recOf(id); return !!(s && s.learned && s.best && s.best.p && (!kid || s.kid !== false)); }
   function autoCount() { return ks.filter(function (s) { return !s.user; }).length; }
-  function busy(R) { return ks.some(function (s) { return s.A && s.A.R === R; }) || SK.sessions().some(function (s) { return (s.A && s.A.R === R) || (s.B && s.B.R === R); }); }
+  function busy(R) { return ks.some(function (s) { return s.A && s.A.R === R; }) || helps.some(function (H) { return H.A && H.A.R === R; }) || SK.sessions().some(function (s) { return (s.A && s.A.R === R) || (s.B && s.B.R === R); }); }
   function kitAuto() {
     var Pp = U.P(); if (!Pp) return;
     // (at most MAX_AUTO at a time with js/06z-skills.js's own; one of them always free for these, or a game of catch would keep them out)
-    var mine = autoCount(), theirs = SK.sessions().filter(function (s) { return !s.user; }).length;
+    // (someone asking for help keeps a place for their helper)
+    var mine = autoCount() + helps.filter(function (H) { return !H.S; }).length, theirs = SK.sessions().filter(function (s) { return !s.user; }).length;
     if (mine >= MAX_AUTO || mine + theirs >= MAX_AUTO + (mine ? 0 : 1)) return;
     var learning = ks.some(function (s) { return s.learnMode; }), h = Pp.hourNow ? Pp.hourNow() : 12;
     var cand = Pp.residents().filter(function (R) { return R.state === "stay" && !busy(R) && U.freeR(R) && U.near(R, 34) && now() - (R._kitT || -1e9) > 90; });
@@ -1603,6 +1617,9 @@ LVS.SkillKit = (function () {
       var R = cand[k]; if (Pp.wanted && Pp.wanted(R, h) !== R.act) continue;
       var c = dayOf(R), ns = needsOf(R, c); if (!ns.length) continue;
       var nd = ns[Math.floor(Math.random() * ns.length)];
+      if (nd.help) { if (helps.length < MAX_HELP && askHelp(R, nd, c)) return; continue; }
+      // (a child who could jump for it may still ask a grown-up standing nearby; nobody there: they try themselves)
+      if (nd.need === "stuck" && c.kid && helps.length < MAX_HELP && Math.random() < 0.5 && helpers(R, false).length && askHelp(R, nd, c, { orSelf: true })) return;
       if (!knows(nd.skill, c.kid) && learning) continue;            // (one learner at a time near you)
       if (startKit(R, nd.skill, { need: nd, day: c })) return;
     }
@@ -1620,6 +1637,138 @@ LVS.SkillKit = (function () {
       var ps = U.personal(R.id, id); ps.n++; if (Math.random() < 0.55 + 0.4 * U.level(ps)) ps.ok++; any = true;
     });
     if (any) { U.savePeople(); U.saveMem(); }
+  }
+
+  /* ---- 🚫 what a body can't do: tries that stay well short however they're changed ----
+     After CANT_N tries with none good, the best still short by more than twice the tolerance and the
+     last CANT_W tries closing less than a quarter of that gap: at this rate it would take them for ever,
+     so their body can't (an elder's jump to the ledge stays 7-9 cm short). Not for a lift or a carry:
+     those fail by grip and balance, which practice fixes. */
+  var CANT_N = 16, CANT_W = 8;
+  function cantYet(hist, tol, base) {
+    if (base === "lift" || !hist || hist.length < CANT_N) return null;
+    var best = -1e9, at = [];
+    for (var i = 0; i < hist.length; i++) { var e = hist[i]; if (e.ok) return null; best = Math.max(best, num(e.res && e.res.err, -99)); at.push(best); }
+    var gap = -best; if (!(gap > 2 * tol)) return null;
+    var gain = best - at[at.length - 1 - CANT_W];
+    return gain < gap * 0.25 ? { short: r2(gap), tries: hist.length } : null;
+  }
+  var CANT_SAY = { reach: "Too high for me.", over: "Too high for me.", rise: "I can't jump that high.", distance: "Too far for me.", rest: "I can't kick it that far.", height: "I can't kick it that high." };
+  function noteCant(R, S, cn, b) {
+    var ps = U.personal(R.id, S.id), rec = recOf(S.id), cm = Math.round(cn.short * 100);
+    ps.cant = { at: Date.now(), short: cn.short, n: cn.tries, h: r2(b.measure().height) }; U.savePeople();
+    logEvent({ kind: "cant", who: R.first, rid: R.id, skill: S.id, text: R.first + " " + (S.need ? S.need.why : "practised") + " → tried " + rec.name + " " + cn.tries + " times, still " + cm + " cm short: their body can't, so they stopped" });
+    // (in their own memories too, for their mind and their talk: js/06k-brain.js)
+    var line = "Tried " + rec.name.toLowerCase() + " " + cn.tries + " times; I'm " + cm + " cm short. " + (b.kid ? "I'll ask a grown-up." : "I'll ask someone to help.");
+    if (R.brain && Array.isArray(R.brain.memory) && R.brain.memory.indexOf(line) < 0) { R.brain.memory.push(line); R.brain.memory = R.brain.memory.slice(-20); }
+  }
+  // the skills this person found they can't (still their body: about the same height)
+  function cantOf(R) {
+    var me = U.people()[R.id], out = null; if (!me) return null;
+    for (var id in me) {
+      var c = me[id] && me[id].cant; if (!c) continue;
+      if (c.h && R.rig) { if (R._cantRig !== R.rig) { R._cantRig = R.rig; try { R._cantH = U.bodyOf(R).measure().height; } catch (e) { R._cantH = 0; } } if (R._cantH && Math.abs(R._cantH - c.h) > 0.04) continue; }
+      (out || (out = {}))[id] = c;
+    }
+    return out;
+  }
+
+  /* ---- 🙏 asking for help: a ball stuck up on the ledge that this body can't reach ----
+     An elder (or anyone who found they can't, or a child who would rather ask) walks up to it, looks
+     round for someone able who is free and outdoors within HELP_R metres and in sight (js/06s-sight.js),
+     and asks. The helper — always a grown-up when a child asks; a teen may help an elder — comes over
+     and does the reach (the city's skill fitted to their body, or learned by trying), taps the ball
+     down to them, and they thank each other. Nobody about: an elder gives up with a shrug (and doesn't
+     ask again for a while); a child tries it themselves. */
+  var helps = [], HELP_R = 25, MAX_HELP = 1, HAND_V = 0.75, LOOKS = [1.5, -1.5, Math.PI];
+  function fem(R) { return /woman|girl/.test(R.kind || "") || R.entryG === "f" || !!(R.rig && R.rig.female); }
+  function say(H, R, text) { H.said.push({ who: R.first, rid: R.id, text: text, t: now() }); U.bubble(R, text); }
+  function holdR(R, H) {
+    var A = U.Actor(R, H), idle = A.ctl.frame;
+    A.ctl.frame = function () { var g = A.gst; if (g && now() - g.t0 < g.dur) return { clip: g.clip, t: now() - g.t0, moving: false }; A.gst = null; return idle(); };
+    return A;
+  }
+  function gestOf(name) { var L = LVS.Gestures && LVS.Gestures._LIB; return L && L[name] ? L[name] : null; }
+  function gesture(A, name) { var g = gestOf(name); if (g) { A.gst = { name: name, clip: { pose: { frames: g.frames, duration: g.dur, loop: false } }, dur: g.dur, t0: now() }; A.mode = "idle"; } }
+  function freeGesture(R, name, T) { try { if (LVS.Gestures && gestOf(name)) LVS.Gestures.play(R, name, { face: T ? { x: T.x, z: T.z } : null }); } catch (e) {} }
+  // who could do it for them: able (not a child for a child; never an elder; nobody who found they can't), free, outdoors, near
+  function able(R, asker, id) {
+    if (R.role === "elder" || R.carrying) return false;
+    if (U.isKid(R)) { if (U.isKid(asker) || asker.role !== "elder" || !(num(R.age, 0) >= 13)) return false; }
+    var me = U.people()[R.id]; return !(me && me[id] && me[id].cant);
+  }
+  function helpers(asker, seen) {
+    var Pp = U.P(); if (!Pp) return [];
+    var out = [], S = LVS.Sight, eyes = seen && S && S.canSee && (!S.on || S.on());
+    Pp.residents().forEach(function (R) {
+      if (R === asker || !R.root) return;
+      var d = Math.hypot(R.x - asker.x, R.z - asker.z); if (d > HELP_R) return;
+      if ((R.state !== "stay" && R.state !== "walk") || busy(R) || !U.freeR(R) || now() - (R._kitT || -1e9) < 20 || !able(R, asker, "jump_reach")) return;
+      if (eyes && !S.canSee(asker, R).seen) return;
+      out.push({ R: R, d: d + (U.isKid(R) ? 100 : 0) });                 // (a grown-up first)
+    });
+    return out.sort(function (a, b) { return a.d - b.d; }).map(function (q) { return q.R; });
+  }
+  function askHelp(R, nd, c, o) {
+    o = o || {};
+    if (!st || !R || !U.freeR(R) || busy(R)) return null;
+    var Lg = (c && c.ledge) || closest(props.ledges.filter(function (l) { return !l.down; }), R, HELP_R); if (!Lg) return null;
+    stopR(R); SK.stop(R);
+    var H = { kind: "help", id: nd.skill || "jump_reach", need: nd, ledge: Lg, phase: "notice", t: 0, wait: 0, k: 0, said: [], kid: U.isKid(R), orSelf: !!o.orSelf, pace: o.pace || 1, helper: null, S: null };
+    var A = H.A = holdR(R, H), side = Math.random() < 0.5 ? 1 : -1;
+    // (to one side in front of the ledge, out of the way of the jump)
+    var sx = Lg.x + Math.sin(Lg.yaw) * 1.8 + Math.sin(Lg.yaw + Math.PI / 2) * 1.2 * side, sz = Lg.z + Math.cos(Lg.yaw) * 1.8 + Math.cos(Lg.yaw + Math.PI / 2) * 1.2 * side;
+    H.yawL = Math.atan2(Lg.x - sx, Lg.z - sz);
+    if (Math.hypot(sx - R.x, sz - R.z) > 1.2) U.walkTo(A, sx, sz, H.kid ? 1.5 : R.role === "elder" ? 0.9 : 1.2, function () { A.yaw = H.yawL; });
+    else A.yaw = H.yawL = Math.atan2(Lg.x - R.x, Lg.z - R.z);
+    helps.push(H);
+    say(H, R, o.after ? (H.kid ? "I need a grown-up to help." : "I'll ask someone to help.") : H.kid ? "Oh no, my ball is stuck up there!" : "Arre, the ball is stuck up there.");
+    U.render(); return H;
+  }
+  function stepHelp(H, dt) {
+    var A = H.A, R = A.R, Q = H.helper; H.t += dt;
+    if (H.t > 150) { endHelp(H, "took too long"); return; }
+    if (A.mode === "walk") return;
+    if (H.wait > 0) { H.wait -= dt; return; }
+    if (H.phase === "notice") { A.yaw = H.yawL; H.phase = "look"; H.wait = 0.8; return; }
+    if (H.phase === "look") {                                    // (looking round: whoever comes into view)
+      var who = helpers(R, true)[0];
+      if (who) { H.helper = who; H.phase = "ask"; A.yaw = Math.atan2(who.x - R.x, who.z - R.z); gesture(A, H.kid ? "wave" : "beckon");
+        say(H, R, H.kid ? (fem(who) ? "Aunty" : "Uncle") + ", can you help me get my ball down, please?" : "Beta, can you help me get that ball down?"); H.wait = 1.6; return; }
+      if (H.k < LOOKS.length) { A.yaw = H.yawL + LOOKS[H.k++]; H.wait = 0.7; return; }
+      A.yaw = H.yawL;
+      if (H.orSelf) { say(H, R, "I'll try it myself!"); var nd = H.need; endHelp(H, "nobody about"); startKit(R, H.id, { need: { need: nd.need, skill: H.id, why: nd.why }, day: { ledge: H.ledge } }); return; }
+      gesture(A, "shrug"); say(H, R, "Too high for me. Never mind."); H.phase = "bye"; H.how = "nobody about"; H.wait = 1.8; return;
+    }
+    if (H.phase === "ask") {                                     // they heard: they come and do it
+      var S = U.freeR(Q) && !busy(Q) ? startKit(Q, H.id, { need: { need: "help", skill: H.id, why: "helped " + R.first + " get the ball down" }, day: { ledge: H.ledge } }) : null;
+      if (!S) { gesture(A, "shrug"); say(H, R, "Never mind, beta."); H.phase = "bye"; H.how = "the helper was busy"; H.wait = 1.6; return; }
+      S.help = H; H.S = S; say(H, Q, H.kid ? "Sure, I'll get it." : "Sure, " + (fem(R) ? "Aunty" : "Uncle") + "!");
+      H.phase = "help"; return;
+    }
+    if (H.phase === "help") {
+      if (!H.S.done) { if (!A.gst) A.yaw = Math.atan2(H.ledge.x - R.x, H.ledge.z - R.z); return; }
+      if (H.ledge.down) { H.phase = "down"; H.wait = 0.9; return; }
+      gesture(A, "shrug"); say(H, R, H.kid ? "That's okay, thank you for trying!" : "Never mind, thank you for trying, beta."); H.phase = "bye"; H.how = "it stayed up there"; H.wait = 1.8; return;
+    }
+    if (H.phase === "down") { say(H, Q, H.kid ? "Here you go!" : "Here you go, " + (fem(R) ? "Aunty" : "Uncle") + "."); freeGesture(Q, "point", R); H.phase = "thank"; H.wait = 1.3; return; }
+    if (H.phase === "thank") {
+      A.yaw = Math.atan2(Q.x - R.x, Q.z - R.z); gesture(A, H.kid ? "thumbs_up" : "namaste");
+      say(H, R, H.kid ? "Thank you so much!" : "Thank you, beta. God bless you."); H.phase = "welcome"; H.wait = 1.8; return;
+    }
+    if (H.phase === "welcome") { say(H, Q, H.kid ? "You're welcome. Have fun!" : "Anytime!"); freeGesture(Q, "nod", R); H.phase = "bye"; H.how = "got it down"; H.wait = 1.2; return; }
+    if (H.phase === "bye") endHelp(H, H.how);
+  }
+  function endHelp(H, how) {
+    if (H.done) return; H.done = true;
+    var i = helps.indexOf(H); if (i >= 0) helps.splice(i, 1);
+    var A = H.A, R = A && A.R, shrug = A && A.gst && A.gst.name === "shrug";
+    if (R) { R._kitT = now(); if (how !== "nobody about" || !H.orSelf) R._stuckT = now(); }
+    if (A) U.release(A);
+    if (R && shrug && how) freeGesture(R, "shrug");                      // (let go mid-shrug: it finishes on its own)
+    if (R && how) logEvent({ kind: "help", who: R.first, rid: R.id, skill: H.id, ok: how === "got it down", helper: H.helper ? H.helper.first : null,
+      text: H.helper ? R.first + " couldn't reach the ball on the ledge and asked " + H.helper.first + " → " + (how === "got it down" ? H.helper.first + " got it down for them" : how) : R.first + " couldn't reach the ball on the ledge; " + how + (H.orSelf ? ", so they tried themselves" : ": they gave up") });
+    H.A = null; U.render();
   }
 
   /* ---- a session: one person, one skill, a few tries (learning it, or just doing it) ---- */
@@ -1674,7 +1823,8 @@ LVS.SkillKit = (function () {
     } else if (S.measure === "reach") {
       var Lg = c.ledge || closest(props.ledges.filter(function (l) { return !l.down; }), R, 30);
       if (!Lg) { var a2 = U.openSpot(R.x, R.z, y0, 2); if (a2 === null) return false; Lg = { x: R.x + Math.sin(a2) * 0.9, z: R.z + Math.cos(a2) * 0.9, yaw: a2 + Math.PI, h: S.T, temp: true, ball: ballObj() }; Lg.ball.held = "ledge"; ledgeMesh(Lg); S.tempLedge = Lg; }
-      S.ledge = Lg; setLedge(Lg, Math.max(S.T, 1.3)); if (Lg.ball && Lg.ball.mesh) Lg.ball.mesh.position.copy(Lg.ball.p);
+      // (the shelf a little under the target: the ball on it is at the hand's height, so a reach that counts knocks it off)
+      S.ledge = Lg; setLedge(Lg, Math.max(S.T - 0.03, 1.3)); if (Lg.ball && Lg.ball.mesh) Lg.ball.mesh.position.copy(Lg.ball.p);
       S.yaw = Lg.yaw + Math.PI; S.ox = Lg.x + Math.sin(Lg.yaw) * 0.12; S.oz = Lg.z + Math.cos(Lg.yaw) * 0.12;
     } else {
       var D = S.base === "kick" ? S.T + 2 : 3, a3 = U.openSpot(R.x, R.z, y0, D); if (a3 === null) return false; S.yaw = a3;
@@ -1707,10 +1857,16 @@ LVS.SkillKit = (function () {
     A.mode = "pose";
     if (S.ball && S.ball.mesh) S.ball.mesh.position.copy(S.ball.p);
     if (S.box && S.box.mesh) { S.box.mesh.position.copy(S.box.p); S.box.mesh.rotation.set(0, S.yaw, 0); }
-    if (S.ledge && S.ledge.ball && !S.ledge.down && run.maxHand >= S.ledge.h + 0.02) knockDown(S.ledge, run);
+    if (S.ledge && S.ledge.ball && !S.ledge.down && run.maxHand >= S.ledge.h + 0.02) knockDown(S.ledge, run, S.help && S.help.A ? S.help.A.R : null);
     if (done) afterTry(S);
   }
-  function knockDown(Lg, run) { var B = Lg.ball; Lg.down = now(); B.held = null; B.rest = false; B.v.set(run.F.x * 0.6, 1.2, run.F.z * 0.6); B.t = 0; B.maxY = B.p.y; freeObjs.push(B); }
+  // (helping someone: tapped down their way, so it lands and rolls to their feet)
+  function knockDown(Lg, run, to) {
+    var B = Lg.ball; Lg.down = now(); B.held = null; B.rest = false; B.t = 0; B.maxY = B.p.y;
+    if (to) { var dx = to.x - B.p.x, dz = to.z - B.p.z, d = Math.hypot(dx, dz) || 1, v = clamp(d * HAND_V, 0.4, 2.4); B.v.set(dx / d * v, 1.2, dz / d * v); }
+    else B.v.set(run.F.x * 0.6, 1.2, run.F.z * 0.6);
+    freeObjs.push(B);
+  }
   function afterTry(S) {
     var A = S.A, R = A.R, b = A.body, run = S.run, res = run.res, rec = recOf(S.id);
     var e = S.L.report(S.p, res);
@@ -1733,6 +1889,15 @@ LVS.SkillKit = (function () {
     } else if (e.n === 1 || e.ok || e.n % 4 === 0) U.bubble(R, e.note.split(",")[0]);
     // where they are now: a jump forward or a carry moved them
     R.x += b.x - run.x0; R.z += b.z - run.z0; for (var k in A.f) delete A.f[k]; A.mode = "idle";
+    // 🚫 their body can't: the best try stays well short however they change it — they stop, and remember it
+    var cn = S.learnMode && !S.L.learned() ? cantYet(S.L.hist, S.tol, S.base) : null;
+    if (cn) {
+      noteCant(R, S, cn, b);
+      var nd = S.need, again = nd && !S.user && NEEDS.some(function (n) { return n.id === nd.need && n.ask; });
+      finishKit(S, CANT_SAY[S.measure] || "My body can't do this.");
+      if (again && helps.length < MAX_HELP) askHelp(R, { need: nd.need, skill: S.id, why: nd.why, help: true }, dayOf(R), { after: true });
+      return;
+    }
     // what's next
     var over = S.learnMode ? S.tries >= (S.user ? 60 : 40) : (S.left !== undefined ? --S.left <= 0 : S.tries >= (S.user ? 6 : 3));
     if (S.base === "lift") {
@@ -1778,7 +1943,7 @@ LVS.SkillKit = (function () {
     var i = ks.indexOf(S); if (i >= 0) ks.splice(i, 1);
     S.A = null; ktidy(); U.render();
   }
-  function stopR(R) { ks.filter(function (s) { return s.A && s.A.R === R; }).forEach(endKit); }
+  function stopR(R) { ks.filter(function (s) { return s.A && s.A.R === R; }).forEach(endKit); helps.filter(function (H) { return H.A && H.A.R === R; }).forEach(function (H) { endHelp(H, null); }); }
   function lost(S) {
     var A = S.A, R = A && A.R, Pp = U.P();
     return !A || A.lost || !R.root || R.gone || R.played || !(R.gest && R.gest.ext === A.ctl) || !Pp || Pp.all().indexOf(R) < 0;
@@ -1809,11 +1974,15 @@ LVS.SkillKit = (function () {
         stepKit(S, dt * (S.pace || 1));
       } catch (e) { if (window.console) console.warn("SkillKit:", e && e.message); endKit(S); }
     }
+    for (var h = helps.length - 1; h >= 0; h--) {
+      var H = helps[h];
+      try { if (lost(H) || !U.near(H.A.R, 60)) { endHelp(H, null); continue; } stepHelp(H, dt * (H.pace || 1)); } catch (e) { if (window.console) console.warn("SkillKit:", e && e.message); endHelp(H, null); }
+    }
     for (var j = freeObjs.length - 1; j >= 0; j--) {
       var B = freeObjs[j]; U.stepBall(B, dt, gAt); U.wallBall(B); if (B.mesh) B.mesh.position.copy(B.p);
       if (B.rest && now() - (B.restAt || (B.restAt = now())) > 20) { gone(B.mesh); freeObjs.splice(j, 1); }
     }
-    if (ks.length) { var ms = performance.now() - t0; kperf.n++; kperf.ms += ms; kperf.max = Math.max(kperf.max, ms); }
+    if (ks.length || helps.length) { var ms = performance.now() - t0; kperf.n++; kperf.ms += ms; kperf.max = Math.max(kperf.max, ms); }
     ktidy();
   }
 
@@ -1827,12 +1996,14 @@ LVS.SkillKit = (function () {
     var kid = U.isKid(R), c = dayOf(R), ns = needsOf(R, c);
     var h = '<div style="margin-top:6px">🦵 Body skill: <select id="kit-what" style="font:12px system-ui;border-radius:6px">' + kitIds(kid).map(function (id) { return '<option value="' + esc(id) + '">' + iconOf(id) + ' ' + esc(nameOf(id)) + (knows(id, kid) ? " ✓" : "") + '</option>'; }).join("") +
       '</select> <button type="button" data-sk="kit-go" style="' + BTN + 'background:linear-gradient(90deg,#3ddc97,#36a3ff);border:none">▶ Try</button></div>';
-    if (ns.length) h += '<div style="font-size:11px;opacity:.75;margin-top:3px">Their day asks: ' + ns.map(function (n) { return esc(n.why) + " → " + iconOf(n.skill) + " " + esc(nameOf(n.skill)) + (knows(n.skill, kid) ? " (known)" : " (nobody knows it yet)"); }).join("; ") + '</div>';
+    if (ns.length) h += '<div style="font-size:11px;opacity:.75;margin-top:3px">Their day asks: ' + ns.map(function (n) { return esc(n.why) + " → " + iconOf(n.skill) + " " + esc(nameOf(n.skill)) + (n.help ? " (too high for them: they ask someone to help)" : knows(n.skill, kid) ? " (known)" : " (nobody knows it yet)"); }).join("; ") + '</div>';
+    var cn = c.cant ? Object.keys(c.cant) : [];
+    if (cn.length) h += '<div style="font-size:11px;opacity:.6;margin-top:2px">🚫 Found their body can\'t: ' + cn.map(function (id) { return esc(nameOf(id)) + " (" + Math.round(c.cant[id].short * 100) + " cm short after " + c.cant[id].n + " tries)"; }).join(", ") + '</div>';
     return h;
   }
   function sessionsPanel() {
-    if (!ks.length) return "";
-    return ks.map(function (S, i) {
+    if (!ks.length && !helps.length) return "";
+    return helps.map(function (H) { return '<div style="border-top:1px solid rgba(255,255,255,.1);padding:4px 0;font-size:12px">🙏 <b>' + esc(H.A ? H.A.R.first : "") + '</b> ' + (H.helper ? "asked " + esc(H.helper.first) + " to get the ball down" : "is looking for someone to help with the ball") + '</div>'; }).join("") + ks.map(function (S, i) {
       var L = S.L, R = S.A ? S.A.R : null;
       return '<div style="border-top:1px solid rgba(255,255,255,.1);padding:4px 0;font-size:12px">' + iconOf(S.id) + ' <b>' + esc(R ? R.first : "") + '</b> ' + (S.learnMode ? "learning " : "doing ") + esc(nameOf(S.id)) + ' (' + esc(DEFS[S.base].measureText({ kind: S.measure, target: S.T, tol: S.tol })) + ')' +
         (S.need ? ' <span style="opacity:.7">— ' + esc(S.need.why) + '</span>' : '') + ' · from ' + esc(S.from) + ' · ' + L.hist.length + ' tries, ' + L.okN + ' ok' + (S.phase === "think" ? ' · 🤖 asking the coach…' : '') +
@@ -1913,6 +2084,7 @@ LVS.SkillKit = (function () {
   function init(state) { st = state; }
   return { DEFS: DEFS, OBJECTS: OBJECTS, LIB: LIB, RANGE: RANGE, NEEDS: NEEDS, VERSION: VERSION,
     init: init, update: function (dt) { if (!st) st = U.state(); update(dt); }, autoCount: autoCount, owns: owns, start: startKit, stop: stopR, sessions: function () { return ks; },
+    askHelp: askHelp, helps: function () { return helps; }, cantOf: cantOf,
     residentPanel: residentPanel, sessionsPanel: sessionsPanel, libLine: libLine, morePanel: morePanel, onPanel: onPanel,
     needsOf: needsOf, dayOf: dayOf, knows: knows, seed: seedKit, learn: learnKit, learnAI: learnKitAI, compose: compose, composeWords: composeWords, validCompose: validCompose,
     validatePack: validatePack, importPack: function (pack, from) { var v = validatePack(pack, { refs: U.refIndex() }); return { added: v.ok ? importSkills(v, from || "from a pack") : [], rejected: v.rejected }; },
@@ -1920,5 +2092,5 @@ LVS.SkillKit = (function () {
     _: { Run: Run, attempt: attempt, Fit: Fit, fitKit: fitKit, calOf: calOf, buildKick: buildKick, buildJump: buildJump, buildLift: buildLift, liftPlan: liftPlan, reachIK: reachIK, poseLocked: poseLocked, lowOf: lowOf, soles: soles, massOf: massOf,
       backMoment: backMoment, football: football, boxOf: boxOf, captureOut: captureOut, supportOf: supportOf, toeSpots: toeSpots, built: built, measureOf: measureOf, adaptKit: adaptKit, takePart: takePart,
       paramsFromMotion: paramsFromMotion, checkSkill: checkSkill, gltfJson: gltfJson, packsIn: packsIn, importSkills: importSkills, logEvent: logEvent, kitRec: kitRec, addSkill: addSkill, useCoach: useCoach,
-      coachPrompt: coachPrompt, props: props, stock: stock, kitAuto: kitAuto, kitFar: kitFar, endKit: endKit, personalKit: personalKit, shiftFor: shiftFor, reloadLog: function () { _log = null; } } };
+      coachPrompt: coachPrompt, props: props, stock: stock, cantYet: cantYet, helpers: helpers, endHelp: endHelp, CANT: { N: CANT_N, W: CANT_W }, kitAuto: kitAuto, kitFar: kitFar, endKit: endKit, personalKit: personalKit, shiftFor: shiftFor, reloadLog: function () { _log = null; } } };
 })();

@@ -1846,13 +1846,29 @@ LVS.Face = (function () {
   }
   function deleteCustom(name) { var C = customs(); delete C[name]; try { localStorage.setItem("lvs-expr-custom", JSON.stringify(C)); } catch (e) {} var key = "my:" + name, i = MOODS.indexOf(key); if (i >= 0) MOODS.splice(i, 1); delete MOOD_SET[key]; if (mood === key) setMood("auto"); }
   loadCustoms();
+  /* the channels follow what is wanted, smoothed (~0.1 s), so a mood, the everyday smile, talk or a
+     slider never jumps. 👁 A reaction's own channels (want.sightCh, js/06s-sight.js faceChannels) are
+     already a smooth curve: they go straight on, so a reaction starts here as fast as on the bodies
+     with their own face keys; what else is wanted of that channel (want.sightBase) keeps its
+     smoothing under it (F.wb), and the larger of the two shows. */
+  function follow(F, want, dt) {
+    var k = Math.min(1, dt * 9), Rx = want.sightCh || null, Bx = want.sightBase || {}, wb = F.wb || (F.wb = {});
+    for (var i = 0; i < CH.length; i++) {
+      var c = CH[i], tv = want[c] || 0;
+      if (Rx && Rx[c] !== undefined) {
+        var o = Bx[c] || 0;
+        if (wb[c] === undefined) wb[c] = F.w[c];
+        wb[c] += (o - wb[c]) * k;
+        F.w[c] = Math.max(wb[c], Rx[c]);
+      } else { F.w[c] += (tv - F.w[c]) * k; wb[c] = F.w[c]; }
+    }
+  }
   function update(rig, dt, want) {
     var F = ensure(rig);
     if (!F) return;
     want = want || {};
     F.t += dt;
-    var k = Math.min(1, dt * 9);
-    for (var i = 0; i < CH.length; i++) { var c = CH[i], tv = want[c] || 0; F.w[c] += (tv - F.w[c]) * k; }
+    follow(F, want, dt);
     if (F.keyed) { LVS.Women.fromChannels(rig, F, want, dt); return; }
     // talking moves the jaw on top of the mood (bodies with the mouth shapes of speech use those)
     var jaw = F.w.jaw, talking = want.talk || (F.talkUntil && performance.now() < F.talkUntil);
@@ -2157,5 +2173,5 @@ LVS.Face = (function () {
     // 🔗 the model's own face keys (the Face Studio's "Link to my keys")
     linkInfo: linkInfo, setLink: setLink, SLOTS: SLOTS, bodyKey: bodyKey,
     why: function (rig) { var F = rig && rig._face; return (F && F.why) || (rig && rig._faceWhy) || ""; },
-    _autoMap: autoMap, _keyWords: keyWords };
+    _autoMap: autoMap, _keyWords: keyWords, _follow: follow };
 })();

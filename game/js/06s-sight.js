@@ -438,8 +438,12 @@ LVS.Sight = (function () {
   function faceChannels(O, w) {
     var us = unsmile(O);
     if (us > 0 && w.smile) w.smile *= 1 - 0.85 * us;                       // their everyday smile gives way
-    var any = drive(O, "_c", function (c, v) { w[c] = Math.max(w[c] || 0, v); });
+    // (each channel's reaction on its own too, and what was wanted of it before: js/06g-face.js follow
+    // lets the reaction through without its smoothing, so it starts as fast as on the keyed bodies)
+    var Rx = {}, Bx = {};
+    var any = drive(O, "_c", function (c, v) { if (Bx[c] === undefined) Bx[c] = w[c] || 0; Rx[c] = Math.max(Rx[c] || 0, v); w[c] = Math.max(w[c] || 0, v); });
     if (any) {
+      w.sightCh = Rx; w.sightBase = Bx;
       var b = burst(O); if (b > 0) w.shut = Math.max(w.shut || 0, b);
       w.sight = true;
     }

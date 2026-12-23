@@ -50,5 +50,38 @@ console.log((bodyOk.length ? "FAIL " : "PASS ") + "body keys hidden from the pic
 var shapes = []; for (var i = 0; i < 60; i++) shapes.push("Shape_" + ("00" + i).slice(-3));
 var sm = Object.keys(F._autoMap(shapes.concat(body, ["EyeLook_Left","EyeLook_Right","EyeLook_Up","EyeLook_Down"])));
 console.log((sm.length ? "FAIL " : "PASS ") + "numbered keys map to nothing (" + sm.join(",") + ")"); if (sm.length) fails++;
+// 👁 a reaction on a made face (cast / borrowed bodies: js/06g-face.js updateNpc → follow) starts as fast as on
+// the bodies with their own keys (js/06s-sight.js faceKeys: the curve itself); the rest keeps its smoothing
+eval(fs.readFileSync(require("path").join(__dirname, "..", "js", "06s-sight.js"), "utf8"));
+(function () {
+  var Si = LVS.Sight, st = { elapsed: 50, player: { x: 0, z: 0 } }; Si.init(st);
+  var P = { id: 1, first: "Asha", seed: 3, role: "adult", kind: "woman", x: 0, z: 0, yaw: 0 }, dt = 1 / 60;
+  function onset(face, ch, smile) {
+    P.sx = null; P.sxP = null; Si.express(P, face, 0.8);
+    var Fm = { w: {} }; F.CH.forEach(function (c) { Fm.w[c] = 0; }); if (smile) Fm.w.smile = smile;
+    var old = smile || 0, rows = [], peak = 0;
+    for (var q = 1; q <= 90; q++) {
+      st.elapsed += dt; var w = {}; if (smile) w.smile = smile; Si.faceChannels(P, w);
+      var curve = (w.sightCh && w.sightCh[ch]) || 0; F._follow(Fm, w, dt); old += ((w[ch] || 0) - old) * Math.min(1, dt * 9);
+      rows.push({ t: q * dt, curve: curve, made: Fm.w[ch], old: old }); peak = Math.max(peak, curve);
+    }
+    var when = function (key, f) { for (var i = 0; i < rows.length; i++) if (rows[i][key] >= f * peak) return rows[i].t; return 9; };
+    return { rows: rows, peak: peak, c50: when("curve", 0.5), m50: when("made", 0.5), o50: when("old", 0.5), c90: when("curve", 0.9), m90: when("made", 0.9), o90: when("old", 0.9) };
+  }
+  ["surprise:browUp", "shock:jaw", "fear:browInL", "amusement:smile"].forEach(function (fc) {
+    var f = fc.split(":"), o = onset(f[0], f[1]), same = Math.abs(o.m50 - o.c50) < 0.02 && Math.abs(o.m90 - o.c90) < 0.02;
+    if (!same || !(o.o90 > o.c90 + 0.04)) fails++;
+    console.log((same && o.o90 > o.c90 + 0.04 ? "PASS " : "FAIL ") + "made face, " + f[0] + " (" + f[1] + "): 50 % at " + Math.round(o.m50 * 1000) + " ms, 90 % at " + Math.round(o.m90 * 1000) + " ms — as the keyed bodies (" + Math.round(o.c50 * 1000) + " / " + Math.round(o.c90 * 1000) + " ms); with the old smoothing " + Math.round(o.o50 * 1000) + " / " + Math.round(o.o90 * 1000) + " ms");
+  });
+  // a smile already on (the everyday one) and amusement over it: no dip under it, no jump in a frame
+  var a = onset("amusement", "smile", 0.55), dip = a.rows.some(function (r) { return r.made < 0.55 - 1e-6; }), jump = 0;
+  a.rows.forEach(function (r, i) { if (i) jump = Math.max(jump, Math.abs(r.made - a.rows[i - 1].made)); });
+  var okA = !dip && jump < 0.1; if (!okA) fails++;
+  console.log((okA ? "PASS " : "FAIL ") + "the everyday smile stays under the amused one (no dip, at most " + jump.toFixed(3) + " a frame)");
+  // anything else still smoothed: a smile switched on doesn't jump in one frame
+  var Fs = { w: {} }; F.CH.forEach(function (c) { Fs.w[c] = 0; }); F._follow(Fs, { smile: 0.6 }, dt);
+  var okS = Fs.w.smile > 0 && Fs.w.smile < 0.15; if (!okS) fails++;
+  console.log((okS ? "PASS " : "FAIL ") + "a mood or the everyday smile keeps its smoothing (" + Fs.w.smile.toFixed(3) + " of 0.6 after one frame)");
+})();
 if (fails) { console.log(fails + " FAILED"); process.exit(1); }
 console.log("ALL PASS");
