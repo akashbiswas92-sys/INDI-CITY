@@ -25,6 +25,17 @@ var v1 = C.evaluate("Naina", function (n) { return /^Thigh\./.test(n) ? { q: ben
 ["Fix_Sq_Groin.L", "Fix_Sq_Groin.R", "Fix_Sq_Cleft.L", "Fix_Sq_Cleft.R"].forEach(function (k) { ok(near(v1[k], 1), "Naina thighs X -2.2: " + k + " = 1", "got " + v1[k]); });
 console.log("quick check (Naina, thighs X -2.2): " + ["Fix_Sq_Groin.L", "Fix_Sq_Groin.R", "Fix_Sq_Cleft.L", "Fix_Sq_Cleft.R"].map(function (k) { return k + "=" + v1[k].toFixed(4); }).join(" "));
 
+// ---- 1b. Naina v13's deep-bend keys: 1 at -2.2, 0 just short of their start (-1.7), half at -2.0
+["Fix_Sq_DeepCrease.L", "Fix_Sq_DeepCrease.R", "Fix_Sq_CleftFlat"].forEach(function (k) { ok(near(v1[k], 1), "Naina thighs X -2.2: " + k + " = 1", "got " + v1[k]); });
+[[-1.7, 0], [-2.0, 0.5]].forEach(function (c) {
+  var qq = axisQ(1, 0, 0, c[0]), vv = C.evaluate("Naina", function (n) { return /^Thigh\./.test(n) ? { q: qq, loc: [0, 0, 0] } : null; });
+  ["Fix_Sq_DeepCrease.L", "Fix_Sq_DeepCrease.R", "Fix_Sq_CleftFlat"].forEach(function (k) { ok(near(vv[k], c[1]), "Naina thighs X " + c[0] + ": " + k + " = " + c[1], "got " + vv[k]); });
+});
+(function () {   // a v12 Naina file (without those three keys) is still Naina
+  var d = {}; C.VARS.Naina.forEach(function (k, i) { if (!/DeepCrease|CleftFlat/.test(k.key)) d[k.key] = i; });
+  ok(C.profileOf(d) === "Naina", "Naina v12 keys (no deep-bend keys): still Naina", "got " + C.profileOf(d));
+})();
+
 // ---- 2. rest: everything 0 but the keys whose formulas are on at rest (Blender shows them so too)
 var AT_REST = /^(Glute_Flex|Leg_Spread)/;
 Object.keys(C.VARS).forEach(function (P) {

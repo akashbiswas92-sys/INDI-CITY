@@ -1,6 +1,6 @@
 /* MODULE 8e: 🩹 AUTO CORRECTIVE SHAPE KEYS — the fix-up shapes some bodies
-   switch on by themselves when a joint bends far (Naina v12, Zara v11,
-   Carol v9 and the Male v9, made in Blender).
+   switch on by themselves when a joint bends far (Naina v12/v13, Zara v11/v12,
+   Carol v9/v10 and the Male v9/v10, made in Blender).
 
    Those bodies carry shape keys such as Fix_Sq_Groin.L, Fix_Sq_Cleft.R,
    Labia_Part, Leg_Spread_L, Arm_Raise_L, Glute_Flex.L, Anus_Squat … that
@@ -93,6 +93,9 @@ LVS.Correctives = (function () {
     {"key":"Fix_Sq_GroinFill.R","vars":[["h","Thigh.R","euler_x"]]},
     {"key":"Fix_Sq_ThighSpike.R","vars":[["h","Thigh.R","euler_x"]]},
     {"key":"Fix_Sq_ThighSpike.L","vars":[["h","Thigh.L","euler_x"]]},
+    {"key":"Fix_Sq_DeepCrease.L","vars":[["h","Thigh.L","euler_x"]]},
+    {"key":"Fix_Sq_DeepCrease.R","vars":[["h","Thigh.R","euler_x"]]},
+    {"key":"Fix_Sq_CleftFlat","vars":[["l","Thigh.R","euler_x"],["r","Thigh.L","euler_x"]]},
     {"key":"Fix_Kn_Thigh.R","vars":[["l","Thigh.R","euler_x"],["r","Thigh.L","euler_x"],["kl","Shin.R","euler_x"],["kr","Shin.L","euler_x"]]},
     {"key":"Fix_Kn_Crease.R","vars":[["l","Thigh.R","euler_x"],["r","Thigh.L","euler_x"],["kl","Shin.R","euler_x"],["kr","Shin.L","euler_x"]]},
     {"key":"Fix_Sq_HipFlow.L","vars":[["l","Thigh.R","euler_x"],["r","Thigh.L","euler_x"]]},
@@ -185,6 +188,10 @@ LVS.Correctives = (function () {
     'Fix_Sq_GroinFill.R': ({h}) => Math.min(1,Math.max(0,(-h-0.6)/1.072))*Math.min(1,Math.max(0,(-h-0.85)/0.3)),
     'Fix_Sq_ThighSpike.R': ({h}) => Math.min(1,Math.max(0,(-h-0.6)/1.072))*Math.min(1,Math.max(0,(-h-0.85)/0.3)),
     'Fix_Sq_ThighSpike.L': ({h}) => Math.min(1,Math.max(0,(-h-0.6)/1.072))*Math.min(1,Math.max(0,(-h-0.85)/0.3)),
+    // Naina v13: very deep hip bends (0 up to ~103 deg of flex, 1 at ~126 deg)
+    'Fix_Sq_DeepCrease.L': ({h}) => Math.min(1,Math.max(0,(-h-1.8)/0.4)),
+    'Fix_Sq_DeepCrease.R': ({h}) => Math.min(1,Math.max(0,(-h-1.8)/0.4)),
+    'Fix_Sq_CleftFlat': ({l, r}) => Math.min(1,Math.max(0,(-(l+r)/2-1.8)/0.4)),
     'Fix_Kn_Thigh.R': ({kl, kr, l, r}) => Math.min(1,Math.max(0,(-r-1.1)/0.3))*Math.min(1,Math.max(0,(0.5+l)/0.25))*Math.min(1,Math.max(0,(kl-1.25)/0.15))*Math.min(1,Math.max(0,(kr-1.0)/0.12)),
     'Fix_Kn_Crease.R': ({kl, kr, l, r}) => Math.min(1,Math.max(0,(-r-1.1)/0.3))*Math.min(1,Math.max(0,(0.5+l)/0.25))*Math.min(1,Math.max(0,(kl-1.25)/0.15))*Math.min(1,Math.max(0,(kr-1.0)/0.12)),
     'Fix_Sq_HipFlow.L': ({l, r}) => Math.min(1,Math.max(0,(-r-0.6)/1.072)),
