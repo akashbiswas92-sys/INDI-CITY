@@ -250,16 +250,9 @@ LVS.Bharat = (function () {
     P.map = cv(800, 800); P.map.getContext("2d").drawImage(c, 0, 0, 800, 800); c.width = 1;
     await pause();
 
-    // ground, streets, footpaths with kerbs, parks
-    var road = scan("asphalt", 5, 0xffffff), pave = key === "amritsar" ? scan("terrazzo", 3, 0xd6ecff, "assets/city/") : scan("pavers", 3, S.pave), gm = scan(S.ground[0], S.ground[1], S.ground[2]), green = scan("leafy_grass", 4, 0xa9b88c, "assets/nature/");
-    P.wet = [road, pave, gm];
-    [["road", road, y], ["pave", pave, yp], ["green", green, y], ["ground", gm, y]].forEach(function (L) {
-      var tiles = {}; D.layers[L[0]].forEach(function (rs) { var k = Math.floor(rs[0][0] / 2000) + "," + Math.floor(rs[0][1] / 2000); flat(tiles[k] || (tiles[k] = new Buf()), rs, L[2]); });
-      Object.keys(tiles).forEach(function (k) { var m = tiles[k].mesh(L[1]); if (m) G.add(m); });
-    });
-    var K = new Buf();
-    D.kerb.forEach(function (r) { var o = pts(r); for (var i = 0; i < o.length; i++) { var a = o[i], b = o[(i + 1) % o.length], n = Math.max(1, Math.ceil(a.distanceTo(b) / 20)); for (var s = 0; s < n; s++) { var p0 = a.clone().lerp(b, s / n), p1 = a.clone().lerp(b, (s + 1) / n), h0 = y(p0.x, p0.y), h1 = y(p1.x, p1.y), l = p0.distanceTo(p1); K.quad(K.v(p0.x, h0 - 0.1, p0.y, 0, 0), K.v(p1.x, h1 - 0.1, p1.y, l, 0), K.v(p1.x, h1 + 0.12, p1.y, l, 0.22), K.v(p0.x, h0 + 0.12, p0.y, 0, 0.22)); } } });
-    var kmat = scan("plaster", 4, { varanasi: 0xa88a60, amritsar: 0xefeae0 }[key] || 0x8d867a, "assets/city/", 1); P.wet.push(kmat); var km = K.mesh(kmat); if (km) G.add(km);
+    // ground, streets, footpaths with kerbs, parks, what is painted and spilt on them (js/03yc-streets.js)
+    P.wet = []; var kit = { Buf: Buf, flat: flat, pts: pts, inst: inst, std: std, rock: rock, landY: landY, shoreD: shoreD, kindAt: kindAt, at0: at0 }; await LVS.Streets.ground(P, kit);
+    var kmat = scan("plaster", 4, { varanasi: 0xa88a60, amritsar: 0xefeae0 }[key] || 0x8d867a, "assets/city/", 1); P.wet.push(kmat);
     await pause();
 
     // the water's edge: the ghats' steps, or a sea wall; and the water
@@ -270,9 +263,6 @@ LVS.Bharat = (function () {
     var em = E.mesh(kmat, { cast: true }); if (em) G.add(em);
     if (D.water.length) {
       var wb = new Buf(); D.water.forEach(function (rs) { flat(wb, rs, function () { return 0; }); });
-      // on past the edge of the square, to the haze
-      var far = function (x0, x1, z0, z1) { var n = 8; for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) { var ax = x0 + (x1 - x0) * i / n, bx = x0 + (x1 - x0) * (i + 1) / n, az = z0 + (z1 - z0) * j / n, bz = z0 + (z1 - z0) * (j + 1) / n; if (shoreD(P, (ax + bx) / 2, (az + bz) / 2) < 0) wb.quad(wb.v(ax, 0, az, 0, 0), wb.v(ax, 0, bz, 0, 1), wb.v(bx, 0, bz, 1, 1), wb.v(bx, 0, az, 1, 0)); } };
-      far(480, 1700, -480, 480); far(480, 1700, 480, 1700); far(480, 1700, -1700, -480); far(-480, 480, 480, 1700); far(-480, 480, -1700, -480);
       var wm = LVS.Water && LVS.Water.material ? LVS.Water.material({ deep: S.deep, shallow: S.shallow, chop: { varanasi: 0.45, amritsar: 0.1 }[key] || 0.9 }) : new THREE.MeshStandardMaterial({ color: S.deep, roughness: 0.2 });
       P.waterMat = wm; var wmesh = wb.mesh(wm); wmesh.receiveShadow = false; var pp = wmesh.geometry.attributes.position, dd = new Float32Array(pp.count); for (q = 0; q < pp.count; q++) dd[q] = Math.min(8, Math.max(0.4, -shoreD(P, pp.getX(q), pp.getZ(q)) * 0.3)); wmesh.geometry.setAttribute("aDepth", new THREE.BufferAttribute(dd, 1)); G.add(wmesh);
     }
@@ -326,28 +316,10 @@ LVS.Bharat = (function () {
     });
     await pause();
 
-    // lamp posts with the wires strung between them
-    var lamps = D.lamps.map(function (l) { return [l[0] / 10, y(l[0] / 10, l[1] / 10), l[1] / 10, 1, l[2] / 100]; });
-    inst(P, new THREE.CylinderGeometry(0.06, 0.1, 6.4, 6).translate(0, 3.2, 0), std(P, 0x6e7276, 0.6), lamps, true);
-    P.lampMat = std(P, 0xfff0cc, 0.5); P.lampMat.emissive.setHex(0xffc56e); P.lampMat.emissiveIntensity = 0; inst(P, new THREE.BoxGeometry(0.26, 0.12, 0.9).translate(0, 6.3, 0.5), P.lampMat, lamps);
-    lamps.forEach(function (l) { P.cols.push(PH.addCircle(l[0] + P.ox, l[2] + P.oz, 0.14, "prop")); });
-    var wires = []; lamps.forEach(function (a, i) { var best = [lamps[i + 1], lamps[i + 2]]; best.forEach(function (b, k) { if (!b || Math.hypot(a[0] - b[0], a[2] - b[2]) > 48) return; for (var w = 0; w < 2; w++) for (var s = 0; s < 6; s++) [s, s + 1].forEach(function (t) { t /= 6; wires.push(a[0] + (b[0] - a[0]) * t, a[1] + 5.9 - w * 0.35 + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * (0.7 + k * 0.3), a[2] + (b[2] - a[2]) * t); }); }); });
-    var wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(wires, 3)); var wmat = new THREE.LineBasicMaterial({ color: 0x1c1c1e }); P.own.push(wmat); G.add(new THREE.LineSegments(wg, wmat));
-    // market carts under umbrellas along the busy pavements
-    var carts = [], tries = 0; while (carts.length < 46 && tries++ < 6000) { var kx = R() * 760 - 380, kz = R() * 760 - 380; if (kindAt(P, kx, kz) !== 2 || D.ghat && shoreD(P, kx, kz) < 40) continue; var nr = false; for (var an = 0; an < 8; an++) if (kindAt(P, kx + Math.cos(an * 0.785) * 2.2, kz + Math.sin(an * 0.785) * 2.2) === 1) nr = true; if (!nr || PH.resolveCircle(kx + P.ox, kz + P.oz, 0.9).hit) continue; carts.push([kx, yp(kx, kz), kz, 1, R() * 6.28]); P.cols.push(PH.addCircle(kx + P.ox, kz + P.oz, 0.75, "prop", 1)); }
-    var cloths = [0xd8452e, 0xe8a326, 0x2f7f5f, 0x2d5f9c]; inst(P, new THREE.BoxGeometry(1.7, 0.12, 1).translate(0, 0.85, 0), std(P, 0x7a5230, 0.9), carts, true); inst(P, new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12).rotateX(Math.PI / 2).translate(0.55, 0.34, 0.5), std(P, 0x2a2a2a, 0.8), carts); inst(P, new THREE.BoxGeometry(0.08, 0.8, 0.08).translate(-0.7, 0.4, 0), std(P, 0x6a4a2c, 0.9), carts);
-    cloths.forEach(function (cl, i) { inst(P, new THREE.ConeGeometry(1.45, 0.55, 10, 1, true).translate(0, 2.45, 0), std(P, cl, 0.85, true), carts.filter(function (_, k) { return k % 4 === i; }), true); });
-    inst(P, new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5).translate(0, 1.6, 0), std(P, 0x8a6a44, 0.9), carts);
-    [0xe8862a, 0xc9302c, 0x7fae3a, 0xf0c936].forEach(function (cl, i) { inst(P, new THREE.IcosahedronGeometry(0.2, 1).scale(1.3, 0.8, 1.2).translate(-0.6 + i * 0.4, 1.0, (i % 2) * 0.3 - 0.15), std(P, cl, 0.7, false, "wood"), carts); });
     var stones = [rock(0xc9a873, 3), rock(0xd4775a, 2.5), rock(0xe0b277, 3)]; landmarks(P, y); P.group.traverse(function (o) { if (o.isMesh && stones.indexOf(o.material) >= 0) metres(o.geometry); });
-    trees(P, y);
+    await LVS.Streets.furniture(P); await LVS.Streets.trees(P);      // lamps, wires, medians, railings, stalls; the trees
     parkedAutos(P);
-    // a ring of plain blocks beyond the edge, so the city goes on into the haze
-    var ringB = [], rg = new Buf(), R2 = rng(99);
-    for (var ex = -760; ex <= 760; ex += 40) for (var ez = -760; ez <= 760; ez += 40) { if (Math.max(Math.abs(ex), Math.abs(ez)) < 420 || shoreD(P, ex, ez) < (Math.max(Math.abs(ex), Math.abs(ez)) > 480 ? 40 : 45)) continue; ringB.push([ex + R2() * 12, landY(P, ex, ez) - 1, ez + R2() * 12, 0.7 + R2() * 0.6, R2() * 0.4]); }
-    S.tints.slice(0, 4).forEach(function (t, i) { inst(P, new THREE.BoxGeometry(24, 13, 21).translate(0, 6.5, 0), std(P, new THREE.Color(t).multiplyScalar(0.8), 0.95), ringB.filter(function (_, k) { return k % 4 === i; })); });
-    for (ex = -1600; ex < 1600; ex += 80) for (ez = -1600; ez < 1600; ez += 80) { if (ex >= -400 && ex < 400 && ez >= -400 && ez < 400) continue; if (shoreD(P, ex + 40, ez + 40) < 8) continue; var gy = function (a, b) { return Math.max(1.5, landY(P, a, b)) - 0.05; }; rg.quad(rg.v(ex, gy(ex, ez), ez, ex, ez), rg.v(ex, gy(ex, ez + 80), ez + 80, ex, ez + 80), rg.v(ex + 80, gy(ex + 80, ez + 80), ez + 80, ex + 80, ez + 80), rg.v(ex + 80, gy(ex + 80, ez), ez, ex + 80, ez)); }
-    var rm = rg.mesh(gm); if (rm) G.add(rm);
+    await LVS.Streets.beyond(P);                                     // the city and the sea go on into the haze
     G.position.set(P.ox, 0, P.oz); G.updateMatrixWorld(true);
   }
   /* what js/03w-interiors.js needs to know of a building, in world coordinates */
@@ -474,20 +446,6 @@ LVS.Bharat = (function () {
     var hull = new THREE.ExtrudeGeometry(sh, { depth: 0.9, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.35, 0), p = hull.attributes.position; for (var i = 0; i < p.count; i++) { var k = Math.abs(p.getX(i)) / 4; if (p.getY(i) > 0) p.setY(i, p.getY(i) + k * k * 0.6); else { p.setX(i, p.getX(i) * 0.8); p.setZ(i, p.getZ(i) * 0.6); } } hull.computeVertexNormals();
     var cs = [0x2d6aa3, 0xc9822a, 0x3f7f56, 0xa8402f]; P.boats = []; cs.forEach(function (c, i) { var L = list.filter(function (_, k) { return k % 4 === i; }).map(function (b, k) { return [b[0], 0, b[1], s, k * 1.9 + i]; }), m = inst(P, hull.clone(), std(P, c, 0.7, false, "wood"), L, true); if (m) P.boats.push({ m: m, L: L }); }); hull.dispose();
   }
-  function trees(P, y) {
-    if (!LVS.IslandLife || !LVS.IslandLife.onPlants) return;
-    LVS.IslandLife.onPlants(function () {
-      var pr = LVS.IslandLife.street();
-      if (cur !== P && !busy) return; if (P.dead) return;
-      var T = {}, coast = P.key === "mumbai";
-      P.data.trees.forEach(function (t, i) { var x = t[0] / 10, z = t[1] / 10, tid = P.key + ":g" + t[0] + "_" + t[1], tw = LVS.Objects.tweak(tid, x, z, 0); P.objs.push({ id: tid, name: coast && i % 5 === 0 ? "Palm" : "Tree", cat: "tree", x: (tw ? tw.x : x) + P.ox, z: (tw ? tw.z : z) + P.oz, x0: x + P.ox, z0: z + P.oz, y: y(x, z), r: 0.8, h: 5, how: "place" }); if (!tw) return; x = tw.x; z = tw.z; var kind = coast && (i % 5 === 0 || shoreD(P, x, z) < 30) && pr.palm ? "palm" : "tree", k = Math.floor(x / 100) + "," + Math.floor(z / 100); (T[k] || (T[k] = { x: 0, z: 0, n: 0, l: { tree: [], palm: [] } })); T[k].x += x; T[k].z += z; T[k].n++; T[k].l[kind].push([x, y(x, z) - 0.05, z, (0.72 + (i * 37 % 40) / 100) * tw.s, i * 2.4 + tw.yaw]); P.cols.push(LVS.Physics.addCircle(x + P.ox, z + P.oz, 0.32, "tree")); });
-      P.treeTiles = Object.keys(T).map(function (k) {
-        var q = T[k], lod = [[], []];
-        ["tree", "palm"].forEach(function (kd) { [pr[kd], pr[kd + "Far"] || pr[kd]].forEach(function (list, f) { list.forEach(function (one, vi) { var L = q.l[kd].filter(function (_, i) { return i % list.length === vi; }); if (!L.length) return; var m = inst(P, one.geo, one.mats, L, !f); m.userData.sharedGeo = true; m.visible = !!f; lod[f].push(m); m.updateMatrixWorld(true); }); }); });
-        return { x: q.x / q.n + P.ox, z: q.z / q.n + P.oz, lod: lod, near: false };
-      });
-    });
-  }
   function parkedAutos(P) {
     LVS.ensureGLTFLoader().then(function () {
       new THREE.GLTFLoader().load("assets/world/auto.glb", function (gl) {
@@ -552,13 +510,12 @@ LVS.Bharat = (function () {
   function update(dt) {
     LVS.Interiors.update(dt, cur ? cur.recs : []); if (!cur) return; var P = cur, t = st.elapsed, n = LVS.Climate ? LVS.Climate.night() : 0;
     if ((lt -= dt) < 0) {
-      lt = 0.3; var cp = st.camera.position, R = 130 * (LVS.Quality ? LVS.Quality.draw() : 1);
-      (P.treeTiles || []).forEach(function (q) { var near = Math.hypot(q.x - cp.x, q.z - cp.z) < R; if (near !== q.near) { q.near = near; q.lod[0].forEach(function (m) { m.visible = near; }); q.lod[1].forEach(function (m) { m.visible = !near; }); } });
+      lt = 0.3;
       P.lit.forEach(function (m) { m.emissiveIntensity = n * 0.9; }); P.lampMat.emissiveIntensity = n * 3;
     }
     if (P.flames) P.flame.emissiveIntensity = 2.2 + Math.sin(t * 17) * 0.4 + Math.sin(t * 29) * 0.3;
     var rough = LVS.Climate ? 0.7 + LVS.Climate.wind().s * 0.14 : 1;
-    LVS.Temples.update(P); LVS.Daily.update(P, dt);
+    LVS.Temples.update(P); LVS.Daily.update(P, dt); LVS.Streets.update(P, dt);
     if (P.boats) P.boats.forEach(function (b, k) { b.L.forEach(function (l, i) { DUM.position.set(l[0], Math.sin(t * 1.1 + i * 1.7 + k) * 0.09 * rough, l[2]); DUM.scale.setScalar(l[3]); DUM.rotation.set(Math.sin(t * 0.9 + i) * 0.035 * rough, l[4], Math.sin(t * 0.7 + i * 2) * 0.02 * rough); DUM.updateMatrix(); b.m.setMatrixAt(i, DUM.matrix); }); b.m.instanceMatrix.needsUpdate = true; });
   }
   // the camera stays on this side of the walls in the narrow lanes
