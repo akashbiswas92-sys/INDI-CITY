@@ -33,6 +33,9 @@ import "../js/03q-food.js";
 import "../js/03p-civic.js";
 import "../js/03u-bharat.js";       // 🇮🇳 real places in India from open map data
 import "../js/03w-interiors.js";    // 🚪 inside them: rooms, stairs, lifts, roofs
+import "../js/03wa-flats.js";       // 🏠 flats of 1 to 4 bedrooms with kitchens and bathrooms, planned for every residential storey
+import "./flat-planner.js";         //    …in a worker
+import "../js/03wc-flatdraw.js";    // 🛋 and those flats to look at: walls, tiles, windows, light, furniture
 import "../js/03y-temples.js";      // 🛕 their temples: spires, halls, sanctums
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
