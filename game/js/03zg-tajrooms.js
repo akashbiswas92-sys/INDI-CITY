@@ -107,7 +107,7 @@ LVS.TajRooms = (function () {
   def("drapes", function (P, v) {
     var c = [["drape"], ["gold"], ["taupe"], ["silk"], ["cloth", 0x8c7a66], ["teal", 0x5f8a8c]][v % 6]; P.use("ebony"); P.tube([[-1.1, 2.62, 0.1], [1.1, 2.62, 0.1]], 0.016, 8); [-1.1, 1.1].forEach(function (x) { P.soft(x, 2.62, 0.1, 0.06, 0.06, 0.06, 0.03, 0, 2); });
     [-1, 1].forEach(function (s) { P.use(c[0], c[1]); P.sheet(34, 10, function (u, t) { var y = 2.61 - t * 2.59, tie = v > 5 ? 1 - 0.55 * Math.exp(-Math.pow((y - 1.05) / 0.35, 2)) : 1, x = 0.58 + u * 0.5 * tie + (1 - tie) * 0.42; return [s * x, y, 0.1 + 0.045 * sin(u * PI * 9) * (0.6 + 0.4 * t) + 0.01 * sin(u * 23 + t * 4)]; }, function (u, t) { return [u * 1.1 / K.REP[P.k[0]], t * 2.6 / K.REP[P.k[0]]]; }, function (u, t) { return 0.62 + 0.38 * (0.5 + 0.5 * sin(u * PI * 9)); }, s < 0); P.sheet(34, 2, function (u, t) { return [s * (0.58 + u * 0.5), 2.61 - t * 2.59, 0.092 + 0.045 * sin(u * PI * 9)]; }, null, function () { return 0.5; }, s > 0); if (v > 5) P.use("brass").tube([[s * 0.98, 1.05, 0.02], [s * 0.86, 1.02, 0.17], [s * 1.02, 1.06, 0.02]], 0.012, 5); });
-    P.glass(4, 0xffffff, 0.42, function (p) { [-1, 1].forEach(function (s) { p.sheet(14, 1, function (u, t) { return [s * (0.24 + u * 0.4), 2.6 - t * 2.55, 0.05 + 0.022 * sin(u * PI * 7)]; }, function (u, t) { return [u, t]; }); }); });      // the sheer ones
+    P.glass(4, 0xffffff, 0.3, function (p) { [-1, 1].forEach(function (s) { p.sheet(14, 1, function (u, t) { return [s * (0.24 + u * 0.4), 2.6 - t * 2.55, 0.05 + 0.022 * sin(u * PI * 7)]; }, function (u, t) { return [u, t]; }); }); });      // the sheer ones
   });
 
   /* ---------------- lights ---------------- */

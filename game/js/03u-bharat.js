@@ -312,7 +312,7 @@ LVS.Bharat = (function () {
           var rb = T[4]; rb.quad(rb.v(a.x, top, a.y, 0, 0, col), rb.v(a.x, top + par, a.y, 0, par, col), rb.v(b.x, top + par, b.y, l, par, col), rb.v(b.x, top, b.y, l, 0, col));
         }
       });
-      if (B[2] !== 2 && B[2] !== 3) flat(T[4], rec.shaft ? B[0].concat([holeOf(rec, P)]) : B[0], function () { return top; }, rc);
+      if (B[2] !== 2 && B[2] !== 3) flat(T[4], (rec.shaft ? B[0].concat([holeOf(rec, P)]) : B[0]).concat(LVS.Taj ? LVS.Taj.roofHoles(B[3]) : []), function () { return top; }, rc);
       if (rec.shaft) headhouse(T[4], rec, P, col, rc);
       register(P, rec, top - lo, SB);
       if (A > 45 && fl > 1 && B[2] !== 3 && inside(o, cx, cz) && rec.shaft) { var tq = LVS.Interiors.frame(rec.shaft.x - P.ox, rec.shaft.z - P.oz, rec.shaft.a), te = tq(0, rec.shaft.l + 1.4); if (inside(o, te[0], te[1]) && R() < 0.8) { var ts = 0.8 + R() * 0.3; tanks.push([te[0], top, te[1], ts]); rec.tank = [te[0] + P.ox, te[1] + P.oz]; } }

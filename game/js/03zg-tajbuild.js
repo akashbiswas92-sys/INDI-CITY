@@ -41,8 +41,9 @@ LVS.TajBuild = (function () {
   // a rectangular opening: its sides, head and (above the floor) its sill, going back d
   function reveal(P, m, s, w, y0, y1, d, sill) { P.use(m); var a = s - w / 2, b = s + w / 2; P.quad([[a, y0, 0], [a, y0, -d], [a, y1, -d], [a, y1, 0]], null, 0.85); P.quad([[b, y0, -d], [b, y0, 0], [b, y1, 0], [b, y1, -d]], null, 0.85); P.quad([[a, y1, 0], [a, y1, -d], [b, y1, -d], [b, y1, 0]], null, 0.7); P.use(sill || m).quad([[a, y0 + 0.004, 0], [b, y0 + 0.004, 0], [b, y0 + 0.004, -d], [a, y0 + 0.004, -d]]); }
   function casing(P, m, s, w, y0, y1, b, d) { P.use(m); P.box(s - w / 2 - b, s - w / 2, y0, y1 + b, 0, d, "bd"); P.box(s + w / 2, s + w / 2 + b, y0, y1 + b, 0, d, "bd"); P.box(s - w / 2, s + w / 2, y1, y1 + b, 0, d, "blr"); }
-  // timber sashes and tinted glass
-  function pane(P, m, s, w, y0, y1, z, tint) { P.use(m); var a = s - w / 2, b = s + w / 2, f = 0.05; P.box(a, b, y0, y0 + f, z - 0.03, z + 0.03, "b"); P.box(a, b, y1 - f, y1, z - 0.03, z + 0.03, "b"); [a, b - f, s - f / 2].forEach(function (x) { P.box(x, x + f, y0 + f, y1 - f, z - 0.03, z + 0.03, "bud"); }); if (y1 - y0 > 1.1) P.box(a + f, b - f, y0 + (y1 - y0) * 0.7, y0 + (y1 - y0) * 0.7 + 0.035, z - 0.02, z + 0.025, "blr"); P.glass(2, tint || 0x5f7f86, 0.3, function (p) { p.quad([[a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z]], [[0, 0], [1, 0], [1, 1], [0, 1]]); }); }
+  // timber sashes and tinted glass (none if the front brings its own panes: rec.glaze)
+  var panes = true;
+  function pane(P, m, s, w, y0, y1, z, tint) { P.use(m); var a = s - w / 2, b = s + w / 2, f = 0.05; P.box(a, b, y0, y0 + f, z - 0.03, z + 0.03, "b"); P.box(a, b, y1 - f, y1, z - 0.03, z + 0.03, "b"); [a, b - f, s - f / 2].forEach(function (x) { P.box(x, x + f, y0 + f, y1 - f, z - 0.03, z + 0.03, "bud"); }); if (y1 - y0 > 1.1) P.box(a + f, b - f, y0 + (y1 - y0) * 0.7, y0 + (y1 - y0) * 0.7 + 0.035, z - 0.02, z + 0.025, "blr"); if (panes) P.glass(2, tint || 0x5f7f86, 0.3, function (p) { p.quad([[a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z]], [[0, 0], [1, 0], [1, 1], [0, 1]]); }); }
   // a board with a pointed arch cut out of it, half width hw, from y0 (it springs at sp) to top
   function spandrel(P, m, x, hw, sp, ap, top, z0, z1, n) { P.use(m); var L = RM.arch(hw, sp, ap, n || 9), i, a, b; for (i = 1; i < L.length - 2; i++) { a = L[i]; b = L[i + 1]; P.quad([[x + b[0], b[1], z1], [x + a[0], a[1], z1], [x + a[0], top, z1], [x + b[0], top, z1]]); P.quad([[x + a[0], a[1], z0], [x + b[0], b[1], z0], [x + b[0], top, z0], [x + a[0], top, z0]]); P.quad([[x + a[0], a[1], z0], [x + a[0], a[1], z1], [x + b[0], b[1], z1], [x + b[0], b[1], z0]], null, 0.7); } }
   // three figures of the room's number on a small plate
@@ -204,5 +205,5 @@ LVS.TajBuild = (function () {
     R.items.forEach(function (q) { jobs.push(function () { heap.L = at(q.x + sin(q.ry) * 0.3, q.z + cos(q.ry) * 0.3); heap.add(K.piece(q.n, q.v), q.x, q.y, q.z, q.ry); }); });
     return { heap: heap, jobs: jobs };
   }
-  return { hall: hall, room: room, ST: ST, pane: pane, spandrel: spandrel, newel: newel };
+  return { panes: function (on) { panes = on; }, hall: hall, room: room, ST: ST, pane: pane, spandrel: spandrel, newel: newel };
 })();

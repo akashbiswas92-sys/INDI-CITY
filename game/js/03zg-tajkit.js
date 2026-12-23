@@ -145,7 +145,7 @@ LVS.TajKit = (function () {
         " if (vL < 0.5) { d = max(0.0, 1.0 - d); a = vC.a * smoothstep(0.0, 0.75, d); }\n else if (vL < 1.5) { d = max(0.0, 1.0 - d); c = vC.rgb * uLamp * uGlow * d * d * d * vC.a * 1.3; }\n" +
         " else if (vL < 2.5) { vec3 e = room(reflect(-V, n), 0.12); float f = 0.07 + 0.75 * k; a = vC.a * (1.0 - k) + 0.5 * k; c = e * f + vC.rgb * lit * a * 0.35; }\n" +
         " else if (vL < 3.5) { vec3 q = cross(dFdx(vW), dFdy(vW)); vec3 fn = length(q) > 0.0 ? normalize(q) : n; vec3 r = reflect(-V, normalize(fn + n * 0.4)); float s = pow(max(0.0, sin(r.x * 19.0 + r.y * 7.0) * sin(r.y * 23.0) * sin(r.z * 21.0 + r.x * 5.0)), 2.0), t = 0.75 + 0.25 * sin(uT * 3.0 + vW.x * 40.0 + vW.y * 31.0); a = 0.16 + 0.42 * k; c = (vec3(1.0, 0.94, 0.84) * (0.1 + 0.5 * k + 3.2 * s * t) * (0.3 + uGlow * 0.6) + uDay * 0.1) * vC.rgb; }\n" +
-        " else if (vL < 4.5) { float w = 0.8 + 0.2 * sin(vU.x * 90.0); a = vC.a; c = vC.rgb * (uDay * (0.55 + vM.z) * w + lit * 0.55) * a; }\n" +
+        " else if (vL < 4.5) { float w = 0.8 + 0.2 * sin(vU.x * 90.0); a = vC.a; c = vC.rgb * (uDay * (0.3 + 0.35 * vM.z) * w + lit * 0.3) * a; }\n" +
         " else { a = vC.a; c = (vC.rgb * (lit * 0.6 + uDay * 0.5) + room(reflect(-V, n), 1.0) * 0.08) * a; }\n gl_FragColor = vec4(c * uExp, a);", { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })
     }; return mats;
   }
