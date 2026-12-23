@@ -48,7 +48,7 @@ LVS.Blocks = (function () {
     });
     M = {
       op: LVS.Bayfront.skin(new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 0.86 })),
-      fl: new THREE.MeshStandardMaterial({ vertexColors: true, map: tiles, roughness: 0.5 }),
+      fl: new THREE.MeshStandardMaterial({ color: 0xb8b3a9, vertexColors: true, map: tiles, roughness: 0.5 }),
       gl: LVS.Bayfront.glass(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.45, transparent: true, depthWrite: false, envMapIntensity: 1.7, side: THREE.DoubleSide })),
       lamp: new THREE.MeshBasicMaterial({ color: 0xfff4dc })
     };
@@ -254,7 +254,7 @@ LVS.Blocks = (function () {
     var A = S.dec, zf = B.o.d / 2, st = B.deco, R = rnd(B.o.seed * 71 + k * 13), wins = ops.filter(function (o) { return !o.bath; }), m = wins.length, x0 = -B.o.w / 2, x1 = B.o.w / 2;
     function open(o) { o.bay = true; o.y0 = y + 0.12; o.y1 = y + 2.3; }
     function enclose(a, b, dep) {                                       // closed in with sliding panes years ago
-      var z = zf + dep - 0.02, n = Math.max(2, Math.round((b - a) / 0.85)); A.s = R() < 0.5 ? 2.5 : 2; quad(A, [a, y + 0.93, z], [b, y + 0.93, z], [b, top - 0.12, z], [a, top - 0.12, z], [0x10161a, 0x1b2022, 0x26221d][Math.floor(R() * 3)]); A.s = 3; for (var i = 0; i <= n; i++) { var u = a + (b - a) * i / n; box(A, 0x8f918c, u - 0.025, u + 0.025, y + 0.93, top - 0.1, z, z + 0.03, "+z+x-x"); } box(A, 0x8f918c, a, b, top - 0.16, top - 0.08, zf, z + 0.04, "+z-y+x-x"); A.s = 1;
+      var z = zf + dep - 0.02, n = Math.max(2, Math.round((b - a) / 0.85)); A.s = R() < 0.5 ? 2.5 : 2; quad(A, [a, y + 0.93, z], [b, y + 0.93, z], [b, top - 0.12, z], [a, top - 0.12, z], 0); for (var q = A.c.length - 18, tb = 0.1 + 0.25 * (B.id % 4), ch = R(); q < A.c.length; q += 3) { A.c[q] = tb; A.c[q + 1] = (A.p[q + 1] - y) / 4; A.c[q + 2] = ch; } A.s = 3; for (var i = 0; i <= n; i++) { var u = a + (b - a) * i / n; box(A, 0x8f918c, u - 0.025, u + 0.025, y + 0.93, top - 0.1, z, z + 0.03, "+z+x-x"); } box(A, 0x8f918c, a, b, top - 0.16, top - 0.08, zf, z + 0.04, "+z-y+x-x"); A.s = 1;
     }
     function washing(a, b, dep) { if (R() < 0.45) return; A.s = 3; var u = a + 0.15, z = zf + dep + 0.12; while (u < b - 0.4) { var w = 0.3 + R() * 0.45, h = 0.45 + R() * 0.6, c = [0x8a2f2a, 0xb9b3a4, 0x2f4f7a, 0xb8862a, 0x3f6a4a, 0x7a3f62, 0xa9a79e][Math.floor(R() * 7)]; quad(A, [u, y + 0.95 - h, z], [u + w, y + 0.95 - h, z + 0.03], [u + w, y + 0.97, z - 0.04], [u, y + 0.97, z - 0.04], c); u += w + 0.05 + R() * 0.3; } A.s = 1; }
     if (k < 2) { box(A, P[1], x0 - 0.05, x1 + 0.05, y - 0.12, y + 0.03, zf, zf + 0.4, "+z+x-x+y-y"); }
@@ -314,6 +314,8 @@ LVS.Blocks = (function () {
     var ys = []; for (var k = 0; k <= n; k++) ys.push(B.y0 + 0.15 + k * fh); B.ys = ys;      // ys[n]: the roof terrace
     // the stair core, back left: two flights side by side, a landing behind them
     var sw = W < 9 ? 1.0 : 1.1, landing = 1.15, run = Math.min(fh / 0.6, D - landing - 2.6);
+    // a string course round the building at a floor's height (a ring: indoors the ceiling is over you, not its underside)
+    function band(A, hex, d, y0, y1) { var X = o.w / 2, Z = o.d / 2; box(A, hex, -X - d, X + d, y0, y1, Z - T, Z + d, "+x-x+z-y+y"); box(A, hex, -X - d, X + d, y0, y1, -Z - d, -Z + T, "+x-x-z-y+y"); box(A, hex, X - T, X + d, y0, y1, -Z + T, Z - T, "+x-y+y"); box(A, hex, -X - d, -X + T, y0, y1, -Z + T, Z - T, "-x-y+y"); }
     var C = { ax0: I.x0 + 0.12, ax1: I.x0 + 0.12 + sw, bx0: I.x0 + 0.22 + sw, bx1: I.x0 + 0.22 + 2 * sw, zb: I.z0 + landing, zf: I.z0 + landing + run };
     var wantLift = o.lift !== undefined ? o.lift : (n >= 5 && W >= 12);
     var lift = wantLift ? { x0: C.bx1 + 0.3, x1: C.bx1 + 2.1, z0: I.z0 + 0.15, z1: I.z0 + 1.95 } : null;
@@ -340,7 +342,7 @@ LVS.Blocks = (function () {
       if (k > 0 && lift && k < n) holes.push([lift.x0, lift.x1, lift.z0, lift.z1]);
       // the floor: tiles on a slab (the slab's underside is the ceiling of the storey below)
       rectMinus(I.x0, I.x1, I.z0, I.z1, holes).forEach(function (r) {
-        box(S.fl, k === n ? 0xb9b2a6 : (k === 0 && shopFront ? 0xd9d4c8 : 0xf1ece2), r[0], r[1], y - 0.03, y, r[2], r[3], "+y");
+        box(S.fl, k === n ? 0xb9b2a6 : (k === 0 && shopFront ? 0xa39b8a : 0xd6cfc0), r[0], r[1], y - 0.03, y, r[2], r[3], "+y");
         if (k > 0) box(B.st[k - 1].ce, 0xf4f2ec, r[0], r[1], y - 0.25, y - 0.03, r[2], r[3], "-y+x-x+z-z");
       });
       if (k === 0) box(S.ext, 0x9c968c, -o.w / 2 - 0.3, o.w / 2 + 0.3, B.y0 - 2.0, y - 0.03, -o.d / 2 - 0.3, o.d / 2 + 0.3, "+x-x+z-z+y");        // the plinth
@@ -392,8 +394,8 @@ LVS.Blocks = (function () {
       wallRun(B, S, "z", I.x1, 1, I.z0, I.z1, yb, top, wr, k, paint, trim, rr, style);
       if (H) H.wins = front.map(function (w) { return { w: w, x: (w.a + w.b) / 2, z: I.z1 - 0.01, ry: Math.PI }; }).concat(wb.map(function (w) { return { w: w, x: (w.a + w.b) / 2, z: I.z0 + 0.01, ry: 0 }; }), wr.map(function (w) { return { w: w, x: I.x1 - 0.01, z: (w.a + w.b) / 2, ry: -Math.PI / 2 }; }));
       // the band between storeys, outside
-      if (!PL || k === 0) box(S.dec, trim, -o.w / 2 - 0.08, o.w / 2 + 0.08, top - 0.05, top + 0.22, -o.d / 2 - 0.08, o.d / 2 + 0.08, "+x-x+z-z-y+y");
-      else box(S.dec, B.deco === 0 ? trim : paint, -o.w / 2 - 0.03, o.w / 2 + 0.03, top - 0.05, top + 0.2, -o.d / 2 - 0.03, o.d / 2 + 0.03, "+x-x+z-z-y+y");
+      if (!PL || k === 0) band(S.dec, trim, 0.08, top - 0.05, top + 0.22);
+      else band(S.dec, B.deco === 0 ? trim : paint, 0.03, top - 0.05, top + 0.2);
       // ---- the stairs: flight k rises from storey k to k + 1 ----
       var A2 = k % 2 === 0, sx0 = A2 ? C.ax0 : C.bx0, sx1 = A2 ? C.ax1 : C.bx1, steps = Math.max(8, Math.round(fh / 0.17)), sd = run / steps, rise = fh / steps;
       for (var s = 0; s < steps; s++) {
@@ -618,6 +620,10 @@ LVS.Blocks = (function () {
       [-0.72, 0.72].forEach(function (e) { cyl(A, 0x4a2c18, tx + e, y + 0.43, y + 0.46, tz, 0.19, 12); [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]].forEach(function (l) { box(A, 0x3a2414, tx + e + l[0] - 0.013, tx + e + l[0] + 0.013, y, y + 0.43, tz + l[1] - 0.013, tz + l[1] + 0.013); }); var bx = tx + e * 1.22; [-0.15, 0.15].forEach(function (z) { box(A, 0x3a2414, bx - 0.013, bx + 0.013, y + 0.43, y + 0.88, tz + z - 0.013, tz + z + 0.013); }); box(A, 0x4a2c18, bx - 0.015, bx + 0.015, y + 0.8, y + 0.9, tz - 0.17, tz + 0.17); });
     }
     else if (kind === 0) for (var sk = 0; sk < 4; sk++) { var px = F.x1 - 1.0 - sk * 0.62, pz = I.z1 - 0.95; cyl(A, 0x9a8a62, px, y, y + 0.46, pz, 0.25, 10); cyl(A, 0xb0a078, px, y + 0.46, y + 0.55, pz, 0.27, 10); cyl(A, [0xb98a2a, 0xa9502a, 0xc9bfa0, 0x5f7a3a][sk], px, y + 0.545, y + 0.56, pz, 0.23, 10); B.cols.push(LVS.Physics.addCircle(toW(B, px, pz).x, toW(B, px, pz).z, 0.25, "prop", 0.56)); }      // open sacks of dal, chillies, rice
+    else for (var dk = 0; dk < 3; dk++) {                                                    // low tables down the middle, stacked with what's new
+      var dx = F.x0 + 2.4 + dk * 2.9, dz = cz + 2.9; if (dx > F.x1 - 1.9 || dz > I.z1 - 1.7) continue; box(A, 0x5b4632, dx - 0.7, dx + 0.7, y + 0.66, y + 0.70, dz - 0.4, dz + 0.4); [[-0.64, -0.34], [0.64, -0.34], [-0.64, 0.34], [0.64, 0.34]].forEach(function (l) { box(A, 0x3c2d1f, dx + l[0] - 0.03, dx + l[0] + 0.03, y, y + 0.66, dz + l[1] - 0.03, dz + l[1] + 0.03); }); box(A, 0x4b3926, dx - 0.64, dx + 0.64, y + 0.2, y + 0.23, dz - 0.35, dz + 0.35); solid(B, dx - 0.7, dx + 0.7, dz - 0.4, dz + 0.4, 0, "prop", 0.8);
+      for (var a1 = 0; a1 < 5; a1++) for (var b1 = 0; b1 < 2; b1++) { var ux = dx - 0.62 + a1 * 0.25, uz = dz - 0.33 + b1 * 0.34, n1 = 2 + Math.floor(R() * 4); for (var e1 = 0; e1 < n1; e1++) { var o1 = R() * 0.012; box(A, G2[Math.floor(R() * 6)], ux + o1, ux + 0.2 + o1, y + 0.7 + e1 * 0.035, y + 0.732 + e1 * 0.035, uz, uz + 0.28, "+x-x+y+z-z"); } }
+    }
   }
   // an open-plan office floor: rows of desks with screens and chairs, a meeting table by the windows
   function officeFloor(B, S, k, y, top, F, R, C) {

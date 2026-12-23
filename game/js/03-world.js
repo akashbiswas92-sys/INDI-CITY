@@ -491,8 +491,8 @@ LVS.World = (function () {
     function surfStrip(off, w, op) {
       var g = new THREE.PlaneGeometry(w, 420, 4, 210); g.rotateX(-Math.PI / 2);
       var P = g.attributes.position;
-      for (var i = 0; i < P.count; i++) { P.setX(i, P.getX(i) + shoreX(P.getZ(i)) + off); P.setY(i, Math.max(-0.05, beachY(P.getX(i) - 0.7, P.getZ(i)) + 0.03)); }      // it lies on the wet sand, not in it
-      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: op, depthWrite: false }));
+      for (var i = 0; i < P.count; i++) { P.setX(i, P.getX(i) + shoreX(P.getZ(i)) + off); P.setY(i, Math.max(-0.05, beachY(P.getX(i) - 0.7, P.getZ(i)) + 0.05)); }      // it lies on the wet sand, not in it
+      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }));
       m.renderOrder = 2; m.userData.noEdit = true;
       scene.add(m); return m;
     }

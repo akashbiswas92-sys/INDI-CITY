@@ -1064,6 +1064,8 @@ LVS.City = (function () {
     [[7, -5, -3], [7, 3.2, 5], [-7, -5, -3.2], [-7, 2.6, 4.6]].forEach(function (w) { var g = w[0] > 0 ? 1 : -1, z = w[0] + 0.08 * g; B.box(w[1] - 0.25, w[2] + 0.25, B.y0 + 2.36, B.y0 + 2.45, Math.min(z, z + 0.5 * g), Math.max(z, z + 0.5 * g), "#c4bba9", "concrete", false, { bottom: true }); B.box(w[1] - 0.08, w[2] + 0.08, B.y0 + 0.82, B.y0 + 0.9, Math.min(z, z + 0.1 * g), Math.max(z, z + 0.1 * g), "#c4bba9", "concrete", false, { bottom: true }); });
     B.box(-2.5, -0.5, B.y0 + 2.36, B.y0 + 2.46, 7.08, 7.95, "#c4bba9", "concrete", false, { bottom: true });
     B.box(-6.13, -2.16, FLOOR - 0.05, B.y0 + 0.45, 7.08, 7.12, "#8a7d6c", "facade"); B.box(-0.84, 6.13, FLOOR - 0.05, B.y0 + 0.45, 7.08, 7.12, "#8a7d6c", "facade");
+    // the bathroom's back wall: tiles to the window
+    B.box(-1.92, 0.92, B.y0, B.y0 + 1.64, -6.92, -6.905, "#e6edee", "tiles");
     // living room
     B.prop("sofa", -5.45, 4, Math.PI / 2);
     B.prop("coffee", -3.9, 4, 0);
