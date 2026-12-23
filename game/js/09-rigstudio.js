@@ -513,6 +513,11 @@ LVS.RigStudio = (function () {
         html += '<div class="sl-row"><span title="' + (lb !== n ? "its own name: " + own : own) + '">' + nm + (lb !== n ? " ✎" : "") + '</span><input type="range" min="0" max="1" step="0.01" value="' + v + '" data-i="' + ni + '"><b>' + Math.round(v * 100) + "%</b>" +
           '<button type="button" class="mini-sq' + (areaKey === n ? " on" : "") + '" data-a="eye" data-i="' + ni + '" title="Show where it works">👁</button><button type="button" class="mini-sq" data-a="ren" data-i="' + ni + '" title="Rename">✎</button></div>';
       });
+      // keys of the file left out to save memory (js/05-character.js): greyed, nothing to move
+      (srcGrp && LVS.Character.leftOutKeys ? LVS.Character.leftOutKeys(srcGrp) : []).forEach(function (n) {
+        if (names.indexOf(n) >= 0 || (q && n.toLowerCase().indexOf(q) < 0)) return;
+        html += '<div class="sl-row" style="opacity:.4" title="This shape key is in the model\'s file but was not loaded, to save memory on this device"><span>' + n.replace(/[<>&"]/g, "") + ' <i>(not loaded: memory)</i></span><input type="range" disabled min="0" max="1" step="0.01" value="0"></div>';
+      });
       $("rp-key-list").innerHTML = html;
       var ar = $("rp-key-area");
       if (ar) {
@@ -980,7 +985,7 @@ LVS.RigStudio = (function () {
     on("rig-tab-2", "click", function () { setStep(2); });
     on("rig-tab-3", "click", function () { setStep(3); });
     document.querySelectorAll("[data-rv]").forEach(function (b) {
-      b.addEventListener("click", function () { nav.setView(+b.dataset.rv, b.dataset.rp ? +b.dataset.rp : 0); });
+      b.addEventListener("click", function () { nav.zoom = 1; nav.panX = nav.panY = 0; nav.setView(+b.dataset.rv, b.dataset.rp ? +b.dataset.rp : 0); });   // (a view starts framed, as Fit: "+" steps don't add up across views)
     });
     on("rig-zin", "click", function () { nav.zoomBy(1.25); });
     on("rig-zout", "click", function () { nav.zoomBy(1 / 1.25); });

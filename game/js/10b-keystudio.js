@@ -121,13 +121,16 @@ LVS.KeyStudio = (function () {
   function keyGroupsOf(rig) {
     var root = rig && rig.root;
     var names = root && LVS.Women ? LVS.Women.names(root) : [];
-    if (!names.length) return [];
-    var left = names.slice();
+    // keys of the file left out to save memory (js/05-character.js): shown greyed, not draggable
+    var lost = root && LVS.Character && LVS.Character.leftOutKeys ? LVS.Character.leftOutKeys(root).filter(function (n) { return names.indexOf(n) < 0; }) : [];
+    if (!names.length && !lost.length) return [];
+    var left = names.slice(), leftL = lost.slice();
     return KGROUPS.map(function (G) {
-      var mine = left.filter(function (n) { return G[1].test(n); });
-      left = left.filter(function (n) { return mine.indexOf(n) < 0; });
+      var mine = left.filter(function (n) { return G[1].test(n); }), mineL = leftL.filter(function (n) { return G[1].test(n); });
+      left = left.filter(function (n) { return mine.indexOf(n) < 0; }); leftL = leftL.filter(function (n) { return mineL.indexOf(n) < 0; });
       // the model's own name for each key, as it is (or as renamed: ✎ in 🎭 Face Studio / Rest Pose)
-      return [G[0], mine.map(function (n) { return ["k:" + n, LVS.Women.label(root, n).replace(/[<>&"]/g, ""), 0, 1]; })];
+      var lb = function (n) { return LVS.Women ? LVS.Women.label(root, n).replace(/[<>&"]/g, "") : n.replace(/[<>&"]/g, ""); };
+      return [G[0], mine.map(function (n) { return ["k:" + n, lb(n), 0, 1]; }).concat(mineL.map(function (n) { return ["k:" + n, lb(n), 0, 1, "", "lost"]; }))];
     }).filter(function (g) { return g[1].length; });
   }
   function keyGroups() { var p = st && st.player; return keyGroupsOf(p && p.rig); }
@@ -645,6 +648,11 @@ LVS.KeyStudio = (function () {
       var on = !!S.openG[g[0]];
       h += '<div style="margin-top:6px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,0.05)"><div data-a="grp" data-g="' + esc(g[0]) + '" style="cursor:pointer;font-weight:700">' + (on ? "▾ " : "▸ ") + g[0] + '</div>';
       if (on) g[1].forEach(function (c) {
+        if (c[5] === "lost") {        // 🔑 left out of the model to save memory: nothing to move
+          h += '<div style="font-size:12px;margin-top:3px;opacity:0.4" title="This shape key is in the model\'s file but was not loaded, to save memory on this device"><span>' + c[1] + ' <i>(not loaded: memory)</i></span>' +
+            '<input type="range" disabled min="0" max="1" step="0.01" value="0" style="width:100%;pointer-events:none"></div>';
+          return;
+        }
         var v = c[0] === "@d" ? num(cur[c[0]], 1.5) : val(cur, c[0]);
         h += '<div style="font-size:12px;margin-top:3px"><div style="display:flex;align-items:center;gap:4px"><span style="flex:1">' + c[1] + ' <b data-lb="' + esc(c[0]) + '">' + fmt(c[0], v) + '</b></span>' +
           '<button data-a="nudge" data-ch="' + esc(c[0]) + '" data-d="-1" style="' + NUD + '">−</button><button data-a="nudge" data-ch="' + esc(c[0]) + '" data-d="1" style="' + NUD + '">＋</button></div>' +

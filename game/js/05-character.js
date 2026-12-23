@@ -219,9 +219,10 @@ LVS.Character = (function () {
      keys that move nothing are left out, then the most useful first (the
      body's automatic fix-up keys, js/08e-correctives.js, then the face's),
      the rest in the file's order while there is room. A key left out of
-     one part of a body is left out of all its parts (a glTF mesh's
-     primitives), so a slider never moves one patch of skin and not the
-     rest. */
+     one part of a body is left out of all its parts (every mesh on its
+     skeleton: a glTF mesh's primitives and the other meshes), so a slider
+     never moves one patch of skin and not the rest; the studios show those
+     keys greyed, "not loaded". */
   var MORPH_BUDGET = 4.5e6;         // vertices × keys on one mesh (~54 MB; enough for every key of the game bodies)
   var KEY_FIX = /^(Fix_|Leg_Spread|Arm_Raise|Arm_Up|Glute_Flex|Anus_Squat|Labia_Part)/;
   var KEY_FACE = /blink|wink|jaw|mouth|smile|frown|brow|eye|lid|lip|cheek|tongue|nose|sneer|pucker|kiss|pout|squint|viseme|^v_|^fcl_|happy|sad|angry|surprise/i;
@@ -248,10 +249,24 @@ LVS.Character = (function () {
     var kept = pick.slice(0, room);
     return all.filter(function (ti) { return kept.indexOf(ti) < 0; }).map(function (ti) { return keyName(mp[ti], ti, nameOf); });
   }
-  // a body's parts: the meshes of one glTF mesh (one group, the same keys)
+  /* a body's parts: every mesh skinned to one skeleton (the body skin, the
+     genital and groin patches, the face, teeth …: their key lists differ, a
+     small patch keeps all its keys within the budget, so they must share one
+     plan), else the meshes of one glTF mesh (one group, the same keys) */
   function keyFamily(child) {
+    var b0 = child.isSkinnedMesh && child.skeleton && child.skeleton.bones[0];
+    if (b0) return "sk:" + b0.uuid;
     var par = child.parent, ks = Object.keys(child.morphTargetDictionary || {}).sort().join("|");
     return (par && par.isGroup && !par.isScene ? par.uuid : child.uuid) + "#" + ks;
+  }
+  // 🔑 the keys a model's file has that were left out to save memory (names, in the file's order), for the studios' sliders
+  function leftOutKeys(root) {
+    var seen = {}, out = [];
+    if (root) root.traverse(function (o) {
+      var L = o.geometry && o.geometry.userData && o.geometry.userData.lvsKeysLeftOut;
+      if (L) L.forEach(function (n) { if (!seen[n]) { seen[n] = 1; out.push(n); } });
+    });
+    return out;
   }
   // before the meshes are baked: which keys each family leaves out (a set of names), and a word to the player
   function planMorphs(scene) {
@@ -563,6 +578,6 @@ LVS.Character = (function () {
     );
   }
 
-  return { createDefaultHero: createDefaultHero, loadFile: loadFile, loadFromUrl: loadFromUrl, loadParts: loadParts, morphXform: morphXform, disposeObject: disposeObject, normalizeModel: normalizeModel };
+  return { createDefaultHero: createDefaultHero, loadFile: loadFile, loadFromUrl: loadFromUrl, loadParts: loadParts, morphXform: morphXform, disposeObject: disposeObject, normalizeModel: normalizeModel, leftOutKeys: leftOutKeys };
 })();
   

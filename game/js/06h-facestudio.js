@@ -360,6 +360,13 @@ LVS.FaceStudio = (function () {
         row.appendChild(eye); row.appendChild(ren);
         list.appendChild(row);
       });
+      // keys of the file left out to save memory (js/05-character.js): greyed, nothing to move
+      (r && LVS.Character.leftOutKeys ? LVS.Character.leftOutKeys(r.root) : []).forEach(function (n) {
+        if (names.indexOf(n) >= 0 || (q && n.toLowerCase().indexOf(q) < 0)) return;
+        var row = el("div", "opacity:.4;font-size:12px;margin:3px 0;", String(n).replace(/[&<>"]/g, "") + " <i>(not loaded: memory)</i>");
+        row.title = "This shape key is in the model's file but was not loaded, to save memory on this device";
+        list.appendChild(row);
+      });
     }
     box.appendChild(f); box.appendChild(info); box.appendChild(list);
     area();
