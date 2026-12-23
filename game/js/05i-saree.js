@@ -1007,6 +1007,21 @@ LVS.Saree = (function () {
     };
   }
 
+  /* 🛡 a child's blouse (always the long one: options()) goes down under the wrap's top at her waist. Fitted 6 mm
+     off her skin it lay just where the wrap does (her hull + 6 mm), and her coarser body poked through it there
+     triangle by triangle: a ragged, zigzag hem over the saree. Tucked in (drawn in to her skin from a little above
+     the wrap's top down), it is under the wrap all round, and the wrap's own straight top edge is the line you see.
+     A grown-up's blouse is left as it was. */
+  function tuckOf(o, body, mp, A, add) {
+    if (!o.child || o.midriff !== "covered") return add;
+    var P = body.geometry.attributes.position, S = A.S, y0 = A.waistY + 0.014 * S, y1 = A.waistY - 0.004 * S;
+    return function (v) {
+      var f = add ? add(v) : 0;
+      if (mp.reg[v] === 0) f -= 0.0075 * smooth01(y0, y1, P.getY(v));
+      return f;
+    };
+  }
+
   var BL_VERT = "attribute float aCut; attribute vec2 aBl; varying float vCut; varying vec3 vRest; varying vec3 vRestN; varying vec2 vBl;\n";
   var BL_FRAG = [
     "varying float vCut; varying vec3 vRest; varying vec3 vRestN; varying vec2 vBl;",
@@ -1197,8 +1212,8 @@ LVS.Saree = (function () {
   }
   // the blouse on her: its cut piece, its look, its dori
   function blouse(rig, body, j, mp, o, pc, hideArr, W, made, S) {
-    var G = blouseMeasures(o, j, mp, analyse(body, j, mp));
-    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", _item: pc._item, fitAdd: puffOf(o, mp, G) };
+    var A = analyse(body, j, mp), G = blouseMeasures(o, j, mp, A);
+    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", _item: pc._item, fitAdd: tuckOf(o, body, mp, A, puffOf(o, mp, G)) };
     var mb = W.shellPiece(rig, body, j, mp, bl, blouseField(o, j, mp, G), hideArr ? { arr: hideArr } : null);
     if (!mb) return;
     // per point: on an arm, and how far along it
