@@ -21,13 +21,14 @@
    people off screen, far away, or indoors where you can't see them are
    not drawn at all (they keep living, though). */
 LVS.Population = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var BASE = "assets/people/";
   /* the bodies, from js/06a-bodies.js: the four defaults (man, woman, boy, girl)
      and every line there (Zara, Naina, Carol, Beta, Alpha, Gramps, Rey, Pala …) */
   var KINDS = {};
   function addKind(id, b, kind) {
     KINDS[id] = { file: b.file, parts: b.parts && b.parts.length ? b.parts : null, h: b.h || 1.7, kind: kind,
-      adultWoman: !!(b.own && kind === "woman"), child: kind === "boy" || kind === "girl",
+      adultWoman: !!(b.own && kind === "woman"), child: KIDS.kindIsChild(kind),
       // 👪 a body from a 3D character loaded in 👥 Cast (js/06y-citizens.js): its own clothes if it came with them
       cast: b.cast || null, ownClothes: !!(b.cast && !b.bare) };
   }
@@ -55,7 +56,7 @@ LVS.Population = (function () {
   LVS.Bodies.slots().forEach(function (b) { addKind(b.id, b, b.child ? (b.sex === "f" ? "girl" : "boy") : (b.sex === "f" ? "woman" : "man")); });
   /* 🛡 a body fits a person only if it's for their kind: a child's body for a
      child of that sex, a grown-up's for a grown-up */
-  function fits(R, f) { var K = KINDS[f]; return !!K && K.kind === R.kind && !LVS.Bodies.refused(f); }
+  function fits(R, f) { var K = KINDS[f]; return KIDS.bodyFits(R, K) && !LVS.Bodies.refused(f); }   // 🛡 js/00c-children.js bodyFits
   /* which body a resident wears: the line in js/06a-bodies.js for their sex
      and age (once it has loaded), else their kind's default */
   function wantForm(R) {
@@ -676,7 +677,7 @@ LVS.Population = (function () {
         M.filter(function (R) { return R.role === "adult" && !R.job; })[0] ||
         M.filter(function (R) { return R.role === "elder" && R.kind === "woman"; })[0] ||
         M.filter(function (R) { return R.role === "adult" && R.kind === "woman"; })[0] || M[0];
-      var bathers = M.filter(function (R) { return R.role !== "kid"; })
+      var bathers = M.filter(function (R) { return KIDS.mayBathe(R); })     // 🛡 never a child (js/00c-children.js)
         .sort(function (x, y) { return (x.job ? 0 : (x.role === "elder" ? 2 : 1)) - (y.job ? 0 : (y.role === "elder" ? 2 : 1)); });
       bathers.forEach(function (R, k) { R.bathAt = 6.0 + k * 0.42; });
       var kids = M.filter(function (R) { return R.role === "kid"; });
@@ -914,7 +915,7 @@ LVS.Population = (function () {
     if (R.goHome) return "tv";                 // heading home to get dressed (js/06l-react.js, js/06k-brain.js)
     var so = LVS.Society && LVS.Society.override ? LVS.Society.override(R, h) : null;   // an instructor's order, hunger, tiredness (js/06p-society.js)
     if (so) return so;
-    if (R.role !== "kid" && R.bathAt && within(h, R.bathAt, R.bathAt + 0.38)) return "bath";
+    if (KIDS.mayBathe(R) && R.bathAt && within(h, R.bathAt, R.bathAt + 0.38)) return "bath";   // 🛡 js/00c-children.js
     if (R.role === "kid") {
       if (h < 6.75 + j * 0.3 || h >= 21 + j) return "sleep";
       if (within(h, R.washAt, R.washAt + 0.12)) return "wash";
@@ -1176,7 +1177,7 @@ LVS.Population = (function () {
     release(R);
     var r = R.rnd, P = LVS.City.places(), home = R.family.home.building, then = { act: act }, pts = null, end = null;
     if ((act === "bath" || act === "wash") && home.bathBy && home.bathBy !== R) act = "idle";   // bathroom busy: wait
-    if (act === "bath" && R.role === "kid") act = "wash";                                     // children never bathe here
+    act = KIDS.bathAct(R, act);                                                                 // 🛡 children never bathe here (js/00c-children.js)
     R.act = act; R.then = null; R.wander = false;
     if (HOME_ACTS[act]) {
       var key = freeSpot(R, home, act), sp = SPOT[key], loose = /^stand/.test(key);
@@ -1323,7 +1324,7 @@ LVS.Population = (function () {
     return D.shut(R.bathDoor) || R.bathWait > 4;
   }
   function startBath(R) {
-    if (R.role === "kid" || !R.root || R.played) return;         // children never undress
+    if (KIDS.hasKidRole(R) || !R.root || R.played) return;         // 🛡 children never undress (js/00c-children.js)
     if (R.body) {                                                // a 3D body (theirs, or one they live in): clothes off
       if (!R.body.rig || !LVS.Wardrobe) return;
       try { LVS.Wardrobe.removeCloth(R.body.rig); } catch (e) { return; }
@@ -1423,7 +1424,7 @@ LVS.Population = (function () {
       if (think && R.act === "work" && R.job && R.job.veh !== undefined && !R.ride && R.state === "stay" && !R.ctl && LVS.Traffic) LVS.Traffic.boardDriver(R);
       if (R.state === "stay" && !R.talk && !R.ctl && !R.gest) {
         R.vx = R.vz = 0;
-        if (R.act === "bath" && !R.bathing && R.root && R.spotKey === "shower" && R.role !== "kid" && bathDoorReady(R, gdt)) startBath(R);
+        if (R.act === "bath" && !R.bathing && R.root && R.spotKey === "shower" && KIDS.mayBathe(R) /* 🛡 js/00c-children.js */ && bathDoorReady(R, gdt)) startBath(R);
         if (R.timer > 0) {
           R.timer -= gdt;
           if (R.timer <= 0) {
@@ -1587,7 +1588,7 @@ LVS.Population = (function () {
   }
   /* ---------------- undressed by choice (an adult, at home, js/06k-brain.js comfort) ---------------- */
   function undress(R) {
-    if (!R || R.role === "kid" || R.played || !R.root || R.bathing || R.undressed) return false;     // children never undress
+    if (!R || KIDS.hasKidRole(R) || R.played || !R.root || R.bathing || R.undressed) return false;     // 🛡 children never undress (js/00c-children.js)
     if (R.personal && R.personal.customSrc) {                    // their own body: take the outfit off
       try { localStorage.setItem("lvs-outfit-name-res-" + R.id, ""); LVS.Wardrobe.removeCloth(R.personal.rig); } catch (e) { return false; }
     } else if (R.body) return false;                             // a borrowed body: no

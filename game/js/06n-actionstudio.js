@@ -30,6 +30,7 @@
 window.LVS = window.LVS || {};
 
 LVS.ActionStudio = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, KEY = "lvs-actions", OKEY = "lvs-objects";
   var HANDS = { R: { bone: 14, fing: 17, fb: 8 }, L: { bone: 13, fing: 15, fb: 5 } };
   var PARTS = {
@@ -158,7 +159,7 @@ LVS.ActionStudio = (function () {
   }
 
   /* ---------------- people ---------------- */
-  function adult(R) { return R && R.role !== "kid" && R.kind !== "girl" && R.kind !== "boy"; }
+  function adult(R) { return KIDS.actionTargetOk(R); }                     // 🛡 a person it works on: never a child (js/00c-children.js)
   function nearestPerson(reach) {
     var P = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null; if (!P) return null;
     var p = st.player, best = null, bd = 1e9, fx = Math.sin(p.yaw || 0), fz = Math.cos(p.yaw || 0);

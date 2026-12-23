@@ -22,6 +22,7 @@
 window.LVS = window.LVS || {};
 
 LVS.SoftBody = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, KEY = "lvs-soft", NS = 15;
   // regions: height from the feet and sideways offset as fractions of the body's height;
   // side: which surface the soft flesh sits under (front, back, or the middle of the limb)
@@ -79,8 +80,8 @@ LVS.SoftBody = (function () {
   function saveCfg(who, c) { var a = all(); a[who.key] = c; try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
 
   /* ---------------- who is this body ---------------- */
-  // never for a child, whatever body they're in
-  function kidR(R) { return !!R && (R.role === "kid" || R.kind === "girl" || R.kind === "boy"); }
+  // never for a child, whatever body they're in (js/00c-children.js softPartsRefused)
+  function kidR(R) { return KIDS.softPartsRefused(R); }
   function playerWho() {
     var p = st && st.player; if (!p || !p.rig || p.rig.isProcedural) return null;
     if (p.resident) return kidR(p.resident) ? { kid: true, name: p.resident.name } : { key: "resident:" + p.resident.kind, woman: p.resident.kind === "woman", name: p.resident.name, R: p.resident };

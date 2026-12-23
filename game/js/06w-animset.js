@@ -33,6 +33,7 @@
    game's own animations: no choice made here ever reaches a child (forResident
    and forPlayer both refuse a child). See CHILD-SAFETY-RULES.md. */
 LVS.AnimSet = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var KEY = "lvs-anims";
   var RES = [
     ["idle", "🧍 Standing"], ["walk", "🚶 Walking"], ["run", "🏃 Running"], ["talk", "💬 Talking"],
@@ -56,8 +57,8 @@ LVS.AnimSet = (function () {
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-  /* 🛡 a child (any age under 18, any "kid", any baby or toddler) is never set */
-  function isChild(R) { return !R || R.role === "kid" || R.baby || R.toddler || (R.age !== undefined && R.age < 18); }
+  /* 🛡 a child (any age under 18, any "kid", any baby or toddler) is never set: js/00c-children.js childForAnimations */
+  function isChild(R) { return KIDS.animationsRefused(R); }
 
   /* ---------------- what a choice plays ---------------- */
   function clipOf(rig, name) { return LVS.OwnMoves ? LVS.OwnMoves.clipOf(rig, name) : null; }

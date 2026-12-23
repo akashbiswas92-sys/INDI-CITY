@@ -12,7 +12,7 @@ global.localStorage = { getItem: function (k) { return Object.prototype.hasOwnPr
 global.performance = global.performance || { now: function () { return Date.now(); } };
 global.showToast = function (t) { toasts.push(t); };
 function load(f) { eval(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8")); }
-load("08-animator.js"); load("06m-gestures.js"); load("06z-skills.js"); load("06za-skillkit.js");
+load("00c-children.js"); load("08-animator.js"); load("06m-gestures.js"); load("06z-skills.js"); load("06za-skillkit.js");
 LVS.Gestures.init({ elapsed: 0 });
 var SK = LVS.Skills, _ = SK._, KT = LVS.SkillKit, k_ = KT._, fails = 0, V = !!process.env.V;
 function check(ok, label, extra) { if (!ok) fails++; console.log((ok ? "PASS " : "FAIL ") + label + (extra !== undefined ? " — " + extra : "")); }

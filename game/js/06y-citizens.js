@@ -53,6 +53,7 @@
 window.LVS = window.LVS || {};
 
 LVS.Citizens = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var KEY = "lvs-citizens";
   var st = null, ver = 1;
   function S() { return st || (LVS.State && LVS.State.state) || null; }
@@ -106,35 +107,35 @@ LVS.Citizens = (function () {
   var H0 = { w18: [1.48, 1.66], w31: [1.47, 1.65], w46: [1.46, 1.63], w60: [1.43, 1.60], m18: [1.60, 1.80], m31: [1.59, 1.79], m46: [1.58, 1.77], m60: [1.55, 1.74] };
   var GREY0 = { 18: [0, 0], 31: [0, 0.12], 46: [0.15, 0.5], 60: [0.55, 0.95] };
   function defRnd(c) {
-    var kid = !!c.child, man = c.kind === "man";
+    var kid = !!c.child, man = c.kind === "man", K = KIDS.CITIZEN_KID_RND;   // 🛡 a children's group's ranges: js/00c-children.js
     return {
       on: true,
-      h: kid ? [0.15, 0.85] : (H0[c.id] || [1.5, 1.7]).slice(),       // a child: shorter … taller for their age (0-1 of the normal range)
-      fat: kid ? [-0.2, 0.2] : c.from >= 46 ? [-0.25, 0.6] : [-0.35, 0.45],
-      muscle: kid ? [0, 0] : man ? [0, 0.35] : [0, 0.12],
-      face: kid ? 0.3 : 0.5, eyes: kid ? 0.25 : 0.4, nose: kid ? 0.3 : 0.5, mouth: kid ? 0.25 : 0.4,
-      lines: !kid, spread: kid ? 0 : 5,
+      h: kid ? K.h.slice() : (H0[c.id] || [1.5, 1.7]).slice(),       // a child: shorter … taller for their age (0-1 of the normal range)
+      fat: kid ? K.fat.slice() : c.from >= 46 ? [-0.25, 0.6] : [-0.35, 0.45],
+      muscle: kid ? K.muscle.slice() : man ? [0, 0.35] : [0, 0.12],
+      face: kid ? K.face : 0.5, eyes: kid ? K.eyes : 0.4, nose: kid ? K.nose : 0.5, mouth: kid ? K.mouth : 0.4,
+      lines: kid ? K.lines : true, spread: kid ? K.spread : 5,
       // a palette of Indian skin tones (light to deep brown); natural hair; dark eyes
       skin: hexes(TONES(), [2, 3, 4, 5, 6, 7, 8]),
       hair: hexes(HAIRS(), c.kind === "woman" && c.from >= 46 ? [0, 1, 2, 3, 6] : [0, 1, 2, 3]),
-      grey: kid ? [0, 0] : (GREY0[c.from] || [0, 0]).slice(),
+      grey: kid ? K.grey.slice() : (GREY0[c.from] || [0, 0]).slice(),
       eye: hexes(EYES(), [0, 1, 7, 2]),
       styles: true
     };
   }
   function pair(v, a, b, d) { if (!Array.isArray(v) || v.length !== 2) return d.slice(); var x = clamp(+v[0], a, b), y = clamp(+v[1], a, b); if (!isFinite(x) || !isFinite(y)) return d.slice(); return x <= y ? [x, y] : [y, x]; }
   function cleanRnd(c, r) {
-    var d = defRnd(c), kid = !!c.child, o = {};
+    var d = defRnd(c), kid = !!c.child, o = {}, K = KIDS.CITIZEN_KID_RND, M = KIDS.CITIZEN_KID_MAX;   // 🛡 the most a child's may be set to: js/00c-children.js
     o.on = r.on !== false;
-    o.h = kid ? pair(r.h, 0, 1, d.h) : pair(r.h, 1.40, 2.05, d.h);
-    o.fat = kid ? pair(r.fat, -0.3, 0.3, d.fat) : pair(r.fat, -1, 1, d.fat);
-    o.muscle = kid ? [0, 0] : pair(r.muscle, 0, 1, d.muscle);
-    ["face", "eyes", "nose", "mouth"].forEach(function (k) { var v = +r[k]; o[k] = clamp(isFinite(v) ? v : d[k], 0, kid ? 0.4 : 1); });
-    o.lines = kid ? false : r.lines !== false;
-    o.spread = kid ? 0 : clamp(+r.spread || 0, 0, 15);
+    o.h = kid ? pair(r.h, M.h[0], M.h[1], d.h) : pair(r.h, 1.40, 2.05, d.h);
+    o.fat = kid ? pair(r.fat, M.fat[0], M.fat[1], d.fat) : pair(r.fat, -1, 1, d.fat);
+    o.muscle = kid ? K.muscle.slice() : pair(r.muscle, 0, 1, d.muscle);
+    ["face", "eyes", "nose", "mouth"].forEach(function (k) { var v = +r[k]; o[k] = clamp(isFinite(v) ? v : d[k], 0, kid ? M.feature : 1); });
+    o.lines = kid ? K.lines : r.lines !== false;
+    o.spread = kid ? K.spread : clamp(+r.spread || 0, 0, 15);
     var hexOk = function (x) { return typeof x === "string" && /^#[0-9a-f]{6}$/i.test(x); };
     ["skin", "hair", "eye"].forEach(function (k) { o[k] = Array.isArray(r[k]) ? r[k].filter(hexOk).slice(0, 16) : d[k]; if (!o[k].length) o[k] = d[k]; });
-    o.grey = kid ? [0, 0] : pair(r.grey, 0, 1, d.grey);
+    o.grey = kid ? K.grey.slice() : pair(r.grey, 0, 1, d.grey);
     o.styles = r.styles !== false;
     return o;
   }
@@ -149,7 +150,7 @@ LVS.Citizens = (function () {
     return a === undefined || a === null || !isFinite(+a) ? null : +a;
   }
   function catOfR(R) { var a = ageOf(R); return a === null ? null : B().catOf(R.kind, a); }
-  function isKid(R) { return !R || R.role === "kid" || R.kind === "boy" || R.kind === "girl" || R.baby || R.toddler || (ageOf(R) !== null && ageOf(R) < 18); }
+  function isKid(R) { return KIDS.childForCitizens(R, ageOf); }              // 🛡 a child (nobody: careful, a child): js/00c-children.js
   var CASTF = /^cast_([a-z0-9]+)_(man|woman)$/i;
   function castOfForm(f) { var m = CASTF.exec(f || ""); return m ? m[1] : null; }
   function formNow(R) { var p = LVS.Population; return R ? (p && p.formOf ? p.formOf(R) : (R.form || R.kind)) : null; }
@@ -189,7 +190,7 @@ LVS.Citizens = (function () {
     ["mouthSize", "mouthW", "mouthY"].forEach(function (k) { sg(k, cfg.mouth); });
     if (c.kind === "woman" && !kid) sh.lips = (rs() - 0.4) * cfg.mouth;
     if (c.kind === "man" && !kid) sh.belly = Math.max(0, sh.fat) * 0.6 * rs();
-    if (kid) { sh.fat = clamp(sh.fat, -0.3, 0.3); sh.faceFat = sh.fat * 0.4; delete sh.lips; delete sh.belly; sh.muscle = 0; }    // 🛡 a child's build stays a child's
+    if (kid) KIDS.childShape(sh);                                            // 🛡 a child's build stays a child's (js/00c-children.js)
     // their own: height, colours, age
     var h;
     if (kid) { var kh = LVS.Look && LVS.Look.kidHeight ? LVS.Look.kidHeight(age === null ? 10 : age) : [1.2, 1.4]; h = kh[0] + (kh[1] - kh[0]) * lerp(cfg.h, r()); }
@@ -229,7 +230,7 @@ LVS.Citizens = (function () {
     try { list = Inv.items(id) || []; } catch (e) { list = []; }
     return list.filter(function (it) {
       if (!it.own || it.own.c !== id || it.kind === "ignore") return false;
-      if (kid && ((Inv.adultOnly && Inv.adultOnly(it)) || it.kind === "beard" || it.kind === "under")) return false;     // 🛡 only things for children
+      if (kid && !KIDS.startingItemForChild(it, function (x) { return !!(Inv.adultOnly && Inv.adultOnly(x)); })) return false;     // 🛡 only things for children (js/00c-children.js)
       return true;
     });
   }
@@ -270,7 +271,7 @@ LVS.Citizens = (function () {
       if (it.kind === "body") { m.visible = true; return; }
       var on = wornBy(R, it, g && g.items);
       if (chosenHair && it.kind === "hair" && !(data().inv[R.id] && data().inv[R.id][it.id] !== undefined)) on = it === chosenHair;
-      if (kid && !on && /^(top|bottom|dress|saree)$/.test(it.kind)) on = true;     // 🛡 children stay dressed
+      if (kid && !on && KIDS.mustStayOn(it.kind)) on = true;                     // 🛡 children stay dressed (js/00c-children.js)
       m.visible = on;
     });
   }
@@ -286,7 +287,7 @@ LVS.Citizens = (function () {
     if (!R) return false;
     var f = formNow(R), kid = isKid(R), it = template(f, kid).filter(function (x) { return x.id === itemId; })[0];
     if (!it) return false;
-    if (kid && !on && /^(top|bottom|dress|saree)$/.test(it.kind)) { toast("Children stay dressed", 1800); return false; }
+    if (kid && !on && KIDS.mustStayOn(it.kind)) { toast("Children stay dressed", 1800); return false; }   // 🛡 js/00c-children.js
     var d = data(); d.inv[R.id] = d.inv[R.id] || {}; d.inv[R.id][itemId] = on ? 1 : 0; save();
     if (R.rig) dress(R, R.rig, f);
     if (R.personal && R.personal.rig && R.personal.rig !== R.rig) dress(R, R.personal.rig, f);
@@ -321,7 +322,7 @@ LVS.Citizens = (function () {
     var p = P(); if (!p || !p.loadBody) return;
     var d = data(), want = {};
     Object.keys(d.cats).forEach(function (k) {
-      var c = catById(k); (d.cats[k].bases || []).forEach(function (e) { if (/^cast:/.test(e.id) && !c.child) { var f = B().castForm(e.id.slice(5), c.kind); if (f) want[f.id] = e.id.slice(5); } });
+      var c = catById(k); (d.cats[k].bases || []).forEach(function (e) { if (/^cast:/.test(e.id) && KIDS.castForGroup(c) /* 🛡 js/00c-children.js */) { var f = B().castForm(e.id.slice(5), c.kind); if (f) want[f.id] = e.id.slice(5); } });
     });
     Object.keys(want).forEach(function (f) {
       if (p.kindOf(f) || loading[f] || !(LVS.Cast && LVS.Cast.srcOf && LVS.Cast.srcOf(want[f]))) return;
@@ -373,7 +374,7 @@ LVS.Citizens = (function () {
   function castRecs() { var C = LVS.Cast; if (!C || !C.recs) return []; return Object.keys(C.recs).map(function (k) { return C.recs[k]; }).filter(function (r) { return r && C.srcOf && C.srcOf(r.id); }); }
   function candidates(catId) {
     var c = catById(catId), out = B().offered(catId).map(function (id) { return id; });
-    if (!c.child) castRecs().forEach(function (r) { var id = "cast:" + r.id; if (B().allowed(catId, id)) out.push(id); });    // 🛡 grown-ups only
+    if (KIDS.castForGroup(c)) castRecs().forEach(function (r) { var id = "cast:" + r.id; if (B().allowed(catId, id)) out.push(id); });    // 🛡 grown-ups only
     return out;
   }
   function baseName(id) {

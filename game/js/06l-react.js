@@ -29,6 +29,7 @@
      answers with an action, a face and a gesture from fixed lists (checked
      there; anything else: the scripted reaction). Off: the old distance rule. */
 LVS.React = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, timer = null, lastShout = 0, lastAI = 0, lastNote = {};
   var LINES = {
     naked: {
@@ -81,7 +82,7 @@ LVS.React = (function () {
   // 👁 real sight (js/06s-sight.js), when it's on
   function sight() { return LVS.Sight && LVS.Sight.on() ? LVS.Sight : null; }
   function bareKey(k) { return k === "naked" || k === "undies"; }
-  function kidObs(R) { return LVS.Sight ? LVS.Sight.isChild(R) : R.role === "kid"; }
+  function kidObs(R) { return LVS.Sight ? LVS.Sight.isChild(R) : KIDS.hasKidRole(R); }   // 🛡 a child looking (js/00c-children.js)
   function now() { return st.elapsed; }
   function P() { return LVS.Population; }
   function bldg(x, z) { return LVS.City && LVS.City.buildingAt ? LVS.City.buildingAt(x, z) : null; }
@@ -356,7 +357,7 @@ LVS.React = (function () {
         (ob.reactT = ob.reactT || {})["r" + R.id] = t; lastShout = t;
         if (ob.convo) ob.convo = null;
         var rel = R.family && B && B.relation ? B.relation(ob, R) : null, nm = R.family && LVS.Talk.call ? LVS.Talk.call(ob, R) : R.first;
-        if (B && B.on && B.on() && ob.brain && R.role !== "kid" && !kidObs(ob) && t - lastAI > 15 && !(ob.reactAI > t - 60) && ob._rd < 11) {   // 🛡 a child's reaction to someone undressed: scripted only
+        if (B && B.on && B.on() && ob.brain && !KIDS.hasKidRole(R) && KIDS.aiMayReactToBare(kidObs(ob)) && t - lastAI > 15 && !(ob.reactAI > t - 60) && ob._rd < 11) {   // 🛡 a child's reaction to someone undressed: scripted only
           lastAI = t; ob.reactAI = t;
           B.react(ob, R.name + (rel ? ", your " + rel + "," : "") + " is " + Math.round(ob._rd) + " m from you, out in the street " +
             (k === "naked" ? "completely naked, no clothes on at all" : "in nothing but underwear") + ", hurrying home.").then(function (o) {
@@ -384,7 +385,7 @@ LVS.React = (function () {
     var pp = P(), B = LVS.Brain;
     pp.residents().forEach(function (R) {
       if (R.studioAway) return;                                  // 🎬 on a studio stage (js/01d-studioplace.js): back in the city later
-      if (R.role !== "kid" && comfort(R, t)) return;
+      if (!KIDS.hasKidRole(R) && comfort(R, t)) return;           // 🛡 a child is never at ease undressed (js/00c-children.js)
       var k = exposedOf(R);
       if (!k) { if (R.bareSince) { R.bareSince = null; R.goHome = false; } dropGoal(R); return; }
       if (!R.bareSince) R.bareSince = { t: t, key: k };
@@ -422,7 +423,7 @@ LVS.React = (function () {
           if (g[0] !== DRESS_GOAL) g.unshift(DRESS_GOAL);
         }
         try { pp.begin(R, "tv", false); } catch (e) {}
-        if (B && B.on && B.on() && R.brain && R.role !== "kid" && t - lastAI > 15) {          // a child: scripted, never sent to the AI
+        if (B && B.on && B.on() && R.brain && !KIDS.hasKidRole(R) && t - lastAI > 15) {        // 🛡 a child: scripted, never sent to the AI (js/00c-children.js)
           lastAI = t; R.reactAI = t;
           B.react(R, "You suddenly realise you're out here " + (k === "naked" ? "completely naked, without a stitch of clothing" : "in only your underwear") +
             ", and people can see you. You're heading home to get dressed. Say or do whatever you really would.").then(function (o) {
@@ -433,7 +434,7 @@ LVS.React = (function () {
           }, function () { LVS.Talk.shout(R, line); });
         } else LVS.Talk.shout(R, line);
         if (LVS.Gestures) LVS.Gestures.play(R, bold ? "shrug" : "cross_arms");
-        if (B && B.note && R.role !== "kid") B.note("sight", R.name + " was out in the street " + (k === "naked" ? "with no clothes on" : "in only underwear"), R.x, R.z, { r: 18, by: R, bare: true });
+        if (B && B.note && !KIDS.hasKidRole(R) /* 🛡 never told about a child undressed */) B.note("sight", R.name + " was out in the street " + (k === "naked" ? "with no clothes on" : "in only underwear"), R.x, R.z, { r: 18, by: R, bare: true });
       }
       witnessBare(R, k, t);
     });
@@ -452,7 +453,7 @@ LVS.React = (function () {
     // 👁 what can be heard as well as seen: sirens and shouting, a roaring engine (metres)
     var SG = sight(), loud = key === "chase" ? 16 : key === "speed" ? 12 : 0, so = loud ? { loud: loud } : null;
     // brained residents remember it, and pass it on (js/06k-brain.js)
-    var kidBare = p.resident && p.resident.role === "kid" && (key === "naked" || key === "undies");
+    var kidBare = KIDS.hasKidRole(p.resident) && (key === "naked" || key === "undies");   // 🛡 you play a child undressed: nobody is told (js/00c-children.js)
     if (LVS.Brain && LVS.Brain.note && !kidBare && !(lastNote[key] > t - 20)) {
       lastNote[key] = t;
       LVS.Brain.note("sight", L.news.replace("{car}", (p.inVehicle && p.inVehicle.desc) || "car"), p.x, p.z, { r: 18, target: "player", bare: bareKey(key), loud: loud });
@@ -481,7 +482,7 @@ LVS.React = (function () {
       (R.reactT = R.reactT || {})[key] = t;
       if (R.convo) R.convo = null;                        // a chat in progress stops
       // 🛡 a child who sees someone undressed: scripted only, never sent to the AI
-      if (aiOn && R.brain && !(bareKey(key) && kidObs(R)) && t - lastAI > 15 && !(R.reactAI > t - 60) && R._rd < 11) { aiReact(R, key); shouted++; lastShout = t; return; }
+      if (aiOn && R.brain && (!bareKey(key) || KIDS.aiMayReactToBare(kidObs(R))) && t - lastAI > 15 && !(R.reactAI > t - 60) && R._rd < 11) { aiReact(R, key); shouted++; lastShout = t; return; }
       var w = residentLine(R, L);
       LVS.Talk.shout(R, w.text);
       faceFor(R, key, w);

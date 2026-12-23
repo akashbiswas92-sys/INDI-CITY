@@ -127,13 +127,7 @@ LVS.Saree = (function () {
     if (o.bfabric === "auto") o.bfabric = o.fabric === "cotton" ? "cotton" : o.fabric === "chiffon" ? "satin" : "silk";
     o.blouse = STYLES[o.blouse] ? o.blouse : "";
     o.child = !!child;
-    if (child) {
-      // 🛡 modest only: closed back, a round, boat or high neck, sleeves, the waist covered, no corset
-      o.back = "closed"; o.midriff = "covered"; o.lowcut = false;
-      if (o.neck !== "boat" && o.neck !== "high") o.neck = "round";
-      if (o.sleeve === "none") o.sleeve = "short";
-      if (o.cut === "corset") o.cut = "fitted";
-    }
+    if (child) LVS.Children.modestSaree(o);    // 🛡 modest only: closed back, a round, boat or high neck, sleeves, the waist covered, no corset (js/00c-children.js)
     o.trimC = trimColour(o.color3, o.color2, o.color);
     return o;
   }
@@ -284,6 +278,7 @@ LVS.Saree = (function () {
 
   /* --------------------------------------------------------- body checks */
   function topOfHead(body) { var P = body.geometry.attributes.position, t = -1e9; for (var i = 0; i < P.count; i++) if (P.getY(i) > t) t = P.getY(i); return t; }
+  // 🛡 who wears it (kept here as it was; see js/00c-children.js section 1 for the open question about its shape fallback)
   function isChild(rig, body, j, mp) {
     try {
       if (rig && rig._kind && /^(boy|girl|rey|pala|kid|child|baby|toddler)/i.test(String(rig._kind))) return true;

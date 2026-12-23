@@ -8,7 +8,7 @@ var store = {};
 global.localStorage = { getItem: function (k) { return store[k] === undefined ? null : store[k]; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
 global.THREE = require(path.join(__dirname, "..", "node_modules", "three"));
 function load(f) { eval(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8")); }
-load("03-physics.js");
+load("00c-children.js"); load("03-physics.js");
 load("06s-sight.js");
 var S = LVS.Sight, fails = 0, n = 0;
 function ok(cond, label, extra) { n++; if (!cond) fails++; console.log((cond ? "PASS " : "FAIL ") + label + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); }

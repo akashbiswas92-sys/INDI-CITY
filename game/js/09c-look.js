@@ -61,6 +61,7 @@
 window.LVS = window.LVS || {};
 
 LVS.Look = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js (section 4: looks)
   var KEY = "lvs-looks";
   var st = null;
   function S() { return st || (LVS.State && LVS.State.state) || null; }
@@ -157,66 +158,33 @@ LVS.Look = (function () {
   }
   function slotOf(modelId) { var m = /^body:(\w+)$/.exec(modelId || ""); return m && LVS.Bodies && LVS.Bodies.get ? LVS.Bodies.get(m[1]) : null; }
   // the same checks ➕ Add object uses (js/09b-modelparts.js): a child's body, a child's life, anyone under 18
-  function childOf(modelId, src, person) {
-    var M = MP();
-    if (M && M.refused) { try { return !!M.refused(modelId, src, person); } catch (e) { return true; } }
-    // (no ModelParts: careful by default)
-    if (/^body:(boy|girl|rey|pala)$/.test(modelId || "")) return true;
-    var a = ageOf(person); return a !== null && a < 18;
-  }
+  function childOf(modelId, src, person) { return KIDS.childForLook(modelId, src, person, ageOf); }   // (no ModelParts: careful by default)
   /* who: {modelId, src, person, rig}; → {child, age, lo, hi, h0} */
   function wearer(who) {
     var p = S() && S().player, person = who.person || null;
     if (who.kind === "player" && p && p.resident) person = p.resident;
     var child = childOf(who.modelId, who.src, person), age = ageOf(person), slot = slotOf(who.modelId);
     var info = { child: child, age: age, h0: who.rig ? standH(who.rig) : 1.7 };
-    if (child) {
-      if (age === null || age >= 18) age = slot && slot.child ? Math.round((slot.from + slot.to) / 2) : 12;
-      info.age = age; info.lo = Math.max(3, Math.floor(age) - 2); info.hi = Math.min(17, Math.floor(age) + 2);
-    } else { info.lo = 18; info.hi = 90; }
+    // 🛡 a child's age: within 2 years of their own, 3 to 17; a grown-up's 18 to 90 (js/00c-children.js)
+    var A = child ? KIDS.childLookAges(age, slot) : KIDS.ADULT_LOOK_AGES;
+    if (child) info.age = A.age;
+    info.lo = A.lo; info.hi = A.hi;
     return info;
   }
   // normal heights by age (metres, about the 3rd to the 97th percentile, boys and girls together)
-  var KID_H = { 3: [0.88, 1.04], 4: [0.94, 1.11], 5: [0.99, 1.18], 6: [1.04, 1.25], 7: [1.09, 1.31], 8: [1.13, 1.37], 9: [1.17, 1.43], 10: [1.22, 1.49],
-    11: [1.26, 1.55], 12: [1.31, 1.62], 13: [1.36, 1.69], 14: [1.41, 1.75], 15: [1.45, 1.79], 16: [1.47, 1.82], 17: [1.49, 1.84] };
-  var ADULT_MIN_H = 1.45, ADULT_MAX_H = 2.05;
+  // (the table and the child's limits: js/00c-children.js section 4)
   /* what the studio allows this wearer: [min, max] for each slider key, and the age range */
   function limits(info) {
     var lim = {};
     SL.forEach(function (s) { lim[s[0]] = [s[3], s[4]]; });
-    var h0 = info.h0 || 1.7;
-    if (info.child) {
-      var a = clamp(Math.round(info.age), 3, 17), kh = KID_H[a];
-      var lo = Math.max(0.95, kh[0] / h0), hi = Math.min(1.05, kh[1] / h0);
-      if (lo > hi) { var m = clamp(1, kh[0] / h0, kh[1] / h0); lo = hi = m; }      // a body outside the range: only towards it
-      lim.height = [Math.min(lo, 1), Math.max(hi, 1)];
-      if (h0 < kh[0]) lim.height = [1, Math.max(1, Math.min(1.05, kh[0] / h0))];
-      else if (h0 > kh[1]) lim.height = [Math.min(1, Math.max(0.95, kh[1] / h0)), 1];
-      else lim.height = [lo, hi];
-      ["legs", "arms", "neck", "shoulders", "head"].forEach(function (k) { lim[k] = [1, 1]; });           // no change of proportions
-      ["muscle", "belly", "armsFat", "legsFat", "faceFat", "lips", "blush", "grey"].forEach(function (k) { lim[k] = [0, 0]; });   // no shaping of any region
-      lim.fat = [-0.3, 0.3];                                                                                 // a gentle overall build only
-      ["faceW", "jaw", "chin", "cheeks", "forehead", "eyeSize", "eyeW", "eyeY", "eyeGap", "noseSize", "noseW", "noseY", "mouthSize", "mouthW", "mouthY"].forEach(function (k) { lim[k] = [-0.4, 0.4]; });
-    } else {
-      lim.height = [Math.max(0.85, ADULT_MIN_H / h0), Math.min(1.15, ADULT_MAX_H / h0)];
-      if (lim.height[0] > 1) lim.height[0] = 1;
-      lim.legs = [0.93, 1.1];
-    }
-    lim.age = [info.lo, info.hi];
-    return lim;
+    return KIDS.lookLimits(lim, info);       // 🛡 a child: a child's height for their age, no change of proportions, gentle changes only (js/00c-children.js)
   }
   /* a look cut down to what this wearer may have (every time it is put on) */
   function clampLook(L0, info) {
     var L = full(L0), lim = limits(info);
     SL.forEach(function (s) { var k = s[0]; L[k] = clamp(num(L[k], s[1]), lim[k][0], lim[k][1]); });
-    // a grown-up: the head never much bigger than the body allows (a child's proportions)
-    if (!info.child) {
-      // (the head's size against the body's: never more than 8% up, as a child's would be)
-      L.head = Math.min(L.head, 1.08 * L.height / (1 + 0.5 * (L.height - 1)));
-      if (L.height < 1) L.legs = Math.max(L.legs, 0.93 + (1 - L.height) * 0.4);
-    }
     if (L.age !== null && L.age !== undefined && L.age !== "") L.age = clamp(Math.round(num(L.age, 30)), lim.age[0], lim.age[1]); else L.age = null;
-    if (info.child && L.age !== null) L.age = Math.min(17, L.age);
+    KIDS.lookAfterLimits(L, info);           // 🛡 a grown-up never gets a child's proportions; a child's age stays under 18 (js/00c-children.js)
     if (L.skin && !/^#[0-9a-f]{6}$/i.test(L.skin)) L.skin = null;
     if (L.hair && !/^#[0-9a-f]{6}$/i.test(L.hair)) L.hair = null;
     if (L.eye && !/^#[0-9a-f]{6}$/i.test(L.eye)) L.eye = null;
@@ -1669,7 +1637,7 @@ LVS.Look = (function () {
     crowd: crowd, joints: mapJoints, applyTo: applyTo,
     // 👪 js/06y-citizens.js: everyone's look again (their group's 🎲 changed), unused shapes freed, normal heights for a child's age
     crowdChanged: function () { gen++; }, gcCrowd: gcCrowd, crowdJobs: function () { return JOBS.length; }, variantCount: function () { return Object.keys(VARIANTS).length; },
-    kidHeight: function (age) { return KID_H[clamp(Math.round(+age || 10), 3, 17)].slice(); }, TONES: TONES, HAIRS: HAIRS, EYES: EYES, SL: SL,
+    kidHeight: function (age) { return KIDS.kidHeight(age); } /* 🛡 js/00c-children.js */, TONES: TONES, HAIRS: HAIRS, EYES: EYES, SL: SL,
     saved: saved, save: setSaved, KEY: KEY,
     _test: {
       db: db, wearer: wearer, limits: limits, clampLook: clampLook, ageFx: ageFx, blank: blank, full: full, random: randomLook,

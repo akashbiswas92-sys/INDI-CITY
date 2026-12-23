@@ -24,6 +24,7 @@
    Street pedestrians (js/06-pedestrians.js) stagger, run, and can be
    knocked over, but they don't fight back. */
 LVS.Fight = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, P = null, PH = null;
   var me = { hp: 100, max: 100, move: null, combo: 0, comboT: 0, hitT: 0, hurtT: 0, down: 0, downT: 0, lie: 0, lastAct: -99 };
   var fighters = [];          // residents under fight control
@@ -198,11 +199,11 @@ LVS.Fight = (function () {
   function targets() {
     var out = [];
     if (P) P.residents().forEach(function (R) {
-      if (!R.root || R.role === "kid" || R.bathing || (R.lie && R.state === "stay") || (R.ctl && R.ctlLie > 0.2)) return;
+      if (!R.root || !KIDS.mayBeHit(R) /* 🛡 js/00c-children.js */ || R.bathing || (R.lie && R.state === "stay") || (R.ctl && R.ctlLie > 0.2)) return;
       out.push({ x: R.x, z: R.z, R: R });
     });
     (st.peds || []).forEach(function (p) {
-      if (p.kind !== "walk" || p.off || p.role === "kid" || p.ko || !p.mesh || !p.mesh.visible) return;
+      if (p.kind !== "walk" || p.off || !KIDS.mayBeHit(p) /* 🛡 */ || p.ko || !p.mesh || !p.mesh.visible) return;
       out.push({ x: p.x, z: p.z, ped: p });
     });
     return out;
@@ -603,7 +604,7 @@ LVS.Fight = (function () {
   }
 
   // an AI brain decided to start a fight (js/06k-brain.js)
-  function provoke(R) { if (!R || R.role === "kid" || R.ctl || R.ride) return; take(R, "fight"); }
+  function provoke(R) { if (!R || !KIDS.mayBeHit(R) /* 🛡 a child never fights: js/00c-children.js */ || R.ctl || R.ride) return; take(R, "fight"); }
   function flee(R) { if (!R || R.ctl || R.ride) return; take(R, "flee"); }
   return { init: init, update: update, punch: punch, act: act, playerAnim: playerAnim, provoke: provoke, flee: flee, calmAll: function () { fighters.slice().forEach(function (R) { release(R); }); },
     _me: me, _fighters: function () { return fighters; }, _hitResident: hitResident, _hurtPlayer: hurtPlayer };

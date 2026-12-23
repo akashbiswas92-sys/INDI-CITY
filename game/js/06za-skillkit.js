@@ -54,6 +54,7 @@
    their own set), no code (packs are data: never run), children only child-safe skills. */
 LVS.SkillKit = (function () {
   var SK = LVS.Skills, U = SK._, CH = SK.CH;
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js (sections 6 and 10)
   var G = 9.81, H = 1 / 120, MAX_AUTO = 2, VERSION = 1;
   var LOG_KEY = "lvs-skills-log";
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -971,10 +972,10 @@ LVS.SkillKit = (function () {
   function seedKit(id, body, refs) {
     var base = baseOf(id), def = DEFS[base], kid = body && body.kid, p = U.poorOf(def), used = [], own = recOf(id);
     if (own && own.seed) return { p: U.clean(def, Object.assign(p, own.seed)), used: (own.refs || []).slice() };     // (➕ made from your action or a skill)
-    refs = (refs || U.refIndex()).filter(function (r) { return !kid || r.kid; });
+    refs = (refs || U.refIndex()).filter(function (r) { return KIDS.refForChild(kid, r); });   // 🛡 js/00c-children.js
     var byId = function (rid) { return refs.filter(function (r) { return r.id === rid; })[0]; };
     var from = function (sid, part, keys) {
-      var q = bestP(sid), s = recOf(sid); if (!q || sid === id || (kid && s.kid === false)) return false;
+      var q = bestP(sid), s = recOf(sid); if (!q || sid === id || !KIDS.skillForChild(kid, s)) return false;   // 🛡 js/00c-children.js
       keys.forEach(function (k) { if (q[k] !== undefined && def.params.some(function (d) { return d[0] === k; })) p[k] = q[k]; });
       used.push({ id: "s:" + sid, name: s.name, part: part }); return true;
     };
@@ -1206,7 +1207,7 @@ LVS.SkillKit = (function () {
     return def.goal(T, m) + " Their last tries: " + last.join(" | ") + ". Best so far: " + JSON.stringify(L.best ? L.best.p : null) + " (" + (L.best ? L.best.note : "") + "). What should they change?";
   }
   function ctxOf(body, base) {
-    var refs = U.refIndex().filter(function (r) { return !body.kid || r.kid; });
+    var refs = U.refIndex().filter(function (r) { return KIDS.refForChild(body.kid, r); });   // 🛡 js/00c-children.js
     return { refs: refs, keys: U.keysOn(body.rig, body.kid), kid: body.kid, owned: SK.ownedKeys(body.rig) };
   }
   function useCoach(ans, def, ctx, L, base) {
@@ -1335,7 +1336,7 @@ LVS.SkillKit = (function () {
     var kid = k.kid === true, forKid = !!ctx.kid;
     if (forKid && !kid) return why("not marked child-safe (\"kid\": true): a child doesn't take it");
     // (a ball kick is a game: the word "kick" in its own name is fine, a fight word next to it is not)
-    if (kid && U.ADULT_RX.test(k.kind === "kick" ? String(k.name || "").replace(/\bkick(s|ed|ing)?\b/gi, "") : k.name || "")) return why("a fight or an adult thing can't be child-safe");
+    if (kid && !KIDS.nameCanBeKidSafe(k.name, k.kind)) return why("a fight or an adult thing can't be child-safe");
     var P = {}; def.params.forEach(function (q) { P[q[0]] = q; });
     var params = {}, ps = k.params || {};
     if (typeof ps !== "object" || Array.isArray(ps)) return why("params must be {name: number}");
@@ -1363,7 +1364,7 @@ LVS.SkillKit = (function () {
         var u = k.refs[r]; if (!u || typeof u.id !== "string" || Object.keys(u).some(function (f) { return ["id", "part", "from", "to", "name"].indexOf(f) < 0; })) return why("a bad reference");
         if (def.refParts.indexOf(u.part) < 0) return why("unknown part " + u.part + " (" + def.refParts.join(", ") + ")");
         var known = ctx.refs && ctx.refs.filter(function (q) { return q.id === u.id; })[0];
-        if (kidKeys && known && !known.kid) return why("reference " + u.id + " is not for children");
+        if (known && !KIDS.refForChild(kidKeys, known)) return why("reference " + u.id + " is not for children");
         if (kidKeys && !known && !/^(b:|s:)/.test(u.id)) return why("reference " + u.id + " can't be checked as child-safe");
         refs.push({ id: u.id, name: String(u.name || u.id).slice(0, 40), part: u.part });
       }
@@ -1601,7 +1602,7 @@ LVS.SkillKit = (function () {
       bar: park ? closest(props.bars, R, 25) : null, ledge: now() - (R._stuckT || -1e9) > 300 ? closest(props.ledges.filter(function (l) { return !l.down; }), R, 25) : null,
       where: pile ? "at " + pile.label : park ? "in the park" : "", cant: cantOf(R) };
   }
-  function knows(id, kid) { var s = recOf(id); return !!(s && s.learned && s.best && s.best.p && (!kid || s.kid !== false)); }
+  function knows(id, kid) { var s = recOf(id); return !!(s && s.learned && s.best && s.best.p && KIDS.skillForChild(kid, s)); }   // 🛡 js/00c-children.js
   function autoCount() { return ks.filter(function (s) { return !s.user; }).length; }
   function busy(R) { return ks.some(function (s) { return s.A && s.A.R === R; }) || helps.some(function (H) { return H.A && H.A.R === R; }) || SK.sessions().some(function (s) { return (s.A && s.A.R === R) || (s.B && s.B.R === R); }); }
   function kitAuto() {
@@ -1694,7 +1695,7 @@ LVS.SkillKit = (function () {
   // who could do it for them: able (not a child for a child; never an elder; nobody who found they can't), free, outdoors, near
   function able(R, asker, id) {
     if (R.role === "elder" || R.carrying) return false;
-    if (U.isKid(R)) { if (U.isKid(asker) || asker.role !== "elder" || !(num(R.age, 0) >= 13)) return false; }
+    if (U.isKid(R) && !KIDS.childMayHelp(U.isKid(asker), asker.role, num(R.age, 0))) return false;   // 🛡 a child asking: only a grown-up helps (js/00c-children.js)
     var me = U.people()[R.id]; return !(me && me[id] && me[id].cant);
   }
   function helpers(asker, seen) {
@@ -1780,7 +1781,7 @@ LVS.SkillKit = (function () {
     var rec = kitRec(id), def = DEFS[base];
     var S = { kit: true, kind: "kit", id: id, base: base, def: def, user: !!o.user, need: o.need || null, log: [], t: 0, phase: "ready", wait: 0.6, tries: 0, pace: o.pace || 1, used: [], aiSay: "", aiRej: [] };
     var A = S.A = U.Actor(R, S), body = A.body, kid = body.kid;
-    if (kid && rec.kid === false) { U.release(A); return null; }
+    if (!KIDS.skillForChild(kid, rec)) { U.release(A); return null; }   // 🛡 grown-ups' skill: not for a child (js/00c-children.js)
     var m = measureOf(id, body); S.T = m.target; S.tol = m.tol; S.measure = m.kind;
     // the city's version: fitted to this body first (a few tries in the head, a little each frame: stepKit), or their own fit, kept
     var ps = U.personal(R.id, id), known = knows(id, kid) ? new Fit(id, body, ps, m) : null;
@@ -1989,7 +1990,7 @@ LVS.SkillKit = (function () {
   /* ---------------- 🎯 its parts of the skills panel (js/06z-skills.js render calls these) ---------------- */
   var MEAS_OPTS = [["kick", "rest", "⚽ kick a ball to a spot (m)"], ["kick", "height", "⚽ kick it high (m)"], ["jump", "rise", "🦘 jump up (m the hips rise)"], ["jump", "distance", "🦘 jump forward (m)"],
     ["jump", "over", "🚧 jump over a bar (m high)"], ["jump", "reach", "🙌 jump and reach (m above the ground)"], ["lift", "lift", "📦 lift a box to a height (m)"], ["lift", "carry", "📦 lift & carry a box (m)"]];
-  function kitIds(kid) { var S = mem().skills; return Object.keys(LIB).concat(Object.keys(S).filter(function (id) { return !LIB[id] && owns(S[id]); })).filter(function (id) { var s = S[id]; return !kid || !s || s.kid !== false; }); }
+  function kitIds(kid) { var S = mem().skills; return Object.keys(LIB).concat(Object.keys(S).filter(function (id) { return !LIB[id] && owns(S[id]); })).filter(function (id) { return KIDS.skillForChild(kid, S[id]); }); }   // 🛡 js/00c-children.js
   function nameOf(id) { var s = recOf(id); return s ? s.name : LIB[id] ? LIB[id].name : id; }
   function iconOf(id) { var b = baseOf(id); return (LIB[id] && LIB[id].icon) || (DEFS[b] && DEFS[b].icon) || "🎯"; }
   function residentPanel(R, BTN) {

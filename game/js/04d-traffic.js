@@ -26,6 +26,7 @@
 window.LVS = window.LVS || {};
 
 LVS.Traffic = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, scene = null, V = [], BUS_FARE = 15, thinkT = 0;
   var LINES = [
     { name: "1 · Navapur", stops: ["south", "stand", "temple", "ferryC", "harbour", "town"] },
@@ -460,12 +461,12 @@ LVS.Traffic = (function () {
   }
   function grudges() {
     var p = st.player, pp = P(); if (!pp || !pp.residents || st.instructor || st.away || p.inVehicle || !LVS.Fight || !LVS.Fight.provoke) return;
-    if (p.resident && p.resident.role === "kid") return;
+    if (p.resident && !KIDS.mayHoldGrudge(p.resident)) return;              // 🛡 never against a child you play (js/00c-children.js)
     var me = whoYou();
     pp.residents().forEach(function (R) {
       var G = R.grudge; if (!G) return;
       if (st.elapsed - G.t > 1500) { R.grudge = null; return; }          // they let it go in the end
-      if (G.who !== me || R.ctl || R.ride || R.played || R.role === "kid" || R.bathing || (R.lie && R.state === "stay")) return;
+      if (G.who !== me || R.ctl || R.ride || R.played || !KIDS.mayHoldGrudge(R) /* 🛡 js/00c-children.js */ || R.bathing || (R.lie && R.state === "stay")) return;
       var dd = Math.hypot(p.x - R.x, p.z - R.z); if (dd > 16) return;
       R.grudge = null;
       shout(R, pick(["You! You're the one who took my " + G.what + "!", "Remember me, thief? Now you pay!", "I told you I'd find you!"]));

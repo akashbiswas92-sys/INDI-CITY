@@ -30,12 +30,13 @@
 window.LVS = window.LVS || {};
 
 LVS.Ages = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var P = null, PH = null, st = null, sticks = {}, babies = {}, stageT = 0, thinkT = 0, cotGeo = null, mats = null;
   var v1 = null, v2 = null, v3 = null, v4 = null, UP = null;
   function pop() { return LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null; }
 
   /* ---------------- stages ---------------- */
-  function isKid(R) { return R.role === "kid" || R.kind === "boy" || R.kind === "girl"; }
+  function isKid(R) { return KIDS.childByLabel(R); }                        // 🛡 role "kid" or a boy / girl: js/00c-children.js
   function stage(R) {
     if (!R) return "adult";
     if (isKid(R)) return "kid";

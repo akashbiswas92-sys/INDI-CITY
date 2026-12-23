@@ -22,6 +22,7 @@
    Files you upload stay on the device (IndexedDB) and are listed for every
    character. */
 LVS.FashionStudio = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var BUILTIN = [
     { id: "b-seq-top", name: "Sequin tank top (wine)", kind: "garment", src: "assets/clothes/burgundy_outfit.glb", p: { only: "top", tint: "#86525c", sequins: 1 } },
     { id: "b-seq-skirt", name: "Sequin mini skirt (wine)", kind: "garment", src: "assets/clothes/burgundy_outfit.glb", p: { only: "bottom", tint: "#86525c", sequins: 1 } },
@@ -114,8 +115,8 @@ LVS.FashionStudio = (function () {
       midriff: ["Length", { show: "Cropped (choli)", covered: "Long (covered)" }] };
     var STYLE_NAMES = { classic: "Classic", sleeveless: "Sleeveless", puff: "Puff sleeve", elbow: "Elbow", collar: "High neck", halter: "Halter",
       boat: "Boat neck", full: "Full sleeve", princess: "Princess cut", corset: "Corset" };
-    // 🛡 not offered for a child (options() would make them modest anyway)
-    var KID_NO = { sleeve: { none: 1 }, neck: { v: 1, sweetheart: 1, square: 1, halter: 1 }, cut: { corset: 1 }, style: { sleeveless: 1, halter: 1, corset: 1, princess: 1 } };
+    // 🛡 not offered for a child (options() would make them modest anyway), and the rows a child doesn't see: js/00c-children.js
+    var KID_NO = KIDS.SAREE_KID_NO, shown = function (k) { return !kid || KIDS.SAREE_KID_HIDDEN.indexOf(k) < 0; };
     var row = function (label) { var rw = el("div", "margin:2px 0;"); rw.appendChild(el("span", "opacity:.85;margin-right:6px", label + ":")); box.appendChild(rw); return rw; };
     var opts = function (k) {
       var rw = row(NAMES[k][0]), cur = k === "bfabric" ? (D.bfabric !== undefined ? D.bfabric : base.bfabric || "auto") : get(k);
@@ -135,9 +136,9 @@ LVS.FashionStudio = (function () {
       sr.appendChild(button(STYLE_NAMES[nm] || nm, on, function () { S.STYLE_KEYS.forEach(function (k) { D[k] = st[k]; }); D.blouse = nm; apply(); render(); }));
     });
     ["sleeve", "neck"].forEach(opts);
-    if (!kid) ["back", "cut"].forEach(opts);
+    ["back", "cut"].filter(shown).forEach(opts);
     ["bfabric", "motif", "trim"].forEach(opts);
-    if (!kid) opts("midriff");
+    if (shown("midriff")) opts("midriff");
     if (kid) box.appendChild(el("div", "opacity:.7;margin:2px 0", "🛡 For a child: always the modest style (sleeves, a round, boat or high neck, closed back, waist covered)."));
     else box.appendChild((function () { var c = el("div"); c.appendChild(check("Low-cut neckline", !!get("lowcut"), function (on) { D.lowcut = on; apply(); })); return c; })());
     box.appendChild(slider("Front pleats", get("pleats"), 5, 7, 1, function (v) { D.pleats = v; }, function (v) { return v.toFixed(0); }, apply));
@@ -686,7 +687,8 @@ LVS.FashionStudio = (function () {
     open = on === undefined ? !open : on;
     var r = rig();
     if (open && !r) { open = false; toast("Play as a character to use the Fashion Studio"); return; }
-    if (open && st().player.resident && st().player.resident.role === "kid") { open = false; toast("The Fashion Studio is for adults; children stay dressed"); return; }
+    if (open && KIDS.fashionStudioRefused(st().player.resident)) { open = false;  // 🛡 js/00c-children.js
+      toast("The Fashion Studio is for adults; children stay dressed"); return; }
     // 🎬 a private place: nobody in the city sees her while she's here (or not now: in a car, the sea, a fight…)
     if (open && !LVS.StudioPlace.enter("fashion")) { open = false; return; }
     if (open) {

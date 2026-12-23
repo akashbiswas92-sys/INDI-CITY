@@ -63,17 +63,18 @@
 window.LVS = window.LVS || {};
 
 LVS.Inventory = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js (section 5: clothes)
   var KEY = "lvs-inventory", DB = "lvs-inventory", STORE = "files";
   var KINDS = [
     { k: "top", icon: "👕", name: "Top", cloth: true },
     { k: "bottom", icon: "👖", name: "Bottom", cloth: true },
     { k: "dress", icon: "👗", name: "Dress", cloth: true },
     { k: "saree", icon: "🥻", name: "Saree", cloth: true },
-    { k: "under", icon: "🩲", name: "Underwear / swim", cloth: true, adult: true },
+    { k: "under", icon: "🩲", name: "Underwear / swim", cloth: true, adult: KIDS.adultKind("under") },      // 🛡 grown-ups only (js/00c-children.js)
     { k: "shoes", icon: "👟", name: "Shoes" },
     { k: "hair", icon: "💇", name: "Hair" },
     { k: "hairacc", icon: "🎀", name: "Hair accessory" },
-    { k: "beard", icon: "🧔", name: "Beard / moustache", kidNo: true },
+    { k: "beard", icon: "🧔", name: "Beard / moustache", kidNo: KIDS.kidNoKind("beard") },                   // 🛡 never a child's (js/00c-children.js)
     { k: "acc", icon: "👓", name: "Accessory" },
     { k: "place", icon: "📍", name: "Attach to a body part" },
     { k: "body", icon: "🧍", name: "Part of the body" },
@@ -84,7 +85,7 @@ LVS.Inventory = (function () {
   var HSUBS = { tie: "tie / scrunchie", band: "band / tiara", clip: "clip / pin / flower" };
   function subOf(kind, sub) { return kind === "acc" ? sub || "other" : kind === "hairacc" ? (HSUBS[sub] ? sub : "tie") : null; }
   function K(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i].k === k) return KINDS[i]; return K("place"); }
-  var ADULT = /lingerie|\bbra\b|bralette|bikini|panty|panties|thong|\bbrief|underwear|undies|negligee|garter|stocking|fishnet|corset|bustier|backless|low.?cut|plunge|sheer|see.?through|\bsexy|swim|teddy\b|bodysuit|g.?string/i;
+  var ADULT = KIDS.ADULT_ITEM;            // 🛡 names that mean an item is only for grown-ups: js/00c-children.js
 
   function S() { return LVS.State && LVS.State.state; }
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
@@ -177,22 +178,17 @@ LVS.Inventory = (function () {
   function ctxById(id) { var L = people(); for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
   function nameOf(id) { var c = ctxById(id); if (c && c.name) return c.name; var r = charRec(id); if (r && r.name) return r.name; var R = residentOf(id); return R ? R.first || R.name : id; }
 
-  /* 🛡 children (the same checks as ➕ Add object and 🪞 Look Studio) */
-  function childCtx(c) {
-    if (!c) return false;
-    var M = LVS.ModelParts;
-    try { if (M && M.refused) return !!M.refused(modelIdOf(c.src) || "body:loaded", c.src, c.person); } catch (e) { return true; }
-    return false;
-  }
+  /* 🛡 children (the same checks as ➕ Add object and 🪞 Look Studio): js/00c-children.js */
+  function childCtx(c) { return !!c && KIDS.childForInventoryCtx(c); }
   function isChild(id) {
     var c = ctxById(id); if (c) { var k = childCtx(c), r = charRec(id); if (r && r.child !== k) { r.child = k; commit(); } return k; }
     var R = residentOf(id), M = LVS.ModelParts;
     if (R && M && M.isChild) return !!M.isChild(R);
     var rec = charRec(id); if (rec && rec.child !== undefined) return !!rec.child;
-    try { if (M && M.childModel && !/^res:/.test(id)) return !!M.childModel(id, null); } catch (e) {}
-    return /^res:/.test(id);     // a resident we can't see right now: treated as a child until seen
+    try { if (M && M.childModel && !KIDS.unseenInventoryChild(id)) return !!M.childModel(id, null); } catch (e) {}
+    return KIDS.unseenInventoryChild(id);     // 🛡 a resident we can't see right now: treated as a child until seen (js/00c-children.js)
   }
-  function adultOnly(it) { return !!(it && (it.adult || K(it.kind).adult || ADULT.test(it.name || "") || ADULT.test(it.fname || ""))); }
+  function adultOnly(it) { return KIDS.adultOnlyItem(it, it ? K(it.kind) : null); }   // 🛡 js/00c-children.js
 
   /* ---------------- guessing what a part is ---------------- */
   function words(s) { return String(s || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.:|]+/g, " ").replace(/\d+/g, " ").toLowerCase(); }
@@ -1323,7 +1319,7 @@ LVS.Inventory = (function () {
   }
   function wornOn(c) {
     var list = itemsOf(c.id).filter(function (e) { return e.w.on; }), kid = childCtx(c);
-    return list.filter(function (e) { return !(kid && (adultOnly(e.it) || K(e.it.kind).kidNo)) && e.it.kind !== "body" && e.it.kind !== "ignore"; });
+    return list.filter(function (e) { return !(kid && KIDS.refusedForChild(e.it, K(e.it.kind))) /* 🛡 js/00c-children.js */ && e.it.kind !== "body" && e.it.kind !== "ignore"; });
   }
   function isOwn(it, c) { return !!(it.own && it.own.c === c.id); }
   function withItems(rig, outfit) {
@@ -1454,7 +1450,7 @@ LVS.Inventory = (function () {
   var BTN = "min-height:40px;margin:3px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(60,56,84,0.95);color:#fff;font:600 13px system-ui;cursor:pointer;";
   var SEL = "min-height:40px;padding:6px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:#2a2638;color:#fff;font:13px system-ui;max-width:100%;";
   function kindOptions(cur, kid) {
-    return KINDS.filter(function (k) { return !(kid && (k.adult || k.kidNo)); }).map(function (k) {
+    return KINDS.filter(function (k) { return !(kid && KIDS.kindRefusedForChild(k)); }).map(function (k) {
       if (k.k === "place") return (cur.kind === "place" && !cur.part ? '<option value="place:" selected>📍 Where does it go? (choose)</option>' : "") +
         PARTS.map(function (p) { return '<option value="place:' + p[0] + '"' + (cur.kind === "place" && cur.part === p[0] ? " selected" : "") + ">📍 On: " + p[1] + "</option>"; }).join("");
       if (k.k === "hairacc") return Object.keys(HSUBS).map(function (s) { return '<option value="hairacc:' + s + '"' + (cur.kind === "hairacc" && (cur.sub || "tie") === s ? " selected" : "") + ">🎀 Hair accessory: " + HSUBS[s] + "</option>"; }).join("");
@@ -1522,7 +1518,7 @@ LVS.Inventory = (function () {
     var cur = {}; r.list.forEach(function (w) { var it = d.items[w.id]; if (it && isOwn(it, c)) cur[it.own.key] = { kind: it.kind, sub: it.sub, part: it.part }; });
     r.hide.forEach(function (k) { cur[k] = { kind: "ignore" }; }); (r.body || []).forEach(function (k) { cur[k] = { kind: "body" }; });
     var rows = list.map(function (p) {
-      var g = cur[p.key] || p.guess; if (kid && (K(g.kind).adult || K(g.kind).kidNo)) g = { kind: "body" };
+      var g = cur[p.key] || p.guess; if (kid && KIDS.kindRefusedForChild(K(g.kind))) g = { kind: "body" };   // 🛡 js/00c-children.js
       return { name: p.name, full: meshWords(p.mesh), guess: g, pic: thumb(p.mesh.geometry, p.mesh.material), extra: (p.linked ? "skinned" : "separate") + " · " + p.n + " points", p: p };
     });
     dialog("🎒 Sort " + (c.name || "this model") + "'s parts", "These parts are not the body. What is each one? Clothes, shoes, hair and accessories go in " + esc(c.name || "their") + "'s 🎒 inventory, worn as they came.", rows, kid, function (how, rr) {
@@ -1544,7 +1540,7 @@ LVS.Inventory = (function () {
       r.hide = r.hide.filter(function (k) { return k !== key; }); r.body = r.body.filter(function (k) { return k !== key; });
       if (x.kind === "ignore") { r.hide.push(key); return; }
       if (x.kind === "body") { r.body.push(key); return; }
-      if (kid && (K(x.kind).adult || K(x.kind).kidNo)) { r.body.push(key); return; }
+      if (kid && KIDS.kindRefusedForChild(K(x.kind))) { r.body.push(key); return; }   // 🛡 js/00c-children.js
       var it = { id: uid("i"), name: x.name, kind: x.kind, sub: subOf(x.kind, x.sub), part: x.kind === "place" ? x.part || "chest" : null, own: { c: c.id, key: key }, from: c.id, at: Date.now(), thumb: x.pic || "", fname: meshWords(x.p.mesh) };
       if (adultOnly(it)) it.adult = true;
       d.items[it.id] = it;
@@ -1579,7 +1575,7 @@ LVS.Inventory = (function () {
           if (k === "hairacc" || ((k === "acc" || !k) && opt.kind === "hair" && HAIRACC_WEAK.test(ww))) gs = { kind: "hairacc", sub: hairSub(ww) };
           else gs = k === "acc" ? { kind: "acc", sub: accSub(ww) } : k ? { kind: k, sub: null } : opt.kind ? { kind: opt.kind, sub: null } : { kind: "place", part: null };
         }
-        if (kid && (K(gs.kind).adult || K(gs.kind).kidNo)) gs = { kind: "ignore" };
+        if (kid && KIDS.kindRefusedForChild(K(gs.kind))) gs = { kind: "ignore" };   // 🛡 js/00c-children.js
         var nm = (o.name || [].concat(o.material)[0] && [].concat(o.material)[0].name || "").replace(/_/g, " ").trim();
         if (!nm || /^(object|mesh|material|mat|obj|geometry|geom|node|primitive|untitled|default)?[\s\d]*$/i.test(nm)) nm = U.meshes.length - (U.body >= 0 ? 1 : 0) > 1 ? base + " " + (i + 1) : base;
         rows.push({ name: nm.slice(0, 28), full: w, guess: gs, pic: thumb(U.geos[i], o.material), extra: (o.isSkinnedMesh ? "rigged" : "plain") + " · " + U.geos[i].attributes.position.count + " points" + (o.morphTargetDictionary ? " · shape keys" : ""), mesh: i });
@@ -1596,7 +1592,7 @@ LVS.Inventory = (function () {
           if (x.kind === "ignore" || x.kind === "body") return;
           var it = { id: uid("i"), name: x.name, kind: x.kind, sub: subOf(x.kind, x.sub), part: x.kind === "place" ? x.part || "chest" : null, file: fid, mesh: x.mesh, up: true, from: "upload", at: Date.now(), thumb: x.pic || "", fname: words(base) + " " + (x.full || "") };
           if (adultOnly(it)) it.adult = true;
-          if (kid && (adultOnly(it) || K(it.kind).kidNo)) { refused++; return; }
+          if (kid && KIDS.refusedForChild(it, K(it.kind))) { refused++; return; }   // 🛡 js/00c-children.js
           d.items[it.id] = it; n++;
           r.list.forEach(function (w) { var o = d.items[w.id]; if (w.on && o && clash(o, it)) w.on = false; });
           r.list.push({ id: it.id, on: true });
@@ -1822,7 +1818,7 @@ LVS.Inventory = (function () {
     var it = d.items[t.dataset.i]; if (!it) return;
     if (a === "kind") {
       var v = t.value.split(":");
-      if (isChild(who) && (K(v[0]).adult || K(v[0]).kidNo)) { toast("🛡 Not for children"); render(); return; }
+      if (isChild(who) && KIDS.kindRefusedForChild(K(v[0]))) { toast("🛡 Not for children"); render(); return; }
       if (v[0] === "place" && !v[1]) { render(); return; }
       it.kind = v[0]; it.sub = subOf(v[0], v[1]); it.part = v[0] === "place" ? v[1] : null; delete it.adj; delete it.fitM; delete it.fitNote; if (K(it.kind).adult) it.adult = true;
       commit(); var c = ctxById(who); if (c) apply(c, true); render(); return;

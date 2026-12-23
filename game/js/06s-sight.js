@@ -55,6 +55,7 @@
 window.LVS = window.LVS || {};
 
 LVS.Sight = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, KEY = "lvs-sight", onV = null;
   var CLEAR = 60, PERI = 100, NEAR = 1.5, CACHE = 0.3;
   var stats = { checks: 0, cached: 0, segs: 0, ms: 0, notices: 0, faces: 0 };
@@ -106,12 +107,8 @@ LVS.Sight = (function () {
   }
   function asleep(O) { return (O.act === "sleep" || O.act === "nap") && O.state !== "walk"; }
   function blind(O) { return !!(O.eyesShut || asleep(O) || (O.ctl && O.ctl.mode === "down") || O.ko); }
-  function isChild(O) {
-    if (!O || isPlayer(O)) { var me = S() && S().player.resident; return !!(me && isChild(me)); }
-    if (O.role === "kid" || O.kind === "boy" || O.kind === "girl") return true;
-    if (O.first && LVS.Brain && LVS.Brain.adult) { try { return !LVS.Brain.adult(O); } catch (e) {} }
-    return typeof O.age === "number" && O.age < 18;
-  }
+  // 🛡 a child (O null or you: the resident you play): js/00c-children.js childForSight
+  function isChild(O) { return KIDS.childForSight(O, isPlayer, function () { return S() && S().player.resident; }); }
 
   /* ---------------- light ---------------- */
   // the main road and its footpaths, under the street lights (js/03-world.js)
@@ -256,14 +253,14 @@ LVS.Sight = (function () {
     calm: { on: 0.3, apex: 0, fall: 0, linger: 0, stay: 0, off: 0 }
   };
   var FACES = Object.keys(EXPR);
-  var KID_FACES = ["surprise", "amusement", "fear", "curiosity", "calm"], KID_MAP = { shock: "surprise" }, KID_GAIN = 0.85;
+  var KID_FACES = KIDS.KID_FACES, KID_GAIN = KIDS.KID_GAIN;   // 🛡 a child's faces and their strength (frozen): js/00c-children.js section 8
   var ALIAS = { surprised: "surprise", startled: "surprise", shocked: "shock", disgusted: "disgust", grossed: "disgust", scared: "fear", afraid: "fear", frightened: "fear",
     worried: "fear", worry: "fear", nervous: "fear", anxious: "fear", concerned: "fear", angry: "anger", mad: "anger", annoyed: "anger", irritated: "anger",
     amused: "amusement", happy: "amusement", smile: "amusement", smiling: "amusement", laugh: "amusement", grin: "amusement", embarrassed: "embarrassment", shy: "embarrassment",
     curious: "curiosity", neutral: "calm", none: "calm" };
   function faceName(n) { if (typeof n !== "string") return null; n = n.toLowerCase().trim(); n = ALIAS[n] || n; return EXPR[n] ? n : null; }
   function facesFor(O) { return isChild(O) ? KID_FACES.slice() : FACES.slice(); }
-  function kidFace(n) { if (KID_FACES.indexOf(n) >= 0) return n; return KID_MAP[n] || null; }
+  function kidFace(n) { return KIDS.kidFace(n); }          // 🛡 js/00c-children.js
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
   function easeOut(x) { x = 1 - clamp(x, 0, 1); return 1 - x * x; }
@@ -325,11 +322,11 @@ LVS.Sight = (function () {
   function express(O, name, intensity, o) {
     o = o || {};
     var n = faceName(name); if (!O || !n) return false;
-    if (isChild(O)) { if (o.bare) n = null; else n = kidFace(n); }             // 🛡 a child: simple faces only, nothing about someone undressed
+    if (isChild(O)) n = KIDS.childFace(n, o.bare);                               // 🛡 a child: simple faces only, nothing about someone undressed (js/00c-children.js)
     if (!n) { if (o.away) O.sightAway = now() + 2.5; return false; }
     var i = +intensity; if (!isFinite(i)) i = 0.7; i = clamp(i, 0, 1);
     var E = EXPR[n], T = TIME[n], t = now(), pz = persona(O), cur = live(O), kNow = cur ? amount(cur, t, 0) : 0;
-    var g = Math.min(isChild(O) ? KID_GAIN : 1.2, gainOf(O, n, i, pz) * (0.93 + 0.14 * Math.random())), sp = pz.slow * (0.92 + 0.16 * Math.random());
+    var g = Math.min(KIDS.faceGainCap(isChild(O), 1.2) /* 🛡 js/00c-children.js */, gainOf(O, n, i, pz) * (0.93 + 0.14 * Math.random())), sp = pz.slow * (0.92 + 0.16 * Math.random());
     var P = { on: T.on * (T.snap ? Math.sqrt(sp) : sp), apex: T.apex * sp * (0.7 + 0.6 * i), fall: T.fall * sp, linger: T.linger, stay: T.stay * sp * (0.6 + 0.8 * i) + (o.hold || 0), off: T.off * sp, snap: T.snap };
     // what was showing doesn't snap away: another face fades out as this one comes in; the same face goes on from where it is
     var from = 0;

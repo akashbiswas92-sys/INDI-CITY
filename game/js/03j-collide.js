@@ -21,6 +21,7 @@
 window.LVS = window.LVS || {};
 
 LVS.Collide = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, KEY = "lvs-collide";
   var CATS = {
     building: { label: "🏢 Buildings & walls", solid: true, opacity: 1, strength: null },
@@ -131,7 +132,7 @@ LVS.Collide = (function () {
       if (o.who === "player") { if (F._hurtPlayer && st.player.inVehicle !== c) F._hurtPlayer(dmg, { x: c.mesh.position.x, z: c.mesh.position.z }); }
       else if (o.who.name && o.who.root) {
         // run down by YOUR car: they're hurt and it's on you; by traffic: a fright
-        if (st.player.inVehicle === c && F._hitResident && o.who.role !== "kid") F._hitResident(o.who, dmg, c.mesh.position.x, c.mesh.position.z);
+        if (st.player.inVehicle === c && F._hitResident && KIDS.carHurts(o.who) /* 🛡 a car never hurts a child: js/00c-children.js */) F._hitResident(o.who, dmg, c.mesh.position.x, c.mesh.position.z);
         else if (LVS.Gestures) LVS.Gestures.play(o.who, o.who.role === "kid" ? "cry" : "shake_head");
       }
     } catch (e) {}

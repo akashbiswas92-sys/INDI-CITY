@@ -42,6 +42,7 @@
    sex (the base boy or girl, Rey, Pala, a kids/ line), never a loaded
    model; a grown-ups' group never takes a child's body (allowed()). */
 LVS.Bodies = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js (section 3: bodies)
   var DEFAULTS = {
     man:   { file: "base/man.glb",   h: 1.70 },
     woman: { file: "base/woman.glb", h: 1.56 },
@@ -62,20 +63,19 @@ LVS.Bodies = (function () {
     { id: "pala",     name: "Pala",      sex: "f", from: 10, to: 17, file: "base/girl.glb", h: 1.24, child: true, share: 1 }
   ];
 
-  // 🛡 where a child's body may come from (see above)
-  function childFileOk(f) { return f === DEFAULTS.boy.file || f === DEFAULTS.girl.file || /^kids\/[^\/]+\.(glb|gltf)$/i.test(f); }
-  var ADULT_ANATOMY = /genital|groin|nipple|breast/i;
+  // 🛡 where a child's body may come from (see above): js/00c-children.js childFileOk
+  function childFileOk(f) { return KIDS.childFileOk(f); }
   var refused = {};
   var usable = SLOTS.filter(function (s) {
     var ok = /^[a-z]+$/i.test(s.id) && !DEFAULTS[s.id] && (s.sex === "f" || s.sex === "m") && s.from <= s.to && !!s.file &&
-      (!s.child || (childFileOk(s.file) && !(s.parts && s.parts.length) && !s.own && s.to < 18)) && (s.child || s.from >= 18);
+      KIDS.lineOk(s);                                                       // 🛡 a child's line / a grown-up's line: js/00c-children.js
     if (!ok && window.console) console.warn("Bodies: line \"" + s.id + "\" isn't used (check its sex, ages and file; a child's body must be in assets/people/kids/)");
     return ok;
   });
   // 👪 bodies made from a 3D character loaded in 👥 Cast (js/06c-cast.js): "cast_<its id>_<kind>"
   var casts = {};
   function castForm(castId, kind) {
-    if (!/^[a-z0-9]+$/i.test(String(castId || "")) || (kind !== "man" && kind !== "woman")) return null;     // 🛡 never a child's
+    if (!/^[a-z0-9]+$/i.test(String(castId || "")) || !KIDS.castKindOk(kind)) return null;     // 🛡 never a child's (js/00c-children.js)
     var id = "cast_" + castId + "_" + kind;
     var rec = LVS.Cast && LVS.Cast.recs ? LVS.Cast.recs[castId] : null, c = casts[id];
     if (!c) c = casts[id] = { id: id, name: castId, sex: kind === "woman" ? "f" : "m", from: 18, to: 120, file: "cast:" + castId, cast: castId, h: 1.7, bare: true, share: 1 };
@@ -86,21 +86,12 @@ LVS.Bodies = (function () {
   function rf(s) { var x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
   /* ---------------- 👪 the groups of people (🎛 Studios → 👪 Citizens) ---------------- */
-  var CATS = [
-    { id: "w18", kind: "woman", from: 18, to: 30, name: "Women 18-30" }, { id: "w31", kind: "woman", from: 31, to: 45, name: "Women 31-45" },
-    { id: "w46", kind: "woman", from: 46, to: 59, name: "Women 46-59" }, { id: "w60", kind: "woman", from: 60, to: 150, name: "Women 60+" },
-    { id: "m18", kind: "man", from: 18, to: 30, name: "Men 18-30" }, { id: "m31", kind: "man", from: 31, to: 45, name: "Men 31-45" },
-    { id: "m46", kind: "man", from: 46, to: 59, name: "Men 46-59" }, { id: "m60", kind: "man", from: 60, to: 150, name: "Men 60+" },
-    { id: "g10", kind: "girl", from: 10, to: 17, name: "Girls 10-17", child: true }, { id: "g0", kind: "girl", from: 0, to: 9, name: "Girls under 10", child: true },
-    { id: "b10", kind: "boy", from: 10, to: 17, name: "Boys 10-17", child: true }, { id: "b0", kind: "boy", from: 0, to: 9, name: "Boys under 10", child: true }
-  ];
+  var CATS = KIDS.CATS;                   // 🛡 the groups (frozen; children's marked child: true): js/00c-children.js section 2
   function cat(id) { return CATS.filter(function (c) { return c.id === id; })[0] || null; }
   function catOf(kind, age) {
     if (!(age >= 0)) return null;
     var a = Math.floor(age);
-    // (a grown-up is never in a children's group, nor a child in a grown-ups' one, whatever the number says)
-    if ((kind === "boy" || kind === "girl") && a > 17) a = 17;
-    if ((kind === "man" || kind === "woman") && a < 18) a = 18;
+    a = KIDS.groupAge(kind, a);             // 🛡 a grown-up is never in a children's group, nor a child in a grown-ups' one (js/00c-children.js)
     return CATS.filter(function (c) { return c.kind === kind && a >= c.from && a <= c.to; })[0] || null;
   }
   /* 🛡 may this body be given to this group? "default" (the lines above), a
@@ -108,13 +99,10 @@ LVS.Bodies = (function () {
   function allowed(catId, id) {
     var c = cat(catId); if (!c || !id) return false;
     if (id === "default" || id === c.kind) return true;
-    if (/^cast:/.test(id)) return !c.child && !!castForm(id.slice(5), c.kind);
+    if (/^cast:/.test(id)) return KIDS.castForGroup(c) && !!castForm(id.slice(5), c.kind);   // 🛡 a cast body: grown-ups' groups only (js/00c-children.js)
     var s = usable.filter(function (x) { return x.id === id; })[0];
     if (!s) return false;
-    var sx = c.kind === "woman" || c.kind === "girl" ? "f" : "m";
-    if (s.sex !== sx || !!s.child !== !!c.child) return false;
-    if (c.child) return childFileOk(s.file) && s.to < 18 && s.from <= c.to && s.to >= c.from;   // a child's line, for the ages it was made for
-    return true;
+    return KIDS.lineForGroup(c, s);         // 🛡 same sex; a child's line only for children, for the ages it was made for (js/00c-children.js)
   }
   // the bodies a group may have (not the loaded 3D characters: js/06y-citizens.js adds those for grown-ups)
   function offered(catId) {
@@ -139,7 +127,7 @@ LVS.Bodies = (function () {
     var u = rf((seed || 1) * 1.618 + CATS.indexOf(c) * 0.377) * tot, e = L[L.length - 1];
     for (var i = 0; i < L.length; i++) { if (u < L[i].share) { e = L[i]; break; } u -= L[i].share; }
     if (e.id === "default") return null;
-    if (/^cast:/.test(e.id)) { var cf = castForm(e.id.slice(5), kind); return cf && !c.child ? cf.id : null; }
+    if (/^cast:/.test(e.id)) { var cf = castForm(e.id.slice(5), kind); return cf && KIDS.castForGroup(c) ? cf.id : null; }   // 🛡 js/00c-children.js
     return refused[e.id] ? null : e.id;
   }
 
@@ -147,7 +135,7 @@ LVS.Bodies = (function () {
      a line's id, or the kind itself (the default body) */
   function pick(kind, age, seed) {
     if (!DEFAULTS[kind] || !(age >= 0)) return kind;
-    var child = kind === "boy" || kind === "girl", sex = kind === "woman" || kind === "girl" ? "f" : "m";
+    var child = KIDS.kindIsChild(kind), sex = kind === "woman" || kind === "girl" ? "f" : "m";
     var c = catOf(kind, age), fl = c ? fromList(c, kind, seed) : undefined;
     if (fl) return fl;
     for (var i = 0; i < usable.length; i++) {
@@ -161,8 +149,7 @@ LVS.Bodies = (function () {
   /* 🛡 a child's body that has loaded: refused if it has adult anatomy */
   function checkChild(id, src) {
     var s = byId(id); if (!s || !s.child) return true;
-    var bad = false;
-    src.traverse(function (o) { [].concat(o.material || []).forEach(function (m) { if (m && ADULT_ANATOMY.test(m.name || "")) bad = true; }); });
+    var bad = KIDS.hasAdultAnatomy(src);     // 🛡 js/00c-children.js ADULT_ANATOMY
     if (bad) { refused[id] = true; if (window.console) console.warn("Bodies: \"" + id + "\" has adult anatomy: not used for children"); }
     return !bad;
   }

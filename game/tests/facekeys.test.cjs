@@ -6,6 +6,7 @@ var fs = require("fs");
 global.LVS = {}; global.window = global; global.localStorage = { getItem: function () { return null; }, setItem: function () {} };
 global.THREE = new Proxy({}, { get: function () { return function () { return new Proxy({}, { get: function () { return function () {}; } }); }; } });
 global.document = { createElement: function () { return { style: {}, addEventListener: function () {} }; }, addEventListener: function () {} };
+eval(fs.readFileSync(require("path").join(__dirname, "..", "js", "00c-children.js"), "utf8"));   // 🛡 the child rules (js/06s-sight.js asks them)
 eval(fs.readFileSync(require("path").join(__dirname, "..", "js", "06g-face.js"), "utf8"));
 var F = LVS.Face, fails = 0;
 function show(label, names, expect) {
