@@ -62,6 +62,10 @@ LVS.StreetCars = (function () {
     sign(512, 448, 512, 64, "#e2a617", "#111", "700 36px 'Noto Sans Devanagari',Arial,sans-serif", "GYANDEEP VIDYALAYA  ज्ञानदीप");
     sign(0, 512, 512, 64, "#a01712", "#f4e6c0", "700 40px Arial,sans-serif", "SAGAR CITY TRANSPORT");
     sign(512, 512, 512, 64, "#1d3f86", "#ffd64a", "800 40px Arial,sans-serif", "HORN  OK  PLEASE");
+    sign(0, 704, 256, 64, "#8d1420", "#ffd64a", "700 40px 'Noto Sans Devanagari',Arial,sans-serif", "शुभ यात्रा");
+    sign(256, 704, 256, 64, "#f3f0e2", "#1c1c1c", "700 21px Arial,sans-serif", "FARE BY METER ONLY"); g.fillStyle = "#b3151b"; g.fillRect(256, 704, 256, 12);
+    sign(512, 704, 512, 64, "#e9b91c", "#141414", "800 38px Arial,sans-serif", "KEEP SAFE DISTANCE");
+    sign(0, 768, 512, 64, "#8c1410", "#f4e6c0", "700 32px 'Noto Sans Devanagari',Arial,sans-serif", "SEATS 40   STANDING 18");
     // an advertising panel for a bus's side: invented tea
     var gr = g.createLinearGradient(0, 576, 1024, 640); gr.addColorStop(0, "#0c5b46"); gr.addColorStop(1, "#13906a"); g.fillStyle = gr; g.fillRect(0, 576, 1024, 128); g.fillStyle = "#fff4d0"; g.font = "800 74px Georgia,serif"; g.fillText("Suhana Chai", 330, 640); g.fillStyle = "#ffce3a"; g.font = "600 40px 'Noto Sans Devanagari',Arial,sans-serif"; g.fillText("सुबह की पहली चुस्की", 760, 640); g.fillStyle = "#b8451e"; g.beginPath(); g.arc(60, 640, 40, 0, 7); g.fill();
     if (!sheet) { sheet = new THREE.CanvasTexture(c); sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 4; sheet.flipY = false; } else sheet.image = c;
@@ -80,19 +84,27 @@ LVS.StreetCars = (function () {
         .replace("#include <begin_vertex>", "#include <begin_vertex>\n if (cWheel || cPart > 3.5) transformed = cTurn * (transformed - cAt) + cAt; if (cPart > 2.5 && cPart < 3.5 && mod(iLook.z, 2.0) < 0.5) transformed = vec3(0.0, 0.6, 0.0);\n vC = vec4(aCol.rgb * aCol.rgb, aCol.a); vC.rgb *= mix(vec3(1.0), iTint.rgb, aCol.a); vF = aFin.xyz; vO = position; vS = iLook.z; vU = aUv; if (vK > 5.5 && aUv.x < 0.251 && aUv.y < 0.063) vU += vec2(mod(iLook.w, 4.0) * 0.25, floor(iLook.w / 4.0) * 0.0625);");
       s.fragmentShader = "uniform sampler2D cTxt; uniform float cLit, cWet; varying vec4 vC; varying vec3 vF; varying vec2 vU; varying vec3 vO; flat varying float vK, vS;\n" + s.fragmentShader
         .replace("#include <color_fragment>", "diffuseColor.rgb = vC.rgb; if (vK > 5.5) { vec3 t = texture2D(cTxt, vU).rgb; diffuseColor.rgb = t * 0.6; }\n" +
-          " float cDust = smoothstep(0.75, 0.12, vO.y) * (0.22 + 0.2 * fract(sin(floor(vS / 32.0) * 12.9) * 43.7)) * (vK > 0.5 ? 0.35 : 1.0) * (1.0 - 0.7 * cWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.165, 0.125), cDust); diffuseColor.rgb *= 0.35 + 0.65 * vF.z;" + (glass ? " float cG = floor(vS / 32.0); diffuseColor.rgb = (cG < 3.0 ? vec3(0.035, 0.062, 0.05) : cG < 6.0 ? vec3(0.04, 0.052, 0.062) : vec3(0.07, 0.05, 0.034)); diffuseColor.a = 0.34;" : ""))
+          " float cRun = sin(vO.z * 9.0 + vO.x * 5.0) * sin(vO.z * 23.0 + 1.7) * 0.5 + 0.5, cDust = smoothstep(0.62 + 0.3 * cRun, 0.1, vO.y) * (0.5 + 0.3 * fract(sin(floor(vS / 32.0) * 12.9) * 43.7)) * (0.4 + 0.6 * smoothstep(0.02, 0.3, vC.g)) * (vK > 0.5 ? 0.35 : 1.0) * (1.0 - 0.7 * cWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.165, 0.125), cDust); diffuseColor.rgb *= 0.35 + 0.65 * vF.z;" + (glass ? " float cG = floor(vS / 32.0); diffuseColor.rgb = (cG < 3.0 ? vec3(0.035, 0.062, 0.05) : cG < 6.0 ? vec3(0.04, 0.052, 0.062) : vec3(0.07, 0.05, 0.034)); diffuseColor.a = 0.34;" : ""))
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vF.x + cDust * 0.7, 0.04, 1.0);").replace("#include <metalnessmap_fragment>", "float metalnessFactor = vF.y * (1.0 - cDust);")
         .replace("#include <emissivemap_fragment>", "float cB = floor(vS); if (vK > 0.5 && vK < 1.5) totalEmissiveRadiance = vec3(1.0, 0.93, 0.8) * (mod(floor(cB / 2.0), 2.0) * cLit * 2.6 + 0.03); else if (vK > 1.5 && vK < 2.5) totalEmissiveRadiance = vec3(1.0, 0.03, 0.02) * (mod(floor(cB / 4.0), 2.0) * 0.9 + mod(floor(cB / 2.0), 2.0) * cLit * 0.5); else if (vK > 2.5 && vK < 3.5) { float sd = vO.x > 0.0 ? 8.0 : 16.0; totalEmissiveRadiance = vec3(1.0, 0.36, 0.02) * mod(floor(cB / sd), 2.0) * 1.4; } else if (vK > 5.5) totalEmissiveRadiance = diffuseColor.rgb * cLit * 0.5;")
-        .replace("#include <aomap_fragment>", "float cAo = vF.z; reflectedLight.indirectDiffuse *= cAo; reflectedLight.indirectSpecular *= smoothstep(0.05, 0.75, cAo) * (vK < 0.5 && vF.x < 0.2 ? 1.0 + 0.5 * (1.0 - cDust * 2.0) : 1.0);  reflectedLight.directDiffuse *= mix(0.45, 1.0, cAo); reflectedLight.directSpecular *= smoothstep(0.2, 0.7, cAo);")
+        .replace("#include <aomap_fragment>", "float cAo = vF.z; reflectedLight.indirectDiffuse *= cAo; reflectedLight.indirectSpecular *= smoothstep(0.05, 0.75, cAo); reflectedLight.directDiffuse *= mix(0.45, 1.0, cAo); reflectedLight.directSpecular *= smoothstep(0.2, 0.7, cAo);\n" +
+          // the bright sky low over the street would turn black paint white: a car never shows more of it than this, and less the further off it stands
+          " if (vF.y < 0.4 && (vK < 0.5 || vK > 5.5)) { float cL = dot(vC.rgb, vec3(0.3, 0.6, 0.1)), cMost = (0.018 + 0.16 * cL) + (0.075 + 0.05 * cL) * (1.0 - smoothstep(7.0, 30.0, length(vViewPosition))); vec3 cI = reflectedLight.indirectSpecular; float cM = max(cI.r, max(cI.g, cI.b)); reflectedLight.indirectSpecular = cI * cMost / (cMost + cM); vec3 cS = reflectedLight.directSpecular; cM = max(cS.r, max(cS.g, cS.b)); reflectedLight.directSpecular = cS * cMost * 5.0 / (cMost * 5.0 + cM); }")
         .replace("#include <opaque_fragment>", (glass ? "float cFr = 1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0); diffuseColor.a = mix(diffuseColor.a, 0.94, cFr * cFr * cFr); outgoingLight = outgoingLight / max(0.3, diffuseColor.a) * mix(1.0, diffuseColor.a, 0.45);" : "") + "\n#include <opaque_fragment>");
     };
     m.customProgramCacheKey = function () { return "streetcar" + (glass ? "g" : ""); }; m.userData.keep = true; return m;
   }
-  function materials() { if (mats) return mats; BS.value = lettering(); mats = { body: material(false), glass: material(true), shade: shade() }; return mats; }
+  function materials() { if (mats) return mats; BS.value = lettering(); mats = { body: material(false), glass: material(true), shade: shade(), pool: pool() }; return mats; }
   // the soft dark under a car (Low graphics have no other shadow)
   function shade() {
     var c = document.createElement("canvas"); c.width = 64; c.height = 128; var g = c.getContext("2d"), im = g.createImageData(64, 128); for (var j = 0; j < 128; j++) for (var i = 0; i < 64; i++) { var x = Math.abs(i / 31.5 - 1), y = Math.abs(j / 63.5 - 1), f = function (t, e) { t = Math.max(0, Math.min(1, (1 - t) / e)); return t * t * (3 - 2 * t); }; im.data[(j * 64 + i) * 4 + 3] = 200 * f(x, 0.5) * f(y, 0.25); } g.putImageData(im, 0, 0);
     return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  }
+
+  // what the headlamps throw on the road at night
+  function pool() {
+    var c = document.createElement("canvas"); c.width = 64; c.height = 128; var g = c.getContext("2d"), im = g.createImageData(64, 128); for (var j = 0; j < 128; j++) for (var i = 0; i < 64; i++) { var t = 1 - j / 127, w = 0.3 + 0.7 * t, x = Math.abs(i / 31.5 - 1) / w, v = Math.max(0, 1 - x * x) * Math.min(1, t * 7) * Math.pow(1 - t, 1.5), k = (j * 64 + i) * 4; im.data[k] = 255 * v; im.data[k + 1] = 232 * v; im.data[k + 2] = 190 * v; im.data[k + 3] = 255; } g.putImageData(im, 0, 0);
+    var t0 = new THREE.CanvasTexture(c); t0.colorSpace = THREE.SRGBColorSpace; t0.flipY = false; return new THREE.MeshBasicMaterial({ map: t0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   }
 
   /* ---------------- a street's worth of them ---------------- */
@@ -105,12 +117,13 @@ LVS.StreetCars = (function () {
   function fleet(group) {
     materials(); var M = {}, dark = null, n = 0, cx = 0, cy = 0, cz = 0, fx = 0, fz = 1, D = 1, cap0 = 160, E = new THREE.Matrix4(), e = E.elements, far = 150, drawn = 0;
     var pg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); dark = new THREE.InstancedMesh(pg, mats.shade, cap0); dark.frustumCulled = false; dark.count = 0; dark.renderOrder = -1; dark.userData.noEdit = true; dark.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(dark);
+    var beam = new THREE.InstancedMesh(pg, mats.pool, 40), nb = 0; beam.frustumCulled = false; beam.count = 0; beam.visible = false; beam.userData.noEdit = true; beam.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(beam);
     function set(m, i, x, y, z, yaw, pitch, roll, sx, sy, sz) {
       var c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(pitch), b = Math.sin(pitch), u = Math.cos(roll), v = Math.sin(roll);      // yaw, then nose up or down, then lean
       e[0] = (c * u + s * b * v) * sx; e[1] = a * v * sx; e[2] = (-s * u + c * b * v) * sx; e[4] = (-c * v + s * b * u) * sy; e[5] = a * u * sy; e[6] = (s * v + c * b * u) * sy; e[8] = s * a * sz; e[9] = -b * sz; e[10] = c * a * sz; e[12] = x; e[13] = y; e[14] = z; E.toArray(m.instanceMatrix.array, i * 16);
     }
     return {
-      begin: function (cam, draw) { var w = cam.matrixWorld.elements; group.updateWorldMatrix(true, false); var gm = group.matrixWorld.elements; cx = w[12] - gm[12]; cy = w[13]; cz = w[14] - gm[14]; var l = Math.hypot(w[8], w[10]) || 1; fx = -w[8] / l; fz = -w[10] / l; D = 0.75 + 0.35 * (draw || 1); if (Math.abs(w[9]) > 0.8) fx = fz = 0; n = 0; drawn = 0; Object.keys(M).forEach(function (k) { M[k].count = 0; }); },
+      begin: function (cam, draw) { var w = cam.matrixWorld.elements; group.updateWorldMatrix(true, false); var gm = group.matrixWorld.elements; cx = w[12] - gm[12]; cy = w[13]; cz = w[14] - gm[14]; var l = Math.hypot(w[8], w[10]) || 1; fx = -w[8] / l; fz = -w[10] / l; D = 0.75 + 0.35 * (draw || 1); if (Math.abs(w[9]) > 0.8) fx = fz = 0; n = 0; nb = 0; drawn = 0; Object.keys(M).forEach(function (k) { M[k].count = 0; }); },
       /* look: { tint: [r, g, b], spin, steer, driver, lights, brake, left, right, plate, pitch, roll, grime } */
       add: function (k, x, y, z, yaw, o) {
         var K = kinds[k]; if (!K) return false; var dx = x - cx, dz = z - cz, d = Math.sqrt(dx * dx + dz * dz + (cy - y) * (cy - y) * 0.6), r = K.len * 0.6; if (d > far) return false; if ((fx || fz) && dx * fx + dz * fz < -r - 1 && d > r + 4 && !(d < 26 && D > 1)) return false;
@@ -118,15 +131,17 @@ LVS.StreetCars = (function () {
         if (m.count >= m.userData.cap) { if (q === 0) return false; var b = mesh(k, q, m.userData.cap * 2); ["instanceMatrix"].forEach(function (a) { b[a].array.set(m[a].array); }); ["iTint", "iLook"].forEach(function (a) { b.geometry.attributes[a].array.set(m.geometry.attributes[a].array); }); b.count = m.count; group.remove(m); m.dispose(); m.geometry.dispose(); group.add(b); b.updateMatrixWorld(true); M[id] = m = b; }
         var i = m.count++, t = o.tint, T = m.geometry.attributes.iTint.array, L = m.geometry.attributes.iLook.array; set(m, i, x, y, z, yaw, o.pitch || 0, o.roll || 0, 1, 1, 1);
         T[i * 4] = t ? t[0] : 1; T[i * 4 + 1] = t ? t[1] : 1; T[i * 4 + 2] = t ? t[2] : 1; L[i * 4] = o.spin || 0; L[i * 4 + 1] = o.steer || 0; L[i * 4 + 2] = (o.driver ? 1 : 0) + (o.lights ? 2 : 0) + (o.brake ? 4 : 0) + (o.left ? 8 : 0) + (o.right ? 16 : 0) + 32 * (o.grime || 0); L[i * 4 + 3] = o.plate || 0;
-        if (n < cap0 && d < 90 && !o.noShade) { var c = Math.cos(yaw), s = Math.sin(yaw); set(dark, n++, x + s * K.cz, y + 0.025, z + c * K.cz, yaw, o.pitch || 0, 0, K.wid * (K.track < 0.01 ? 0.8 : 1.12), 1, K.len * 1.06); } drawn++; return true;
+        if (n < cap0 && d < 90 && !o.noShade) { var c = Math.cos(yaw), s = Math.sin(yaw); set(dark, n++, x + s * K.cz, y + 0.025, z + c * K.cz, yaw, o.pitch || 0, 0, K.wid * (K.track < 0.01 ? 0.8 : 1.12), 1, K.len * 1.06); }
+        if (o.lights && nb < 40 && d < 80 && LIT.value > 0.2) { var bw = Math.max(1.7, K.wid * 1.5), bz = K.cz + K.len / 2 + 4.2; set(beam, nb++, x + Math.sin(yaw) * bz, y + 0.035, z + Math.cos(yaw) * bz, yaw, o.pitch || 0, 0, bw, 1, 8.6); }
+        drawn++; return true;
       },
       end: function () {
-        dark.count = n; dark.visible = n > 0; dark.instanceMatrix.needsUpdate = true;
+        dark.count = n; dark.visible = n > 0; dark.instanceMatrix.needsUpdate = true; beam.count = nb; beam.visible = nb > 0; beam.instanceMatrix.needsUpdate = nb > 0; mats.pool.opacity = 0.5 * LIT.value;
         Object.keys(M).forEach(function (k) { var m = M[k]; m.visible = m.count > 0; if (!m.count) return; up(m.instanceMatrix, m.count * 16); up(m.geometry.attributes.iTint, m.count * 4); up(m.geometry.attributes.iLook, m.count * 4); });
         LIT.value = LVS.Climate && LVS.Climate.night ? LVS.Climate.night() : 0; WET.value = LVS.Climate && LVS.Climate.wet ? LVS.Climate.wet() : 0;
       },
       far: function (v) { if (v) far = v; return far; }, drawn: function () { return drawn; }, stats: function () { var t = 0, c = 0; Object.keys(M).forEach(function (k) { var m = M[k]; if (m.count) { c += m.geometry.groups.length || 1; t += m.count * m.geometry.index.count / 3; } }); return { calls: c + 1, tris: t, drawn: drawn }; },
-      dispose: function () { Object.keys(M).forEach(function (k) { group.remove(M[k]); M[k].dispose(); ["iTint", "iLook", "iAxle"].forEach(function (a) { M[k].geometry.deleteAttribute(a); }); M[k].geometry.dispose(); }); M = {}; group.remove(dark); dark.dispose(); pg.dispose(); }
+      dispose: function () { Object.keys(M).forEach(function (k) { group.remove(M[k]); M[k].dispose(); ["iTint", "iLook", "iAxle"].forEach(function (a) { M[k].geometry.deleteAttribute(a); }); M[k].geometry.dispose(); }); M = {}; group.remove(dark); dark.dispose(); group.remove(beam); beam.dispose(); pg.dispose(); }
     };
     function up(a, c) { a.clearUpdateRanges(); a.addUpdateRange(0, c); a.needsUpdate = true; }
   }

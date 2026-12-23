@@ -5,7 +5,12 @@ from kit import *
 import cars
 U = 1 / 1024
 SIGN, AC, BOARD, SCHOOL, SCHOOL2, LINE, HORN, ADVERT = [(a * U, b_ * U, c * U, d * U) for a, b_, c, d in ((0, 384, 256, 448), (256, 384, 512, 448), (512, 384, 1024, 448), (0, 448, 512, 512), (512, 448, 1024, 512), (0, 512, 512, 576), (512, 512, 1024, 576), (0, 576, 1024, 704))]
-PLATE = cars.PLATE
+PLATE = cars.PLATE; LUCK, FARE, KEEP, SEATS = [(a * U, b_ * U, c * U, d * U) for a, b_, c, d in ((0, 704, 256, 768), (256, 704, 512, 768), (512, 704, 1024, 768), (0, 768, 512, 832))]
+def decal(D, B, o, d, u, w, h, uv, off=0.006):
+    """a sticker laid on whatever the ray from o along d meets: u is its direction of reading, w and h its half sizes"""
+    o, d, u = Vector(o), Vector(d).normalized(), Vector(u).normalized(); up = u.cross(d) * (1 if u.cross(d).y > 0 else -1); P = [B.ray_cast(o + a, d)[0] for a in (Vector((0, 0, 0)), u * w * 0.8, up * h * 0.8, -up * h * 0.8, -u * w * 0.8)]
+    if None in P: return
+    a = (P[1] - P[4]).normalized(); b = (P[2] - P[3]).normalized(); quad(D, P[0] - d * (off + max(0, (P[1] + P[4] - 2 * P[0]).dot(-d) / 2)), a * w, b * h, "text", uv)
 
 def taxi_kit(D, B, S, E, q):
     y = E["ry"](-0.3) + 0.075
@@ -19,6 +24,11 @@ def taxi_kit(D, B, S, E, q):
     if q == 0:
         for s in (-1, 1): ribbon(D, B, [(s * 3.2, 0.42, 0.6), (s * 3.2, 0.42, -0.7)], (-s, 0, 0), 0.035, "yellow", 0.004)
         ribbon(D, B, [(-0.5, 0.40, -3.2), (0.5, 0.40, -3.2)], (0, 0, 1), 0.04, "reflect", 0.004)
+    g = E["zd"]; yb = E["belt"](g); yr = E["ry"](E["zrr"])                       # on the back window: A/C across the top, a good wish below; the fare card on the rear doors
+    decal(D, B, (0, yr - 0.075, -4), (0, 0, 1), (-1, 0, 0), 0.24, 0.05, AC); 
+    if q == 0:
+        decal(D, B, (0.36, yb + 0.085, -4), (0, 0, 1), (-1, 0, 0), 0.13, 0.034, LUCK)
+        for s in (-1, 1): decal(D, B, (s * 3, yb + 0.10, -0.62), (-s, 0, 0), (0, 0, -s), 0.11, 0.05, FARE)
 
 def car_kit(D, B, S, E, q):
     if S.get("spoil"): z = E["zrr"]; box(D, (0, E["ry"](z) + 0.045, z - 0.055), (E["rw"] * 1.72, 0.03, 0.17), S.get("low", "paint"), 0.012, rx=0.1)
@@ -105,6 +115,9 @@ def bus(S, q, school=False):
         t = SCHOOL if school else BOARD; quad(D, (0, yb, zat(yb) + 0.012), (0.8, 0, 0), (0, 0.11, 0), "text", t)
         if school: quad(D, (0, w0 - 0.2, zat(w0 - 0.2, True) - 0.012), (-0.7, 0, 0), (0, 0.1, 0), "text", SCHOOL)
         for s in (-1, 1): quad(D, (s * (hw + 0.012), w0 - 0.30 if school else 0.98, -0.1 if school else 0.05), (0, 0, -s * (1.5 if school else 1.9)), (0, 0.11 if school else 0.27, 0), "text", SCHOOL2 if school else ADVERT)
+        if not school:
+            for s in (-1, 1): quad(D, (s * (hw + 0.012), w1 + 0.21, 2.35), (0, 0, -s * 0.72), (0, 0.09, 0), "text", BOARD); quad(D, (s * (hw + 0.012), 1.36, -3.7), (0, 0, -s * 0.5), (0, 0.055, 0), "text", SEATS)          # where it goes, by the door
+            quad(D, (0, 0.95, zat(0.95, True) - 0.012), (-0.6, 0, 0), (0, 0.075, 0), "text", KEEP)
         if not school: quad(D, (0, w0 - 0.32, zat(w0 - 0.32, True) - 0.012), (-0.8, 0, 0), (0, 0.1, 0), "text", LINE)
         quad(D, (0, 0.62, zat(0.62) + 0.05), (0.26, 0, 0), (0, 0.06, 0), "text", PLATE); quad(D, (0.0, 0.66, zat(0.66, True) - 0.05), (-0.26, 0, 0), (0, 0.06, 0), "text", PLATE)
     # bumpers, grille, mirrors, wipers, gutters
@@ -121,7 +134,7 @@ def bus(S, q, school=False):
     # the folding doors on the kerb side (the left): a frame, two tall leaves of glass
     for zd in S.get("doors", (z1 - 0.95,)):
         x = hw + 0.016; o = Mesh(); 
-        for a, b, m, e in ((-0.52, 0.52, "gap", 0.0), (-0.49, -0.01, S["paint"], 0.008), (0.01, 0.49, S["paint"], 0.008), (-0.44, -0.06, "pane", 0.014), (0.06, 0.44, "pane", 0.014)): quad(o, (x + e, (0.42 + w1 + 0.06) / 2 + (0.06 if m == "pane" else 0), zd + (a + b) / 2), (0, 0, -(b - a) / 2), (0, (w1 + 0.06 - 0.42) / 2 * (0.86 if m == "pane" else 0.99 if m != "gap" else 1), 0), m)
+        for a, b, m, e in ((-0.52, 0.52, "gap", 0.0), (-0.49, -0.01, S["paint"], 0.008), (0.01, 0.49, S["paint"], 0.008), (-0.44, -0.06, "pane", 0.014), (0.06, 0.44, "pane", 0.014), (-0.44, -0.06, "chrome", 0.03), (0.06, 0.44, "chrome", 0.03)): quad(o, (x + e, 1.22, zd + (a + b) / 2), (0, 0, -(b - a) / 2), (0, 0.016, 0), m) if m == "chrome" else quad(o, (x + e, (0.42 + w1 + 0.06) / 2 + (0.06 if m == "pane" else 0), zd + (a + b) / 2), (0, 0, -(b - a) / 2), (0, (w1 + 0.06 - 0.42) / 2 * (0.86 if m == "pane" else 0.99 if m != "gap" else 1), 0), m)
         D.join(o)
     # inside: the floor, rows of seats, people on some of them, the driver on the right
     fl = 0.95 if not school else 0.9; box(D, (0, fl, (z1 + z2) / 2 - 0.1), (S["W"] - 0.2, 0.04, z1 - z2 - 0.5), "cabin")

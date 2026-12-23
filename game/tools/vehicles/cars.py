@@ -220,15 +220,15 @@ def details(S, D, B, q, E):
     if full:
         for s in (-1, 1):
             d = Vector((-s, 0, 0)); X = s * far
-            for dr in S["doors"]: ribbon(D, B, [(X, min(y, belt(z) - 0.012), z) for z, y in dr], d, 0.007, "gap", 0.0022, 0.09)
+            for dr in S["doors"]: ribbon(D, B, [(X, min(y, belt(z) - 0.012), z) for z, y in dr], d, 0.012, "gap", 0.006, 0.09)
             for hz, hy in S["handles"]:
                 h = B.ray_cast(Vector((X, hy, hz)), d)[0]
                 if h: sheet(D, B, [Vector((X, y, z)) for z, y in oval(hz, hy, 0.075, 0.032, 10, 2.4)], d, "gap", 0.003, 1); box(D, (h.x + s * 0.016, hy + 0.004, hz), (0.02, 0.026, 0.17), S.get("handle", "paint"), 0.008)
             if S.get("strip"): z1, z2, y = S["strip"]; ribbon(D, B, [(X, y, z1), (X, y, z2)], d, 0.045, "plastic", 0.014, 0.14)
-            if s > 0 and S.get("fuel"): z, y = S["fuel"]; ribbon(D, B, [(X, b, a) for a, b in oval(z, y, 0.085, 0.085, 14, 5)], d, 0.006, "gap", 0.0022, 0.05, True)
-            ribbon(D, B, [(s * x, 3, z) for x, z in S["bonnet"]], (0, -1, 0), 0.008, "gap", 0.0022, 0.1)
-        if S.get("gate"): ribbon(D, B, [(x, y, -far) for x, y in S["gate"]] + [(-x, y, -far) for x, y in reversed(S["gate"])], (0, 0, 1), 0.008, "gap", 0.0025, 0.08)
-        for y, bk in S.get("split", []): ribbon(D, B, [(-W * 0.7, y, -far if bk else far), (W * 0.7, y, -far if bk else far)], (0, 0, 1 if bk else -1), 0.007, "gap", 0.0022, 0.1)
+            if s > 0 and S.get("fuel"): z, y = S["fuel"]; ribbon(D, B, [(X, b, a) for a, b in oval(z, y, 0.085, 0.085, 14, 5)], d, 0.006, "gap", 0.006, 0.05, True)
+            ribbon(D, B, [(s * x, 3, z) for x, z in S["bonnet"]], (0, -1, 0), 0.012, "gap", 0.006, 0.1)
+        if S.get("gate"): ribbon(D, B, [(x, y, -far) for x, y in S["gate"]] + [(-x, y, -far) for x, y in reversed(S["gate"])], (0, 0, 1), 0.012, "gap", 0.006, 0.08)
+        for y, bk in S.get("split", []): ribbon(D, B, [(-W * 0.7, y, -far if bk else far), (W * 0.7, y, -far if bk else far)], (0, 0, 1 if bk else -1), 0.007, "gap", 0.006, 0.1)
         for x0 in (0.1, -0.48): p = [B.ray_cast(Vector((x0 + dx, 1.6, 2.0)), Vector((0, dy, -1.3)).normalized()) for dx, dy in ((0, -0.75), (0.45, -0.66))]; _wiper(D, B, x0, E)
         if S.get("aerial"): tube(D, [(0, ry(S["aerial"]) + E["crown"] * 0.9, S["aerial"]), (0, ry(S["aerial"]) + 0.24, S["aerial"] - 0.2)], [0.006, 0.002], "plastic", 4)
         for s in (-1, 1): tube(D, [(s * 0.02 + 0.32, S["chin2"], E["zR"](0.35) + 0.3), (s * 0 + 0.32, S["chin2"], E["zR"](0.35) - 0.0)], 0.024, "darkmetal", 7) if s > 0 else None
