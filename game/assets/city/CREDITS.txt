@@ -15,3 +15,5 @@ Models (assets/city/props/):
 Textures (assets/city/):
   wood = laminate_floor_02, terrazzo = terrazzo_tiles, tiles = long_white_tiles,
   plaster = painted_plaster_wall, grass = sparse_grass
+  surfaces = patches of the above textures and of rock_face_03, concrete and the models' own textures, evened out
+  (tools/bharat/surfaces.mjs)

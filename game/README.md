@@ -1381,6 +1381,40 @@ on the world map, in the auto stops list and known to the residents.
   Now and then someone at home decides on a ferry trip, so she seldom
   sails empty.
 
+## 🇮🇳 Real Indian places (`js/03u-bharat.js`, `03w-interiors.js`, `03v-climate.js`)
+
+Take the train from the 🇮🇳 India button to four real 800 × 800 m places, one loaded at a time:
+Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi), the Golden Temple (Amritsar).
+
+- **What is real:** streets, building footprints, water, parks and the lie of the land, from open
+  data (Overture Maps incl. OpenStreetMap, ODbL; Copernicus GLO-30). Credits are in
+  `assets/bharat/CREDITS.txt` and in the India panel and must stay. No Google imagery is used:
+  its terms don't allow building from it.
+- **What is made up:** most building heights (few are in the data), every front and every inside.
+- **Inside:** every building has a door, floors, and stairs to its roof if it has more than one storey;
+  tall ones have a working lift. Insides are built as you come near and dropped after. The plan (door,
+  stairwell, lift, rooms) is worked out in `tools/bharat/build.py`. Heights, not storey numbers (`p.lv`),
+  decide what you stand on and bump into. You can go up the Gateway, Hawa Mahal and the Samrat Yantra.
+- **Weather:** by month and city (rounded averages): clear, cloud, haze, fog, rain, storm, dust. Wet
+  roads grip less; the sun follows the latitude and month; gravity is 9.81 (Arcade and Moon too).
+- **Another place:** `python tools/bharat/fetch.py GEO`, `python tools/bharat/build.py GEO assets/bharat`,
+  then an entry in `PLACES`.
+- **Houses of worship** (`js/03y-temples.js` outside, `js/03z-sacred.js` inside): temples with their own deity
+  (from the temple's name), churches, mosques facing the qibla (no figures), gurudwaras with the Guru Granth Sahib under
+  its palki. Designed for the game, not scans of the real shrines.
+- **Everyday places** (`js/03zb-daily.js`): shops, banks, schools, hospitals, cinemas… inside the mapped buildings, and in
+  the street toilets, ATMs, bus stops, signals, taps, thelas, playgrounds and swimming pools; ✋ USE works at each. Kinds
+  come from the map; a kind the map lacks gets one plainly named building (`NEED` in `build.py`), and the thelas,
+  playgrounds and pools are ours.
+- **📷 Surfaces** (`js/03yb-surface.js`): everything sculpted by hand is dressed in photographed wood, stone, marble,
+  cloth, metal, plaster, tiles or concrete (`assets/city/surfaces.jpg`, from the CC0 scans by
+  `node tools/bharat/surfaces.mjs`); most furniture is the scanned models in `assets/city/props`.
+- **🧩 Objects** (`js/03zc-objects.js`): 🎛 Studios → 🏗 World Studio → 🇮🇳 Objects here. Every building, tree, idol and
+  piece of furniture has an id and can be moved, turned, resized, hidden and put back; only the changes are saved
+  (`lvs-place-objects-v1`). The same pieces are in World Studio's library.
+- **Check:** `npm run bharat` (needs `npm run preview`) walks through every door, up every stair and
+  rides every lift.
+
 ## 🌊 Water: swimming and drowning (`js/03o-swim.js`)
 
 - **Getting in:** walk off the beach into the bay, step off a pier, jump

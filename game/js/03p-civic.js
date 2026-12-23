@@ -188,10 +188,11 @@ LVS.Civic = (function () {
     microwave: { file: "vintage_microwave", s: 0.42 }, desk: { file: "metal_office_desk", s: [0.72, 0.97, 0.75] }, ochair: { file: "modern_arm_chair_01", s: 0.75 },
     register: { file: "CashRegister_01", s: 0.55 }, box: { file: "cardboard_box_01" }, crate: { file: "plastic_crate_02" }, plant: { file: "potted_plant_04", s: 3.4 },
     fan: { file: "ceiling_fan", s: 0.62 }, clock: { file: "wall_clock", s: 0.9 }, frame: { file: "hanging_picture_frame_01" }, medbox: { file: "medical_box" },
+    sdesk: { file: "SchoolDesk_01" }, schair: { file: "SchoolChair_01", s: 0.88 }, night: { file: "painted_wooden_nightstand" },
     bench: { file: "painted_wooden_bench", s: 1.3 }, lamp: { file: "street_lamp_01", s: 1.5 }, planter: { file: "planter_box_01", s: 1.3 }, pot: { file: "pot_enamel_01" },
     roundtable: { file: "round_wooden_table_02" }, firetruck: { url: "assets/world/firetruck.glb", fit: 7.2 }
   };
-  var propP = {};
+  var propP = {}, propGot = {};
   function propLoad(name) {
     if (propP[name]) return propP[name];
     var d = PROPS[name], url = d.url || ("assets/city/props/" + d.file + ".glb");
@@ -205,7 +206,7 @@ LVS.Civic = (function () {
       var root = new THREE.Group(); sc.scale.set(sv[0], sv[1], sv[2]);
       sc.position.set(-(bb.min.x + bb.max.x) / 2 * sv[0], -bb.min.y * sv[1], -(bb.min.z + bb.max.z) / 2 * sv[2]);
       sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.noEdit = true; } });
-      root.add(sc);
+      root.add(sc); propGot[name] = root;
       root.userData.size = [(bb.max.x - bb.min.x) * sv[0], (bb.max.y - bb.min.y) * sv[1], (bb.max.z - bb.min.z) * sv[2]];
       return root;
     }).catch(function (e) { if (window.console) console.warn("Civic prop " + name + ":", e && e.message); return null; });
@@ -1149,9 +1150,9 @@ LVS.Civic = (function () {
   function names() { return all.map(function (B) { return B.name + " " + B.K.role; }).join(" "); }
   return {
     init: init, update: update, make: make, unmake: unmake, spot: spot, unspot: unspot, KINDS: KINDS, DEFAULTS: DEFAULTS, has: has, names: names, use: use,
-    indoor: function () { return cur; }, seated: function () { return !!seat; }, provide: provide, useAt: useAt, feed: function (d) { feed(d); }, pay: function (n) { return pay(n); }, list: function () { return all; },
+    indoor: function () { return cur; }, seated: function () { return !!seat; }, provide: provide, useAt: useAt, feed: function (d) { feed(d); }, sit: function (o) { if (seat) return null; var s = sitPlayer(o.x, o.z, o.y, o.yaw, o.h, o.pose); s.dur = o.dur; s.done = o.done; return s; }, pay: function (n) { return pay(n); }, list: function () { return all; },
     claims: function (i) { return DEFAULTS.some(function (d) { return d.plot === i; }); },
     PROPS: Object.keys(PROPS).filter(function (k) { return k !== "firetruck"; }), propModel: function (name) { return propLoad(name).then(function (p) { return p ? p.clone(true) : null; }); },
-    _bank: bankPanel, _acct: acct, _eatAt: function (B, i) { var h = B.hot[i]; if (h) h.act(); }
+    propNow: function (n) { return propGot[n] || null; }, propLoad: propLoad, _bank: bankPanel, _acct: acct, _eatAt: function (B, i) { var h = B.hot[i]; if (h) h.act(); }
   };
 })();

@@ -728,7 +728,7 @@ LVS.Main = (function () {
       }
       else { p.x = Math.max(-150.4, Math.min(54, p.x)); p.z = Math.max(-195, Math.min(195, p.z)); }
       // solid world: slide along buildings, walls, stalls, trees, vehicles
-      var rc = LVS.Physics.resolveCircle(p.x, p.z, 0.35, p.y - LVS.Physics.groundY(p.x, p.z, p.lv, p.y), p.lv);   // in the air you clear low things; upstairs only that storey's walls (js/03m-storeys.js)
+      var rc = LVS.Physics.resolveCircle(p.x, p.z, 0.35, p.y - LVS.Physics.groundY(p.x, p.z, p.lv, p.y), p.lv, p.y);   // in the air you clear low things; upstairs only that storey's walls (js/03m-storeys.js)
       p.x = rc.x; p.z = rc.z;
       stepT += dt * (sprint ? 3.2 : 2.1);
       if (stepT > 1 && p.onGround) { stepT = 0; LVS.Audio.step(); }
@@ -738,7 +738,7 @@ LVS.Main = (function () {
     var gy = LVS.Physics.groundY(p.x, p.z, p.lv, p.y);
     if (aboard) { /* the deck holds you up */ }
     else if (!p.onGround || p.vy > 0) {
-      p.vy -= 18 * dt; p.y += p.vy * dt;
+      p.vy -= (LVS.Climate ? LVS.Climate.gravity() : 18) * dt; p.y += p.vy * dt;
       if (p.y <= gy) { p.y = gy; p.vy = 0; p.onGround = true; }
     } else {
       p.y += (gy - p.y) * Math.min(1, dt * 14); // step up/down the kerb smoothly
@@ -850,6 +850,7 @@ LVS.Main = (function () {
     if (dv) { ty = p.y + 0.5; vu = Math.min(vu, 0.8); hd = Math.min(hd, 3.6 * zoom); }
     st.camera.position.set(tx - Math.sin(ang) * hd, ty + vu, tz - Math.cos(ang) * hd);
     if (dv) st.camera.position.y = Math.min(st.camera.position.y, -0.35);
+    else if (LVS.Bharat && LVS.Bharat.current() && !topT) LVS.Bharat.camera(st.camera, tx, ty, tz);
     if (st.camIndoor > 0.6) st.camera.position.y = Math.max(st.camera.position.y, ty + 1);
     if (sky > 0 && !dv) {
       var cgy = PH.groundY(st.camera.position.x, st.camera.position.z, st.player.lv || 0, ty - 1.45);
@@ -933,6 +934,8 @@ LVS.Main = (function () {
     LVS.Vehicles.build(st.scene, st);
     if (LVS.Autos) LVS.Autos.build(st.scene, st);          // auto-rickshaws with drivers and passengers
     if (LVS.Traffic) LVS.Traffic.init(st);                  // 🚗🚌 owners and drivers, the whole road network, bus lines (js/04d-traffic.js)
+    if (LVS.Bharat) LVS.Bharat.init(st);                    // 🇮🇳 real places in India, by train (js/03u-bharat.js)
+    if (LVS.Climate) { LVS.Climate.init(st); LVS.Props.init(st); }   // 🌦 weather, seasons, gravity (js/03v-climate.js)
     if (LVS.WorldMap) LVS.WorldMap.init(st);               // tap the minimap: the whole world, routes, tracking
     LVS.Pedestrians.build(st.scene, st);
     installRig({ rig: LVS.Character.createDefaultHero(), joints: null, extraBones: [], coreImpact: {}, coreEdits: {}, restPose: {}, flipped: false });
@@ -1063,7 +1066,10 @@ LVS.Main = (function () {
           if (LVS.Look) LVS.Look.update(dt);               // 🪞 looks first (a body's new shape), then the objects on it
           if (LVS.ModelParts) LVS.ModelParts.update(dt);   // ➕ objects added to bodies: weight, swing, their bones and keys (js/09b-modelparts.js)
           if (LVS.HairPhysics) LVS.HairPhysics.update(dt); // 💇 hair swings and lies over the clothes (js/05g-hairstudio.js)
+          if (LVS.Bharat) LVS.Bharat.update(dt);
           updateCamera();
+          if (LVS.Climate) { LVS.Climate.update(dt); LVS.Props.update(dt); }
+          if (LVS.Gloss) LVS.Gloss.update();                // 🪞 the ground's mirror image, once everything has moved (js/03x-gloss.js)
           LVS.Controls.renderMinimap();
         } else {
           st.camera.position.set(Math.sin(st.elapsed * 0.15) * 14, 7, Math.cos(st.elapsed * 0.15) * 22);

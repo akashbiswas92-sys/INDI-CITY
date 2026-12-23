@@ -1,0 +1,12 @@
+Real places in India (mumbai.json, jaipur.json, varanasi.json), made by tools/bharat/
+
+Streets, buildings, water, parks: Overture Maps Foundation, release 2026-12-16.0
+  (overturemaps.org), which includes
+  - (c) OpenStreetMap contributors, Open Database License (ODbL) 1.0, openstreetmap.org/copyright
+  - Google Open Buildings
+  - Microsoft Building Footprints (ODbL)
+These three files are a derived database and are made available under the ODbL 1.0.
+Elevation: Copernicus DEM GLO-30, (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH
+  2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+Most building heights, all building fronts and the landmark models are this game's own.
+No Google Maps or Street View content is used.

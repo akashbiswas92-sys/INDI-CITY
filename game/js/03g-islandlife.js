@@ -20,7 +20,7 @@ LVS.IslandLife = (function () {
   var ROAD = null;            // near a track
   var RES = null;             // reserved for settlements
   var G = null;               // Islands.grid()
-  var chunks = [], CH = 128, timeU = { value: 0 };
+  var chunks = [], CH = 128, timeU = { value: 0 }, windU = { value: { x: 1, y: 0.5 } };
   var tex = {}, mats = {}, protos = {};
 
   function rnd(seed) { var s = seed >>> 0 || 1; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -101,13 +101,18 @@ LVS.IslandLife = (function () {
   }
 
   /* ---------------- materials: alpha-cut foliage that sways ---------------- */
+  // the wind (js/03v-climate.js, world x and z in m/s) in the plant's own frame: it leans with it, and thrashes harder the more it blows
+  var WINDGL = ["#ifdef USE_INSTANCING", "vec2 wl = vec2(dot(instanceMatrix[0].xz, uWind), dot(instanceMatrix[2].xz, uWind)) / max(0.01, length(instanceMatrix[0].xyz));", "#else", "vec2 wl = uWind;", "#endif",
+    "float wa = 0.4 + 0.3 * length(uWind), wg = 0.7 + 0.3 * sin(uTime * 0.6 - dot(ip, uWind) * 0.01);",
+    "transformed.xz += wl * sw * 0.24 * wg;",
+    "transformed.x += sin(uTime * 1.3 + ip.x * 0.21 + ip.y * 0.17) * sw * wa; transformed.z += cos(uTime * 1.1 + ip.x * 0.13 - ip.y * 0.19) * sw * 0.7 * wa;"].join("\n");
   function foliage(map, opts) {
     opts = opts || {};
     var m = new THREE.MeshStandardMaterial({ map: map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, metalness: 0, color: opts.color || 0xffffff });
     var sway = opts.sway || 0.05;
     m.onBeforeCompile = function (sh) {
-      sh.uniforms.uTime = timeU;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;")
+      sh.uniforms.uTime = timeU; sh.uniforms.uWind = windU;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; uniform vec2 uWind;")
         .replace("#include <begin_vertex>", [
           "#include <begin_vertex>",
           "#ifdef USE_INSTANCING",
@@ -116,8 +121,7 @@ LVS.IslandLife = (function () {
           "vec2 ip = vec2(0.0);",
           "#endif",
           "float sw = " + sway.toFixed(3) + " * max(0.0, position.y);",
-          "transformed.x += sin(uTime * 1.3 + ip.x * 0.21 + ip.y * 0.17) * sw;",
-          "transformed.z += cos(uTime * 1.1 + ip.x * 0.13 - ip.y * 0.19) * sw * 0.7;"
+          WINDGL
         ].join("\n"));
     };
     m.customProgramCacheKey = function () { return "lvs-foliage-" + sway; };
@@ -305,11 +309,11 @@ LVS.IslandLife = (function () {
   var vegState = 0, veg = {}, plantCbs = [];
   function sway(m, k) {
     m.onBeforeCompile = function (sh) {
-      sh.uniforms.uTime = timeU;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;")
+      sh.uniforms.uTime = timeU; sh.uniforms.uWind = windU;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; uniform vec2 uWind;")
         .replace("#include <begin_vertex>", ["#include <begin_vertex>", "#ifdef USE_INSTANCING", "vec2 ip = instanceMatrix[3].xz;", "#else", "vec2 ip = vec2(0.0);", "#endif",
           "float sw = " + k.toFixed(3) + " * max(0.0, position.y);",
-          "transformed.x += sin(uTime * 1.3 + ip.x * 0.21 + ip.y * 0.17) * sw;", "transformed.z += cos(uTime * 1.1 + ip.x * 0.13 - ip.y * 0.19) * sw * 0.7;"].join("\n"));
+          WINDGL].join("\n"));
     };
     m.customProgramCacheKey = function () { return "lvs-veg-" + k; };
   }
@@ -387,6 +391,7 @@ LVS.IslandLife = (function () {
     var V = veg[have[it.v % have.length]], c = Math.cos(it.yaw), sn = Math.sin(it.yaw);
     return V.trunks.map(function (t) { var x = t[0] * it.s, z = t[1] * it.s; return [it.x + x * c + z * sn, it.z - x * sn + z * c]; });
   }
+  var street = {};
   function makeProtos() {
     protos.tree = [broadleaf(11), broadleaf(23), broadleaf(37)];
     protos.treeFar = [broadleaf(11, true), broadleaf(23, true), broadleaf(37, true)];
@@ -397,6 +402,7 @@ LVS.IslandLife = (function () {
     protos.fern = [fern(13), fern(29)];
     protos.grass = [tuft(mats.grass)]; protos.dry = [tuft(mats.dry)];
     protos.rock = [rock(2), rock(6)];
+    street.tree = protos.tree.slice(); street.treeFar = protos.treeFar.slice(); street.palm = protos.palm.slice(); street.palmFar = protos.palmFar.slice();     // single trees for streets (js/03u-bharat.js)
     useVeg();                                  // your models replace the hand-built ones they stand for
   }
   // near/far, how far each kind is drawn, whether it casts a shadow
@@ -749,7 +755,7 @@ LVS.IslandLife = (function () {
   var acc = 0, last = { x: 1e9, z: 1e9 };
   if (LVS.Quality) LVS.Quality.onChange(function () { last.x = 1e9; });     // draw distance changed: look again
   function update(dt) {
-    timeU.value += dt;
+    var cw = LVS.Climate ? LVS.Climate.wind() : null; if (cw) { windU.value.x = cw.x; windU.value.y = cw.z; } timeU.value += dt * (0.8 + (cw ? Math.min(1.6, cw.s * 0.12) : 0.2));
     if (!built) { acc += dt; if (acc > 1) { acc = 0; build(); } return; }
     var cam = st && st.camera; if (!cam) return;
     acc += dt;
@@ -828,7 +834,7 @@ LVS.IslandLife = (function () {
     init: init, update: update, reseat: reseat, clearAlong: clearAlong,
     cells: function () { return { CELL: CELL, LUMP: LUMP, ROAD: ROAD, G: G }; },
     cellOf: cellOf, cellW: cellW, towns: function () { return TOWNS; }, inTown: inTown, spires: function () { return SPIRES; },
-    root: function () { return root; }, ready: function () { return built; }, materials: function () { return mats; }, protos: function () { return protos; }, onPlants: onPlants
+    root: function () { return root; }, ready: function () { return built; }, materials: function () { return mats; }, protos: function () { return protos; }, onPlants: onPlants, street: function () { return street; }
   };
   return api;
 })();

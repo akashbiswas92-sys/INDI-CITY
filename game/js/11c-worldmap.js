@@ -134,6 +134,7 @@ LVS.WorldMap = (function () {
         g.stroke();
       });
     }
+    if (LVS.Bharat) LVS.Bharat.drawMap(g, X, Y, K, w, h, big);     // 🇮🇳 the real places (js/03u-bharat.js)
     // the way you're going
     if (routePts && routePts.length > 1) {
       g.strokeStyle = big ? "rgba(140,90,255,0.95)" : "#b48cff"; g.lineWidth = big ? 4 : 2.4; g.lineJoin = "round"; g.lineCap = "round";
@@ -186,7 +187,7 @@ LVS.WorldMap = (function () {
   function dpr() { return Math.min(2, window.devicePixelRatio || 1); }
   function clampView() {
     view.k = Math.max(0.12, Math.min(8, view.k));
-    view.x = Math.max(-500, Math.min(2000, view.x)); view.z = Math.max(-1500, Math.min(600, view.z));
+    view.x = Math.max(-2900, Math.min(2900, view.x)); view.z = Math.max(-3700, Math.min(600, view.z));
   }
   function draw() {
     if (!open) return;

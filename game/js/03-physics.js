@@ -34,7 +34,37 @@ LVS.Physics = (function () {
     }
   }
 
-  function clear() { ramps.length = 0; boxes.length = 0; circles.length = 0; floors.length = 0; grid.clear(); cgrid.clear(); fgrid.clear(); }
+  /* A solid of any outline, at any angle (the real buildings of js/03u-bharat.js): rings of
+     [x, z] points, the first the outside, the rest courtyards. h: its height in metres. */
+  var polys = [], pgrid = new Map();
+  function addPoly(rings, cat, h) {
+    var b = { rings: rings, minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9, _s: 0, cat: cat || "building", h: 0, top: h || 0 };
+    rings[0].forEach(function (q) { b.minX = Math.min(b.minX, q[0]); b.maxX = Math.max(b.maxX, q[0]); b.minZ = Math.min(b.minZ, q[1]); b.maxZ = Math.max(b.maxZ, q[1]); });
+    polys.push(b); insert(pgrid, b, b.minX, b.maxX, b.minZ, b.maxZ); return b;
+  }
+  function polyHas(b, x, z) {
+    var r = false;
+    if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return false;
+    for (var k = 0; k < b.rings.length; k++) for (var P = b.rings[k], i = 0, j = P.length - 1; i < P.length; j = i++)
+      if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) r = !r;
+    return r;
+  }
+  function polyNear(b, x, z) {            // the nearest point of its walls
+    var o = { x: x, z: z, d2: 1e18 };
+    for (var k = 0; k < b.rings.length; k++) for (var P = b.rings[k], i = 0, j = P.length - 1; i < P.length; j = i++) {
+      var ax = P[j][0], az = P[j][1], dx = P[i][0] - ax, dz = P[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      var ex = ax + dx * t, ez = az + dz * t, d2 = (x - ex) * (x - ex) + (z - ez) * (z - ez); if (d2 < o.d2) { o.d2 = d2; o.x = ex; o.z = ez; }
+    }
+    return o;
+  }
+  /* is a point (with r to spare), y metres up, inside one? */
+  function inPoly(x, z, r, y) {
+    var hit = false; if (!polys.length) return false;
+    query(pgrid, x - r, x + r, z - r, z + r, function (b) { if (!hit && !(b.rec && LVS.Interiors.isLive(b.rec)) && !(b.top && y > b.top) && (polyHas(b, x, z) || polyNear(b, x, z).d2 < r * r)) hit = true; });
+    return hit;
+  }
+
+  function clear() { polys.length = 0; pgrid.clear(); ramps.length = 0; boxes.length = 0; circles.length = 0; floors.length = 0; grid.clear(); cgrid.clear(); fgrid.clear(); }
 
   /* h (optional): how tall it is, in metres above the ground. Something low
      enough (a bench, a kerb box, a road divider) can be jumped over: while
@@ -95,6 +125,7 @@ LVS.Physics = (function () {
   }
   function groundY(x, z, lv, yh) {      // yh: the height you're at (over a road tunnel: the road, or the hill above it)
     lv = lv || 0;
+    if (!lv && LVS.Daily) { var po = LVS.Daily.poolAt(x, z); if (po) return po.y; }      // a swimming pool's deck (js/03zb-daily.js)
     if (lv || ramps.length) { var rp = rampAt(x, z, lv); if (rp) return rp.y; }
     if (lv) {           // upstairs: that storey's floor, else (off the edge) the ground below
       var lf = fgrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))), hy = null;
@@ -117,7 +148,9 @@ LVS.Physics = (function () {
   /* Push a circle of radius r at (x, z) out of every static collider,
      sliding along surfaces. Returns the corrected position and whether
      anything was hit. */
-  function resolveCircle(x, z, r, lift, lv) {
+  /* y (optional): the height of the one asking (you). With it, the buildings you're near are open:
+     their own walls, stairs and doors count (js/03w-interiors.js); without it they are solid. */
+  function resolveCircle(x, z, r, lift, lv, y) {
     lift = lift || 0; lv = lv || 0;
     var hit = false, near = [];
     query(grid, x - r - 0.5, x + r + 0.5, z - r - 0.5, z + r + 0.5, function (b) { near.push(b); });
@@ -144,6 +177,17 @@ LVS.Physics = (function () {
         }
       }
     }
+    if (polys.length && !lv && !OFF.building) for (var pass = 0; pass < 3; pass++) {       // (again for a corner between two)
+      var np = [], moved = false; query(pgrid, x - r, x + r, z - r, z + r, function (b) { np.push(b); });
+      for (var pi = 0; pi < np.length; pi++) {
+        if (y !== undefined && (np[pi].rec && LVS.Interiors.isLive(np[pi].rec) || np[pi].yTop !== undefined && y > np[pi].yTop - 0.1)) continue;
+        var q = polyNear(np[pi], x, z), ins = polyHas(np[pi], x, z); if (!ins && q.d2 >= r * r - 1e-9) continue;
+        var pd = Math.sqrt(q.d2), ux = pd > 1e-6 ? (x - q.x) / pd : 1, uz = pd > 1e-6 ? (z - q.z) / pd : 0; if (ins) { ux = -ux; uz = -uz; }
+        x = q.x + ux * (r + 1e-4); z = q.z + uz * (r + 1e-4); hit = moved = true;
+      }
+      if (!moved) break;
+    }
+    if (y !== undefined && LVS.Interiors && !lv) { var iw = LVS.Interiors.resolve(x, z, r, y); if (iw.hit) { x = iw.x; z = iw.z; hit = true; } }
     var nc = [];
     query(cgrid, x - r - 2, x + r + 2, z - r - 2, z + r + 2, function (c) { nc.push(c); });
     for (var j = 0; j < nc.length; j++) {
@@ -192,6 +236,7 @@ LVS.Physics = (function () {
   }
   function remove(it) {
     if (!it) return;
+    if (it.rings) { unlink(pgrid, it, it.minX, it.maxX, it.minZ, it.maxZ); var pk = polys.indexOf(it); if (pk >= 0) polys.splice(pk, 1); return; }
     if (it.ax !== undefined) { var ri = ramps.indexOf(it); if (ri >= 0) ramps.splice(ri, 1); return; }
     if (it.r !== undefined) { unlink(cgrid, it, it.x - it.r, it.x + it.r, it.z - it.r, it.z + it.r); var a = circles.indexOf(it); if (a >= 0) circles.splice(a, 1); return; }
     if (it.y !== undefined) { unlink(fgrid, it, it.minX, it.maxX, it.minZ, it.maxZ); var b = floors.indexOf(it); if (b >= 0) floors.splice(b, 1); return; }
@@ -228,8 +273,16 @@ LVS.Physics = (function () {
       if (hit || (b.lv || 0) !== lv || (pass && !pass(b))) return;
       if (segBox(x0, z0, x1, z1, b)) hit = true;
     });
+    if (!hit && !lv && polys.length) query(pgrid, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), function (b) {
+      if (hit || (pass && !pass(b))) return;
+      for (var k = 0; k < b.rings.length && !hit; k++) for (var P = b.rings[k], i = 0, j = P.length - 1; i < P.length; j = i++) {
+        var a = P[j], c = P[i], s1 = (c[0] - a[0]) * (z0 - a[1]) - (c[1] - a[1]) * (x0 - a[0]), s2 = (c[0] - a[0]) * (z1 - a[1]) - (c[1] - a[1]) * (x1 - a[0]);
+        var s3 = (x1 - x0) * (a[1] - z0) - (z1 - z0) * (a[0] - x0), s4 = (x1 - x0) * (c[1] - z0) - (z1 - z0) * (c[0] - x0);
+        if (s1 * s2 < 0 && s3 * s4 < 0) { hit = true; break; }
+      }
+    });
     return hit;
   }
-  return { boxesNear: boxesNear, segBlocked: segBlocked, setOff: function (cat, off) { OFF[cat] = !!off; }, isOff: function (cat) { return !!OFF[cat]; }, clear: clear, remove: remove, addBox: addBox, addRect: addRect, addCircle: addCircle, circleNear: circleNear, addFloor: addFloor, addRamp: addRamp, rampAt: rampAt, levelFloor: levelFloor, resolveCircle: resolveCircle, separate: separate, groundY: groundY,
-    _counts: function () { return { boxes: boxes.length, circles: circles.length, floors: floors.length }; } };
+  return { boxesNear: boxesNear, segBlocked: segBlocked, setOff: function (cat, off) { OFF[cat] = !!off; }, isOff: function (cat) { return !!OFF[cat]; }, clear: clear, remove: remove, addBox: addBox, addRect: addRect, addCircle: addCircle, circleNear: circleNear, addFloor: addFloor, addPoly: addPoly, inPoly: inPoly, addRamp: addRamp, rampAt: rampAt, levelFloor: levelFloor, resolveCircle: resolveCircle, separate: separate, groundY: groundY,
+    _counts: function () { return { boxes: boxes.length, circles: circles.length, polys: polys.length, floors: floors.length }; } };
 })();
