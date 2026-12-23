@@ -44,7 +44,7 @@ function area(r) { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j 
 function run(key, i0, n) {
   const D = JSON.parse(fs.readFileSync(path.join(dir, "assets/bharat", key + ".json"))), t = { homes: 0, storeys: 0, "1RK/studio": 0, "1BHK": 0, "2BHK": 0, "3BHK": 0, "4BHK+": 0, houses: 0, "no home fits": 0, "too small for a bath": 0, failed: 0 }, out = { t, worst: 0, plan: 0, why: {}, hs: {}, lines: [], bare: 0, all: 0, unused: 0 };
   D.b.forEach((B, i) => {
-    if (i % n !== i0 || B[2] !== 0 || B[9] || !B[1]) return; const o = recOf(B, i, key), A = area(o.ring) - o.holes.reduce((s, h) => s + area(h), 0); t.homes++; let beds = 0, house = false, any = false; const hb = {};
+    if (i % n !== i0 || B[2] !== 0 || B[9] || !B[1] || FL.other(B[3])) return; const o = recOf(B, i, key), A = area(o.ring) - o.holes.reduce((s, h) => s + area(h), 0); t.homes++; let beds = 0, house = false, any = false; const hb = {};
     // the ground floor may be a shop in the game (it depends on the street): then the living rooms are one up, so both are tried
     for (const shop of o.shaft && o.fl > 1 && A < 90 ? [false, true] : [false]) for (const k of o.fl > 2 && shop ? [1, 2] : o.fl > 1 ? [0, 1] : [0]) {
       if (shop && !k) continue; const q = Object.assign({}, o, { k, shop }), t1 = process.hrtime.bigint(), P = FL.plan(q), ms = Number(process.hrtime.bigint() - t1) / 1e6; out.plan += ms; out.worst = Math.max(out.worst, ms);
