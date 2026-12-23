@@ -111,6 +111,8 @@ LVS.WorldStudio = (function () {
     { id: "f-pot", name: "Cooking pot", cat: "interior", kind: "cprop", prop: "pot" }
   ];
 
+  if (LVS.Objects) LIB = LIB.concat(LVS.Objects.library());
+
   /* ---------------- your files (IndexedDB) ---------------- */
   var dbP = null;
   function db() {
@@ -241,6 +243,11 @@ LVS.WorldStudio = (function () {
       g.add(F.group); g.position.set(it.x, y, it.z); g.rotation.y = it.yaw || 0; g.scale.setScalar(s);
       it._food = F; it._size = [0.55 * s, 0.2 * s, 0.4 * s];
       if (LVS.Civic && LVS.Civic.spot) it._spot = LVS.Civic.spot({ x: it.x, z: it.z, y: y, lv: it.lv || 0, r: 1.1, F: F, glass: L.kind === "glass", what: L.name.replace(/^\S+\s/, "") });
+    } else if (L.kind === "part") {
+      // 🧩 the real places' own pieces: idols, furniture, thelas, a toilet block, a dome (js/03zc-objects.js); ✋ USE works at them
+      var pt = LVS.Objects.make(L.part), yw = it.yaw || 0; g.add(pt.o); g.position.set(it.x, y, it.z); g.rotation.y = yw; g.scale.setScalar(s); it._size = [pt.w * s, pt.h * s, pt.d * s];
+      if (!/sulabh|play|pool|atm|painting|top:/.test(L.part)) it._cols.push(PH.addCircle(it.x, it.z, Math.min(1, Math.max(0.2, Math.min(pt.w, pt.d) * 0.45)) * s, "prop", pt.h * s));
+      it._use = LVS.Daily.useAt(L.part, it.x, it.z, y, yw, s); props(it);
     } else if (L.kind === "cprop") {
       // 🪑 furniture (the city's own models)
       g.position.set(it.x, y, it.z); g.rotation.y = it.yaw || 0; g.scale.setScalar(s);
@@ -329,7 +336,7 @@ LVS.WorldStudio = (function () {
     if (it._g) { if (it._g.parent) it._g.parent.remove(it._g); it._g = null; }
     if (it._civ) { LVS.Civic.unmake(it._civ); it._civ = null; }
     if (it._spot) { LVS.Civic.unspot(it._spot); it._spot = null; }
-    it._food = null;
+    it._food = null; if (it._use) { LVS.Daily.unuse(it._use); it._use = null; }
     if (it._car) {
       var c = it._car, i = st.cars.indexOf(c);
       if (st.player.inVehicle === c) { c.isPlayer = false; st.player.inVehicle = null; st.player.x = c.mesh.position.x + 2.5; st.player.z = c.mesh.position.z; if (st.player.root) st.player.root.visible = true; var bc = LVS.State.$("btn-car"); if (bc) bc.textContent = "🚗 ENTER VEHICLE"; }
@@ -379,7 +386,7 @@ LVS.WorldStudio = (function () {
   function place(libId) {
     var L = libItem(libId); if (!L) return;
     var p = st.player, yaw = p.yaw || 0;
-    var big = L.kind === "build" && L.b !== "paving" ? Math.max(L.w, L.d) / 2 + 6 : L.cat === "vehicle" ? 6 : L.cat === "building" ? 18 : 4;
+    var big = L.kind === "build" && L.b !== "paving" ? Math.max(L.w, L.d) / 2 + 6 : L.cat === "vehicle" ? 6 : L.cat === "building" ? 18 : /pool|play/.test(L.part || "") ? 13 : 4;
     var fx = p.inVehicle ? p.inVehicle.mesh.position.x : p.x, fz = p.inVehicle ? p.inVehicle.mesh.position.z : p.z;
     var it = { id: "w" + Date.now().toString(36) + Math.floor(Math.random() * 1e4), lib: libId, x: fx + Math.sin(yaw) * big, z: fz + Math.cos(yaw) * big, y: null,
       yaw: L.kind === "build" ? quarterYaw(faceOf(yaw + Math.PI)) : yaw + Math.PI, scale: 1, seed: Math.floor(Math.random() * 1000),
@@ -604,6 +611,7 @@ LVS.WorldStudio = (function () {
     h += '<div style="opacity:.75;font-size:11px;margin-bottom:6px">Pick something and tap it to place it in front of you. Tag what you build: the people of the world are told about it.</div>';
     // ✨ glass & mirrors (js/03l-reflect.js)
     if (LVS.Reflect) h += '<div style="margin:0 0 6px;font-size:12px">✨ Reflective glass ' + ["off", "soft", "sharp"].map(function (m) { return '<button data-refl="' + m + '" style="' + BTN + (LVS.Reflect.mode() === m ? "background:rgba(224,69,123,0.8);" : "") + '">' + { off: "Off", soft: "Soft", sharp: "Sharp" }[m] + "</button>"; }).join("") + '<span style="opacity:.6;font-size:10px"> windows, shopfronts and glass towers show the street (Sharp costs most)</span></div>';
+    if (LVS.Bharat) h += '<div style="margin:0 0 6px"><button data-a="objects" style="' + BTN + 'background:rgba(39,120,90,0.95)">🇮🇳 Objects here: move, turn, hide any building, tree, idol…</button></div>';
     // tabs
     h += '<div>' + Object.keys(CATS).map(function (c) { return '<button data-tab="' + c + '" style="' + BTN + (tab === c ? "background:rgba(224,69,123,0.8);" : "") + '">' + CATS[c] + "</button>"; }).join("") + "</div>";
     if (tab === "land") {
@@ -773,6 +781,7 @@ LVS.WorldStudio = (function () {
     if (a === "rclear") { draft = []; draftMarks(); render(); return; }
     if (a === "rbuild") { buildRoad(); return; }
     if (t.dataset.rdel) { if (confirm("Take this road away?")) removeRoad(t.dataset.rdel); return; }
+    if (a === "objects") { toggle(false); LVS.Objects.show(); return; }
     if (a === "step") { step = step === 1 ? 5 : step === 5 ? 0.25 : 1; render(); return; }
     if (a === "rotl" || a === "rotr") { change(function (it) { var L = libItem(it.lib); it.yaw = (it.yaw || 0) + (a === "rotl" ? 1 : -1) * (L && L.kind === "build" ? Math.PI / 2 : Math.PI / 12); }); return; }
     if (a === "big" || a === "small") { change(function (it) { it.scale = Math.max(0.2, Math.min(8, (it.scale || 1) * (a === "big" ? 1.15 : 1 / 1.15))); }); return; }
@@ -892,5 +901,5 @@ LVS.WorldStudio = (function () {
   }
   function library() { return LIB.map(function (L) { return { id: L.id, name: L.name, cat: L.cat }; }).concat(myFiles().map(function (f) { return { id: f.id, name: "⬆ " + f.name, cat: f.cat }; })).filter(function (L) { return L.cat !== "land"; }); }
 
-  return { fromEditor: fromEditor, placeAt: placeAt, library: library, item: itemById, init: init, update: update, toggle: toggle, isOpen: function () { return open; }, describe: describe, at: at, items: function () { return items; }, ROLES: ROLES, CATS: CATS, landReplay: landReplay, roads: roads, _road: { point: roadPoint, build: buildRoad, draft: function () { return draft; } }, _brush: brush, _shape: shapeLand, _place: place, _sel: function () { return sel; } };
+  return { placePart: function (k) { var L = LIB.filter(function (q) { return q.part === k; })[0]; if (L) { place(L.id); toast("📋 Your own copy is in front of you: 🏗 World Studio moves it"); } }, fromEditor: fromEditor, placeAt: placeAt, library: library, item: itemById, init: init, update: update, toggle: toggle, isOpen: function () { return open; }, describe: describe, at: at, items: function () { return items; }, ROLES: ROLES, CATS: CATS, landReplay: landReplay, roads: roads, _road: { point: roadPoint, build: buildRoad, draft: function () { return draft; } }, _brush: brush, _shape: shapeLand, _place: place, _sel: function () { return sel; } };
 })();

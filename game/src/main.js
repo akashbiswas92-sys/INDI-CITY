@@ -31,6 +31,15 @@ import "../js/03n-ferry.js";
 import "../js/03o-swim.js";
 import "../js/03q-food.js";
 import "../js/03p-civic.js";
+import "../js/03u-bharat.js";       // 🇮🇳 real places in India from open map data
+import "../js/03w-interiors.js";    // 🚪 inside them: rooms, stairs, lifts, roofs
+import "../js/03y-temples.js";      // 🛕 their temples: spires, halls, sanctums
+import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
+import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
+import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work
+import "../js/03zc-objects.js";    // 🧩 every building, tree, idol and piece of furniture as an object you can edit
+import "../js/03x-gloss.js";        // 🪞 reflections in wet streets, polished floors and water
+import "../js/03v-climate.js";      // 🌦 weather, seasons, gravity, loose things
 import "../js/04-vehicles.js";
 import "../js/04b-autos.js";
 import "../js/04c-glbvehicles.js";

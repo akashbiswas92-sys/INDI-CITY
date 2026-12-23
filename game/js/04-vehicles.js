@@ -906,24 +906,24 @@ LVS.Vehicles = (function () {
   // you at the wheel: ⛽ GAS and 🛑 BRAKE (the two big buttons, or W / S, Space brakes too),
   // the stick or A / D only steers. Weight, grip and brakes by the kind of vehicle.
   function driveMine(c, dt, st) {
-    var playerSpeeding = false, H = handlingOf(c);
+    var playerSpeeding = false, H = handlingOf(c), grip = LVS.Climate ? LVS.Climate.grip() : 1;     // wet roads: longer stops, wider turns
     var gas = st.gas || st.keys["KeyW"] || st.keys["ArrowUp"] ? 1 : 0;
     var brk = st.brake || st.keys["KeyS"] || st.keys["ArrowDown"] || st.keys["Space"] ? 1 : 0;
     var turn = Math.max(-1, Math.min(1, (st.keys["KeyA"] || st.keys["ArrowLeft"] ? 1 : 0) - (st.keys["KeyD"] || st.keys["ArrowRight"] ? 1 : 0) - st.joyX));
     var v = c.speed || 0;
     if (gas) {
-      if (v < -0.3) v = Math.min(0, v + H.brk * dt);                                 // rolling back: stop first
+      if (v < -0.3) v = Math.min(0, v + H.brk * grip * dt);                                 // rolling back: stop first
       else v += H.acc * Math.max(0, 1 - Math.pow(Math.max(0, v) / H.top, 2)) * dt;   // the engine pulls less as it nears top speed
     }
     if (brk) {
-      if (v > 0.25) v = Math.max(0, v - H.brk * dt);                                  // braking
+      if (v > 0.25) v = Math.max(0, v - H.brk * grip * dt);                                  // braking
       else if (!gas) v = Math.max(-H.rev, v - H.acc * 0.55 * dt);                     // stopped, still holding: reverse
     }
     if (!gas && !brk) v -= Math.sign(v) * Math.min(Math.abs(v), (0.9 + 0.0016 * v * v) * dt);   // coasting: rolling and air drag
     v -= v * Math.abs(v) * 0.0006 * dt;                                                 // air drag at speed
     c.speed = Math.max(-H.rev, Math.min(H.top, v));
     // steering: the wheel turns over a moment, full lock at walking pace, less and less as it goes faster
-    var want = turn * H.lock / (1 + Math.pow(Math.abs(c.speed) / 13, 2));
+    var want = turn * H.lock / (1 + Math.pow(Math.abs(c.speed) / (13 * grip), 2));
     c.steer = (c.steer || 0) + (want - (c.steer || 0)) * Math.min(1, dt * 5);
     c.yaw += c.speed / H.wb * Math.tan(c.steer) * dt;
     c.mesh.rotation.y = c.yaw;

@@ -9,7 +9,8 @@
     "preview": "vite preview --port 4173",
     "test": "node tests/weights.test.cjs && node tests/hinglish.test.cjs && node tests/restart.test.cjs && node tests/facekeys.test.cjs",
     "lint": "eslint js src",
-    "smoke": "node tests/smoke.test.cjs"
+    "smoke": "node tests/smoke.test.cjs",
+    "bharat": "node tests/bharat.test.cjs && node tests/objects.test.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",

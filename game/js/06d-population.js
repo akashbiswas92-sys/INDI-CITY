@@ -807,6 +807,7 @@ LVS.Population = (function () {
       if (!light.fog) light.fog = sc.fog.color.clone();
       if (sc.fog.color.getHex() !== light.lastFog) light.fog.copy(sc.fog.color);
       sc.fog.color.copy(light.fog).multiplyScalar(0.25 + 0.75 * f);
+      if (LVS.Climate) { LVS.Climate.light(f, sun, sc, ren); light.lastExp = ren.toneMappingExposure; }   // 🌦 clouds, rain, haze, the season's sun (js/03v-climate.js)
       light.lastFog = sc.fog.color.getHex();
     }
   }

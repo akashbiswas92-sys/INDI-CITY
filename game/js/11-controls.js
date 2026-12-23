@@ -9,7 +9,7 @@ LVS.Controls = (function () {
       st.keys[e.code] = true;
       if (st.appMode !== "game") return;
       if (st.away) return;           // 🎬 in a studio (js/01d-studioplace.js): no jumping, driving, boarding or using things in the city
-      if (e.code === "Space" && st.player.onGround && !st.player.inVehicle && !driving()) { st.player.vy = 7.0; st.player.onGround = false; LVS.Audio.jump(); }
+      if (e.code === "Space" && st.player.onGround && !st.player.inVehicle && !driving()) { st.player.vy = LVS.Climate ? LVS.Climate.jump() : 7.0; st.player.onGround = false; LVS.Audio.jump(); }
       if (e.code === "KeyE") { if (st.player.swim && LVS.Swim) LVS.Swim.dive(); else st.emoteTimer = 2.4; }      // in the water: 🤿 dive
       if (e.code === "KeyF") LVS.Vehicles.toggleEnterExit(st);
       if (e.code === "KeyU" && LVS.Civic) LVS.Civic.use();                 // ✋ use what's in front of you: the ATM, a table, a cooler (js/03p-civic.js)
@@ -61,7 +61,7 @@ LVS.Controls = (function () {
     on("btn-jump", "pointerdown", function (e) {
       e.preventDefault();
       if (driving()) { st.brake = true; return; }
-      if (st.player.onGround && !st.player.inVehicle) { st.player.vy = 7.0; st.player.onGround = false; LVS.Audio.jump(); }
+      if (st.player.onGround && !st.player.inVehicle) { st.player.vy = LVS.Climate ? LVS.Climate.jump() : 7.0; st.player.onGround = false; LVS.Audio.jump(); }
     });
     ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
       on("btn-sprint", ev, function () { st.gas = false; });

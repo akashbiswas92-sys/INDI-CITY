@@ -28,10 +28,13 @@ LVS.Swim = (function () {
 
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 3200); }
   function I() { return LVS.Islands; }
-  function isSea(x, z) { return !!(I() && I().sea && I().sea(x, z)) && Math.abs(x) < 1600 && Math.abs(z) < 1600; }
-  function wave(x, z, t) { return Math.sin(x * 0.21 + t * 1.3) * 0.05 + Math.sin(z * 0.17 - t * 1.1) * 0.04; }
+  function pool(x, z) { var q = LVS.Daily && LVS.Daily.poolAt(x, z); return q && q.water !== null ? q : null; }      // a swimming pool's water (js/03zb-daily.js)
+  function lvl(x, z) { var q = pool(x, z); return q ? q.water : 0; }
+  function isSea(x, z) { return !!pool(x, z) || !!(I() && I().sea && I().sea(x, z)) && (Math.abs(x) < 1600 && Math.abs(z) < 1600 || !!(LVS.Bharat && LVS.Bharat.current() && z < -2700)); }
+  function wave(x, z, t) { var q = pool(x, z); return q ? q.water + Math.sin(x * 2 + t * 2) * 0.008 : Math.sin(x * 0.21 + t * 1.3) * 0.05 + Math.sin(z * 0.17 - t * 1.1) * 0.04; }
   // the seabed under a spot, as js/03f-water.js shades it: the city's sea shelves from the beach, the open sea is deep
   function floorDepth(x, z) {
+    if (pool(x, z)) return 1.2;
     var city = x > 44 && x < 218 && z > -209 && z < 209;
     return city ? Math.max(0, (x - LVS.World.shoreX(z)) * 0.3) : 30;
   }
@@ -83,7 +86,7 @@ LVS.Swim = (function () {
     if (!ringGeo) { ringGeo = new THREE.RingGeometry(0.85, 1, 32); ringGeo.rotateX(-Math.PI / 2); ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }); }
     var m = rings.length > 24 ? rings.shift().m : new THREE.Mesh(ringGeo, ringMat.clone());
     if (!m.parent) scene.add(m);
-    m.position.set(x, 0.05, z); m.scale.setScalar(0.3); m.visible = true;
+    m.position.set(x, lvl(x, z) + 0.05, z); m.scale.setScalar(0.3); m.visible = true;
     rings.push({ m: m, t: 0, size: size || 1 });
   }
   function splash(x, z, k) {
@@ -95,7 +98,7 @@ LVS.Swim = (function () {
     }
     dropV.forEach(function (d) {
       var a = Math.random() * 6.283, s = (0.6 + Math.random() * 2.2) * (0.5 + k);
-      d.x = x; d.y = 0.1; d.z = z; d.vx = Math.cos(a) * s; d.vz = Math.sin(a) * s; d.vy = (3 + Math.random() * 4) * (0.5 + k);
+      d.x = x; d.y = lvl(x, z) + 0.1; d.f = d.y - 0.1; d.z = z; d.vx = Math.cos(a) * s; d.vz = Math.sin(a) * s; d.vy = (3 + Math.random() * 4) * (0.5 + k);
     });
     if (LVS.Audio && LVS.Audio.thud) LVS.Audio.thud();
   }
@@ -110,7 +113,7 @@ LVS.Swim = (function () {
     if (drops) {
       if (!_m4) _m4 = new THREE.Matrix4();
       dropV.forEach(function (d, i) {
-        if (d.y > -50) { d.vy -= 14 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < 0) d.y = -99; }
+        if (d.y > -50) { d.vy -= 14 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < (d.f || 0)) d.y = -99; }
         _m4.makeTranslation(d.x, d.y, d.z); drops.setMatrixAt(i, _m4);
       });
       drops.instanceMatrix.needsUpdate = true;
@@ -168,7 +171,7 @@ LVS.Swim = (function () {
       lid = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshBasicMaterial({ color: 0x6cc4d2, transparent: true, opacity: 0.94, side: THREE.DoubleSide, fog: true, depthWrite: false }));
       lid.rotation.x = Math.PI / 2; lid.renderOrder = 2; lid.visible = false; lid.userData.noEdit = true; lid.name = "under-surface"; scene.add(lid);
     }
-    if (lid) { lid.visible = !!w; if (w) lid.position.set(c.position.x, -0.02, c.position.z); }
+    if (lid) { lid.visible = !!w; if (w) lid.position.set(c.position.x, lvl(c.position.x, c.position.z) - 0.02, c.position.z); }
     var f = st.scene && st.scene.fog;
     if (f) {
       if (w && !fog0) { fog0 = { c: f.color.getHex(), d: f.density }; f.color.setHex(0x1d5a6a); f.density = 0.09; }
@@ -179,11 +182,11 @@ LVS.Swim = (function () {
   /* ---------------- you ---------------- */
   function begin(st0, p) {
     if (p.swim || p.ferry || p.inVehicle) return !!p.swim;
-    p.swim = { air: p._air !== undefined ? p._air : 100, drown: -1, pose: "tread", fall: p.y > 0.5, t: 0, ringT: 0, vx: 0, vz: 0 };
-    if (!p.swim.fall) { splash(p.x, p.z, 0.15); p.y = -1.0; p.vy = 0; }
+    p.swim = { air: p._air !== undefined ? p._air : 100, drown: -1, pose: "tread", fall: p.y > lvl(p.x, p.z) + 0.5, t: 0, ringT: 0, vx: 0, vz: 0 };
+    if (!p.swim.fall) { splash(p.x, p.z, 0.15); p.y = lvl(p.x, p.z) - 1.0; p.vy = 0; }
     p.onGround = true;
     if (st.player.root) st.player.root.visible = !st.instructor;
-    if (LVS.Brain && LVS.Brain.note) LVS.Brain.note("water", p.swim.fall ? "{you} fell into the sea with a splash" : "{you} went swimming in the sea", p.x, p.z, { r: 30 });
+    if (LVS.Brain && LVS.Brain.note) LVS.Brain.note("water", p.swim.fall ? pool(p.x, p.z) ? "{you} jumped into the pool with a splash" : "{you} fell into the sea with a splash" : pool(p.x, p.z) ? "{you} went for a swim in the pool" : "{you} went swimming in the sea", p.x, p.z, { r: 30 });
     return true;
   }
   // walked off the land into the water (js/12-main.js): you're in
@@ -211,7 +214,7 @@ LVS.Swim = (function () {
     var L = nearestLand(p.x, p.z);
     leave(p, L.x, L.z, LVS.Physics.groundY(L.x, L.z));
     p._air = 100;
-    if (kid) { toast("🛟 Too tired to swim on — a lifeguard brought you back to the shore"); return; }
+    if (kid) { toast("🛟 Too tired to swim on: a lifeguard helped you out"); return; }
     var bill = Math.min(st.cash, 150); st.cash -= bill;
     var cp = LVS.State.$("cash-pill"); if (cp) cp.textContent = "$" + st.cash.toLocaleString();
     toast("🛟 You went under… a fishing boat pulled you out and brought you ashore. Hospital: ₹" + bill, 4500);
@@ -230,14 +233,14 @@ LVS.Swim = (function () {
     S.t += dt;
     // still in the air: falling in
     if (S.fall) {
-      p.vy -= 18 * dt; p.y += p.vy * dt;
+      p.vy -= (LVS.Climate ? LVS.Climate.gravity() : 18) * dt; p.y += p.vy * dt;
       if (p.y <= surf) { var k = Math.min(1, -p.vy / 14); splash(p.x, p.z, k); S.fall = false; p.y = surf - 1.0 - k * 1.8; p.vy = p.vy * 0.15; }
       pose(p, "jump", null, 0);
       showHud(S);
       return true;
     }
     if (S.ctl) return true;
-    var kid = child();
+    var inPool = !!pool(p.x, p.z), kid = child() || inPool;      // a pool has its lifeguard
     // moving
     var moving = mag > 0.08 && S.drown < 0, fast = moving && sprint && S.air > 8;
     S.fast = fast;
@@ -360,6 +363,7 @@ LVS.Swim = (function () {
   }
 
   function update(dt) {
+    var pl = st && st.player; if (pl && !pl.swim && !pl.inVehicle && !(pl.lv > 0) && pl.onGround && pool(pl.x, pl.z) && !(LVS.Civic && LVS.Civic.seated && LVS.Civic.seated())) begin(st, pl);
     if (!st) return;
     var p = st.player;
     divingLabel(); underwater();

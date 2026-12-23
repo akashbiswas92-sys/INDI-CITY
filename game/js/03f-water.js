@@ -68,6 +68,7 @@ LVS.Water = (function () {
     "uniform sampler2D uNormal, uGround;",
     "uniform vec4 uGroundRect;",
     "uniform vec3 uSunDir, uSunCol, uHorizon, uZenith, uDeep, uShallow;",
+    "uniform sampler2D gTex; uniform mat4 gMat; uniform float gWater;",
     "varying vec3 vW; varying float vDepth;",
     "#include <fog_pars_fragment>",
     "vec2 rip(vec2 p, float s, vec2 v) { return texture2D(uNormal, p * s + v * uTime).rg * 2.0 - 1.0; }",
@@ -86,6 +87,7 @@ LVS.Water = (function () {
     "  float F = 0.02 + 0.7 * pow(1.0 - cosT, 5.0);",
     "  vec3 R = reflect(-V, N); R.y = abs(R.y);",
     "  vec3 sky = mix(uHorizon, uZenith, pow(clamp(R.y, 0.0, 1.0), 0.35)) * 0.92;",
+    "  if (gWater > 0.5 && abs(vW.y) < 0.6) { vec4 gl = gMat * vec4(vW, 1.0); if (gl.w > 0.0) sky = mix(sky, texture2D(gTex, gl.xy / gl.w + n2 * 0.05).rgb, 0.85); }",      // the shore, boats and buildings in it (js/03x-gloss.js)
     "  float sd = max(dot(R, uSunDir), 0.0);",
     "  vec3 spec = uSunCol * (pow(sd, 900.0) * 7.0 + pow(sd, 90.0) * 0.35);",
     "  float dd = clamp((cdepth < 0.0 ? depth : cdepth) / 9.0, 0.0, 1.0);",
@@ -116,7 +118,7 @@ LVS.Water = (function () {
       uHorizon: { value: new THREE.Color(0.75, 0.82, 0.88) }, uZenith: { value: new THREE.Color(0.2, 0.42, 0.75) },
       uDeep: { value: lin(o.deep || 0x0a4f78) }, uShallow: { value: lin(o.shallow || 0x3fd6c6) }
     }]);
-    u.uNormal.value = normTex;
+    u.uNormal.value = normTex; var gl = LVS.Gloss.uniforms(); u.gTex = gl.gTex; u.gMat = gl.gMat; u.gWater = gl.gWater;
     var m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: FS, fog: true, transparent: true, depthWrite: true });
     m.extensions = { derivatives: false };
     mats.push(m);
