@@ -384,7 +384,7 @@ LVS.Streets = (function () {
     for (i = 0; i < 900; i++) { g.fillStyle = "rgba(60,48,36," + R() * 0.09 + ")"; g.fillRect(R() * 1024, R() * 1024, 2 + R() * 5, 8 + R() * 46); }      // sun and rain
     var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; P.own.push(t); return t;
   }
-  function walkway(P, x, z, r) { var i = x + 400 | 0, j = z + 400 | 0, D = P.data; if (i < 2 || j < 2 || i > N - 3 || j > N - 3) return true; if (!P.gates) P.gates = D.b.map(function (b) { return [b[5][0] / 100, b[5][1] / 100]; }); return P.gates.some(function (d) { return Math.hypot(d[0] - x, d[1] - z) < (r || 3); }); }
+  function walkway(P, x, z, r) { var i = x + 400 | 0, j = z + 400 | 0, D = P.data; if (i < 2 || j < 2 || i > N - 3 || j > N - 3) return true; if (!P.gates) { P.gates = D.b.map(function (b) { return [b[5][0] / 100, b[5][1] / 100]; }); (P.recs || []).forEach(function (r) { (r.doors || []).forEach(function (q) { P.gates.push([q.x - P.ox + q.nx, q.z - P.oz + q.nz]); }); }); } return P.gates.some(function (d) { return Math.hypot(d[0] - x, d[1] - z) < (r || 3); }); }
   function clear(P, x, z, r) { return into(P, x, z) && !P.solid[(z + 400 | 0) * N + (x + 400 | 0)] && T.shoreD(P, x, z) > 0.6 && !LVS.Physics.resolveCircle(x + P.ox, z + P.oz, r).hit; }
   async function furniture(P) {
     var D = P.data, PH = LVS.Physics, L = {}, R = rnd(2024), km = kitMat(P, true), at = function (x, z) { return P.H.at(x, z, T.at0(P, x + P.ox, z + P.oz)); }, SK = new Kit(), i, j, k; T.H = P.H;
@@ -404,7 +404,7 @@ LVS.Streets = (function () {
     // medians: a painted kerb with earth and a hedge, small palms along it; gaps to cross by
     var MB = new T.Buf(), KA = [], TOP = new T.Buf(), hedge = [], mk = null;
     P.medians.forEach(function (m, mi) {
-      var h = 0.24, w = 0.42; for (i = 0; i + 1 < m.L.length; i++) { var a = m.L[i], b = m.L[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 4 || (i + 6) % 26 < 2) continue; var s = i * 1.5, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, q = function (p, o, y) { return [p[0] + tz * o, at(p[0], p[1]) + y, p[1] - tx * o]; };
+      var h = 0.24, w = 0.42; for (i = 0; i + 1 < m.L.length; i++) { var a = m.L[i], b = m.L[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 4 || (i + 6) % 26 < 2 || walkway(P, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 4)) continue; var s = i * 1.5, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, q = function (p, o, y) { return [p[0] + tz * o, at(p[0], p[1]) + y, p[1] - tx * o]; };
         [[-w, 1], [w, -1]].forEach(function (e) { var c = [q(a, e[0], -0.05), q(b, e[0], -0.05), q(b, e[0], h), q(a, e[0], h), q(b, e[0] + e[1] * 0.12, h), q(a, e[0] + e[1] * 0.12, h)], V = function (n, u) { KA.push(mi % 3 === 2 ? 1 : 2, u); return MB.v(c[n][0], c[n][1], c[n][2], 0, 0); }; MB.quad(V(0, s), V(1, s + l), V(2, s + l), V(3, s)); MB.quad(V(3, s), V(2, s + l), V(4, s + l), V(5, s)); });
         var o = w - 0.12, v = [q(a, -o, h - 0.04), q(b, -o, h - 0.04), q(b, o, h - 0.04), q(a, o, h - 0.04)].map(function (p) { return TOP.v(p[0], p[1], p[2], 0, 0); }); TOP.quad(v[0], v[3], v[2], v[1]);
         var ends = i === 0 || i + 2 === m.L.length || (i + 5) % 26 < 2 || (i + 7) % 26 < 2; if (ends) [[a, b]].forEach(function (p) { var e = (i + 5) % 26 < 2 || i + 2 === m.L.length ? p[1] : p[0], c = [q(e, -w, -0.05), q(e, w, -0.05), q(e, w, h), q(e, -w, h)], V = function (n) { KA.push(2, 0.2); return MB.v(c[n][0], c[n][1], c[n][2], 0, 0); }; MB.quad(V(0), V(1), V(2), V(3)); });
