@@ -30,7 +30,9 @@
      moved by hand) stay, with ✋ Adjust and 🎯 Fit (into the inventory).
    - 🌬 Hair physics (LVS.HairPhysics, below): per hair object ✓ Physics,
      Stiffness, Bounce, Weight, and Wind for all; long hair lies over the
-     clothes instead of under them.
+     clothes instead of under them. A 🎀 tie round a ponytail (or a clip on
+     a braid) swings with the hair it holds; a band or clip on the scalp
+     keeps to the head.
    Saved on this device per character (lvs-hair-<who>, files in IndexedDB).
    ===================================================================== */
 window.LVS = window.LVS || {};
@@ -538,6 +540,7 @@ LVS.HairStudio = (function () {
      vertex by its two nearest guides (after skinning, like js/05f).
      Full rate for the player and anyone within 12 m of the camera, half
      rate to 25 m, off further away and while the tab is hidden.
+   - 🎀 Hair accessories on hair that swings ride on it (below: followAcc).
    Settings per hair object (💇 Hair Studio): ✓ Physics, Stiffness, Bounce,
    Weight, and Wind for all — in lvs-hair-<who> (cfg.phys).
    ===================================================================== */
@@ -1429,9 +1432,10 @@ LVS.HairPhysics = (function () {
       });
       e.sims.forEach(function (x) { if (sims.indexOf(x) < 0) x.U.uHairOn.value = 0; });
       e.sims = sims;
+      try { scanAccs(e); } catch (err) { if (window.console) console.warn("Hair accessory:", err); }
       keep.push(e);
     });
-    active.forEach(function (a) { if (keep.indexOf(a) < 0) a.sims.forEach(function (x) { x.U.uHairOn.value = 0; x.X = null; }); });
+    active.forEach(function (a) { if (keep.indexOf(a) < 0) { a.sims.forEach(function (x) { x.U.uHairOn.value = 0; x.X = null; }); (a.accs || []).forEach(accUnhook); a.accs = null; } });
     active = keep;
     stats.rigs = active.length;
   }
@@ -1453,6 +1457,218 @@ LVS.HairPhysics = (function () {
     for (var i = 0; i < 16; i++) if (Math.abs(M[i] - sim.mrel[i]) > 1e-4) return false;
     return true;
   }
+  /* ---------------- 🎀 hair accessories ride on the hair that swings ----------------
+     A tie or scrunchie round a ponytail (or a clip on a braid) is held by the head bone (js/05h fits it
+     there, ✋ Adjust on top), but the hair under it swings on the graphics card: it floated off the
+     tail. Each accessory on a body with hair physics is tied to the hair vertices it holds (inside a
+     ring's hole; else the hair round it), as they are drawn: every frame, after the swing, their
+     shift and the turn of the strands there (followAcc) are put on the accessory as it is drawn (its
+     matrix, for that draw only: its own place and the ✋ Adjust inside it are left alone). Something on the scalp
+     (a band over the crown, a clip above the ear: the hair there hardly moves) keeps to the head.
+     The hooks come off when the accessory, its hair or the body goes. */
+  var ACC_N = 64, accOff = false;
+  var aM = null, aM2 = null, aQ = null, aQ1 = null, aV = null, aV2 = null;
+  function isAcc(m) {
+    if (!m.isMesh || !m.geometry || !m.geometry.attributes.position) return false;
+    if (m.userData.hairAcc) return true;
+    var ik = invKind(m); if (ik) return ik === "hairacc";
+    if (m.userData.hairItem || m.userData.invHair || m.userData.isCloth || m.userData.mpart || m.userData.isWeightOverlay) return false;
+    var INV = LVS.Inventory; return !!(INV && INV.hairAccOf && INV.hairAccOf(nameOf(m)));
+  }
+  function accMeshes(rig) {
+    var out = [];
+    rig.root.traverse(function (o) {
+      if (!o.isMesh || !o.visible) return;
+      for (var q = o; q && q !== rig.root; q = q.parent) if (!q.visible) return;
+      if (isAcc(o)) out.push(o);
+    });
+    return out;
+  }
+  // symmetric n×n (an array, row by row): {a: diagonal = its values, v: columns = its vectors} (Jacobi)
+  function eigSym(A, n) {
+    var a = A.slice(), v = [], i, k;
+    for (i = 0; i < n * n; i++) v.push(i % (n + 1) ? 0 : 1);
+    for (var sw = 0; sw < 30; sw++) {
+      var off = 0; for (i = 0; i < n; i++) for (k = i + 1; k < n; k++) off += a[i * n + k] * a[i * n + k];
+      if (off < 1e-30) break;
+      for (var p = 0; p < n - 1; p++) for (var q = p + 1; q < n; q++) {
+        var apq = a[p * n + q]; if (Math.abs(apq) < 1e-30) continue;
+        var th = (a[q * n + q] - a[p * n + p]) / (2 * apq), t = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c, x0, x1;
+        for (k = 0; k < n; k++) { x0 = a[k * n + p]; x1 = a[k * n + q]; a[k * n + p] = c * x0 - s * x1; a[k * n + q] = s * x0 + c * x1; }
+        for (k = 0; k < n; k++) { x0 = a[p * n + k]; x1 = a[q * n + k]; a[p * n + k] = c * x0 - s * x1; a[q * n + k] = s * x0 + c * x1; }
+        for (k = 0; k < n; k++) { x0 = v[k * n + p]; x1 = v[k * n + q]; v[k * n + p] = c * x0 - s * x1; v[k * n + q] = s * x0 + c * x1; }
+      }
+    }
+    return { a: a, v: v };
+  }
+  // the accessory's points in the bind space (as it is placed now), or null; and what they depend on
+  function accRest(m, rig) {
+    var M;
+    if (m.isSkinnedMesh) { if (m.skeleton !== rig.skeleton) return null; M = m.bindMatrix.clone(); }
+    else {
+      var bi = boneOfItem(m, rig); if (bi < 0) return null;
+      m.updateWorldMatrix(true, false);
+      M = new THREE.Matrix4().multiplyMatrices(rig.skeleton.bones[bi].matrixWorld, rig.skeleton.boneInverses[bi]).invert().multiply(m.matrixWorld);
+    }
+    var P = m.geometry.attributes.position;
+    return { M: M, sig: m.geometry.uuid + ":" + P.version + ":" + printOf(P.array) + ":" + M.elements.map(function (x) { return x.toFixed(4); }).join(",") };
+  }
+  // which hair vertices it holds (≤ ACC_N, weighted), how much it follows them (0: the head's)
+  function accAnchors(rec, e, R) {
+    var P = rec.m.geometry.attributes.position, n = P.count, st2 = Math.max(1, Math.floor(n / 1500)), pts = [], v = V(), i, k;
+    for (i = 0; i < n; i += st2) { v.fromBufferAttribute(P, i).applyMatrix4(R.M); pts.push(v.x, v.y, v.z); }
+    var np = pts.length / 3, c = V(); if (np < 3) return null;
+    for (i = 0; i < np; i++) { c.x += pts[i * 3]; c.y += pts[i * 3 + 1]; c.z += pts[i * 3 + 2]; }
+    c.divideScalar(np);
+    var C3 = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (i = 0; i < np; i++) { var d = [pts[i * 3] - c.x, pts[i * 3 + 1] - c.y, pts[i * 3 + 2] - c.z]; for (var r = 0; r < 3; r++) for (k = 0; k < 3; k++) C3[r * 3 + k] += d[r] * d[k]; }
+    var E = eigSym(C3, 3), lo = 0; for (k = 1; k < 3; k++) if (E.a[k * 4] < E.a[lo * 4]) lo = k;
+    var ax = V().set(E.v[lo], E.v[3 + lo], E.v[6 + lo]).normalize(), rad = [], axl = [], d3 = [], ang = [];
+    var e1 = V().set(Math.abs(ax.y) < 0.9 ? 0 : 1, Math.abs(ax.y) < 0.9 ? 1 : 0, 0).cross(ax).normalize(), e2 = V().crossVectors(ax, e1);
+    for (i = 0; i < np; i++) {
+      var x = pts[i * 3] - c.x, y = pts[i * 3 + 1] - c.y, z = pts[i * 3 + 2] - c.z, t = x * ax.x + y * ax.y + z * ax.z, l2 = x * x + y * y + z * z;
+      rad.push(Math.sqrt(Math.max(0, l2 - t * t))); axl.push(Math.abs(t)); d3.push(Math.sqrt(l2)); ang.push(Math.atan2(x * e2.x + y * e2.y + z * e2.z, x * e1.x + y * e1.y + z * e1.z));
+    }
+    var rin = pct(rad, 0.05), rout = pct(rad, 0.95), thick = pct(axl, 0.9), rs = pct(d3, 0.9) + 0.01;
+    // a ring: a hole in the middle, and itself all the way round it (a box's corners are not)
+    var sec = 0, SEC = 12, seen = [];
+    for (i = 0; i < np; i++) { var si = Math.min(SEC - 1, Math.floor((ang[i] + Math.PI) / (2 * Math.PI) * SEC)); if (rad[i] > 0.5 * rout && !seen[si]) { seen[si] = 1; sec++; } }
+    var ring = rin > 0.3 * rout && rout < 0.08 && sec >= SEC - 1, axw = Math.max(0.008, 2 * thick);
+    var pick = function (asRing, c) {
+      var out = [];
+      e.sims.forEach(function (sim) {
+        if (!sim.A || !sim.NN || !sim.pushB) return;
+        var HP2 = sim.R.P, PB = sim.pushB, nh = HP2.length / 3;
+        for (var j = 0; j < nh; j++) {
+          var hx = HP2[j * 3] + PB[j * 3] - c.x, hy = HP2[j * 3 + 1] + PB[j * 3 + 1] - c.y, hz = HP2[j * 3 + 2] + PB[j * 3 + 2] - c.z, w;
+          if (asRing) { var tt = hx * ax.x + hy * ax.y + hz * ax.z; if (Math.abs(tt) > axw) continue; if (Math.sqrt(Math.max(0, hx * hx + hy * hy + hz * hz - tt * tt)) > rin + 0.003) continue; w = 1; }
+          else { var dd = Math.sqrt(hx * hx + hy * hy + hz * hz); if (dd > rs) continue; w = 1 - dd * dd / (rs * rs); }
+          out.push({ sim: sim, i: j, w: w });
+        }
+      });
+      return out;
+    };
+    var cand = ring ? pick(true, c) : [];
+    if (cand.length < 12) { ring = false; cand = pick(false, c); }
+    if (cand.length < 6) return null;
+    // ≤ ACC_N of them, picked at random (the same each time; every n-th could all be on one side)
+    var keep = cand, seed = 7;
+    if (cand.length > ACC_N) {
+      keep = cand.slice();
+      for (k = 0; k < ACC_N; k++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; var jx = k + seed % (keep.length - k), tq = keep[k]; keep[k] = keep[jx]; keep[jx] = tq; }
+      keep.length = ACC_N;
+    }
+    var A = [], wsum = 0, dsum = 0;
+    keep.forEach(function (q) {
+      var sim = q.sim, g = sim.geo, j = q.i, sk = [], G = g.attributes.aHairG, Wt = g.attributes.aHairW;
+      if (sim.m.isSkinnedMesh) { var si = g.attributes.skinIndex, sw = g.attributes.skinWeight; for (var b = 0; b < 4; b++) { var w = sw.getComponent(j, b); if (w > 0) sk.push([Math.round(si.getComponent(j, b)), w]); } }
+      if (!sk.length) sk.push([sim.R.bone >= 0 ? sim.R.bone : e.I.BO.head, 1]);
+      A.push({ sim: sim, w: q.w, p: [sim.R.P[j * 3] + sim.pushB[j * 3], sim.R.P[j * 3 + 1] + sim.pushB[j * 3 + 1], sim.R.P[j * 3 + 2] + sim.pushB[j * 3 + 2]], sk: sk,
+        G: [0, 1, 2, 3].map(function (b) { return Math.round(G.getComponent(j, b)); }), W: [0, 1, 2, 3].map(function (b) { return Wt.getComponent(j, b); }) });
+      wsum += q.w; dsum += q.w * sim.A.d[j];
+    });
+    var ease = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    var free = dsum / wsum, s = ring ? 1 : ease((free - 0.02) / 0.03);
+    // (its own middle, turned about: where its own bones hold it)
+    var m = rec.m, csk = [];
+    if (m.isSkinnedMesh && m.geometry.attributes.skinIndex) { var asi = m.geometry.attributes.skinIndex, asw = m.geometry.attributes.skinWeight; for (k = 0; k < 4; k++) if (asw.getComponent(0, k) > 0) csk.push([Math.round(asi.getComponent(0, k)), asw.getComponent(0, k)]); }
+    else if (!m.isSkinnedMesh) csk.push([boneOfItem(m, e.rig), 1]);
+    if (!csk.length || csk[0][0] < 0) csk = A[0].sk;
+    return s < 0.02 ? null : { list: A, s: s, turn: ease((free - 0.01) / 0.03), ring: ring, free: free, c: [c.x, c.y, c.z], csk: csk };
+  }
+  // the accessory drawn turned and shifted by rec.Cl (its own space) for that draw, then put back
+  function accHook(rec) {
+    var m = rec.m; if (rec.hooked) return;
+    var own = function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; };
+    var pr = { br: own("onBeforeRender"), ar: own("onAfterRender"), bs: own("onBeforeShadow"), as: own("onAfterShadow") }, saved = new THREE.Matrix4(), on = false;
+    var call = function (f, k, self, args) { var g = f || Object.getPrototypeOf(self)[k]; if (g) g.apply(self, args); };
+    var put = function () { if (on || !rec.on) return false; saved.copy(m.matrixWorld); m.matrixWorld.multiply(rec.Cl); on = true; return true; };
+    var back = function () { if (!on) return; m.matrixWorld.copy(saved); on = false; };
+    rec.fns = {
+      onBeforeRender: function () { call(pr.br, "onBeforeRender", this, arguments); if (this === m) put(); },
+      onAfterRender: function () { if (this === m) back(); call(pr.ar, "onAfterRender", this, arguments); },
+      onBeforeShadow: function (r0, o, cam, shadowCam) { call(pr.bs, "onBeforeShadow", this, arguments); if (this === m && put() && shadowCam) m.modelViewMatrix.multiplyMatrices(shadowCam.matrixWorldInverse, m.matrixWorld); },
+      onAfterShadow: function () { if (this === m) back(); call(pr.as, "onAfterShadow", this, arguments); }
+    };
+    rec.prev = pr; rec.back = back;
+    for (var k in rec.fns) m[k] = rec.fns[k];
+    rec.hooked = true;
+  }
+  function accUnhook(rec) {
+    rec.on = false; rec.A = null;
+    if (!rec.hooked) return;
+    var m = rec.m, map = { onBeforeRender: "br", onAfterRender: "ar", onBeforeShadow: "bs", onAfterShadow: "as" };
+    if (rec.back) rec.back();
+    for (var k in rec.fns) {
+      if (m[k] !== rec.fns[k]) continue;        // (wrapped again by someone else since: left, it does nothing now)
+      if (rec.prev[map[k]]) m[k] = rec.prev[map[k]]; else delete m[k];
+    }
+    rec.hooked = false; rec.fns = null; rec.prev = null; rec.back = null;
+  }
+  // a body's accessories, every scan: found, tied to their hair again when it or they changed
+  function scanAccs(e) {
+    var ms = accMeshes(e.rig), accs = [], old = e.accs || [];
+    ms.forEach(function (m) {
+      var rec = old.filter(function (x) { return x.m === m; })[0] || { m: m, Cl: new THREE.Matrix4(), on: false, A: null, sig: null, sims: null };
+      accs.push(rec);
+      var busy = m.userData.adjBusy && performance.now() - m.userData.adjBusy < 300;
+      var R = busy && rec.A ? null : accRest(m, e.rig);
+      var simSig = e.sims.map(function (s) { return [s, s.A, s.pushB]; }), same = !!rec.sims && rec.sims.length === simSig.length && rec.sims.every(function (x, i) { return x[0] === simSig[i][0] && x[1] === simSig[i][1] && x[2] === simSig[i][2]; });
+      if (R && (R.sig !== rec.sig || !same)) {
+        rec.sig = R.sig; rec.sims = simSig;
+        try { rec.A = accAnchors(rec, e, R); } catch (err) { if (window.console) console.warn("Hair accessory:", err); rec.A = null; }
+        if (!rec.A) rec.on = false;
+      }
+      if (rec.A) accHook(rec); else accUnhook(rec);
+    });
+    old.forEach(function (x) { if (accs.indexOf(x) < 0) accUnhook(x); });
+    e.accs = accs;
+  }
+  /* every frame, after the swing: the shift of the hair it holds, as drawn (the mean of what the
+     swing adds to those vertices), and the turn of the strands there (the guide segments they hang
+     on, as the head holds them and as they swing), about their middle. Near the scalp the strands
+     pivot right under it: it shifts, but turns less (none on the scalp), or its rim went into the head. */
+  function followAcc(rec, a) {
+    var L = rec.A; rec.on = false;
+    if (!L || accOff) return;
+    var rig = a.rig, cache = a.bc || (a.bc = {}), list = L.list, n = list.length, wsum = 0, moved = 0, i, k;
+    if (!aM) { aM = new THREE.Matrix4(); aM2 = new THREE.Matrix4(); aQ = new THREE.Quaternion(); aQ1 = new THREE.Quaternion(); aV = V(); aV2 = V(); }
+    var pc = [0, 0, 0], dc = [0, 0, 0], tK = [0, 0, 0], tX = [0, 0, 0];
+    for (i = 0; i < n; i++) {
+      var an = list[i], sim = an.sim, wi = an.w;
+      var onv = sim.U.uHairOn.value, X = onv > 0 && sim.X && sim.K1 && sim.on ? sim.X : null, K1 = sim.K1;
+      if (!K1) continue;
+      var dx = 0, dy = 0, dz = 0;
+      for (k = 0; k < 4; k += 2) {
+        var g0 = an.G[k] * 3, g1 = an.G[k + 1] * 3, w0 = an.W[k] * onv, w1 = an.W[k + 1] * onv, wp = (an.W[k] + an.W[k + 1]) * wi;
+        if (X) { dx += w0 * (X[g0] - K1[g0]) + w1 * (X[g1] - K1[g1]); dy += w0 * (X[g0 + 1] - K1[g0 + 1]) + w1 * (X[g1 + 1] - K1[g1 + 1]); dz += w0 * (X[g0 + 2] - K1[g0 + 2]) + w1 * (X[g1 + 2] - K1[g1 + 2]); }
+        if (!wp || an.G[k + 1] !== an.G[k] + 1) continue;
+        var S2 = X || K1;
+        tK[0] += wp * (K1[g1] - K1[g0]); tK[1] += wp * (K1[g1 + 1] - K1[g0 + 1]); tK[2] += wp * (K1[g1 + 2] - K1[g0 + 2]);
+        tX[0] += wp * (S2[g1] - S2[g0]); tX[1] += wp * (S2[g1 + 1] - S2[g0 + 1]); tX[2] += wp * (S2[g1 + 2] - S2[g0 + 2]);
+      }
+      if (dx || dy || dz) moved++;
+      wsum += wi; dc[0] += wi * dx; dc[1] += wi * dy; dc[2] += wi * dz;
+    }
+    if (!moved || wsum <= 0) return;
+    for (k = 0; k < 3; k++) dc[k] /= wsum;
+    for (k = 0; k < L.csk.length; k++) {      // its middle where the head holds it
+      var bc = L.csk[k][0], cb = cache[bc] || (cache[bc] = { f: -1, m: new THREE.Matrix4() });
+      if (cb.f !== frame) { boneMat(rig, bc, cb.m); cb.f = frame; }       // (once a frame for all its accessories)
+      var Mc = cb.m.elements, wc = L.csk[k][1], cx = L.c[0], cy = L.c[1], cz = L.c[2];
+      pc[0] += wc * (Mc[0] * cx + Mc[4] * cy + Mc[8] * cz + Mc[12]); pc[1] += wc * (Mc[1] * cx + Mc[5] * cy + Mc[9] * cz + Mc[13]); pc[2] += wc * (Mc[2] * cx + Mc[6] * cy + Mc[10] * cz + Mc[14]);
+    }
+    var s = L.s;
+    aV.set(tK[0], tK[1], tK[2]); aV2.set(tX[0], tX[1], tX[2]);
+    if (aV.lengthSq() > 1e-12 && aV2.lengthSq() > 1e-12) aQ.setFromUnitVectors(aV.normalize(), aV2.normalize()); else aQ.identity();
+    var turn = s * L.turn; if (turn < 1) aQ.slerp(aQ1.identity(), 1 - turn);
+    // world: v -> R (v - pc) + pc + s * shift; in the accessory's own space for its draw
+    aV.set(pc[0] + s * dc[0], pc[1] + s * dc[1], pc[2] + s * dc[2]);
+    aM.makeRotationFromQuaternion(aQ); aV2.set(-pc[0], -pc[1], -pc[2]).applyQuaternion(aQ).add(aV); aM.setPosition(aV2);
+    var Mw = rec.m.matrixWorld;
+    rec.Cl.copy(aM2.copy(Mw).invert()).multiply(aM).multiply(Mw);
+    rec.on = true;
+  }
   var frame = 0;
   function update(dt) {
     if (!st || !window.THREE || !st.renderer) return;
@@ -1466,7 +1682,7 @@ LVS.HairPhysics = (function () {
       var far = !a.player && a.d > NEAR;
       if (far && frame % 2) { a.acc = (a.acc || 0) + fdt; return; }
       var step1 = fdt + (a.acc || 0); a.acc = 0;
-      if (!a.sims.some(function (x) { return x.NN; })) return;
+      if (!a.sims.some(function (x) { return x.NN; })) { (a.accs || []).forEach(function (r) { r.on = false; }); return; }
       a.rig.root.updateMatrixWorld(true);
       a.sims.forEach(function (x) {
         if (!x.NN) { x.U.uHairOn.value = 0; x.U.uHairNC.value = 0; return; }
@@ -1476,6 +1692,7 @@ LVS.HairPhysics = (function () {
           uploadCols(x);
         } catch (err) { if (window.console) console.warn("Hair physics step:", err); x.on = false; x.U.uHairOn.value = 0; x.U.uHairNC.value = 0; }
       });
+      if (a.accs) a.accs.forEach(function (r) { try { followAcc(r, a); } catch (err) { if (window.console) console.warn("Hair accessory:", err); r.on = false; r.A = null; } });
     });
     stats.active = n; stats.frames++; stats.ms += performance.now() - t0;
   }
@@ -1548,5 +1765,10 @@ LVS.HairPhysics = (function () {
         X: s.X ? Array.from(s.X) : null, Kin: s.K1 ? Array.from(s.K1) : null, mesh: s.m, A: s.A, U: s.U };
     }) };
   }
-  return { init: init, update: update, objectsOf: objectsOf, refresh: refresh, isHair: isHair, _posed: posed, _info: info, _stats: function () { var o = Object.assign({}, stats); o.msPerFrame = stats.frames ? stats.ms / stats.frames : 0; return o; }, _resetStats: function () { stats.ms = 0; stats.frames = 0; stats.steps = 0; }, _scan: function () { scan(); }, _extra: extra, _settle: settleTest, _bench: bench };
+  // for tests: the accessories that ride on a body's hair (Cl: their turn and shift as drawn, own space)
+  function accsOf(rig) {
+    var a = active.filter(function (x) { return x.rig === rig; })[0];
+    return a && a.accs ? a.accs.map(function (r) { return { mesh: r.m, on: r.on, Cl: r.Cl.elements.slice(), n: r.A ? r.A.list.length : 0, s: r.A ? r.A.s : 0, ring: r.A ? r.A.ring : false, free: r.A ? r.A.free : 0, hooked: !!r.hooked }; }) : [];
+  }
+  return { init: init, update: update, objectsOf: objectsOf, refresh: refresh, isHair: isHair, isAcc: isAcc, _accs: accsOf, _accFollow: function (on) { accOff = !on; }, _acc: { eig: eigSym, rest: accRest, anchors: accAnchors, follow: followAcc, hook: accHook, unhook: accUnhook, tick: function () { frame++; } }, _posed: posed, _info: info, _stats: function () { var o = Object.assign({}, stats); o.msPerFrame = stats.frames ? stats.ms / stats.frames : 0; return o; }, _resetStats: function () { stats.ms = 0; stats.frames = 0; stats.steps = 0; }, _scan: function () { scan(); }, _extra: extra, _settle: settleTest, _bench: bench };
 })();
