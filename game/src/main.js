@@ -38,8 +38,10 @@ import "./flat-planner.js";         //    …in a worker
 import "../js/03wc-flatdraw.js";    // 🛋 and those flats to look at: walls, tiles, windows, light, furniture
 import "../js/03y-temples.js";      // 🛕 their temples: spires, halls, sanctums
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
+import "../js/03wb-fittings.js";    // 🛋 what stands in a home: beds, sofas, wardrobes, kitchens, bathrooms, doors
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work
+import "../js/03zi-rooms.js";      // 🛏 hotel floors divided into guest rooms with bathrooms, hospital floors into wards
 import "../js/03zc-objects.js";    // 🧩 every building, tree, idol and piece of furniture as an object you can edit
 import "../js/03x-gloss.js";        // 🪞 reflections in wet streets, polished floors and water
 import "../js/03v-climate.js";      // 🌦 weather, seasons, gravity, loose things
