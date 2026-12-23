@@ -39,5 +39,5 @@ LVS.Surface = (function () {
   }
   // room walls and joinery are one mesh with the colour in the corners: brown is wood, red-blue cloth, mid grey metal, the rest plaster
   function byColour(g) { var c = g.attributes.color, a = new Float32Array(c.count); for (var i = 0; i < c.count; i++) { var r = c.getX(i), e = c.getY(i), b = c.getZ(i); a[i] = r > b * 2.6 && e > b * 1.2 ? 0 : Math.max(r, e, b) > Math.min(r, e, b) * 2 ? 3 : Math.max(r, e, b) < 0.45 && Math.abs(r - b) < 0.08 ? 4 : 6; } g.setAttribute("aMat", new THREE.BufferAttribute(a, 1)); return g; }
-  return { dress: dress, of: of, byColour: byColour, LAY: LAY };
+  return { tex: tex, dress: dress, of: of, byColour: byColour, LAY: LAY };
 })();

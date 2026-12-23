@@ -34,6 +34,8 @@ import "../js/03p-civic.js";
 import "../js/03u-bharat.js";       // 🇮🇳 real places in India from open map data
 import "../js/03w-interiors.js";    // 🚪 inside them: rooms, stairs, lifts, roofs
 import "../js/03y-temples.js";      // 🛕 their temples: spires, halls, sanctums
+import "../js/03ya-fronts.js";     // 🏚 the outsides of a real place's buildings: fronts, balconies, shops, roofs
+import "../js/03yc-monuments.js"; // 🏛 the Gateway's carving, the Taj's turrets and domes
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work

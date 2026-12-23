@@ -279,19 +279,21 @@ LVS.Bharat = (function () {
     await pause();
 
     // buildings
-    var up = UPPER[key].map(function (f, i) { return front(31 + i * 7, f, plaster); }), shop = front(77, shopFront(key), plaster), plain = front(91, plainFloor, plaster), roof = scan("plaster", 6, 0xffffff, "assets/city/", 2);
-    P.lit = up.concat([shop, plain]);
+    var FT = LVS.Fronts, FR = FT && FT.wants(key) ? await FT.begin(P) : null;      // (this city's own fronts: js/03ya-fronts.js)
+    var up = FR ? [] : UPPER[key].map(function (f, i) { return front(31 + i * 7, f, plaster); }), shop = FR ? null : front(77, shopFront(key), plaster), plain = FR ? null : front(91, plainFloor, plaster), roof = scan("plaster", 6, 0xffffff, "assets/city/", 2);
+    P.lit = FR ? [] : up.concat([shop, plain]);
     P.lit.forEach(function (m) { P.own.push(m, m.map, m.normalMap, m.emissiveMap); });
-    var mats = up.concat([shop, plain, roof]), tiles = {}, tanks = [], leaves = [], SB = new Buf(), col = new THREE.Color(), rc = new THREE.Color(S.roof).multiplyScalar(0.75), LM = P.landmarks = { spires: [] };
+    var mats = FR ? [roof, roof, roof, roof, roof] : up.concat([shop, plain, roof]), tiles = {}, tanks = [], leaves = [], SB = new Buf(), col = new THREE.Color(), rc = new THREE.Color(S.roof).multiplyScalar(0.75), LM = P.landmarks = { spires: [] };
     for (var bi = 0; bi < D.b.length; bi++) {
       var B0 = D.b[bi], B = LVS.Objects.building(key, B0); if (!B) { P.objs.push(objOf(P, B0, null)); continue; } var o = pts(B[0][0]); if (area(o) < 0) o.reverse();
       var lo = 1e9, hi = -1e9, cx = 0, cz = 0; o.forEach(function (v) { var h = y(v.x, v.y); lo = Math.min(lo, h); hi = Math.max(hi, h); cx += v.x / o.length; cz += v.y / o.length; });
       var A = Math.abs(area(o)), taj = key === "mumbai" && A > 2500 && Math.hypot(cx - 82, cz - 55) < 50, fl = B[1], fh = B[2] === 1 ? LVS.Temples.height(B) : FH, base = hi + 0.06, top = base + fl * fh, si = taj || (B[2] === 1) ? 1 : R() < 0.62 ? 0 : 1;
-      if (taj) LM.taj = { o: o, top: top };
+      if (taj) LM.taj = { o: o, top: top, base: base };
       if (B[2] === 2) top = hi + 5;                                                        // the observatory's drums, open to the sky
       col.setHex(taj ? 0xd9cdb8 : S.tints[R() * S.tints.length | 0]); var tem = LVS.Temples.is(B); if (tem) col.setHex(LVS.Temples.paint(key, B)); if (key === "amritsar" && !tem && shoreD(P, cx, cz) < 48) col.setHex(0xfbf6ec).multiplyScalar(1.35); col.multiplyScalar(tem ? LVS.Temples.faith(B[3]) === "temple" ? 0.56 : 0.85 : 0.5 + R() * 0.12);
       var tk = Math.floor(cx / 200) + "," + Math.floor(cz / 200), T = tiles[tk] || (tiles[tk] = mats.map(function () { return new Buf(); }));
       var rings = [o].concat(B[0].slice(1).map(function (r) { var h = pts(r); if (area(h) > 0) h.reverse(); return h; })), par = 0.8, rec = record(P, B, rings, base, fh, top, false); rec.id = LVS.Objects.bid(key, B0); if (B[9]) { rec.use = B[9]; if (B[9] !== "hotel") rec.parts = [];      /* a shop, a ward, a classroom: one open floor */ rec.useName = B[10]; if (!rec.name) rec.name = B[10]; } if (tem) { rec.temple = { col: LVS.Temples.paint(key, B), faith: LVS.Temples.faith(B[3]), q: P.qibla }; if (/Harmandir/.test(rec.name)) fourDoors(rec); } rec.doors.forEach(function (dr) { leaves.push({ rec: rec, at: [dr.x - P.ox, base, dr.z - P.oz, 1, Math.atan2(dr.nx, dr.nz)] }); }); P.objs.push(objOf(P, B0, rec)); if (B[2] === 3) { LM.hawaRec = rec; LM.hawaCol = col.clone(); }
+      var fb = FR && !tem && B[2] === 0 ? FT.building(FR, rec, { x: cx, z: cz, area: A, fl: fl, base: base, top: top, taj: taj, id: rec.id }) : null;
       rings.forEach(function (P0) {
         for (var i = 0; i < P0.length; i++) {
           var a = P0[i], b = P0[(i + 1) % P0.length], dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz); if (l < 0.05) continue;
@@ -299,6 +301,7 @@ LVS.Bharat = (function () {
           for (var s = 1.5; s < 7 && !busyStreet; s += 1.5) busyStreet = kindAt(P, mx + nx * s, mz + nz * s) === 1;
           if (key === "varanasi" && !busyStreet) busyStreet = kindAt(P, mx + nx * 1.5, mz + nz * 1.5) === 2 && R() < 0.4;
           var bays = Math.max(1, Math.round(l / 3.2)), w = l < 1.5 ? 0.012 : bays / 4, u0 = l < 1.5 ? 0 : (R() * 4 | 0) / 4, g0 = lo - 0.3, g1 = base + fh, row = R() < 0.5 ? 0.5 : 0;
+          if (fb) { FT.edge(FR, fb, a, b, { nx: nx, nz: nz, l: l, street: busyStreet, ground: y, g0: g0, dh: LVS.Interiors.DH, cuts: LVS.Interiors.cut(rec, [a.x + P.ox, a.y + P.oz], [b.x + P.ox, b.y + P.oz], 0) }); continue; }
           if (B[2] === 3) continue;                                                          // (Hawa Mahal: its own fronts, below)
           var shopHere = busyStreet && l > 2.4 && !taj && B[2] === 0, gb = T[tem ? 4 : shopHere ? 2 : 3], ub = T[si]; if (shopHere) rec.shop = true;
           LVS.Interiors.cut(rec, [a.x + P.ox, a.y + P.oz], [b.x + P.ox, b.y + P.oz], 0).forEach(function (q) {
@@ -310,10 +313,11 @@ LVS.Bharat = (function () {
           var rb = T[4]; rb.quad(rb.v(a.x, top, a.y, 0, 0, col), rb.v(a.x, top + par, a.y, 0, par, col), rb.v(b.x, top + par, b.y, l, par, col), rb.v(b.x, top, b.y, l, 0, col));
         }
       });
-      if (B[2] !== 2 && B[2] !== 3) flat(T[4], rec.shaft ? B[0].concat([holeOf(rec, P)]) : B[0], function () { return top; }, rc);
-      if (rec.shaft) headhouse(T[4], rec, P, col, rc);
+      if (B[2] !== 2 && B[2] !== 3) flat(fb ? FT.buf(FR, fb) : T[4], rec.shaft ? B[0].concat([holeOf(rec, P)]) : B[0], function () { return top; }, fb ? fb.roof : rc);
+      if (rec.shaft) headhouse(T[4], rec, P, fb ? fb.tint : col, rc);
       register(P, rec, top - lo, SB);
       if (A > 45 && fl > 1 && B[2] !== 3 && inside(o, cx, cz) && rec.shaft) { var tq = LVS.Interiors.frame(rec.shaft.x - P.ox, rec.shaft.z - P.oz, rec.shaft.a), te = tq(0, rec.shaft.l + 1.4); if (inside(o, te[0], te[1]) && R() < 0.8) { var ts = 0.8 + R() * 0.3; tanks.push([te[0], top, te[1], ts]); rec.tank = [te[0] + P.ox, te[1] + P.oz]; } }
+      if (fb) { FT.crown(FR, fb, rings); FT.roofs(FR, fb, rings, rec.tank && tanks[tanks.length - 1]); if (bi % 130 === 129) await pause(); }
       if (bi % 400 === 399) await pause();
     }
     Object.keys(tiles).forEach(function (k) { tiles[k].forEach(function (b, i) { var m = b.mesh(mats[i], { cast: true }); if (m) G.add(m); }); });
@@ -321,7 +325,7 @@ LVS.Bharat = (function () {
     var sbm = SB.mesh(kmat, {}); if (sbm) P.group.add(sbm);
     // the doors, shut until you come near
     [0x5b3a22, 0x2d5b58, 0x6d2f22].forEach(function (cl, i) {
-      var L = leaves.filter(function (_, k) { return k % 3 === i; }), dm = inst(P, new THREE.BoxGeometry(1.2, 2.25, 0.06).translate(0, 1.125, 0), std(P, cl, 0.7, false, "wood"), L.map(function (e) { return e.at; }));
+      var L = leaves.filter(function (_, k) { return k % 3 === i; }), dw = std(P, cl, 0.7, false, "wood"), dm = inst(P, FR ? FT.leaf() : new THREE.BoxGeometry(1.2, 2.25, 0.06).translate(0, 1.125, 0), dw, L.map(function (e) { return e.at; })); if (FR) dw.vertexColors = true;
       L.forEach(function (e, n) { e.rec.leafs.push(function (on) { DUM.position.set(e.at[0], e.at[1], e.at[2]); DUM.rotation.set(0, e.at[4], 0); DUM.scale.setScalar(on ? 1 : 0.0001); DUM.updateMatrix(); dm.setMatrixAt(n, DUM.matrix); dm.instanceMatrix.needsUpdate = true; }); });
     });
     await pause();
@@ -339,13 +343,14 @@ LVS.Bharat = (function () {
     cloths.forEach(function (cl, i) { inst(P, new THREE.ConeGeometry(1.45, 0.55, 10, 1, true).translate(0, 2.45, 0), std(P, cl, 0.85, true), carts.filter(function (_, k) { return k % 4 === i; }), true); });
     inst(P, new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5).translate(0, 1.6, 0), std(P, 0x8a6a44, 0.9), carts);
     [0xe8862a, 0xc9302c, 0x7fae3a, 0xf0c936].forEach(function (cl, i) { inst(P, new THREE.IcosahedronGeometry(0.2, 1).scale(1.3, 0.8, 1.2).translate(-0.6 + i * 0.4, 1.0, (i % 2) * 0.3 - 0.15), std(P, cl, 0.7, false, "wood"), carts); });
-    var stones = [rock(0xc9a873, 3), rock(0xd4775a, 2.5), rock(0xe0b277, 3)]; landmarks(P, y); P.group.traverse(function (o) { if (o.isMesh && stones.indexOf(o.material) >= 0) metres(o.geometry); });
+    var stones = [rock(0xc9a873, 3), rock(0xd4775a, 2.5), rock(0xe0b277, 3)]; if (FR) stones.push(LVS.Monuments.honey(P)); landmarks(P, y); P.group.traverse(function (o) { if (o.isMesh && stones.indexOf(o.material) >= 0) metres(o.geometry); });
     trees(P, y);
     parkedAutos(P);
     // a ring of plain blocks beyond the edge, so the city goes on into the haze
     var ringB = [], rg = new Buf(), R2 = rng(99);
     for (var ex = -760; ex <= 760; ex += 40) for (var ez = -760; ez <= 760; ez += 40) { if (Math.max(Math.abs(ex), Math.abs(ez)) < 420 || shoreD(P, ex, ez) < (Math.max(Math.abs(ex), Math.abs(ez)) > 480 ? 40 : 45)) continue; ringB.push([ex + R2() * 12, landY(P, ex, ez) - 1, ez + R2() * 12, 0.7 + R2() * 0.6, R2() * 0.4]); }
-    S.tints.slice(0, 4).forEach(function (t, i) { inst(P, new THREE.BoxGeometry(24, 13, 21).translate(0, 6.5, 0), std(P, new THREE.Color(t).multiplyScalar(0.8), 0.95), ringB.filter(function (_, k) { return k % 4 === i; })); });
+    if (FR) { FT.beyond(FR, ringB); await FT.finish(FR); }
+    else S.tints.slice(0, 4).forEach(function (t, i) { inst(P, new THREE.BoxGeometry(24, 13, 21).translate(0, 6.5, 0), std(P, new THREE.Color(t).multiplyScalar(0.8), 0.95), ringB.filter(function (_, k) { return k % 4 === i; })); });
     for (ex = -1600; ex < 1600; ex += 80) for (ez = -1600; ez < 1600; ez += 80) { if (ex >= -400 && ex < 400 && ez >= -400 && ez < 400) continue; if (shoreD(P, ex + 40, ez + 40) < 8) continue; var gy = function (a, b) { return Math.max(1.5, landY(P, a, b)) - 0.05; }; rg.quad(rg.v(ex, gy(ex, ez), ez, ex, ez), rg.v(ex, gy(ex, ez + 80), ez + 80, ex, ez + 80), rg.v(ex + 80, gy(ex + 80, ez + 80), ez + 80, ex + 80, ez + 80), rg.v(ex + 80, gy(ex + 80, ez), ez, ex + 80, ez)); }
     var rm = rg.mesh(gm); if (rm) G.add(rm);
     G.position.set(P.ox, 0, P.oz); G.updateMatrixWorld(true);
@@ -408,7 +413,7 @@ LVS.Bharat = (function () {
     LVS.Daily.build(P, { inst: inst, y: function (x, z) { return at0(P, x + P.ox, z + P.oz); } });
     if (key === "mumbai") {
       // the Gateway: a basalt arch with four turrets, facing the harbour; placed, sized and turned as surveyed; a stair in one pier leads to the terrace
-      var ba = rock(0xc9a873, 3), gx = 217.5, gz = 59.3, gy = Math.max(y(217.5, 59.3), y(219, 49), y(214, 56), y(226, 62)) + 0.06, ry = 0.661, D = 6.9, sh = new THREE.Shape(), TH = 21.49, c = Math.cos(ry), s = Math.sin(ry); sh.moveTo(-21.8, -2); sh.lineTo(-21.8, TH - 0.02); sh.lineTo(21.8, TH - 0.02); sh.lineTo(21.8, -2);
+      var ba = P.fronts ? LVS.Monuments.honey(P) : rock(0xc9a873, 3), gx = 217.5, gz = 59.3, gy = Math.max(y(217.5, 59.3), y(219, 49), y(214, 56), y(226, 62)) + 0.06, ry = 0.661, D = 6.9, sh = new THREE.Shape(), TH = 21.49, c = Math.cos(ry), s = Math.sin(ry); sh.moveTo(-21.8, -2); sh.lineTo(-21.8, TH - 0.02); sh.lineTo(21.8, TH - 0.02); sh.lineTo(21.8, -2);
       function hole(cx, w, h) { sh.lineTo(cx + w, -2); sh.lineTo(cx + w, h); sh.quadraticCurveTo(cx + w * 0.9, h + w * 0.8, cx, h + w * 1.15); sh.quadraticCurveTo(cx - w * 0.9, h + w * 0.8, cx - w, h); sh.lineTo(cx - w, -2); }
       hole(14.7, 2.4, 8); sh.lineTo(9.4, -2); sh.lineTo(9.4, TH - 0.02); sh.lineTo(5.8, TH - 0.02); sh.lineTo(5.8, -2); hole(0, 4.6, 10); hole(-14.7, 2.4, 8); sh.closePath();
       var gw = new THREE.Group(), GF = function (u, v) { return [gx + u * c + v * s, gz - u * s + v * c]; }, GW = function (u, v) { var q = GF(u, v); return [q[0] + P.ox, q[1] + P.oz]; }; gw.position.set(gx, gy, gz); gw.rotation.y = ry; P.group.add(gw);
@@ -427,7 +432,9 @@ LVS.Bharat = (function () {
       grec.extra = function (W) { var t = gy + TH; roofR.forEach(function (q, i) { var e = roofR[(i + 1) % 4]; W(q[0], q[1], e[0], e[1], t, t + 0.9, 0.15); }); for (var i = 0; i < 12; i++) { var a = GW(Math.cos(i / 6 * Math.PI) * 3, Math.sin(i / 6 * Math.PI) * 3), e = GW(Math.cos((i + 1) / 6 * Math.PI) * 3, Math.sin((i + 1) / 6 * Math.PI) * 3); W(a[0], a[1], e[0], e[1], t, t + 4, 0.1); } };
       var GS = new Buf(); register(P, grec, TH, GS); var gsm = GS.mesh(ba, {}); if (gsm) P.group.add(gsm); P.gate = grec;
       [[-12.3, -4.6], [4.6, 5.75], [9.45, 12.3], [17.1, 21.8], [-21.8, -17.1]].forEach(function (q) { var m = GF((q[0] + q[1]) / 2, 0); block(P, m[0], m[1], q[1] - q[0], 2 * D, ry, gy + TH); }); TUR.forEach(function (t, i) { if (i === 3) return; var q = GW(t[0], t[1]); P.cols.push(LVS.Physics.addCircle(q[0], q[1], 0.85, "prop", 20)); });
-      if (LM.taj) {                                // the grand hotel's red domes
+      if (P.fronts) LVS.Monuments.gate(P, gw, D, TH);
+      if (LM.taj && P.fronts) LVS.Monuments.taj(P, LM.taj, LM.taj.base);
+      else if (LM.taj) {                                // the grand hotel's red domes
         var o = LM.taj.o, cx = 0, cz = 0; o.forEach(function (v) { cx += v.x / o.length; cz += v.y / o.length; });
         put(P, lathe(DOME, 24), red, cx, LM.taj.top + 3, cz, 0, 6.5); put(P, new THREE.CylinderGeometry(6.6, 6.6, 3, 16).translate(0, 1.5, 0), white, cx, LM.taj.top, cz);
         var far = o.slice().sort(function (a, b) { return Math.hypot(b.x - cx, b.y - cz) - Math.hypot(a.x - cx, a.y - cz); }), used = []; far.forEach(function (v) { if (used.length < 4 && used.every(function (u) { return u.distanceTo(v) > 18; })) used.push(v); });
@@ -510,7 +517,7 @@ LVS.Bharat = (function () {
     return new Promise(function (r) { setTimeout(r, 380); });
   }
   function unload(P) {
-    if (!P) return; P.dead = true; LVS.Interiors.reset(); LVS.Daily.leave(); LVS.Objects.left(); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
+    if (!P) return; P.dead = true; LVS.Interiors.reset(); LVS.Daily.leave(); LVS.Objects.left(); if (P.fronts) LVS.Fronts.unload(P); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
     P.group.traverse(function (o) { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); P.own.forEach(function (m) { if (m && m.dispose) m.dispose(); });
     if (P.waterMat) P.waterMat.visible = false; P.map = P.kind = null;
   }
@@ -558,7 +565,7 @@ LVS.Bharat = (function () {
     }
     if (P.flames) P.flame.emissiveIntensity = 2.2 + Math.sin(t * 17) * 0.4 + Math.sin(t * 29) * 0.3;
     var rough = LVS.Climate ? 0.7 + LVS.Climate.wind().s * 0.14 : 1;
-    LVS.Temples.update(P); LVS.Daily.update(P, dt);
+    LVS.Temples.update(P); LVS.Daily.update(P, dt); if (P.fronts) LVS.Fronts.update(P);
     if (P.boats) P.boats.forEach(function (b, k) { b.L.forEach(function (l, i) { DUM.position.set(l[0], Math.sin(t * 1.1 + i * 1.7 + k) * 0.09 * rough, l[2]); DUM.scale.setScalar(l[3]); DUM.rotation.set(Math.sin(t * 0.9 + i) * 0.035 * rough, l[4], Math.sin(t * 0.7 + i * 2) * 0.02 * rough); DUM.updateMatrix(); b.m.setMatrixAt(i, DUM.matrix); }); b.m.instanceMatrix.needsUpdate = true; });
   }
   // the camera stays on this side of the walls in the narrow lanes
