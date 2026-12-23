@@ -379,6 +379,12 @@ LVS.Cast = (function () {
       });
     });
   }
+  // 📉 A body that leaves the city leaves the JS memory too: the renderer keeps, for each scene it drew,
+  // a list of what it drew last. The small scenes for pictures (🎒 a part's picture, a body's picture in
+  // Citizens) and the studios are drawn now and then, so their lists still hold that body (its meshes,
+  // materials and, through them, the whole model) until they are drawn again. Fresh lists are made on
+  // the next frame.
+  function dropDrawnLists() { if (st && st.renderer && st.renderer.renderLists) st.renderer.renderLists.dispose(); }
   function removeCharacter(id) {
     var r = recs[id];
     if (!r || !r.added || id === active) return;
@@ -391,6 +397,7 @@ LVS.Cast = (function () {
       LVS.Character.disposeObject(gone.root);
       if (gone.customSrc && gone.customSrc !== st.player.customSrc) LVS.Character.disposeObject(gone.customSrc);
     }
+    dropDrawnLists();
     delete recs[id]; order = order.filter(function (o) { return o !== id; });
     ["lvs-outfit-name-", "lvs-rig-", "lvs-outfit-name-custom-", "lvs-clipmap-"].forEach(function (k) { localStorage.removeItem(k + id); });
     dbDo("readwrite", function (os) { return os.delete(id); }).catch(function () {});
@@ -665,7 +672,7 @@ LVS.Cast = (function () {
     var snap = R.personal; R.personal = null;
     if (R.body === snap) P.restoreBody(R);
     if (snap.root.parent) snap.root.parent.remove(snap.root);
-    LVS.Character.disposeObject(snap.root);
+    LVS.Character.disposeObject(snap.root); dropDrawnLists();
     var id = "res-" + R.id;
     ["lvs-rig-" + id, "lvs-outfit-name-" + id, "lvs-look-" + id].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
     setOWN(OWN().filter(function (x) { return x !== R.id; }));

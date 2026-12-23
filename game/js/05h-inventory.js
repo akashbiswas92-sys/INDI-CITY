@@ -118,10 +118,11 @@ LVS.Inventory = (function () {
   }
   var fileCache = {};
   function getFile(id) {
-    if (!fileCache[id]) { fileCache[id] = tx("readonly", function (s) { return s.get(id); }).then(function (r) { if (!r) throw new Error("the file is no longer on this device"); return r; }); fileCache[id].catch(function () { delete fileCache[id]; }); }
+    if (!fileCache[id]) { fileCache[id] = tx("readonly", function (s) { return s.get(id); }).then(function (r) { if (!r) throw new Error("the file is no longer on this device"); return r; }); var forget = function () { delete fileCache[id]; }; fileCache[id].then(forget, forget); }   // 📉 (only while it is being read: one read for everyone asking at once, then it lives on the device only)
     return fileCache[id];
   }
-  function putFile(rec) { fileCache[rec.id] = Promise.resolve(rec); return tx("readwrite", function (s) { return s.put(rec); }); }
+  // 📉 not kept in memory too: a saved part lives on the device (getFile reads it back when needed)
+  function putFile(rec) { delete fileCache[rec.id]; return tx("readwrite", function (s) { return s.put(rec); }); }
   function delFile(id) { delete fileCache[id]; return tx("readwrite", function (s) { return s.delete(id); }).catch(function () {}); }
 
   /* ---------------- settings (localStorage) ---------------- */
@@ -376,6 +377,7 @@ LVS.Inventory = (function () {
       var px = new Uint8Array(TS * TS * 4); R.readRenderTargetPixels(thumbRT, 0, 0, TS, TS, px);
       R.setRenderTarget(pRT); R.setScissorTest(pS); R.autoClear = pAuto;
       thumbScene.remove(m);
+      var rl = R.renderLists && R.renderLists.get(thumbScene, 0); if (rl) { rl.init(); rl.finish(); }   // 📉 the renderer forgets the part it just drew
       var cv = document.createElement("canvas"); cv.width = cv.height = TS;
       var cx = cv.getContext("2d"), im = cx.createImageData(TS, TS);
       for (var y = 0; y < TS; y++) im.data.set(px.subarray((TS - 1 - y) * TS * 4, (TS - y) * TS * 4), y * TS * 4);
