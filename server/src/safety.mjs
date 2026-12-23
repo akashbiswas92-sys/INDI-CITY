@@ -1,5 +1,5 @@
-/* 🛡 The child-safety check, on the server (the game's own check, js/06k-brain.js
-   CHILD-SAFETY HARD CHECK, can be skipped by anyone who calls this server
+/* 🛡 The child-safety check, on the server (the game's own check, js/00c-children.js
+   section 7, the AI hard check, can be skipped by anyone who calls this server
    directly; this one can't). The word lists are copied from the game: keep them
    in step (tests/safety.test.mjs checks they match).
 
