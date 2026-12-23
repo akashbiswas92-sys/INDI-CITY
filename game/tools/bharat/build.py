@@ -63,8 +63,20 @@ SHAFTS = [(2.5,4.0), (2.2,3.4)]                 # width, depth (two flights side
 def edges(p):
     o = list(p.exterior.coords); o = o if p.exterior.is_ccw else o[::-1]
     return [(o[i], o[i+1]) for i in range(len(o)-1)]
-def doors(p, free):
-    """spots on the outline with reachable ground in front, best first"""
+ROADS = None                                     # the streets with their weight, for the place being built: (tree, lines, weights, names)
+def fronts(x, y, nx, ny, street=None):
+    """how well a door here faces a street: its class, how near, how squarely; street: only the one of that name"""
+    if not ROADS: return 0
+    t, L, W_, N_ = ROADS; best = 0; pt = Point(x, y)
+    for i in t.query(pt.buffer(30)):
+        if street and not any(q.lower() in (N_[i] or "").lower() for q in street): continue
+        q = L[i].interpolate(L[i].project(pt)); dx, dy = q.x-x, q.y-y; g = math.hypot(dx, dy)
+        if g > 30 or g < .3: continue
+        c = (dx*nx+dy*ny)/g
+        if c > .55: best = max(best, (6 if street else W_[i])*c*(1 if g < 12 else (32-g)/20))
+    return best
+def doors(p, free, want=None, street=None):
+    """spots on the outline with reachable ground in front, best first: on the street the building faces; want: nearest to that point"""
     r = []
     for a,b in edges(p):
         l = math.dist(a,b)
@@ -73,7 +85,7 @@ def doors(p, free):
         for t in ([.5] if l < 5 else [.5,.25,.75]) + ([.9/l+.02, 1-.9/l-.02] if l > 2.4 else []):
             x, y = a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t
             k = [free(x+nx*q, y+ny*q) for q in (.55,.85)]
-            if k[0] and k[1]: r.append((-(2 if k[1] == 2 else 0)-min(l,8)/8-(t==.5)*.3, x, y, nx, ny))
+            if k[0] and k[1]: r.append((math.hypot(x-want[0], y-want[1]) if want else -(1 if k[1] == 2 else 0)-min(l,8)/8-(t==.5)*.5-fronts(x, y, nx, ny)-(fronts(x, y, nx, ny, street) if street else 0), x, y, nx, ny))
     return sorted(r)[:6]
 def reach(p, door, solids, targets):
     """can someone 0.7 m wide walk from the door to every target?"""
@@ -84,9 +96,9 @@ def reach(p, door, solids, targets):
     m = contains_xy(g, X.ravel(), Y.ravel()).reshape(X.shape); lab,_ = ndimage.label(m)
     at = lambda a,b: lab[min(lab.shape[0]-1,max(0,int(round((b-y0)/q)))), min(lab.shape[1]-1,max(0,int(round((a-x0)/q))))]
     s = at(x-nx*.6, y-ny*.6); return s > 0 and all(at(*t) == s for t in targets), lab == s, m
-def plan(p, floors, free, rnd, others=()):
+def plan(p, floors, free, rnd, others=(), want=None, street=None):
     """door, stairs, lift, partitions: or None if nobody can get in"""
-    D = doors(p, free)
+    D = doors(p, free, want, street)
     ok_ = [d for d in D if all(o.distance(LineString([(d[1]+d[3]*.4,d[2]+d[4]*.4),(d[1]+d[3]*.95,d[2]+d[4]*.95)])) > .37 for o in others)]      # exact: nobody's corner in the way
     if ok_: D = ok_
     if not D: return None
@@ -151,6 +163,22 @@ def street(done, main, segs, water):
         i,j = int((x+H)/q), int((y+H)/q)
         return 0 if i<0 or j<0 or i>=n or j>=n or not ok[j,i] else 2 if m[j,i] else 1
     return f
+# What is known about real buildings (published addresses and heritage listings), by name:
+# the street the main door is on, the storeys (0: not known) and what is really in it ("": leave as the map has it)
+CAUSEWAY = ("Colaba Road", "Shahid Bhagat Singh"); PAREKH = ("Nathalal",); MERRY = ("Boman Behram",); LANSDOWNE = ("Lansdowne",); STRAND = ("Ramchandani",); CIRCLE = ("Wellington Circus",); CAMA = ("Madame Cama",)
+FACTS = {
+ "Taj Mahal Tower": (STRAND, 20, "hotel"), "Regal Cinema": (CIRCLE, 3, "cinema"), "Majestic Aamdaar Niwas": (CIRCLE, 5, ""), "Maharashtra Police Headquarters": (("Shivaji",), 3, "police"),
+ "Dhanraj Mahal": (("Shivaji",), 0, ""), "Royal Bombay Yacht Club": (("Shivaji",), 0, ""), "COTTAGE EMPORIUM": (("Shivaji",), 0, "gen"), "Department of Atomic Energy": (("Shivaji",), 0, "office"),
+ "Hotel Suba Palace": (("Battery",), 5, "hotel"), "Gordon House Hotel": (("Battery",), 5, "hotel"), "Apollo Hotel": (LANSDOWNE, 4, "hotel"), "KC College of Management Studies": (LANSDOWNE, 0, "college"), "Linden House": (LANSDOWNE, 0, ""),
+ "Indian Mercantile Mansion": (CAMA, 0, ""), "Amarchand Mansion": (CAMA, 0, ""), "YWCA International Centre": (CAMA, 0, "hotel"), "St Anne's High Scool": (CAMA, 0, "school"),
+ "YMCA-Young Men Christian Association": (PAREKH, 0, "hotel"), "Clark House": (PAREKH, 0, ""), "Tanna House": (PAREKH, 4, "office"), "Cathedral of the Holy Name": (PAREKH, 0, ""), "Archbishop's House": (PAREKH, 0, ""),
+ "New India Assurance": (("Cooperage",), 0, "office"), "Campion School": (("Cooperage",), 5, "school"), "Holy Name High School": (("Convent",), 0, "school"), "Eucharistic Congress Building": (("Convent",), 0, "office"),
+ "Metro House": (CAUSEWAY, 4, ""), "Holland House": (CAUSEWAY, 0, ""), "Cafe Leopold": (CAUSEWAY, 0, "cafe"), "Wesley Church ( C.N.I )": (CAUSEWAY, 0, ""), "Cusrow Baug": (CAUSEWAY, 0, ""), "Donald House": (CAUSEWAY, 0, "food"), "Rahim Mansion - I": (CAUSEWAY, 0, ""), "Rahim Mansion - II": (CAUSEWAY, 0, "food"), "Kulsum Terrace": (CAUSEWAY, 0, ""), "Cafe Churchill": (CAUSEWAY, 0, "cafe"),
+ "Fosbery House 1921": (MERRY, 4, ""), "Churchill Chambers": (MERRY, 4, ""), "Hotel Diplomat": (MERRY, 4, "hotel"), "Sargent House": (("Allana",), 4, ""), "Hotel Ascot": (("Garden",), 4, "hotel"), "Sea Palace Hotel": (STRAND, 4, "hotel"), "Evelyn House": (STRAND, 0, ""), "Electric House": (("BEST",), 0, "office"),
+ "Hotel Kishan Aga Beg's": ((), 0, "hotel"), "Hotel Oliver": ((), 0, "hotel"), "Hotel Prosser's": ((), 0, "hotel"), "Northcote Nursing Home": ((), 0, "health"), "Colaba Police Colony": ((), 0, "flats"), "Merry Weather Pumping Station": ((), 1, "") }
+# (and where the name of the street is not enough: the spot on the outline)
+SPOT = {"Regal Cinema": (-4,-254), "Majestic Aamdaar Niwas": (-63,-220), "Indian Mercantile Mansion": (-72,-285.5), "Department of Atomic Energy": (172,-136), "Holy Name High School": (-182,-65)}
+fact = lambda name, b: FACTS.get((b.get("names") or {}).get("primary") or "") if name == "mumbai" else None
 ONLY = sys.argv[3:]
 for name, cfg in AREAS.items():
     if ONLY and name not in ONLY: continue
@@ -175,6 +203,8 @@ for name, cfg in AREAS.items():
         c = s.get("class") or "unknown"; w = W.get(c, 4)*(1 if c in ("primary","secondary") and name != "varanasi" else cfg["scale"])
         for l in ([L] if L.geom_type == "LineString" else getattr(L,"geoms",[])):
             if l.length > 1.5: segs.append((l, max(w, 2.0), c, (s.get("names") or {}).get("primary")))
+    wt_ = dict(primary=4, secondary=4, tertiary=3.6, residential=3, unclassified=3, living_street=2.4, pedestrian=2.4, service=1, unknown=1); wt_ = {**wt_, **(dict(footway=1.6, path=1.2, steps=1.2, service=2) if cfg["lane"] < 1.7 and name == "varanasi" else {})}
+    rs_ = [q for q in segs if wt_.get(q[2])]; ROADS = (STRtree([q[0] for q in rs_]), [q[0] for q in rs_], [wt_[q[2]]+(.5 if q[3] else 0) for q in rs_], [q[3] for q in rs_])
     foot = {"footway","path","steps","pedestrian"}
     lane = {"living_street","unknown"} | ({"residential","service"} if name == "varanasi" else set())
     main = unary_union([l.buffer(w/2, cap_style=2 if w > 6 else 1, join_style=1, quad_segs=3) for l,w,c,_ in segs if c not in foot and c not in lane])
@@ -195,6 +225,17 @@ for name, cfg in AREAS.items():
         if p.area > 3500:                                     # a compound drawn as one block: a courtyard with wings round it
             inside = sum(1 for j in cent.query(p) if j != i and p.contains(small_pts[j]))
             if inside >= 3 or road_len(p) > 90: p = p.difference(p.buffer(-9, join_style=2))
+        # a tower surveyed as part of a bigger, lower building (the Taj's, 20 storeys) is a building of its own
+        for q in d.get("building_part") or []:
+            if (q.get("num_floors") or 0) < 10 or (q.get("num_floors") or 0) < 2*(b.get("num_floors") or 0): continue
+            for t in polys(T(q["geometry"])):
+                if t.area > 150 and t.intersection(p).area > .9*t.area and t.area < .7*p.area:
+                    nm = (b.get("names") or {}).get("primary") or ""; p = max(polys(p.difference(t.buffer(.15, join_style=2))), key=lambda g: g.area)
+                    if "Taj Mahal Palace" in nm:      # and the low lobby at the tower's foot, facing the sea: the hotel's main entrance since the tower was built; the palace keeps its old door on the pool court
+                        ax_, az_, ux_, uz_ = 93.9, 42.4, .9196, .3928; F_ = lambda u,v: (ax_+ux_*u-uz_*v, az_+uz_*u+ux_*v); south = Polygon([F_(-300,.08),F_(300,.08),F_(300,300),F_(-300,300)]); north = Polygon([F_(-300,-.08),F_(300,-.08),F_(300,-300),F_(-300,-300)])
+                        lob = max(polys(p.intersection(north)), key=lambda g: g.area); p = max(polys(p.intersection(south)), key=lambda g: g.area); b = {**b, "want": (64.3, 89.9), "tower": 2}
+                        accepted.append((lob, dict(names=dict(primary="Taj Mahal Palace, lobby"), num_floors=2, tower=2, want=(114.7, 30.3)))); print("taj: palace", round(p.area), "lobby", round(lob.area), "m2")
+                    accepted.append((t, dict(names=dict(primary="Taj Mahal Tower" if "Taj" in nm else nm + " Tower"), num_floors=q["num_floors"], tower=1))); print("tower of", nm, round(t.area), "m2,", q["num_floors"], "storeys")
         accepted.append((p, b))
     done, res = [], []
     # the monuments' own footprints (their models: js/03u-bharat.js) come first
@@ -258,7 +299,7 @@ for name, cfg in AREAS.items():
     blds = []; low_ = 0; all_ = STRtree(done)
     # the houses of worship: Overture's places, each given to the building it is in (or beside); then everything else by its use
     holy = {}; uses = {}; pn = lambda f: (f.get("names") or {}).get("primary"); val = lambda f: f.get("confidence") or 0; cat = lambda f: f.get("basic_category") or ""
-    own = {id(r) for r,b in res if b.get("mon") or (b.get("class") or "") in ("temple","mosque","church","cathedral") or re.search(r"Yantra|Dham|Akal Takht|\b(Mandir|Temple|Masjid|Mosque|Cathedral|Church)\b", (b.get("names") or {}).get("primary") or "")}
+    own = {id(r) for r,b in res if b.get("mon") or b.get("tower") or (fact(name, b) or (0,0,""))[2] or (b.get("class") or "") in ("temple","mosque","church","cathedral") or re.search(r"Yantra|Dham|Akal Takht|\b(Mandir|Temple|Masjid|Mosque|Cathedral|Church)\b", (b.get("names") or {}).get("primary") or "")}
     def give(f, to, lo, hi, reach_, bar):
         pt = T(f["geometry"]); c_ = [(done[j].distance(pt), j) for j in all_.query(pt.buffer(reach_))]
         c_ = [(q + (0 if lo < done[j].area < hi else 30), j) for q,j in c_ if q < reach_ and id(done[j]) not in to and id(done[j]) not in bar and lo*.55 < done[j].area < hi*2.2 and done[j].buffer(-1.2).area > 3]
@@ -272,6 +313,8 @@ for name, cfg in AREAS.items():
     for f in sorted((f for f in d.get("place",[]) if val(f) > .5 and cat(f) in USE and pn(f) and len(pn(f)) < 42), key=lambda f: -val(f)):
         t_ = {}; k_ = USE[cat(f)]
         if give(f, t_, 30 if k_ not in ("mall","hotel","college","health","cinema","school") else 90, 900, 9, own | set(holy) | set(uses)): r_ = next(iter(t_)); uses[r_] = t_[r_]; kinds[r_] = k_; got[k_] = got.get(k_,0)+1
+    for r,b in res:
+        if (fact(name, b) or (0,0,""))[2] not in ("", "flats"): kinds[id(r)] = fact(name, b)[2]
     made_ = []; rr = random.Random(5); fr_ = [r for r,b in res if id(r) not in uses and id(r) not in holy and id(r) not in own and r.distance(main) < 6]
     for k_,nm_ in NEED.items():
         if got.get(k_) or not fr_: continue
@@ -292,8 +335,9 @@ for name, cfg in AREAS.items():
         if b.get("mon"): k = {"hawa":3,"gold":1,"harm":1,"akal":1}[b["mon"]]
         if nm and "Akal Takht" in nm: k = 1
         if k in (1,2): n = 2 if b.get("mon") == "harm" else 3 if nm and "Akal Takht" in nm else 1
-        if name == "mumbai" and a > 2500 and math.hypot(r.centroid.x-82, r.centroid.y-55) < 50: n = 6; est = 0
-        pl = plan(r, n, free, rnd, [done[j] for j in all_.query(r.buffer(2)) if done[j] is not r])
+        if fact(name, b) and fact(name, b)[1]: n = fact(name, b)[1]; est = 0
+        if nm == "Taj Mahal Palace": n = 6; est = 0
+        pl = plan(r, n, free, rnd, [done[j] for j in all_.query(r.buffer(2)) if done[j] is not r], b.get("want") or (SPOT.get(nm) if fact(name, b) else None), (fact(name, b) or ((),))[0])
         if not pl: continue
         if b.get("mon") == "hawa":              # its stairs in the middle, where all five storeys are; the door at the back
             x,y,g_ = hawa; ca,sa = math.cos(g_), math.sin(g_); f = lambda u,v: (x-sa*u+ca*v, y+ca*u+sa*v); q = f(1.1,6.0)
