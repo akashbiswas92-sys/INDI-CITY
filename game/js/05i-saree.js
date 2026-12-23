@@ -14,7 +14,8 @@
      boning). Drawn by its own shader: underbust seam, darts, hooks down the
      front, zari piping at the neck, sleeve ends and hem in the border's
      colour, silk / satin / brocade / cotton / velvet sheen, buti or zari
-     motifs. Cropped a band's width under the bust, or long (covered).
+     motifs. Cropped a band's width under the bust, or long (covered: tucked
+     in under the wrap's top, tuckOf).
      🛡 A child's blouse is always the modest one (options(): sleeves, round /
      boat / high neck, closed back, covered; no halter, backless or corset).
    - The wrap: one closed skirt tucked at the waist, close round the hips,
@@ -919,7 +920,8 @@ LVS.Saree = (function () {
     var ap = mp.apexL, ub = ap[1] - 0.07, hipsY = j.hips[1];
     // cropped: a band's width under the bust; long: down under the saree's tuck at her waist (not to her hips, where it met the saree)
     var hemY = o.midriff === "covered" ? Math.max(hipsY + 0.02, A.waistY - 0.03 * A.S) : hipsY + 0.02 + (ub - hipsY - 0.02) * 0.88;
-    return { ub: ub, hemY: hemY, ap: ap, sl: SLEEVE_LEN[o.sleeve] };
+    // tucked: its hem goes down under the wrap's top (tuckOf; blouseField's leg points)
+    return { ub: ub, hemY: hemY, ap: ap, sl: SLEEVE_LEN[o.sleeve], tuck: hemY < A.waistY + 0.014 * A.S };
   }
   // the cut: > 0 inside the blouse (about metres from its edge), as js/05b-wardrobe.js topField
   function blouseField(o, j, mp, G) {
@@ -933,7 +935,12 @@ LVS.Saree = (function () {
     var corset = o.cut === "corset", hz = j.hips[2];
     return function (i, x, y, z) {
       var reg = mp.reg[i];
-      if (reg === 2 || reg === 3 || reg === 4 || reg === 5) return -1;
+      if (reg === 3 || reg === 4 || reg === 5) return -1;
+      // her legs: not the blouse; but a few points at the sides of her hips (skinned to her thigh, so mapped as
+      // leg) reach up past a long blouse's hem. Cut off at -1 m, the blouse there was discarded nearly up to the next
+      // points round: a notch in the hem at each hip, plain above the wrap when her arm swings back as she walks.
+      // On a tucked (long) blouse those points are cut as her torso; a cropped one is left as it was
+      if (reg === 2 && (!G.tuck || y < hemY - 0.05)) return -1;
       var front = smooth01(-0.02, 0.05, z - neckZ), bk = smooth01(zSh, zSh - 0.04, z);
       var d = y - hemY;
       if (corset) d = y - (hemY - 0.03 * smooth01(hz - 0.02, hz + 0.04, z) * Math.max(0, 1 - Math.abs(x) / 0.1));   // pointed at the centre front
@@ -1007,17 +1014,18 @@ LVS.Saree = (function () {
     };
   }
 
-  /* 🛡 a child's blouse (always the long one: options()) goes down under the wrap's top at her waist. Fitted 6 mm
-     off her skin it lay just where the wrap does (her hull + 6 mm), and her coarser body poked through it there
-     triangle by triangle: a ragged, zigzag hem over the saree. Tucked in (drawn in to her skin from a little above
-     the wrap's top down), it is under the wrap all round, and the wrap's own straight top edge is the line you see.
-     A grown-up's blouse is left as it was. */
-  function tuckOf(o, body, mp, A, add) {
-    if (!o.child || o.midriff !== "covered") return add;
+  /* a blouse whose hem goes down under the wrap's top at her waist (the long, "covered" one; 🛡 a child's always is:
+     options()) is tucked in there. Fitted 6 mm off her skin it lay just where the wrap does (her hull + 6 mm), and
+     her body poked it through the wrap triangle by triangle: a ragged, zigzag hem over the saree (plain on a child's
+     coarser body, slighter on a grown-up's, at her sides and back). Tucked in (drawn in to her skin from a little
+     above the wrap's top down), it is under the wrap all round, and the wrap's own straight top edge is the line you
+     see. A cropped blouse ends well above the wrap and is left as it was. */
+  function tuckOf(o, body, mp, A, G, add) {
+    if (!G.tuck) return add;
     var P = body.geometry.attributes.position, S = A.S, y0 = A.waistY + 0.014 * S, y1 = A.waistY - 0.004 * S;
     return function (v) {
       var f = add ? add(v) : 0;
-      if (mp.reg[v] === 0) f -= 0.0075 * smooth01(y0, y1, P.getY(v));
+      if (mp.reg[v] === 0 || mp.reg[v] === 2) f -= 0.0075 * smooth01(y0, y1, P.getY(v));   // (her hips' leg points too: blouseField)
       return f;
     };
   }
@@ -1213,7 +1221,7 @@ LVS.Saree = (function () {
   // the blouse on her: its cut piece, its look, its dori
   function blouse(rig, body, j, mp, o, pc, hideArr, W, made, S) {
     var A = analyse(body, j, mp), G = blouseMeasures(o, j, mp, A);
-    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", _item: pc._item, fitAdd: tuckOf(o, body, mp, A, puffOf(o, mp, G)) };
+    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", _item: pc._item, fitAdd: tuckOf(o, body, mp, A, G, puffOf(o, mp, G)) };
     var mb = W.shellPiece(rig, body, j, mp, bl, blouseField(o, j, mp, G), hideArr ? { arr: hideArr } : null);
     if (!mb) return;
     // per point: on an arm, and how far along it
