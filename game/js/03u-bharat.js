@@ -291,7 +291,7 @@ LVS.Bharat = (function () {
       if (B[3] === "Taj Mahal Palace") LM.taj = { o: o, top: top };
       if (B[2] === 2) top = hi + 5;                                                        // the observatory's drums, open to the sky
       col.setHex(taj ? 0xd9cdb8 : S.tints[R() * S.tints.length | 0]); var tem = LVS.Temples.is(B); if (tem) col.setHex(LVS.Temples.paint(key, B)); if (key === "amritsar" && !tem && shoreD(P, cx, cz) < 48) col.setHex(0xfbf6ec).multiplyScalar(1.35); col.multiplyScalar(tem ? LVS.Temples.faith(B[3]) === "temple" ? 0.56 : 0.85 : 0.5 + R() * 0.12);
-      var tk = Math.floor(cx / 200) + "," + Math.floor(cz / 200), T = tiles[tk] || (tiles[tk] = mats.map(function () { return new Buf(); }));
+      var tk = LVS.Taj && LVS.Taj.is(B[3]) ? "hotel" : Math.floor(cx / 200) + "," + Math.floor(cz / 200), T = tiles[tk] || (tiles[tk] = mats.map(function () { return new Buf(); }));
       var rings = [o].concat(B[0].slice(1).map(function (r) { var h = pts(r); if (area(h) > 0) h.reverse(); return h; })), par = 0.8, rec = record(P, B, rings, base, fh, top, false); rec.id = LVS.Objects.bid(key, B0); if (B[9]) { rec.use = B[9]; if (B[9] !== "hotel") rec.parts = [];      /* a shop, a ward, a classroom: one open floor */ rec.useName = B[10]; if (!rec.name) rec.name = B[10]; } if (tem) { rec.temple = { col: LVS.Temples.paint(key, B), faith: LVS.Temples.faith(B[3]), q: P.qibla }; if (/Harmandir/.test(rec.name)) fourDoors(rec); } if (LVS.Taj) LVS.Taj.attach(P, rec); rec.doors.forEach(function (dr) { if (!dr.glass) leaves.push({ rec: rec, at: [dr.x - P.ox, base, dr.z - P.oz, 1, Math.atan2(dr.nx, dr.nz)] }); }); P.objs.push(objOf(P, B0, rec)); if (B[2] === 3) { LM.hawaRec = rec; LM.hawaCol = col.clone(); }
       rings.forEach(function (P0) {
         for (var i = 0; i < P0.length; i++) {
@@ -318,7 +318,8 @@ LVS.Bharat = (function () {
       if (A > 45 && fl > 1 && B[2] !== 3 && inside(o, cx, cz) && rec.shaft) { var tq = LVS.Interiors.frame(rec.shaft.x - P.ox, rec.shaft.z - P.oz, rec.shaft.a), te = tq(0, rec.shaft.l + 1.4); if (inside(o, te[0], te[1]) && R() < 0.8) { var ts = 0.8 + R() * 0.3; tanks.push([te[0], top, te[1], ts]); rec.tank = [te[0] + P.ox, te[1] + P.oz]; } }
       if (bi % 400 === 399) await pause();
     }
-    Object.keys(tiles).forEach(function (k) { tiles[k].forEach(function (b, i) { var m = b.mesh(mats[i], { cast: true }); if (m) G.add(m); }); });
+    // the grand hotel's fronts are seen from outside only: its rooms look out through them
+    Object.keys(tiles).forEach(function (k) { tiles[k].forEach(function (b, i) { var mt = mats[i]; if (k === "hotel" && b.i.length && P.lit.indexOf(mt) >= 0) { mt = mt.clone(); mt.side = THREE.FrontSide; P.lit.push(mt); P.own.push(mt); } var m = b.mesh(mt, { cast: true }); if (m) G.add(m); }); });
     inst(P, new THREE.CylinderGeometry(0.75, 0.75, 1.5, 10).translate(0, 1.0, 0), std(P, 0x17181a, 0.6), tanks, true);
     var sbm = SB.mesh(kmat, {}); if (sbm) P.group.add(sbm);
     // the doors, shut until you come near
