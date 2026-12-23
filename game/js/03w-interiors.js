@@ -102,17 +102,26 @@ LVS.Interiors = (function () {
   }
   function C(h) { return new THREE.Color(h); }
   function rng(s) { s = Math.max(1, s | 0); return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+  // a piece of wall with the storey's real windows left out of it, each in a wooden frame with a sill (R.win, set by js/03ya-fronts.js)
+  function pierce(b, F, inn, y, yb, yt, v0, v1, W, col, wood) {
+    var v = v0; W.forEach(function (w) {
+      var a = Math.max(w.c - w.w / 2, v), c = Math.min(w.c + w.w / 2, v1), lo = y + w.y0, hi = y + w.y1; if (c - a < 0.1) return; if (a > v) box(b, F, inn * 0.02, inn * 0.07, yb, yt, v, a, col); v = c;
+      if (w.shut) { box(b, F, inn * 0.02, inn * 0.07, yb, yt, a, c, col); box(b, F, inn * 0.06, inn * 0.1, lo, hi, a, c, wood); return; }
+      box(b, F, inn * 0.02, inn * 0.07, yb, lo, a, c, col); box(b, F, inn * 0.02, inn * 0.07, hi, yt, a, c, col); box(b, F, inn * 0.01, inn * 0.14, lo - 0.05, lo, a - 0.05, c + 0.05, wood); box(b, F, inn * 0.03, inn * 0.1, hi, hi + 0.06, a - 0.05, c + 0.05, wood); [a, c].forEach(function (e, i) { box(b, F, inn * 0.03, inn * 0.1, lo, hi, e - (i ? 0 : 0.05), e + (i ? 0.05 : 0), wood); }); box(b, F, inn * 0.035, inn * 0.06, lo, hi, (a + c) / 2 - 0.02, (a + c) / 2 + 0.02, wood);
+    });
+    if (v1 > v) box(b, F, inn * 0.02, inn * 0.07, yb, yt, v, v1, col);
+  }
   function open(R) {
-    plan(R); live.push(R); if (R.leaf) R.leaf(false); if (!R.fl || R.group) return;
+    plan(R); live.push(R); if (R.leaf) R.leaf(false); if (R.glaze) R.glaze(true); if (!R.fl || R.group) return;
     R.pr = []; var G = R.group = new THREE.Group(), ox = R.rings[0][0][0], oz = R.rings[0][0][1], b = B(), fl = B(), win = B(), lit = B(), rnd = rng(Math.abs(ox * 73 + oz * 179)), walls = R.temple ? C({ temple: 0xe6cfa6, church: 0xf2ead8, mosque: 0xf4f3ee, gurudwara: 0xf7f5f0 }[R.temple.faith]) : C([0xf1e9d8, 0xe3eadf, 0xf3e0cf, 0xdfe6ee, 0xf0e6b8][rnd() * 5 | 0]), white = C(0xf4f1ea), stone = C(0xcfc7b8), dark = C(0x4a4038), wood = C(0x7a5232), k, i;
     var F0 = R.shaft && [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(function (q) { return R.shaft.F(q[0] * R.shaft.w / 2, q[1] * R.shaft.l); }), L0 = R.lift && [[-0.9, 0], [0.9, 0], [0.9, 1.8], [-0.9, 1.8]].map(function (q) { return R.lift.F(q[0], q[1]); }), holes = R.rings.slice(1);
     for (k = 0; k < R.fl; k++) {
       var y = R.base + k * R.fh, yt = y + R.fh - 0.16, ring = ringOf(R, k), below = k ? ringOf(R, k - 1) : ring, h1 = holes.concat(k && F0 ? [F0] : [], k && L0 ? [L0] : []), h2 = holes.concat(F0 ? [F0] : [], L0 && k < R.fl - 1 ? [L0] : []);
       slab(fl, below, h1, y, 1, C(k ? 0xffffff : 0xe8e2d6), 1.6); slab(b, ring, h2, yt, -1, white, 1);
       [ring].concat(holes).forEach(function (P) { for (i = 0; i < P.length; i++) { var a = P[i], q = P[(i + 1) % P.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < 0.05) continue; var F = frame(a[0], a[1], Math.atan2(q[1] - a[1], q[0] - a[0]) + (0)), inn = has(ring, F(-0.1, l / 2)[0], F(-0.1, l / 2)[1]) !== (P !== ring) ? -1 : 1; if (P !== ring) inn = has(P, F(0.1, l / 2)[0], F(0.1, l / 2)[1]) ? -1 : 1;
-        cut(R, a, q, k).forEach(function (s) { if (s[4] !== null && (s[5] || 0) !== k) s = s.slice(0, 4).concat([null, 0, s[6], s[7]]); box(b, F, inn * 0.02, inn * 0.07, s[4] === null ? y : y + DH, yt, s[6], s[7], walls); });
+        var seen = R.win ? R.win(k, a, q, l) : null; cut(R, a, q, k).forEach(function (s) { if (s[4] !== null && (s[5] || 0) !== k) s = s.slice(0, 4).concat([null, 0, s[6], s[7]]); if (seen) pierce(b, F, inn, y, s[4] === null ? y : y + DH, yt, s[6], s[7], seen, walls, wood); else box(b, F, inn * 0.02, inn * 0.07, s[4] === null ? y : y + DH, yt, s[6], s[7], walls); });
         var n = Math.round(l / 3.2), dHere = R.doors.some(function (d) { return (d.k || 0) === k && segD(a[0], a[1], q[0], q[1], d.x, d.z).d2 < 0.02; });
-        if (!(R.shop && k === 0) && R.kind !== 2 && !R.temple) for (var w = 0; w < n; w++) { var c0 = (w + 0.5) * l / n; if (dHere && R.doors.some(function (d) { var e = F(0, c0); return Math.hypot(e[0] - d.x, e[1] - d.z) < 1.5; })) continue; box(b, F, inn * 0.06, inn * 0.1, y + 0.92, y + 2.18, c0 - 0.62, c0 + 0.62, wood); var pq = [F(inn * 0.105, c0 - 0.54), F(inn * 0.105, c0 + 0.54)]; face(win, [[pq[0][0], y + 1, pq[0][1]], [pq[1][0], y + 1, pq[1][1]], [pq[1][0], y + 2.1, pq[1][1]], [pq[0][0], y + 2.1, pq[0][1]]], [0, 1, 0], C(0xd6e6f2)); box(b, F, inn * 0.1, inn * 0.12, y + 1, y + 2.1, c0 - 0.03, c0 + 0.03, wood); }
+        if (!seen && !(R.shop && k === 0) && R.kind !== 2 && !R.temple) for (var w = 0; w < n; w++) { var c0 = (w + 0.5) * l / n; if (dHere && R.doors.some(function (d) { var e = F(0, c0); return Math.hypot(e[0] - d.x, e[1] - d.z) < 1.5; })) continue; box(b, F, inn * 0.06, inn * 0.1, y + 0.92, y + 2.18, c0 - 0.62, c0 + 0.62, wood); var pq = [F(inn * 0.105, c0 - 0.54), F(inn * 0.105, c0 + 0.54)]; face(win, [[pq[0][0], y + 1, pq[0][1]], [pq[1][0], y + 1, pq[1][1]], [pq[1][0], y + 2.1, pq[1][1]], [pq[0][0], y + 2.1, pq[0][1]]], [0, 1, 0], C(0xd6e6f2)); box(b, F, inn * 0.1, inn * 0.12, y + 1, y + 2.1, c0 - 0.03, c0 + 0.03, wood); }
       } });
       R.parts.forEach(function (q) { var F = frame(q[0], q[1], Math.atan2(q[3] - q[1], q[2] - q[0])), l = Math.hypot(q[2] - q[0], q[3] - q[1]); box(b, F, -0.06, 0.06, y, yt, 0, l, walls); });
       if (!(R.use && LVS.Daily.furnish(R, k, kit(R, k, y, ring)))) furnish(R, k, y, ring, b, rnd);
@@ -199,7 +208,7 @@ LVS.Interiors = (function () {
     G.position.set(best[0] - R.rings[0][0][0], y, best[1] - R.rings[0][0][1]); G.rotation.y = ry; R.group.add(G); if (!k) R.altar = [W(0, 1.4)[0], W(0, 1.4)[1], y];
   }
   function far0(R, x, z, m) { if (!R.shaft) return true; var q = R.shaft.F.inv(x, z), s = R.shaft; return !(Math.abs(q[0]) < s.w / 2 + m && q[1] > -m - 0.9 && q[1] < s.l + m); }
-  function close(R) { var i = live.indexOf(R); if (i >= 0) live.splice(i, 1); if (R.leaf) R.leaf(true); if (R.group) { st.scene.remove(R.group); R.group.traverse(function (o) { if (o.userData.shared) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); R.group = null; } R.walls = R.hots = R.objs = R.staffAt = R.altar = null; if (R.lift) R.lift.doors = R.lift.car = null; }
+  function close(R) { var i = live.indexOf(R); if (i >= 0) live.splice(i, 1); if (R.leaf) R.leaf(true); if (R.glaze) R.glaze(false); if (R.group) { st.scene.remove(R.group); R.group.traverse(function (o) { if (o.userData.shared) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); R.group = null; } R.walls = R.hots = R.objs = R.staffAt = R.altar = null; if (R.lift) R.lift.doors = R.lift.car = null; }
 
   /* ---------------- each frame ---------------- */
   function show(key, html, fn) { if (!hud) { hud = document.createElement("div"); hud.id = "lift-hud"; hud.style.cssText = "position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:2100;display:none;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(320px,70vw);padding:8px;border-radius:16px;background:rgba(18,16,28,.88);color:#fff;font:600 14px system-ui"; document.body.appendChild(hud); } if (key === hudKey) return; hudKey = key; hud.style.display = key ? "flex" : "none"; hud.innerHTML = html || ""; if (key) Array.prototype.forEach.call(hud.querySelectorAll("button"), function (b) { b.style.cssText = "min-width:44px;min-height:44px;padding:6px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:#3a3358;color:#fff;font:700 15px system-ui;cursor:pointer"; b.onclick = function (e) { e.stopPropagation(); fn(+b.dataset.f); hudKey = "?"; }; }); }
