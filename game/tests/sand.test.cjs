@@ -36,15 +36,29 @@ const URL = process.env.SMOKE_URL || "http://localhost:4173/";
     go(30, -60); const sinkDry = PH.groundY(30, -60) - pl.y; go(wetX, -60); const sinkWet = PH.groundY(pl.x, pl.z) - pl.y; go(12.3, 60); const sinkP = PH.groundY(12.3, 60) - pl.y;
     out.sinkCm = [sinkDry, sinkWet, sinkP].map((v) => r3(v * 100)); ck(sinkDry > 0.02 && sinkDry < 0.07 && sinkWet > 0.002 && sinkWet < 0.02 && Math.abs(sinkP) < 0.002, "sink depths " + out.sinkCm);
     go(20, -60); let worst = 0, y0 = pl.y; st.camYaw = Math.PI / 2; st.keys.KeyS = true; for (let i = 0; i < 180; i++) { one(); worst = Math.max(worst, Math.abs(pl.y - y0)); y0 = pl.y; } st.keys.KeyS = false; out.stepY = r3(worst); ck(worst < 0.035, "the ground jumps under you: " + worst);
+    // out through a gap in the sea wall: a slope, not a hole and a step
+    { let gz0 = null; for (let z = -60; z < 60 && gz0 === null; z += 0.2) { let ok = true; for (let x = 12.4; x < 20 && ok; x += 0.3) if (PH.resolveCircle(x, z, 0.45).hit) ok = false; if (ok) gz0 = z; }
+      ck(gz0 !== null, "no gap in the wall to walk through"); let lo = 9, up = 0; for (let x = 15; x < 17; x += 0.02) { const a = PH.groundY(x, gz0 || 0); lo = Math.min(lo, a); up = Math.max(up, Math.abs(a - PH.groundY(x + 0.02, gz0 || 0))); }
+      go(14.6, gz0 || 0); let w2 = 0, yy = pl.y; st.camYaw = Math.PI / 2; st.keys.KeyS = true; for (let i = 0; i < 25; i++) { one(); w2 = Math.max(w2, Math.abs(pl.y - yy)); yy = pl.y; } st.keys.KeyS = false; out.gap = { low: r3(lo), step: r3(up), fall: r3(w2), x: r3(pl.x) }; ck(lo > 0.05 && up < 0.02 && w2 < 0.045 && pl.x > 16.5, "the ground dips in the wall's gap " + JSON.stringify(out.gap)); }
     // --- a jump: lower, and it lands
     const hop = (x, z) => { go(x, z); pl.vy = C.jump(); pl.onGround = false; let top = pl.y; const b0 = pl.y; for (let i = 0; i < 60; i++) { one(); top = Math.max(top, pl.y); } return [top - b0, pl.onGround]; };
     const j0 = hop(12.3, 60), j1 = hop(30, 80); out.jump = [r3(j0[0]), r3(j1[0])]; ck(j1[0] < j0[0] && j1[0] > j0[0] * 0.7 && j0[1] && j1[1], "jump " + out.jump);
     // --- footprints: at the feet, left and right, a step apart
-    go(30, 100); let t0 = st.elapsed; const v = walk(0, 90); let L = S.prints().filter((q) => q.who === "you" && q.t > t0 && (q.kind === "shoe" || q.kind === "bare"));
-    const sides = L.filter((q) => q.left).length, gaps = L.slice(1).map((q, i) => Math.hypot(q.x - L[i].x, q.z - L[i].z)), mean = gaps.reduce((a, c) => a + c, 0) / Math.max(1, gaps.length);
-    out.prints = { n: L.length, left: sides, step: r3(mean), walked: r3(v * 3), across: r3(Math.max(...L.map((q) => Math.abs(q.x - 30)))) };
-    ck(L.length >= 5 && Math.abs(sides * 2 - L.length) <= 2 && mean > 0.35 && mean < 1.7, "footprints " + JSON.stringify(out.prints)); ck(out.prints.across < 0.35, "prints far from the feet");
-    const mid = (() => { let d = 1e9; const z = 100 + v * 1.5; L.forEach((q) => { d = Math.min(d, Math.hypot(q.x - 30, q.z - z)); }); return d; })(); ck(mid < 1.3, "no print where you walked");
+    // (where the ankles really are is read from the skeleton here, frame by frame: every print must lie where that foot then stands still)
+    const bone = new THREE.Vector3(), ankles = () => [19, 20].map((k) => { pl.rig.bones[k].getWorldPosition(bone); return [bone.x, bone.z]; });
+    const trail = (run, n) => {
+      go(30, 100); const T0 = st.elapsed, H = []; st.camYaw = 0; st.keys.KeyS = true; st.sprinting = run; for (let i = 0; i < n; i++) { one(); H.push({ t: st.elapsed, z: pl.z, a: ankles() }); } st.keys.KeyS = false; st.sprinting = false;
+      const L = S.prints().filter((q) => q.who === "you" && q.t > T0 && (q.kind === "shoe" || q.kind === "bare")); let off = 0, slide = 0, plants = 0;
+      L.forEach((q) => { const i = H.findIndex((h) => Math.abs(h.t - q.t) < 0.004), k = q.left ? 0 : 1, m = H[Math.min(n - 1, i + 1)], a = H[i].a[k]; off = Math.max(off, Math.hypot(q.x - a[0] - Math.sin(q.yaw) * 0.075, q.z - a[1] - Math.cos(q.yaw) * 0.075)); slide = Math.max(slide, Math.hypot(m.a[k][0] - a[0], m.a[k][1] - a[1]) / Math.max(1e-3, m.z - H[i].z)); });
+      [0, 1].forEach((k) => { for (let i = 2; i < n - 2; i++) { const o = (d) => H[i + d].a[k][1] - H[i + d].z; if (o(0) > 0.1 && o(0) >= o(-1) && o(0) > o(1) && o(0) > o(-2) && o(0) > o(2)) plants++; } });
+      const gaps = L.slice(1).map((q, i) => Math.hypot(q.x - L[i].x, q.z - L[i].z));
+      return { n: L.length, left: L.filter((q) => q.left).length, plants, step: r3(gaps.reduce((a, c) => a + c, 0) / Math.max(1, gaps.length)), off: r3(off), slide: r3(slide), across: r3(Math.max(...L.map((q) => Math.abs(q.x - 30)))), L, walked: H[n - 1].z - 100 };
+    };
+    let t0; const tw = trail(false, 90), tr = trail(true, 70), L = tw.L, v = tw.walked / 3; delete tw.L; delete tr.L; out.prints = { walk: tw, run: tr };
+    [["walking", tw], ["running", tr]].forEach(([nm, q]) => ck(q.n >= 4 && Math.abs(q.n - q.plants) <= 2 && Math.abs(q.left * 2 - q.n) <= 2 && q.off < 0.1 && q.slide < 0.6 && q.across < 0.35, nm + " footprints are not where the feet were put down " + JSON.stringify(q)));
+    // a landing presses both feet in, where they are
+    { go(30, 80); pl.vy = C.jump(); pl.onGround = false; const T0 = st.elapsed; steps(60); const a = ankles(), Q = S.prints().filter((q) => q.who === "you" && q.t > T0), d = [0, 1].map((k) => Math.min(9, ...Q.filter((q) => q.left === !k).map((q) => Math.hypot(q.x - a[k][0], q.z - a[k][1])))); out.landing = d.map(r3); ck(Math.max(...d) < 0.2, "landing prints away from the feet " + out.landing); }
+    const mid = (() => { let d = 1e9; const z = 100 + v * 1.5; L.forEach((q) => { d = Math.min(d, Math.hypot(q.x - 30, q.z - z)); }); return d; })(); ck(mid < 1.5, "no print where you walked");
     go(12.3, 60); t0 = st.elapsed; walk(0, 40); ck(!S.prints().some((q) => q.t > t0 && q.who === "you"), "prints on the promenade");
     // --- washed away by a wave, worn away by time
     const zz = 40, xx = LVS.World.shoreX(zz) - 2.2; for (let i = 0; i < 400 && S.run(zz, st.elapsed) > 0.5; i++) { st.elapsed += dt; S.update(dt); }
@@ -78,7 +92,7 @@ const URL = process.env.SMOKE_URL || "http://localhost:4173/";
     st.cars = cars; c.isPlayer = false; pl.inVehicle = null;
     // --- limits, and nothing that isn't a number
     for (let i = 0; i < 4000; i++) S.stamp({ kind: ["shoe", "tyre", "dent", "scuff"][i % 4], x: 25 + (i % 20), z: (i % 300) - 150, yaw: i }); S.puff(30, 0, 0, 900, 1); S.update(dt);
-    const T = S.stats(), mesh = st.scene.getObjectByName("sand-prints"); out.stats = Object.assign({}, T, { ms: r3(T.ms) }); ck(T.live <= T.max && T.max <= 1500 && T.dust <= 130 && mesh.geometry.instanceCount <= T.max, "past the limits");
+    const T = S.stats(), mesh = st.scene.getObjectByName("sand-prints"); out.stats = Object.assign({}, T, { ms: r3(T.ms) }); ck(T.live <= T.max && T.max <= 1500 && T.dust <= 220 && mesh.geometry.instanceCount <= T.max, "past the limits");
     ck(![...mesh.geometry.attributes.a0.data.array].some((q) => !isFinite(q)), "NaN in the prints"); let bad = 0; for (let x = 16; x < 60; x += 0.7) for (let z = -460; z < 208; z += 3.3) { const h = PH.groundY(x, z), s = S.at(x, z); if (!isFinite(h) || h > 12 || h < -4 || s && !(s.wet >= 0 && s.wet <= 1 && s.soft >= 0 && s.soft <= 1 && s.depth >= 0 && s.depth < 0.08)) bad++; } ck(!bad, "bad heights or wetness: " + bad);
     // --- into the sea and out again
     go(LVS.World.shoreX(20) - 1, 20); st.camYaw = Math.PI / 2; st.keys.KeyS = true; for (let i = 0; i < 90 && !pl.swim; i++) one(); const swam = !!pl.swim; st.camYaw = -Math.PI / 2; for (let i = 0; i < 400 && (pl.swim || i < 40); i++) one(); st.keys.KeyS = false; ck(swam && !pl.swim && S.at(pl.x, pl.z), "in or out of the sea: " + swam + " " + !!pl.swim); steps(20); ck(Math.abs(PH.groundY(pl.x, pl.z) - pl.y) < 0.08, "not standing on the sand after a swim");

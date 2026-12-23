@@ -21,7 +21,7 @@ window.LVS = window.LVS || {};
 
 LVS.Sand = (function () {
   var st = null, scene = null, T = null, U = null;
-  var Z0 = -470, ZC = -210, Z1 = 210, X0 = 16, X1 = 74, LEVEL = -0.1;      // north end, where the city's own beach begins, south end; the water's level
+  var Z0 = -470, ZC = -210, Z1 = 210, ZE = 218, X0 = 16, X1 = 66, LEVEL = -0.1;      // north end, where the city's own beach begins, south end (and how far its bed runs on under the sea); the water's level
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function sm(a, b, v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
@@ -34,7 +34,10 @@ LVS.Sand = (function () {
   /* ---------------- the lie of the sand ---------------- */
   function shoreX(z) { return 51 + 2.6 * Math.sin(z * 0.043 + 0.7) + 1.4 * Math.sin(z * 0.11 + 2.1) + 0.6 * Math.sin(z * 0.29 + 0.3); }      // (as in js/03-world.js)
   // metres inland from the waterline (below 0: out in the water)
-  function inland(x, z) { return Math.min(shoreX(z) - x, z - Z0 - 5, Z1 - 1 - z); }
+  function inland(x, z) {
+    var a = Math.min(shoreX(z) - x, z - Z0 - 5), b = Z1 - 3 + 1.1 * Math.sin(x * 0.21 + 1) + 0.6 * Math.sin(x * 0.53) - z; if (b - a > 14) return a;
+    var h = clamp(0.5 + 0.5 * (b - a) / 14, 0, 1); return a * h + b * (1 - h) - 14 * h * (1 - h) * 0.5;      // the south end: the shore curves round into the sea
+  }
   function shape(x, z) {
     var d = inland(x, z);
     if (d < 0) return Math.max(-4, LEVEL + d * 0.3);
@@ -42,7 +45,7 @@ LVS.Sand = (function () {
     y -= 0.1 * sm(11, 22, d);                                                                                           // the berm falls away behind
     var dune = sm(8, 14, d) * sm(18.5, 24, x);
     y += dune * (0.2 * (vnoise(x * 0.13 + 7, z * 0.095) - 0.42) + 0.1 * (vnoise(x * 0.3, z * 0.24 + 31) - 0.5));
-    var foot = z > ZC ? 0.09 : -0.02, k = sm(23.5, 17.5, x);                                                             // it meets the promenade, or the grass, at their feet
+    var foot = z > ZC ? 0.09 : -0.02, k = sm(23.5, 17.5, x) * sm(0, 5, d);                                                             // it meets the promenade, or the grass, at their feet
     return Math.max(-0.02 - 0.08 * sm(8, 0, d), y * (1 - k) + foot * k);
   }
   // the drawn triangles are also the ground you stand on: feet and prints lie exactly on them
@@ -52,7 +55,7 @@ LVS.Sand = (function () {
     for (var j = 0; j <= nz; j++) for (var i = 0; i <= nx; i++) g.Y[j * (nx + 1) + i] = shape(x0 + i * g.dx, z0 + j * g.dz);
     return g;
   }
-  function build0() { if (!grids) grids = { c: grid(X0, X1, 72, ZC, Z1, 256), n: grid(17.6, X1, 46, Z0, ZC, 100) }; return grids; }
+  function build0() { if (!grids) grids = { c: grid(X0, X1, 62, ZC, ZE, 256), n: grid(17.6, X1, 40, Z0, ZC, 100) }; return grids; }
   function height(x, z) {
     build0(); var g = z >= ZC ? grids.c : grids.n, fx = clamp((x - g.x0) / g.dx, 0, g.nx - 1e-4), fz = clamp((z - g.z0) / g.dz, 0, g.nz - 1e-4);
     var i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * (g.nx + 1) + i, Y = g.Y, a = Y[k], b = Y[k + g.nx + 1], c = Y[k + g.nx + 2], d = Y[k + 1];
@@ -117,7 +120,7 @@ LVS.Sand = (function () {
   }
   function tex() {
     if (T) return T; var t0 = performance.now();
-    var n4 = perNoise(4, 3), n9 = perNoise(9, 17), n40 = perNoise(40, 5), n5 = perNoise(5, 41), n13 = perNoise(13, 23), n30 = perNoise(30, 71), i, dents = [], cells = [];
+    var n4 = perNoise(4, 3), n9 = perNoise(9, 17), n40 = perNoise(40, 5), n5 = perNoise(5, 41), n13 = perNoise(13, 23), n30 = perNoise(30, 71), i, dents = [];
     // ripples: crests that wander, fork and fade; steep on the lee side
     var rip = relief(256, 2, function (u, v) {
       var w = v * 18 + (n4(u * 4, v * 4) - 0.5) * 2.6 + (n9(u * 9, v * 9) - 0.5) * 1.1, f = w - Math.floor(w), a = f < 0.68 ? f / 0.68 : (1 - f) / 0.32;
@@ -125,21 +128,22 @@ LVS.Sand = (function () {
     }, function (u, v) { return n4(u * 4, v * 4) * 0.55 + n9(u * 9 + 3, v * 9) * 0.3 + n30(u * 30, v * 30) * 0.15; });
     // trodden: overlapping old footmarks worn round
     for (i = 0; i < 90; i++) { var a = hash(i, 1) * 6.283; dents.push([hash(i, 2), hash(i, 3), Math.cos(a), Math.sin(a), 0.05 + hash(i, 4) * 0.035, 0.35 + hash(i, 5) * 0.8]); }
-    for (i = 0; i < 30; i++) cells.push([hash(i, 7), hash(i, 8)]);
     function wrap(q) { return q - Math.round(q); }
+    var C = 12, cells = []; for (i = 0; i < C * C; i++) { var ci = i % C, cj = (i - ci) / C; cells.push(hash(ci, cj + 90) < 0.3 ? null : [0.1 + 0.8 * hash(ci, cj + 40), 0.1 + 0.8 * hash(ci + 60, cj), 0.4 * hash(ci + 9, cj + 9)]); }
     var tr = relief(256, 2.8, function (u, v) {
       var h = n13(u * 13, v * 13) * 0.02 + n30(u * 30, v * 30) * 0.008 + n40(u * 40, v * 40) * 0.003, wx = (n13(v * 13, u * 13) - 0.5) * 0.07, wz = (n13(u * 13 + 5, v * 13) - 0.5) * 0.07;
       for (var k = 0; k < dents.length; k++) { var q = dents[k], x = wrap(u - q[0]) * 2.8 + wx, z = wrap(v - q[1]) * 2.8 + wz; if (x * x + z * z > 0.12) continue; var l = (x * q[2] + z * q[3]) / (q[4] * 1.9), s = (z * q[2] - x * q[3]) / q[4], r = l * l + s * s; h += q[5] * (r < 1.6 ? -0.02 * (1 - r / 1.6) * (1 - r / 1.6) : 0) + q[5] * 0.004 * Math.exp(-(r - 1.7) * (r - 1.7) * 2.2); }
       return h;
-    }, function (u, v) {     // the lace of foam: thin where three bubbles meet
-      var a = 9, b = 9, uu = u + (n9(u * 9, v * 9) - 0.5) * 0.09, vv = v + (n9(v * 9 + 2, u * 9) - 0.5) * 0.09; for (var k = 0; k < cells.length; k++) { var x = wrap(uu - cells[k][0]), z = wrap(vv - cells[k][1]), d = Math.sqrt(x * x + z * z); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
-      return 1 - (b - a) * 9 + (n30(u * 30, v * 30) - 0.5) * 0.25;
+    }, function (u, v) {     // the lace of foam: bubbles from a finger to a hand across, their walls thin and broken, froth inside some
+      var x = u * C + (n30(u * 30, v * 30) - 0.5) * 0.5, y = v * C + (n30(v * 30 + 7, u * 30) - 0.5) * 0.5, i0 = Math.floor(x), j0 = Math.floor(y), a = 9, b = 9, c;
+      for (var j = -2; j <= 2; j++) for (var i = -2; i <= 2; i++) { var p = ((i0 + i) % C + C) % C, q = ((j0 + j) % C + C) % C; c = cells[q * C + p]; if (!c) continue; var dx = i0 + i + c[0] - x, dy = j0 + j + c[1] - y, d = Math.sqrt(dx * dx + dy * dy) - c[2]; if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+      return (1 - sm(0.02, 0.22, b - a)) * (0.35 + 0.9 * n13(u * 13, v * 13)) + 0.42 * n40(u * 40 + 3, v * 40) * n9(u * 9 + 5, v * 9 + 2);
     });
     var tl = new THREE.TextureLoader(); function pic(f) { var t = tl.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
     made += performance.now() - t0; return (T = { rip: rip, tr: tr, sand: LVS.Terrain && LVS.Terrain.scan ? LVS.Terrain.scan("damp_beach_sand") : pic("assets/nature/damp_beach_sand_diff.jpg"), peb: pic("assets/world/sand_diff.jpg") });
   }
   function uniforms() {
-    if (!U) { var x = tex(); U = { uT: { value: 0 }, uReach: { value: 1 }, uRain: { value: 0 }, uDrift: { value: 0 }, uWind: { value: new THREE.Vector2(1, 0) }, uBlow: { value: 0 }, sRip: { value: x.rip }, sTr: { value: x.tr }, sSand: { value: x.sand }, sPeb: { value: x.peb } }; }
+    if (!U) { var x = tex(); U = { uT: { value: 0 }, uReach: { value: 1 }, uRain: { value: 0 }, uDrift: { value: 0 }, uDay: { value: 1 }, uSky: { value: new THREE.Color(0.6, 0.7, 0.8) }, uZen: { value: new THREE.Color(0.2, 0.42, 0.75) }, uWind: { value: new THREE.Vector2(1, 0) }, uBlow: { value: 0 }, sRip: { value: x.rip }, sTr: { value: x.tr }, sSand: { value: x.sand }, sPeb: { value: x.peb } }; }
     return U;
   }
 
@@ -151,7 +155,7 @@ LVS.Sand = (function () {
     m.onBeforeCompile = function (s) {
       Object.keys(V).forEach(function (k) { s.uniforms[k] = V[k]; });
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aS; varying vec3 vSW; varying vec2 vSA;").replace("#include <fog_vertex>", "#include <fog_vertex>\nvSW = (modelMatrix * vec4(transformed, 1.0)).xyz; vSA = aS;");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSW; varying vec2 vSA; uniform float uRain, uDrift, uBlow; uniform vec2 uWind; uniform sampler2D sRip, sTr, sSand, sPeb;\nvec3 sNW; float sFilm;\n" + WASH)
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSW; varying vec2 vSA; uniform float uRain, uDrift, uBlow, uDay; uniform vec3 uSky, uZen; uniform vec2 uWind; uniform sampler2D sRip, sTr, sSand, sPeb;\nvec3 sNW; float sFilm;\n" + WASH)
         .replace("#include <map_fragment>", [
           "{ vec2 p = vSW.xz; float d = vSA.x;",
           "  float m1 = texture2D(sRip, p * 0.0113 + 0.13).a; vec4 rb = texture2D(sRip, vec2(p.y, -p.x) * 0.0437);",
@@ -160,10 +164,10 @@ LVS.Sand = (function () {
           "  float city = smoothstep(-212.0, -205.0, p.y), wr = d - 6.4 - 0.9 * sin(p.y * 0.21) - (m1 - 0.5) * 3.0;",
           // wet: the last waves, the damp that never quite dries low down, rain
           "  vec4 r = sRun(p.y); float ww = sWet(d, p.y, r), damp = 1.0 - smoothstep(1.0, 6.0, d + (m1 - 0.5) * 3.5);",
-          "  float wet = max(max(ww, damp * 0.62), uRain * 0.9); sFilm = max(ww, uRain * 0.55) * (1.0 - 0.5 * smoothstep(0.5, 0.8, rb.a) * uRain);",
+          "  float wet = max(ww, damp * 0.62), pool = uRain * smoothstep(0.52, 0.78, m1 * 0.35 + texture2D(sRip, p * 0.13 + 0.3).a * 0.4 + texture2D(sRip, p.yx * 0.41).a * 0.25) * smoothstep(3.0, 7.0, d); sFilm = max(ww, uRain * 0.5 + pool * 0.42);",
           // where people walk the ripples are trodden out
           "  float path = smoothstep(27.0, 19.0, p.x) * city, tread = clamp(max(path, smoothstep(0.56, 0.68, rb.a)) * smoothstep(7.0, 9.5, d), 0.0, 1.0);",
-          "  float rk = smoothstep(6.2, 10.0, d) * (1.0 - tread) * mix(0.15, 1.0, smoothstep(0.36, 0.62, m1 * 0.4 + rb.a * 0.6)) * (1.0 - 0.75 * uRain);",
+          "  float rk = smoothstep(6.2, 10.0, d) * (1.0 - tread) * mix(0.15, 1.0, smoothstep(0.36, 0.62, m1 * 0.4 + rb.a * 0.6)) * (1.0 - 0.35 * uRain);",
           "  vec2 q = vec2(0.94 * p.x + 0.34 * p.y, 0.94 * p.y - 0.34 * p.x); vec4 r1 = texture2D(sRip, q * 0.62 + vec2(m1, rb.a) * 0.55), r2 = texture2D(sRip, vec2(q.y, q.x) * 0.071 + 0.5), t1 = texture2D(sTr, p * 0.357 + m1 * 0.3);",
           "  vec2 a = (r1.rg * 2.0 - 1.0) * rk * 0.8, b = (r2.rg * 2.0 - 1.0) * 0.5 * smoothstep(5.0, 9.0, d); a = vec2(0.94 * a.x - 0.34 * a.y, 0.94 * a.y + 0.34 * a.x);",
           "  a += b.yx + (t1.rg * 2.0 - 1.0) * tread * 0.95; sNW = vec3(a.x, 0.0, a.y);",
@@ -171,16 +175,18 @@ LVS.Sand = (function () {
           "  vec3 c = " + DRY + " * g * (0.74 + 0.52 * m1) * (0.86 + 0.28 * hh); c = mix(c, c * vec3(1.05, 0.98, 0.88), rb.a);",
           // grit and broken shell along the tide line and in patches
           "  float pk = max(exp(-wr * wr * 0.5) * 0.75, smoothstep(0.6, 0.74, 1.0 - m1) * smoothstep(8.0, 12.0, d) * 0.6); if (pk > 0.02) { vec3 pe = texture2D(sPeb, p * 0.41).rgb; c = mix(c, pe * 2.1, pk * smoothstep(0.35, 0.65, rb.a * 0.6 + r2.a * 0.4)); }",
-          "  c *= mix(vec3(1.0), vec3(0.44, 0.415, 0.40), wet);",
+          "  c *= mix(vec3(1.0), vec3(0.47, 0.445, 0.43), wet) * mix(vec3(1.0), vec3(0.62, 0.60, 0.585), uRain * (1.0 - wet)) * (1.0 - 0.18 * pool);",
           "  c = mix(c, c * vec3(0.55, 0.95, 0.95) + vec3(0.0, 0.05, 0.06), smoothstep(0.0, -4.0, d));",
           // a thin drift of dry sand running with the wind
           "  vec2 wd = vec2(dot(p, uWind), dot(p, vec2(-uWind.y, uWind.x))); if (uDrift > 0.01) { float s1 = texture2D(sRip, vec2(wd.x * 0.03 - uBlow * 0.03, wd.y * 0.13)).a, s2 = texture2D(sRip, vec2(wd.x * 0.07 - uBlow * 0.09, wd.y * 0.31 + 0.4)).a; c = mix(c, " + DRY + " * 1.25, smoothstep(0.52, 0.72, s1 * 0.55 + s2 * 0.45) * uDrift * 0.75 * smoothstep(2.0, 6.0, d) * (1.0 - wet * 0.6)); }",
           "  diffuseColor.rgb = c * vSA.y;",
-          over ? "  float sp = texture2D(sRip, p * 0.16).a * 0.6 + texture2D(sRip, p.yx * 0.61).a * 0.4; diffuseColor.a = smoothstep(vSA.x - 0.16, vSA.x + 0.10, sp) * 0.9; sFilm = 0.0;" : "",
+          over ? "  float sp = texture2D(sRip, p * 0.23).a * 0.45 + texture2D(sRip, p.yx * 0.83).a * 0.3 + texture2D(sTr, p * 0.71).b * 0.25; diffuseColor.a = smoothstep(vSA.x - 0.10, vSA.x + 0.07, sp) * 0.97; sFilm *= 0.4;" : "",
           "}"].join("\n"))
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.97, 0.27, smoothstep(0.25, 0.95, sFilm));")
-        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec3 nW = (vec4(normal, 0.0) * viewMatrix).xyz; nW = normalize(nW + sNW * (1.0 - 0.9 * sFilm)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }");
-      if (over) s.fragmentShader = s.fragmentShader.replace("float d = vSA.x;", "float d = 30.0;").replace("c * vSA.y;", "c;");
+        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec3 nW = (vec4(normal, 0.0) * viewMatrix).xyz; nW = normalize(nW + sNW * (1.0 - 0.88 * sFilm)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }")
+        // a film of water on the sand is a mirror at a low angle: the sky lies in it, and goes as it dries
+        .replace("#include <opaque_fragment>", "{ float gl = smoothstep(0.38, 0.95, sFilm); if (gl > 0.003) { vec3 vw = normalize(cameraPosition - vSW), nn = (vec4(normal, 0.0) * viewMatrix).xyz; vec3 rr = reflect(-vw, nn); float fr = 0.05 + 0.85 * pow(1.0 - max(dot(nn, vw), 0.0), 3.2); outgoingLight = mix(outgoingLight, mix(uSky, uZen, pow(clamp(rr.y, 0.0, 1.0), 0.5)) * 0.95, min(fr * gl, 0.8)); } }\n#include <opaque_fragment>");
+      if (over) s.fragmentShader = s.fragmentShader.replace("float d = vSA.x;", "float d = 30.0;");
     };
     m.customProgramCacheKey = function () { return "lvs-sand" + (over ? "-over" : ""); };
     return m;
@@ -192,45 +198,61 @@ LVS.Sand = (function () {
   /* ---------------- the wash: a thin sheet of water and foam running up the sand, and the breakers behind it ---------------- */
   var wash = null;
   function washMesh() {
-    var D = [-11, -8, -5.5, -3.5, -2, -0.8, 0.3, 1.6, 3, 4.6, 6.4], nz = 338, w = D.length, P = [], A = [], I = [];
-    for (var j = 0; j <= nz; j++) { var z = Z0 + 5 + (Z1 - Z0 - 5) * j / nz; for (var i = 0; i < w; i++) { var x = shoreX(z) - D[i]; P.push(x, D[i] > 0 ? height(x, z) + 0.022 : LEVEL + 0.05 - D[i] * 0.012, z); A.push(D[i]); if (i < w - 1 && j < nz) { var k = j * w + i; I.push(k, k + 1, k + w, k + 1, k + w + 1, k + w); } } }
+    var D = [-11, -8, -5.5, -3.5, -2, -0.8, 0.3, 1.6, 3, 4.6, 6.4], w = D.length, P = [], A = [], I = [], xe = shoreX(204) - 7;
+    function strip(n, put) {
+      var k0 = P.length / 3; for (var j = 0; j <= n; j++) for (var i = 0; i < w; i++) { var q = put(j / n, D[i]), a = inland(q[0], q[1]); P.push(q[0], a > 0 ? height(q[0], q[1]) + 0.022 : LEVEL + 0.05 - a * 0.012, q[1]); A.push(a); if (i < w - 1 && j < n) { var k = k0 + j * w + i; I.push(k, k + 1, k + w, k + 1, k + w + 1, k + w); } }
+    }
+    strip(332, function (t, d) { var z = Z0 + 5 + (Z1 - 5 - Z0) * t; return [shoreX(z) - d, z]; });
+    strip(14, function (t, d) { return [xe + (X0 - xe) * t, Math.min(Z1 + 7, Z1 - 3.2 - d)]; });      // round the south end
     var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("aD", new THREE.Float32BufferAttribute(A, 1)); g.setIndex(I); g.computeBoundingSphere();
-    var V = uniforms(), u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uDay: { value: 1 }, uSky: { value: new THREE.Color(0.6, 0.7, 0.8) } }]); u.uT = V.uT; u.uReach = V.uReach; u.sTr = V.sTr; u.sRip = V.sRip;
+    var V = uniforms(), u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]); ["uT", "uReach", "sTr", "sRip", "uDay", "uSky"].forEach(function (k) { u[k] = V[k]; });
     var m = new THREE.ShaderMaterial({ uniforms: u, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: "attribute float aD; varying float vD; varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vD = aD; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}",
       fragmentShader: "varying float vD; varying vec3 vW; uniform float uDay; uniform vec3 uSky; uniform sampler2D sTr, sRip;\n#include <fog_pars_fragment>\n" + WASH + "\nvoid main() {\n" +
-        "  vec2 p = vW.xz; vec4 r = sRun(p.y); float d = vD + (texture2D(sRip, p * 0.31).a - 0.5) * 0.55, in1 = r.x - d; float back = smoothstep(0.3, 1.0, r.y);\n" +
-        "  float l1 = texture2D(sTr, p * vec2(0.33, 0.27) + vec2(r.x * -0.05, 0.02 * uT)).a, l2 = texture2D(sTr, p.yx * 0.71 + 0.3).a, lace = max(l1, l2 * 0.8);\n" +
-        // the edge of the running water: thick foam going up, a broken lace left on the way down
-        "  float film = smoothstep(0.0, 0.25, in1) * smoothstep(-1.2, 0.4, vD), edge = smoothstep(0.0, 0.06, in1) * exp(-max(in1, 0.0) * mix(1.7, 5.0, back));\n" +
-        "  float foam = edge * mix(0.55 + 0.6 * lace, smoothstep(0.35, 0.8, lace), back) + film * smoothstep(mix(0.45, 0.72, back), 1.0, lace) * mix(0.75, 0.4, back) * smoothstep(-0.8, 0.6, vD);\n" +
-        // the next wave coming in: a crest that whitens as it breaks, foam trailing behind it
-        "  float c1 = mix(-12.0, 0.3, r.y), b1 = c1 - vD; float grow = smoothstep(0.15, 0.75, r.y), brk = grow * smoothstep(0.0, 0.18, b1) * exp(-max(b1, 0.0) * 0.85);\n" +
-        "  foam += brk * smoothstep(0.75 - 0.55 * exp(-max(b1, 0.0) * 2.5), 1.0, lace + 0.25 * texture2D(sRip, p * 0.09).a) * step(vD, 0.6);\n" +
-        "  foam += smoothstep(0.62, 1.0, l1) * 0.35 * smoothstep(-7.0, -2.0, vD) * step(vD, 0.0) * smoothstep(0.45, 0.6, texture2D(sRip, p * 0.05 + 0.01 * uT).a);\n" +
+        "  vec2 p = vW.xz; vec4 r = sRun(p.y); float d = vD + (texture2D(sRip, p * 0.31).a - 0.5) * 0.75 + (texture2D(sRip, p.yx * 0.9).a - 0.5) * 0.18, in1 = r.x - d; float back = smoothstep(0.3, 1.0, r.y);\n" +
+        // how strong the foam is changes along the shore and from wave to wave; the lace rides on the water and is drawn out as it slides back
+        "  float al = 0.35 + 0.95 * smoothstep(0.32, 0.66, texture2D(sRip, vec2(p.y * 0.023 + r.z * 0.37, r.z * 0.21)).a); vec2 fp = vec2(p.x * mix(1.0, 0.5, back) + r.x * 0.5, p.y);\n" +
+        "  float l1 = texture2D(sTr, fp * 0.47).a, l2 = texture2D(sTr, mat2(0.8, 0.6, -0.6, 0.8) * fp * 0.86 + 0.3).a, fine = texture2D(sTr, p.yx * 1.9 + r.x * 0.2).a, lace = l1 * 0.72 + l2 * 0.5 + fine * 0.12;\n" +
+        "  float film = smoothstep(0.0, 0.25, in1) * smoothstep(-1.2, 0.4, vD), w = mix(0.5, 0.2, back) * al + 0.04;\n" +
+        // dense and bubbly only at the lip of the running water; behind it the lace thins away to nothing
+        "  float lip = smoothstep(0.0, 0.05, in1) * (1.0 - smoothstep(w * 0.35, w, in1)), foam = lip * mix(0.62 + 0.5 * lace, smoothstep(0.15, 0.6, lace) * 0.8, back);\n" +
+        "  float thr = mix(0.34, 1.15, clamp(in1 / (mix(2.6, 1.7, back) * al + 0.2), 0.0, 1.0)); foam += film * smoothstep(thr, thr + 0.32, lace) * mix(0.75, 0.5, back) * smoothstep(-0.6, 0.6, vD);\n" +
+        // the next wave coming in: a crest that whitens as it breaks, torn foam trailing behind it
+        "  float c1 = mix(-12.0, 0.3, r.y) + (texture2D(sRip, p * 0.11).a - 0.5) * 1.1, b1 = c1 - vD, grow = smoothstep(0.15, 0.75, r.y) * (0.4 + 0.6 * al), tr = smoothstep(0.0, 0.12, b1);\n" +
+        "  foam += step(vD, 0.6) * grow * tr * ((1.0 - smoothstep(0.12, 0.42, b1)) * (0.4 + 0.75 * lace) + smoothstep(mix(0.3, 1.2, clamp(b1 / 2.4, 0.0, 1.0)), 1.25, lace) * 0.8 * (1.0 - smoothstep(1.2, 2.6, b1)));\n" +
+        "  foam += smoothstep(0.6, 1.05, lace) * 0.3 * smoothstep(-6.0, -2.0, vD) * step(vD, 0.0) * smoothstep(0.5, 0.66, texture2D(sRip, p * 0.05 + 0.01 * uT).a);\n" +
         "  vec3 V = normalize(cameraPosition - vW); float F = 0.05 + 0.75 * pow(1.0 - max(V.y, 0.0), 4.0);\n" +
         "  foam = clamp(foam, 0.0, 1.0); float a = film * (0.10 + 0.45 * F); vec3 col = uSky * (0.35 + 0.65 * uDay);\n" +
-        "  col = mix(col, vec3(0.95, 0.98, 1.0) * (0.10 + 1.15 * uDay), foam); a = max(a, foam * 0.92); if (a < 0.01) discard; gl_FragColor = vec4(col, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}" });
+        "  vec3 fc = vec3(0.95, 0.98, 1.0) * (0.10 + (0.85 + 0.25 * fine) * uDay); col = mix(col, max(fc, col * 1.2 + 0.02), foam); a = max(a, foam * 0.92); if (a < 0.01) discard; gl_FragColor = vec4(col, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}" });
     wash = new THREE.Mesh(g, m); wash.renderOrder = 2; wash.name = "wash"; wash.userData.noEdit = true; wash.raycast = function () {}; return wash;
   }
   // the shallows off the north strip (js/03f-water.js puts its sea there)
   function shallows(matl) {
-    var g = new THREE.PlaneGeometry(46, 262, 23, 40); g.rotateX(-Math.PI / 2); g.translate(67, -0.09, -340); var P = g.attributes.position, d = new Float32Array(P.count);
-    for (var i = 0; i < P.count; i++) d[i] = Math.max(0, -inland(P.getX(i), P.getZ(i)) * 0.3); g.setAttribute("aDepth", new THREE.BufferAttribute(d, 1));
+    function pane(x0, x1, nx, z0, z1, nz) { var g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, -0.09, (z0 + z1) / 2); return g; }
+    var g = THREE.BufferGeometryUtils.mergeGeometries([pane(44, 90, 23, -471, -209, 40), pane(20, 42, 11, 199, 235, 18), pane(42, 96, 18, 210, 235, 12)]), P = g.attributes.position, d = new Float32Array(P.count);      // north; and round the city beach's south end
+    for (var i = 0; i < P.count; i++) d[i] = depthAt(P.getX(i), P.getZ(i)); g.setAttribute("aDepth", new THREE.BufferAttribute(d, 1));
     var m = new THREE.Mesh(g, matl); m.name = "north-shallows"; m.userData.noEdit = true; m.userData.water = true; return m;
   }
+  function depthAt(x, z) { return Math.max(-2, -inland(x, z) * 0.3); }      // (below 0 on land, so the waterline runs where it should between the corners of the sea's big triangles)
 
   /* ---------------- sand blown over the promenade's edge ---------------- */
+  // a drift against the foot of the wall, thin tongues of it out over the paving; at each gap it fills the step and fans out
   function blown() {
-    var X = [13.7, 14.3, 14.9, 15.55], n = 206, P = [], A = [], N = [], uv = [], I = [];
-    for (var j = 0; j <= n; j++) for (var i = 0; i < 4; i++) {
-      var z = -194 + 388 * j / n, q = (((z - 2) % 40) + 40) % 40, gap = Math.min(q, 40 - q) < 4 ? 1 : 0;      // most at the gaps people come through
-      P.push(X[i], LVS.Physics.groundY(X[i], z) + 0.006, z); N.push(0, 1, 0); uv.push(X[i], z); A.push(clamp([1.2, 0.92, 0.76, 0.55][i] - 0.2 * gap - 0.16 * (vnoise(z * 0.15, 3) - 0.5), 0.1, 1.2), 1);
-      if (i < 3 && j < n) { var k = j * 4 + i; I.push(k, k + 4, k + 1, k + 4, k + 5, k + 1); }
+    var X = [12.9, 13.8, 14.5, 14.95, 15.25, 15.5, 15.75, 16.2, 16.9], w = X.length, PH = LVS.Physics, Z = [], G = [], P = [], A = [], uv = [], I = [], z, i, j;
+    function open(q) { return !PH.resolveCircle(15.8, q, 0.1).hit; }
+    for (z = -194; z <= 194; z += open(z) || open(z + 1) || open(z - 1) ? 0.5 : 1.4) { Z.push(z); G.push((open(z) + open(z + 0.6) + open(z - 0.6) + open(z + 1.2) + open(z - 1.2)) / 5); }
+    for (j = 0; j < Z.length; j++) for (i = 0; i < w; i++) {
+      z = Z[j]; var x = X[i], g = G[j], m = 0.15 + 0.85 * sm(0.25, 0.8, vnoise(z * 0.17, 3) * 0.7 + vnoise(z * 0.6, 8) * 0.3), out = Math.max(0, 15.5 - x), L = (0.45 + 1.1 * m) * (1 - g) + 2.5 * g, y, t;
+      if (x <= 15.5) { y = PH.groundY(x, z) + 0.006 + (0.015 + 0.10 * m) * (1 - g) * Math.exp(-out / 0.2) + 0.028 * g * Math.exp(-out / 0.9); t = 0.05 + 0.75 * out / L; }
+      else { y = Math.max(PH.groundY(x, z), height(Math.max(16, x), z)) + 0.028 * sm(16.9, 15.9, x) + 0.006; t = i === w - 1 ? 1.1 : -0.1; }
+      P.push(x, y, z); uv.push(x, z); A.push(clamp(t, -0.1, 1.1), 1 - 0.3 * (1 - g) * Math.exp(-out / 0.12));
+      if (i < w - 1 && j < Z.length - 1 && (i < 5 || g > 0 && G[j + 1] > 0)) { var k = j * w + i; I.push(k, k + w, k + 1, k + w, k + w + 1, k + 1); }
     }
-    var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("aS", new THREE.Float32BufferAttribute(A, 2)); g.setIndex(I);
-    var m = new THREE.Mesh(g, material(true)); m.receiveShadow = true; m.renderOrder = 1; m.name = "blown-sand"; m.userData.noEdit = true; m.raycast = function () {}; scene.add(m);
+    var geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute("aS", new THREE.Float32BufferAttribute(A, 2)); geo.setIndex(I); geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, material(true)); mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.name = "blown-sand"; mesh.userData.noEdit = true; mesh.raycast = function () {}; scene.add(mesh);
   }
+  // the step from the promenade down to the sand, in the wall's gaps
+  function sill(x, z) { return 0.17 + (height(16, z) - 0.17) * clamp((x - 15.5) / 0.45, 0, 1); }
 
   /* ---------------- the wrack line: shells, weed, twigs and a little litter, only near you ---------------- */
   var wrack = null, wrackZ = 1e9, WN = 9000;
@@ -245,17 +267,17 @@ LVS.Sand = (function () {
       if (n > WN - 3) return; var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; if (ny < 0) l = -l;
       (ny < 0 ? [a, c, b] : [a, b, c]).forEach(function (q, i) { var k = (n + i) * 3; P[k] = q[0]; P[k + 1] = q[1]; P[k + 2] = q[2]; N[k] = nx / l; N[k + 1] = ny / l; N[k + 2] = nz / l; var f = q[3] === undefined ? 1 : q[3]; C[k] = col[0] * f; C[k + 1] = col[1] * f; C[k + 2] = col[2] * f; }); n += 3;
     }
-    var step = 0.34, j0 = Math.ceil((z - 26) / step), j1 = Math.floor((z + 26) / step);
+    var step = 0.2, j0 = Math.ceil((z - 26) / step), j1 = Math.floor((z + 26) / step);
     for (var j = j0; j <= j1; j++) {
-      var r = function (k) { return hash(j, k + 50); }, zz = (j + r(1)) * step; if (zz > Z1 - 1 || zz < Z0 + 8) continue; if (LVS.Ferry && LVS.Ferry.pierY && LVS.Ferry.pierY(shoreX(zz) - 6, zz) !== null) continue;
-      var line = 6.2 + 0.9 * Math.sin(zz * 0.21) + (vnoise(zz * 0.4, 9) - 0.5) * 1.2, d = r(2) < 0.72 ? line + (r(3) - 0.5) * 1.1 : r(3) < 0.5 ? 1 + r(4) * 5 : line + r(4) * r(4) * 9, xx = shoreX(zz) - d, a = r(5) * 6.283, ca = Math.cos(a), sa = Math.sin(a), y = height(xx, zz) + 0.004, t = r(6), i;
+      var r = function (k) { return hash(j, k + 50); }, zz = (j + r(1)) * step; if (zz > Z1 - 16 || zz < Z0 + 8) continue; var heap = vnoise(zz * 0.55, 21) * 0.65 + vnoise(zz * 1.9, 4) * 0.35; if (r(33) > sm(0.40, 0.66, heap) + 0.07) continue; if (LVS.Ferry && LVS.Ferry.pierY && LVS.Ferry.pierY(shoreX(zz) - 6, zz) !== null) continue;
+      var line = 6.2 + 0.9 * Math.sin(zz * 0.21) + (vnoise(zz * 0.4, 9) - 0.5) * 1.2, d = r(2) < 0.72 ? line + (r(3) - 0.5) * 0.75 : r(3) < 0.5 ? 1 + r(4) * 5 : line + r(4) * r(4) * 9, xx = shoreX(zz) - d, a = r(5) * 6.283, ca = Math.cos(a), sa = Math.sin(a), y = height(xx, zz) - 0.002, t = r(6), i;
       var at = function (u, h, v, f) { return [xx + u * ca - v * sa, y + h, zz + u * sa + v * ca, f]; };
       if (t < 0.42) {                                             // a shell: a ribbed, domed fan
         var s = 0.018 + r(7) * 0.028, pal = [[0.72, 0.62, 0.5], [0.62, 0.4, 0.32], [0.78, 0.74, 0.68], [0.4, 0.34, 0.32]][Math.floor(r(8) * 4)], hinge = at(0, 0.002, -s, 0.55), mid = [], rim = [];
         for (i = 0; i <= 6; i++) { var b = -1.25 + i * 0.4167, rr = i % 2 ? 1 : 0.93; mid.push(at(Math.sin(b) * s * 0.62, s * 0.42 * rr, -s + Math.cos(b) * s * 1.05, i % 2 ? 1 : 0.7)); rim.push(at(Math.sin(b) * s * 1.05 * rr, 0, -s + Math.cos(b) * s * 1.95 * rr, i % 2 ? 0.85 : 0.6)); }
         for (i = 0; i < 6; i++) { tri(hinge, mid[i], mid[i + 1], pal); tri(mid[i], rim[i], rim[i + 1], pal); tri(mid[i], rim[i + 1], mid[i + 1], pal); }
       } else if (t < 0.9) {                                       // weed: a tangle of curling ribbons; now and then a twig
-        var twig = r(9) < 0.25, wc = twig ? [0.2, 0.14, 0.09] : r(8) < 0.6 ? [0.17, 0.115, 0.05] : [0.14, 0.16, 0.055], strands = twig ? 1 : 3;
+        var twig = r(9) < 0.25, wc = twig ? [0.2, 0.14, 0.09] : r(8) < 0.6 ? [0.135, 0.085, 0.04] : [0.115, 0.10, 0.045], strands = twig ? 1 : 3;
         for (var q = 0; q < strands; q++) {
           var px = (r(10 + q) - 0.5) * 0.07, pz = (r(14 + q) - 0.5) * 0.07, h2 = r(18 + q) * 6.283, bw = twig ? 0.004 : 0.006 + 0.008 * r(22 + q), len = twig ? 0.055 : 0.035, pv = null;
           for (i = 0; i <= 4; i++) { var L = [at(px - Math.sin(h2) * bw, twig ? 0.008 : 0.003 + 0.018 * r(26 + q * 5 + i), pz + Math.cos(h2) * bw, 0.8 + 0.5 * r(40 + i)), at(px + Math.sin(h2) * bw, 0.002 + (twig ? 0 : 0.01 * r(46 + q * 5 + i)), pz - Math.cos(h2) * bw, 0.7)]; if (pv) { tri(pv[0], pv[1], L[0], wc); tri(pv[1], L[1], L[0], wc); } pv = L; px += Math.cos(h2) * len; pz += Math.sin(h2) * len; h2 += twig ? 0.12 : (r(60 + q * 5 + i) - 0.5) * 2.2; }
@@ -299,9 +321,9 @@ LVS.Sand = (function () {
       else {
         if (z <= ZC && (LVS.Islands && LVS.Islands.onBridge && LVS.Islands.onBridge(x, z) || LVS.Ferry && LVS.Ferry.pierY && LVS.Ferry.pierY(x, z) !== null)) return null;
         d = inland(x, z); wet = d < 0 ? 1 : Math.max(washWet(d, z), 0.62 * sm(6, 1, d)); soft = sm(2.5, 7.5, d);
-        if (z > ZC) soft *= 1 - 0.3 * sm(22, 17, x);                                                       // trodden firmer by the promenade
+        if (z > ZC) soft *= (1 - 0.3 * sm(22, 17, x)) * sm(15.8, 16.8, x);                                                       // trodden firmer by the promenade
         var rn = rain(); soft *= 1 - 0.55 * rn; wet = Math.max(wet, 0.9 * rn);
-        return { wet: wet, soft: soft, depth: 0.011 + 0.034 * soft };
+        return { wet: wet, soft: soft, depth: (0.011 + 0.034 * soft) * (z > ZC ? sm(15.8, 16.4, x) : 1) };
       }
     }
     if (z > -212 && x < 56) return null;
@@ -367,14 +389,14 @@ LVS.Sand = (function () {
     g.setAttribute("a0", new THREE.InterleavedBufferAttribute(arr, 4, 0)); g.setAttribute("a1", new THREE.InterleavedBufferAttribute(arr, 4, 4)); g.setAttribute("a2", new THREE.InterleavedBufferAttribute(arr, 4, 8)); g.setAttribute("a3", new THREE.InterleavedBufferAttribute(arr, 2, 12));
     // the tile multiplies what is already drawn (0.5 leaves it alone): light on the raised side, dark in the hollow
     var m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendEquation: THREE.AddEquation, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide,
-      uniforms: { uNow: { value: 0 }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uSunI: { value: 1 }, uFog: { value: 0.0012 }, tA: { value: atlas() } },
+      uniforms: { uNow: { value: 0 }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uSunI: { value: 1 }, uFog: { value: 0.0012 }, uDim: { value: 0 }, tA: { value: atlas() } },
       vertexShader: "attribute vec4 a0, a1, a2; attribute vec2 a3; uniform float uNow, uFog; varying vec2 vU; varying vec3 vR, vF, vN; varying float vK, vS, vW;\nvoid main() { vec3 F = vec3(sin(a0.w), 0.0, cos(a0.w)), R = vec3(F.z, 0.0, -F.x); R.y = a2.w * R.x + a3.x * R.z; F.y = a2.w * F.x + a3.x * F.z;\n" +
         " vec3 w = a0.xyz + R * position.x * abs(a1.x) + F * position.z * a1.y; vR = R * sign(a1.x); vF = F; vN = normalize(vec3(-a2.w, 1.0, -a3.x)); vU = vec2(position.x * sign(a1.x), position.z); vK = a1.z; vW = a1.w;\n" +
         " float dist = distance(w, cameraPosition), age = uNow - a3.y; vS = a2.z * clamp((a2.x - uNow) / a2.y, 0.0, 1.0) * (1.0 - smoothstep(35.0, 60.0, dist)) * exp(-uFog * uFog * dist * dist);\n" +
         " if (vS <= 0.003 || age < -0.5) w = vec3(0.0, -1e4, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }",
-      fragmentShader: "varying vec2 vU; varying vec3 vR, vF, vN; varying float vK, vS, vW; uniform sampler2D tA; uniform vec3 uSun; uniform float uSunI;\nvoid main() { vec2 q = clamp(vU * 0.5 + 0.5, 0.012, 0.988); vec2 u = vec2((vK + q.x) / 6.0, q.y * 0.5); vec4 t = mix(texture2D(tA, u), texture2D(tA, u + vec2(0.0, 0.5)), vW);\n" +
+      fragmentShader: "varying vec2 vU; varying vec3 vR, vF, vN; varying float vK, vS, vW; uniform sampler2D tA; uniform vec3 uSun; uniform float uSunI, uDim;\nvoid main() { vec2 q = clamp(vU * 0.5 + 0.5, 0.012, 0.988); vec2 u = vec2((vK + q.x) / 6.0, q.y * 0.5); vec4 t = mix(texture2D(tA, u), texture2D(tA, u + vec2(0.0, 0.5)), vW);\n" +
         " vec2 g = (t.rg * 2.0 - 1.0) * 1.25; vec3 n = normalize(vN + vR * g.x + vF * g.y); float amb = 0.34, l0 = amb + uSunI * max(dot(vN, uSun), 0.0), l1 = amb * (1.0 + 0.5 * dot(n.xz, vec2(0.3, -0.5))) + uSunI * max(dot(n, uSun), 0.0);\n" +
-        " float h = t.b * 2.0 - 1.0, k = l1 / l0 * (1.0 - 0.34 * clamp(-h, 0.0, 1.0)) * (1.0 + 0.06 * clamp(h, 0.0, 1.0)); k = pow(max(k, 0.02), 0.4545); gl_FragColor = vec4(vec3(0.5) + vec3(clamp(k, 0.25, 1.4) * 0.5 - 0.5) * t.a * vS, 1.0); }" });
+        " float h = t.b * 2.0 - 1.0, k = l1 / l0 * (1.0 - (0.34 + 0.34 * uDim) * clamp(-h, 0.0, 1.0)) * (1.0 + (0.06 + 0.7 * uDim) * clamp(h, 0.0, 1.0)); k = pow(max(k, 0.02), 0.4545); gl_FragColor = vec4(vec3(0.5) + vec3(clamp(k, 0.25, 1.4) * 0.5 - 0.5) * t.a * vS, 1.0); }" });
     ring = new THREE.Mesh(g, m); ring.frustumCulled = false; ring.renderOrder = 1; ring.name = "sand-prints"; ring.userData.noEdit = true; ring.raycast = function () {}; ring.visible = false; scene.add(ring);
   }
   /* o: { kind, x, z, yaw, left, s size ×, w width ×, len metres (tyres), k strength, life } */
@@ -400,28 +422,34 @@ LVS.Sand = (function () {
   function prints() { return info.filter(function (q) { return q && now < q.end; }); }
 
   /* ---------------- sand in the air: kicked up, thrown by tyres, lifted by the wind ---------------- */
-  var PN = 130, dust = null, D = [], di = 0, alive = 0;
+  var PN = 220, dust = null, D = [], di = 0, alive = 0;
   function makeDust() {
-    var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PN * 3), 3)); g.setAttribute("q", new THREE.BufferAttribute(new Float32Array(PN * 2), 2));
+    var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PN * 3), 3)); g.setAttribute("q", new THREE.BufferAttribute(new Float32Array(PN * 3), 3));
     for (var i = 0; i < PN; i++) D.push({ t: 1, life: 0 });
-    dust = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 600 }, lit: { value: 1 } },
-      vertexShader: "attribute vec2 q; uniform float px; varying float a; void main() { vec4 v = viewMatrix * vec4(position, 1.0); a = q.y * smoothstep(0.3, 1.2, -v.z); gl_Position = q.y > 0.0 ? projectionMatrix * v : vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = min(px * q.x / max(0.3, -v.z), 200.0); }",
-      fragmentShader: "varying float a; uniform float lit; void main() { vec2 p = gl_PointCoord - 0.5; float r = 1.0 - smoothstep(0.05, 0.5, length(p)); gl_FragColor = vec4(vec3(0.50, 0.41, 0.29) * lit, a * r * r);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" }));
+    // a cloud: lit on the side the sun is on, darker on the other, ragged; a grain (seed below 0): small, solid
+    dust = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 600 }, lit: { value: 1 }, uS: { value: new THREE.Vector3(0, 1, 0) }, sRip: { value: tex().rip } },
+      vertexShader: "attribute vec3 q; uniform float px; varying float a, sd; void main() { vec4 v = viewMatrix * vec4(position, 1.0); sd = q.z; a = q.y * smoothstep(0.3, 1.2, -v.z); gl_Position = q.y > 0.0 ? projectionMatrix * v : vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = clamp(px * q.x / max(0.3, -v.z), sd < 0.0 ? 1.6 : 1.0, 420.0); }",
+      fragmentShader: "varying float a, sd; uniform float lit; uniform vec3 uS; uniform sampler2D sRip; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p), k = a; vec3 c = vec3(0.30, 0.23, 0.15); if (sd < 0.0) { if (r > 1.0) discard; } else { float n = texture2D(sRip, gl_PointCoord * 0.3 + sd).a * 0.6 + texture2D(sRip, gl_PointCoord * 0.9 + sd).a * 0.4; k *= smoothstep(1.0, 0.15, r + (n - 0.5) * 1.5); vec3 nn = vec3(p.x, -p.y, sqrt(max(0.0, 1.0 - r * r))); c = vec3(0.70, 0.60, 0.46) * (0.55 + 0.75 * dot(nn, uS) + (n - 0.5) * 0.35); } if (k < 0.01) discard; gl_FragColor = vec4(c * lit, k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" }));
     dust.frustumCulled = false; dust.visible = false; dust.renderOrder = 18; dust.name = "sand-dust"; dust.userData.noEdit = true; dust.raycast = function () {}; scene.add(dust);
   }
-  function puff(x, y, z, n, k, vx, vz) {     // n bits, k how hard; vx, vz the way they are thrown
+  function puff(x, y, z, n, k, vx, vz) {     // n puffs, k how hard; vx, vz the way they are thrown; with every puff a few grains
     if (!scene) return; if (!dust) makeDust();
-    for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, s = (0.2 + Math.random() * 0.7) * k, q = D[di++ % PN]; q.x = x + Math.cos(a) * 0.06; q.y = y + 0.02; q.z = z + Math.sin(a) * 0.06; q.vx = Math.cos(a) * s + (vx || 0) * (0.5 + 0.7 * Math.random()); q.vz = Math.sin(a) * s + (vz || 0) * (0.5 + 0.7 * Math.random()); q.vy = (0.5 + Math.random() * 0.9) * k; q.t = 0; q.life = 0.45 + Math.random() * 0.5; q.s = 0.07 + 0.09 * Math.random(); q.a = 0.5; q.g = 5; q.f = y; }
+    for (var i = 0; i < n * 2; i++) {
+      var a = Math.random() * 6.283, grain = i >= n, s = (0.2 + Math.random() * 0.7) * k, q = D[di++ % PN], th = 0.5 + 0.7 * Math.random(); q.x = x + Math.cos(a) * 0.07; q.y = y + 0.03; q.z = z + Math.sin(a) * 0.07; q.t = 0; q.f = y; q.sd = grain ? -1 : Math.random();
+      q.vx = Math.cos(a) * s + (vx || 0) * th; q.vz = Math.sin(a) * s + (vz || 0) * th;
+      if (grain) { q.vy = (1.1 + Math.random() * 1.3) * k; q.life = 0.35 + 0.3 * Math.random(); q.s = 0.012 + 0.014 * Math.random(); q.a = 0.95; q.g = 9.8; }
+      else { q.vy = (0.9 + Math.random() * 0.9) * k; q.life = 0.75 + Math.random() * 0.6; q.s = 0.26 + 0.18 * Math.random(); q.a = 0.85; q.g = 1.5; }
+    }
   }
   function drift(W, dt) {     // the wind lifting it off the dry sand around you
     var p = st.player, k = uniforms().uDrift.value; if (k < 0.05 || Math.random() > dt * 26 * k) return; var a = Math.random() * 6.283, r = 2 + Math.random() * 11, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, s = at(x, z); if (!s || s.soft < 0.5) return;
-    if (!dust) makeDust(); var q = D[di++ % PN], y = LVS.Physics.groundY(x, z); q.x = x; q.y = y + 0.05; q.z = z; q.vx = W.x * 0.7; q.vz = W.z * 0.7; q.vy = 0.12; q.t = 0; q.life = 1.1; q.s = 0.35 + Math.random() * 0.4; q.a = 0.13; q.g = 0.05; q.f = y;
+    if (!dust) makeDust(); var q = D[di++ % PN], y = LVS.Physics.groundY(x, z); q.x = x; q.y = y + 0.05; q.z = z; q.vx = W.x * 0.7; q.vz = W.z * 0.7; q.vy = 0.12; q.t = 0; q.life = 1.1; q.s = 0.35 + Math.random() * 0.4; q.a = 0.2; q.g = 0.05; q.f = y; q.sd = Math.random();
   }
   function stepDust(dt) {
     if (!dust) return; alive = 0; var P = dust.geometry.attributes.position.array, Q = dust.geometry.attributes.q.array, W = LVS.Climate ? LVS.Climate.wind() : { x: 0, z: 0 };
-    for (var i = 0; i < PN; i++) { var q = D[i]; if (q.t >= q.life) { Q[i * 2 + 1] = 0; continue; } alive++; q.t += dt; q.vy -= q.g * dt; var f = Math.pow(0.12, dt); q.vx = W.x * 0.3 * (1 - f) + q.vx * f; q.vz = W.z * 0.3 * (1 - f) + q.vz * f; q.x += q.vx * dt; q.y = Math.max(q.f + 0.01, q.y + q.vy * dt); q.z += q.vz * dt; var u = Math.min(1, q.t / q.life); P[i * 3] = q.x; P[i * 3 + 1] = q.y; P[i * 3 + 2] = q.z; Q[i * 2] = q.s * (0.6 + 1.5 * u); Q[i * 2 + 1] = q.a * (1 - u) * Math.min(1, u * 8 + 0.3); }
+    for (var i = 0; i < PN; i++) { var q = D[i]; if (q.t >= q.life) { Q[i * 3 + 1] = 0; continue; } alive++; q.t += dt; q.vy -= q.g * dt; var gr = q.sd < 0, f = Math.pow(gr ? 0.6 : 0.09, dt); if (!gr) q.vy *= Math.pow(0.2, dt); q.vx = W.x * 0.3 * (1 - f) + q.vx * f; q.vz = W.z * 0.3 * (1 - f) + q.vz * f; q.x += q.vx * dt; q.y = Math.max(q.f + 0.01, q.y + q.vy * dt); q.z += q.vz * dt; var u = Math.min(1, q.t / q.life); P[i * 3] = q.x; P[i * 3 + 1] = q.y; P[i * 3 + 2] = q.z; Q[i * 3] = gr ? q.s : q.s * (0.6 + 2.3 * Math.sqrt(u)); Q[i * 3 + 1] = q.a * (gr ? 1 : (1 - u) * Math.min(1, u * 8 + 0.3)); Q[i * 3 + 2] = q.sd; }
     dust.visible = alive > 0; if (!alive && !dust.userData.dirty) return; dust.userData.dirty = alive > 0; dust.geometry.attributes.position.needsUpdate = dust.geometry.attributes.q.needsUpdate = true;
-    dust.material.uniforms.px.value = st.renderer.domElement.height; dust.material.uniforms.lit.value = 0.12 + 1.1 * (1 - (LVS.Climate ? LVS.Climate.night() : 0));
+    dust.material.uniforms.px.value = st.renderer.domElement.height; dust.material.uniforms.lit.value = 0.1 + 0.95 * uniforms().uDay.value; var sun = LVS.World.sun(); if (sun) dust.material.uniforms.uS.value.copy(sun.position).sub(sun.target.position).normalize().transformDirection(st.camera.matrixWorldInverse);
   }
 
   /* ---------------- whose feet ---------------- */
@@ -434,11 +462,17 @@ LVS.Sand = (function () {
   }
   // the clothes she has on say whether there are shoes (js/05b-wardrobe.js); a body with nothing to take off keeps its own
   function shod(rig) { return !rig || !rig._cloth || rig._cloth.some(function (c) { return c.userData.pieceKind === "shoes"; }); }
+  // where a sole is now, and which way it points: { x, z, h: the ankle's height, yaw }
+  function sole(B, yaw, hs) {
+    v1 = v1 || new THREE.Vector3(); v2 = v2 || new THREE.Vector3(); B[0].getWorldPosition(v1); var y = yaw;
+    if (B[1]) { B[1].getWorldPosition(v2); if (Math.hypot(v2.x - v1.x, v2.z - v1.z) > 0.03) { y = Math.atan2(v2.x - v1.x, v2.z - v1.z); if (Math.cos(y - yaw) < 0.3) y = yaw; } }
+    return { x: v1.x + Math.sin(y) * 0.075 * hs, z: v1.z + Math.cos(y) * 0.075 * hs, h: v1.y, yaw: y };
+  }
   // one person for one frame: b = { root, rig, x, z, y, yaw, run, lying, seed }
   function walker(key, b, dt) {
     var W = feet.get(key), p0 = [b.x, b.z];
-    if (!W || W.root !== b.root) { feet.set(key, W = { root: b.root, x: b.x, z: b.z, F: b.root ? findFeet(b.root, b.rig) : null, L: { h: 0, rest: 9, down: false, lx: 1e9, lz: 1e9 }, R: { h: 0, rest: 9, down: false, lx: 1e9, lz: 1e9 }, since: 0, odd: false, lie: false, lx: b.x, lz: b.z, bare: false, bt: 0, n: 0 }); }
-    var mv = Math.hypot(b.x - W.x, b.z - W.z), jump = mv > 3; W.x = b.x; W.z = b.z; if (jump) { W.since = 0; W.lx = b.x; W.lz = b.z; return; }
+    if (!W || W.root !== b.root) { feet.set(key, W = { root: b.root, x: b.x, z: b.z, F: b.root ? findFeet(b.root, b.rig) : null, L: { rest: 9, still: 0, lx: 1e9, lz: 1e9 }, R: { rest: 9, still: 0, lx: 1e9, lz: 1e9 }, since: 0, odd: false, lie: false, lx: b.x, lz: b.z, bare: false, bt: 0, n: 0 }); }
+    var mv = Math.hypot(b.x - W.x, b.z - W.z), jump = mv > 3, p0x = W.x, p0z = W.z; W.x = b.x; W.z = b.z; if (jump) { W.since = 0; W.lx = b.x; W.lz = b.z; return; }
     var s = at(b.x, b.z); if (!s) { W.since = 0; W.lie = b.lying; return; }
     if ((W.bt -= dt) < 0) { W.bt = 3; W.bare = !shod(b.rig); }
     var hs = b.root ? clamp(b.root.scale.y / 0.97, 0.4, 1.3) : 1;
@@ -448,20 +482,20 @@ LVS.Sand = (function () {
     function put(side, x, z, yaw, k) {
       var q = at(x, z); if (!q) return; var l = side === "L"; W[side].lx = x; W[side].lz = z; W.since = 0; W.lx = x; W.lz = z; W.odd = l; W.n++;
       stamp({ kind: W.bare ? "bare" : "shoe", x: x, z: z, yaw: yaw, left: l, s: hs * (b.run ? 1.08 : 1), w: b.run ? 1.08 : 1, k: k || (b.run ? 1.2 : 1), at: q, who: b.id });
-      if (b.run && q.soft > 0.3) puff(x, b.y + 0.04, z, 4, 0.8, -Math.sin(b.yaw) * 1.1, -Math.cos(b.yaw) * 1.1);
+      if (b.run && q.soft > 0.3) puff(x, b.y + 0.06, z, 7, 1.05, -Math.sin(b.yaw) * 1.1, -Math.cos(b.yaw) * 1.1);
       if (b.step) b.step(q);
     }
-    if (W.F && b.near) {
-      v1 = v1 || new THREE.Vector3(); v2 = v2 || new THREE.Vector3(); var any = false;
+    if (W.F && b.near && dt < 0.12) {
+      // a swinging foot goes ahead faster than the body; the moment it stops on the sand while the body goes on, it has been put down
+      var bv = mv / dt, ux = mv > 1e-4 ? (b.x - p0x) / mv : 0, uz = mv > 1e-4 ? (b.z - p0z) / mv : 0;
       ["L", "R"].forEach(function (k) {
-        var f = W[k], B = W.F[k]; B[0].getWorldPosition(v1); var yaw = b.yaw; if (B[1]) { B[1].getWorldPosition(v2); if (Math.hypot(v2.x - v1.x, v2.z - v1.z) > 0.03) { yaw = Math.atan2(v2.x - v1.x, v2.z - v1.z); if (Math.cos(yaw - b.yaw) < 0.3) yaw = b.yaw; } }
-        var h = v1.y - b.y; f.rest = Math.min(h, f.rest + dt * 0.03); var was = f.down; f.down = f.down ? h < f.rest + 0.055 : h < f.rest + 0.03;
-        var x = v1.x + Math.sin(yaw) * 0.075 * hs, z = v1.z + Math.cos(yaw) * 0.075 * hs;
-        // the foot has come down (or stands somewhere new): press it in where it rests
-        if (f.down && was && !f.set && Math.hypot(x - f.lx, z - f.lz) > 0.2) { f.set = true; put(k, x, z, yaw, b.landed ? 1.5 : 0); any = true; }
-        if (!f.down) f.set = false;
+        var f = W[k], q = sole(W.F[k], b.yaw, hs), fresh = f.px === undefined, fx = fresh ? 0 : (q.x - f.px) / dt, fz = fresh ? 0 : (q.z - f.pz) / dt, h = q.h - b.y, v = fx * ux + fz * uz, all = Math.hypot(fx, fz); f.px = q.x; f.pz = q.z; if (fresh) return;
+        f.rest = Math.min(h, f.rest + dt * 0.05); f.still = all < 0.25 ? f.still + dt : 0;
+        if (bv > 0.4) { if (v > bv * 1.15) { f.swing = true; f.low = 1e9; return; } if (!f.swing || h > f.rest + 0.07) return; if (v > bv * 0.3 && v < f.low) { f.low = v; return; } }      // (still slowing down: a frame more)
+        else if (f.still < 0.12 || h > f.rest + 0.04 || Math.hypot(q.x - f.lx, q.z - f.lz) < 0.16) return;         // standing: once in each new place
+        f.swing = false; put(k, q.x, q.z, q.yaw, b.landed ? 1.5 : 0);
       });
-      if (any || W.since < 1.35 * hs * (b.run ? 1.5 : 1)) return;
+      return;
     }
     // no feet to follow (far off, or a simple body, or frames too slow to catch the step): left and right by the length of a stride
     var str = (b.run ? 1.15 : 0.68) * hs; if (W.since >= str) { var side = W.odd ? "R" : "L", o = (W.odd ? -1 : 1) * 0.085 * hs; put(side, p0[0] + Math.cos(b.yaw) * o, p0[1] - Math.sin(b.yaw) * o, b.yaw); }
@@ -478,8 +512,9 @@ LVS.Sand = (function () {
       var n = Math.max(1, Math.round(l / 0.5)); for (var k = 0; k < n; k++) stamp({ kind: "tyre", x: a[0] + dx * (k + 0.5) / n, z: a[1] + dz * (k + 0.5) / n, yaw: Math.atan2(dx, dz), len: l / n * 1.03, w: c.auto ? 0.6 : 1, k: 1.15, who: c });
       V.P[i] = b;
     }
-    // tyres pulling hard, or going fast, throw it up behind
-    V.t += dt * (Math.abs(c.speed) * 1.4 + (c.isPlayer && st.gas ? 6 : 0)) * s.soft; if (V.t > 1) { V.t = 0; P.forEach(function (q) { puff(q[0], m.y, q[1], 3, 1 + Math.min(1.4, Math.abs(c.speed) * 0.09), -sy * Math.abs(c.speed) * 0.25, -cy * Math.abs(c.speed) * 0.25); }); }
+    // tyres pulling hard, or going fast, throw a tail of it up behind
+    var av = Math.abs(c.speed), pull = c.isPlayer && (st.gas || st.keys && st.keys.KeyW) ? Math.max(0, 1 - av / 12) : 0; V.t += dt * (av * 0.9 + pull * 11) * s.soft;
+    if (V.t > 1) { V.t = Math.min(1, V.t - 1); P.forEach(function (q) { puff(q[0], m.y, q[1], 2, 1 + Math.min(1.1, av * 0.07) + pull * 0.7, -sy * (av * 0.12 + pull * 3.5), -cy * (av * 0.12 + pull * 3.5)); }); }
   }
 
   /* ---------------- loose things (js/03v-climate.js LVS.Props, the ball of js/06z-skills.js) ---------------- */
@@ -500,14 +535,18 @@ LVS.Sand = (function () {
     if (!st || !scene) return; var t0 = performance.now(), p = st.player, C = LVS.Climate, V = uniforms(), W = C ? C.wind() : { x: 0, z: 0, s: 0 }, wet = rain(); if (!ready) start();
     now = st.elapsed; reachK += (clamp(0.86 + W.s * 0.03, 0.86, 1.2) - reachK) * Math.min(1, dt * 0.2);
     V.uT.value = now % (WT * 64); V.uReach.value = reachK; V.uRain.value = wet; var dk = clamp((W.s - 4.5) / 6, 0, 1) * (1 - Math.min(1, wet * 2)); V.uDrift.value += (dk - V.uDrift.value) * Math.min(1, dt); V.uBlow.value = (V.uBlow.value + W.s * dt) % 3000; if (W.s > 0.01) V.uWind.value.set(W.x / W.s, W.z / W.s);
-    var oc = st.worldRefs && st.worldRefs.ocean && st.worldRefs.ocean.material.uniforms; if (wash && oc && oc.uDay) { wash.material.uniforms.uDay.value = oc.uDay.value * (C ? 1 - 0.5 * C.gloom() : 1); wash.material.uniforms.uSky.value.copy(oc.uHorizon.value); }
-    if (ring) { var u = ring.material.uniforms, sun = LVS.World.sun(); u.uNow.value = now; if (sun) { u.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); u.uSunI.value = sun.intensity / (1.55 * Math.PI); } u.uFog.value = scene.fog ? scene.fog.density : 0; }
+    var oc = st.worldRefs && st.worldRefs.ocean && st.worldRefs.ocean.material.uniforms; if (oc && oc.uDay) { V.uDay.value = oc.uDay.value * (C ? 1 - 0.5 * C.gloom() : 1); V.uSky.value.copy(oc.uHorizon.value); V.uZen.value.copy(oc.uZenith.value).lerp(oc.uHorizon.value, Math.max(wet, C ? C.gloom() : 0)); }
+    if (ring) { var u = ring.material.uniforms, sun = LVS.World.sun(); u.uNow.value = now; if (sun) { u.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); u.uSunI.value = sun.intensity / (1.55 * Math.PI); } u.uFog.value = scene.fog ? scene.fog.density : 0; u.uDim.value = Math.max(wet * 0.9, 1 - V.uDay.value); }
     var c = p.inVehicle, px = c ? c.mesh.position.x : p.x, pz = c ? c.mesh.position.z : p.z; wrackAt(pz, px);
     // you
     if (!c && !p.swim && !p.ferry && !p.climbing && !(p.lv > 0) && !st.away) {
       if (p.onGround) {
         var on = at(p.x, p.z), hr = p.humanRig, me = LVS.Fight && LVS.Fight._me, landed = !!air && air.v < -2;
-        if (landed && on) { puff(p.x, p.y + on.depth, p.z, Math.min(16, 4 + Math.round(-air.v * 1.6)), 0.7 + Math.min(1.2, -air.v * 0.1)); [["L", 1], ["R", -1]].forEach(function (q) { stamp({ kind: (feet.get(p) || {}).bare ? "bare" : "shoe", x: p.x + Math.cos(p.yaw) * 0.1 * q[1], z: p.z - Math.sin(p.yaw) * 0.1 * q[1], yaw: p.yaw + 0.12 * q[1], left: q[1] > 0, w: 1.12, k: 1.5, at: on, who: "you" }); }); }
+        if (landed && on) { st._sandLand = { t: now + 0.1, k: 1.5 }; puff(p.x, p.y + on.depth, p.z, Math.min(16, 5 + Math.round(-air.v * 1.6)), 1 + Math.min(1.2, -air.v * 0.12)); }
+        // both feet pressed in deep, where they came down (a moment later, when the legs have straightened)
+        if (st._sandLand && now >= st._sandLand.t) { st._sandLand = null; if (on && p.root) { var FW = feet.get(p), FF = FW && FW.root === p.root ? FW.F : findFeet(p.root, hr ? null : p.rig), fs = clamp(p.root.scale.y / 0.97, 0.4, 1.3); ["L", "R"].forEach(function (k) {
+          var l = k === "L", q = FF ? sole(FF[k], p.yaw, fs) : { x: p.x + Math.cos(p.yaw) * (l ? 0.1 : -0.1), z: p.z - Math.sin(p.yaw) * (l ? 0.1 : -0.1), h: p.y, yaw: p.yaw }; if (q.h > p.y + 0.22) return;
+          stamp({ kind: FW && FW.bare ? "bare" : "shoe", x: q.x, z: q.z, yaw: q.yaw, left: l, s: fs, w: 1.12, k: 1.5, who: "you" }); if (FW) { FW[k].lx = q.x; FW[k].lz = q.z; } }); } }
         air = null; if (on || feet.has(p)) walker(p, { id: "you", root: p.root, rig: hr ? null : p.rig, x: p.x, z: p.z, y: p.y, yaw: p.yaw, run: st._sandRun, near: true, lying: !!(me && me.down) || !!p._lying }, dt);
       } else air = { v: p.vy };
     } else air = null;
@@ -521,6 +560,6 @@ LVS.Sand = (function () {
   function init(state) { st = state; scene = st.scene; var t = performance.now(); makeRing(); made += performance.now() - t; }
 
   return { at: at, height: height, inland: inland, north: north, sink: sink, pace: pace, spring: spring, drag: drag, grip: grip, carEdge: carEdge, loose: loose, stamp: stamp, puff: puff, run: run, washWet: washWet,
-    cityMesh: cityMesh, northMesh: northMesh, washMesh: washMesh, shallows: shallows, ripples: function () { return tex().rip; }, uniforms: uniforms, init: init, update: update, prints: prints,
+    cityMesh: cityMesh, northMesh: northMesh, washMesh: washMesh, shallows: shallows, depthAt: depthAt, sill: sill, ripples: function () { return tex().rip; }, uniforms: uniforms, init: init, update: update, prints: prints,
     stats: function () { return { stamped: stats.stamped, washed: stats.washed, aged: stats.aged, live: prints().length, max: N, dust: alive, ms: ms, made: made }; } };
 })();

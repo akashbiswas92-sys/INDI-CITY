@@ -86,8 +86,8 @@ LVS.Terrain = (function () {
     "  float dark = 1.0 - smoothstep(0.03, 0.11, lum);",
     "  float wForest = green * mix(0.35, 1.0, dark) * (0.6 + 0.6 * n1);",
     "  float wGrass = green * (1.0 - dark) * 0.9 + pale * (0.55 + 0.5 * n1);",
-    "  float wSand = tanP * (0.35 + 0.6 * n2);",
-    "  wGrass += tanP * (0.45 + 0.7 * n1);",                     // the painted desert: sandy soil with dry grass through it
+    "  float wSand = tanP * (0.55 + 0.7 * n2);",
+    "  wGrass += tanP * (0.15 + 0.75 * n1);",                     // the painted desert: sandy soil with dry grass through it
     "  float wRock = (1.0 - green) * (1.0 - tanP) * (1.0 - pale) * 0.9 + pale * 0.35;",
     // the ground's lie beats its paint: steep is bare rock, the strand is sand
     "  float steep = smoothstep(0.42 + n2 * 0.12, 0.62 + n2 * 0.12, slope);",

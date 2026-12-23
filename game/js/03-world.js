@@ -305,11 +305,11 @@ LVS.World = (function () {
 
     // Base ground
     var baseGround = new THREE.Mesh(
-      new THREE.PlaneGeometry(178, 460),            // (stops under the sea wall, x = 20: the beach has its own ground; west, at the rocks)
+      new THREE.PlaneGeometry(178, 440),            // (stops under the sea wall, x = 20: the beach has its own ground; west, at the rocks)
       new THREE.MeshStandardMaterial({ color: 0x6b655e, roughness: 1.0 })
     );
     baseGround.rotation.x = -Math.PI / 2;
-    baseGround.position.set(-69, -0.08, 0);
+    baseGround.position.set(-69, -0.08, -10);         // (from z -230 to the seafront's south end, 210)
     baseGround.receiveShadow = true;
     scene.add(baseGround);
     refs.baseGround = baseGround;
