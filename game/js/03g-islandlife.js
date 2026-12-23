@@ -762,11 +762,14 @@ LVS.IslandLife = (function () {
     var p = cam.position;
     if (acc < 0.4 && Math.abs(p.x - last.x) + Math.abs(p.z - last.z) < 6) return;
     acc = 0; last.x = p.x; last.z = p.z;
+    // in a room of the city the woods across the water are a few pixels behind a window: not drawn, but on high
+    var room = !(LVS.Quality && LVS.Quality.effective && LVS.Quality.effective() === "high") && ((LVS.City && LVS.City.indoor()) || (LVS.Blocks && LVS.Blocks.indoor()));
     for (var i = 0; i < chunks.length; i++) {
       var c = chunks[i], d = Math.max(0, Math.hypot(c.x - p.x, c.z - p.z) - CH * 0.7);
       for (var s = 0; s < c.sets.length; s++) {
         var S = c.sets[s];
         var M = LVS.Quality ? LVS.Quality.draw() : 1;
+        if (room && d > 120) { S.im.visible = false; continue; }
         S.im.visible = S.lod === 0 ? d < S.near * Math.max(0.6, M) : (d >= S.near * Math.max(0.6, M) && d < S.max * M);
       }
     }

@@ -138,7 +138,9 @@ LVS.GlbVehicles = (function () {
     var fl = pr.S.floor * pr.top, hip = fl + 0.42, len = pr.S.len, w = pr.wid, seats = [];
     var seat = new THREE.MeshStandardMaterial({ color: kind === "bus" ? 0x2a4f8a : 0x3a3a3a, roughness: 0.8 });
     var seatGeo = new THREE.BoxGeometry(0.42, 0.1, 0.42), backGeo = new THREE.BoxGeometry(0.42, 0.55, 0.08);
-    function chair(x, z) { var s = new THREE.Mesh(seatGeo, seat); s.position.set(x, hip - 0.07, z); c.add(s); var b = new THREE.Mesh(backGeo, seat); b.position.set(x, hip + 0.22, z - 0.22); c.add(b); }
+    var P = [], N = [];                                      // all the seats of a vehicle are one mesh (a bus has some twenty)
+    function part(geo, x, y, z) { var g1 = geo.toNonIndexed(), p = g1.attributes.position, n = g1.attributes.normal; for (var i = 0; i < p.count; i++) { P.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); N.push(n.getX(i), n.getY(i), n.getZ(i)); } }
+    function chair(x, z) { part(seatGeo, x, hip - 0.07, z); part(backGeo, x, hip + 0.22, z - 0.22); }
     if (kind === "bus") {
       // the driver on the right, rows of seats behind
       var dz = len / 2 - 1.55;
@@ -158,6 +160,7 @@ LVS.GlbVehicles = (function () {
         else seats.push({ x: pr.cx + p[0] * w / 1.8, y: hip, z: sz });
       });
     }
+    var all = new THREE.BufferGeometry(); all.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); all.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); c.add(new THREE.Mesh(all, seat));
     g.userData.seats = seats;
     g.add(c);
   }

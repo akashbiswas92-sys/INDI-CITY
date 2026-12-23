@@ -21,7 +21,7 @@ LVS.Homes = (function () {
   var SIZE = {
     bed_double: [1.65, 2.1, 0.6, 1], bed_single: [0.95, 2.0, 0.6, 1], wardrobe: [1.25, 0.62, 2.1, 1], nightstand: [0.45, 0.4, 0.5, 1], dresser_mirror: [1.0, 0.48, 1.7, 1], study_desk: [1.1, 0.6, 0.76, 1], bookshelf: [0.95, 0.32, 1.95, 1], sofa3: [2.05, 0.9, 0.6, 1], sofa2: [1.5, 0.9, 0.6, 1], armchair: [0.84, 0.9, 0.6, 1],
     coffee_table: [1.15, 0.6, 0.42, 1], tv_unit: [1.65, 0.42, 0.55, 1], dining4: [1.2, 1.4, 0.76, 1], dining6: [1.7, 1.4, 0.76, 1], shoe_rack: [0.8, 0.34, 0.95, 1], pooja: [0.62, 0.42, 1.62, 1], kitchen_counter: [1, 0.62, 0.9, 1], kitchen_sink: [1, 0.62, 0.9, 1], kitchen_hob: [1, 0.62, 0.9, 1], fridge: [0.64, 0.68, 1.6, 1], washing_machine: [0.62, 0.62, 0.9, 1],
-    wc_western: [0.42, 0.7, 0.8, 1], washbasin: [0.52, 0.45, 0.9, 1], shower: [0.8, 0.5, 2.1, 0], plant: [0.4, 0.4, 0.8, 0]
+    wc_western: [0.48, 0.72, 0.8, 1], washbasin: [0.58, 0.48, 0.9, 1], shower: [0.9, 0.9, 2.1, 0], plant: [0.4, 0.4, 0.8, 0]
   };
   function rng(s) { s = Math.max(1, Math.abs(Math.round(s)) % 2147483646); return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
@@ -37,19 +37,19 @@ LVS.Homes = (function () {
     function door(ax, at, c, w, extra) { var d = { ax: ax, at: at, c: c, w: w || 0.9 }; if (extra) for (var k in extra) d[k] = extra[k]; P.doors.push(d); }
     // living room the whole depth on the left, a strip of kitchen, passage and bathrooms, bedrooms on the right
     function column(y0, y1, entry) {
-      var d = y1 - y0, big = d >= 6.4 && W >= 8.4, st = Math.min(2.4, W * 0.24 + 0.1), lw = Math.max(3.1, Math.min(4.6, W * 0.38)), s0 = a + lw, s1 = s0 + st, f = flat(big ? 2 : 1);
+      var d = y1 - y0, big = d >= 7.2 && W >= 8.4, st = Math.min(2.4, W * 0.24 + 0.1), lw = Math.max(3.1, Math.min(4.6, W * 0.38)), s0 = a + lw, s1 = s0 + st, f = flat(big ? 2 : 1);
       room(f, "living", [[a, s0, y0, y1]]); door("x", a, entry, 1.0, { front: true });
       if (big) {
-        var q = y0 + d * 0.64, m = y0 + d * 0.62;                                              // the passage's middle; where the bedrooms part
+        var q = Math.min(y0 + d * 0.62, y1 - 2.74), m = q;                                              // the passage's middle; where the bedrooms part
         room(f, "kitchen", [[s0, s1, y0, q - 2.75]]); room(f, "bath", [[s0, s1, q - 2.75, q - 1.0]]); room(f, "passage", [[s0, s1, q - 1.0, q + 1.0]]); room(f, "bath", [[s0, s1, q + 1.0, y1]]);
         room(f, "bed", [[s1, b, y0, m - 0.02]]); room(f, "master", [[s1, b, m - 0.02, y1]]);
-        door("x", s0, (y0 + q - 2.75) / 2, 0.9); door("x", s0, q, 1.1, { open: true }); door("z", q - 1.0, (s0 + s1) / 2, 0.8, { bath: true }); door("x", s1, q - 0.5, 0.9); door("x", s1, Math.max(q + 0.5, m + 0.48), 0.86); door("x", s1, (Math.max(q + 1.05, m) + y1) / 2 + 0.15, 0.8, { bath: true });
+        door("x", s0, (y0 + q - 2.75) / 2, 0.9); door("x", s0, q, 1.1, { open: true }); door("z", q - 1.0, s0 + 0.56, 0.8, { bath: true }); door("x", s1, q - 0.5, 0.9); door("x", s1, q + 0.5, 0.86); door("x", s1, y1 - 0.56, 0.8, { bath: true });
       } else {
-        var kd = Math.max(1.9, d - 2.75), p0 = y0 + 1.65, p1 = y1 - kd; if (o.front === false) { p0 = y0 + kd; p1 = y1 - 1.65; }
-        if (o.front === false) { room(f, "kitchen", [[s0, s1, y0, p0]]); room(f, "bath", [[s0, s1, p1, y1]]); door("z", p1, (s0 + s1) / 2, 0.8, { bath: true }); door("z", p0, (s0 + s1) / 2, 0.86); }
-        else { room(f, "bath", [[s0, s1, y0, p0]]); room(f, "kitchen", [[s0, s1, p1, y1]]); door("z", p0, (s0 + s1) / 2, 0.8, { bath: true }); door("z", p1, (s0 + s1) / 2, 0.86); }
+        var bd = Math.max(1.65, Math.min(1.9, d - 2.95)), kd = Math.max(1.9, d - bd - 1.05), p0 = y0 + bd, p1 = y1 - kd; if (o.front === false) { p0 = y0 + kd; p1 = y1 - bd; }
+        if (o.front === false) { room(f, "kitchen", [[s0, s1, y0, p0]]); room(f, "bath", [[s0, s1, p1, y1]]); door("z", p1, s0 + 0.56, 0.8, { bath: true }); door("z", p0, (s0 + s1) / 2, 0.86); }
+        else { room(f, "bath", [[s0, s1, y0, p0]]); room(f, "kitchen", [[s0, s1, p1, y1]]); door("z", p0, s0 + 0.56, 0.8, { bath: true }); door("z", p1, (s0 + s1) / 2, 0.86); }
         room(f, "passage", [[s0, s1, p0, p1]]); door("x", s0, (p0 + p1) / 2, Math.min(0.96, p1 - p0 - 0.1), { open: true });
-        if (b - s1 > 5) { room(f, "master", [[s1, b - 1.7, y0, y1], [b - 1.7, b, y0 + 2.1, y1]]); room(f, "bath", [[b - 1.7, b, y0, y0 + 2.1]]); door("x", b - 1.7, y0 + 1.5, 0.8, { bath: true }); }
+        if (b - s1 > 5) { room(f, "master", [[s1, b - 1.7, y0, y1], [b - 1.7, b, y0 + 2.1, y1]]); room(f, "bath", [[b - 1.7, b, y0, y0 + 2.1]]); door("x", b - 1.7, y0 + 1.54, 0.8, { bath: true }); }
         else room(f, "master", [[s1, b, y0, y1]]);
         door("x", s1, (p0 + p1) / 2, 0.86);
       }
@@ -59,25 +59,25 @@ LVS.Homes = (function () {
       var f = flat(four ? 4 : 3), kw = Math.max(2.6, W * 0.24), cb = 1.9, s0 = a + kw + cb, s1 = s0 + 1.25, zl = Math.min(o.dz - 0.8, z1 - 5.2), zk = z0 + Math.max(3.0, (zl - z0) * 0.55), zb = zl - 2.05, mid = Math.max(s1 + 0.45, a + kw + (W - kw) * 0.46);
       room(f, "living", [[a, s1, zl, z1], [a, a + kw, zk, zl]]); door("x", a, o.dz, 1.0, { front: true });
       room(f, "kitchen", [[a, a + kw, z0, zk]]); door("z", zk, a + kw * 0.68, 0.9);
-      room(f, "bath", [[a + kw, s0, zb, zl]]); door("z", zl, a + kw + 0.62, 0.8, { bath: true });
+      room(f, "bath", [[a + kw, s0, zb, zl]]); door("z", zl, a + kw + 0.56, 0.8, { bath: true });
       room(f, "passage", [[s0, s1, zb, zl]]); door("z", zl, (s0 + s1) / 2, 1.05, { open: true });
       room(f, "bed", [[a + kw, mid, z0, zb]]); door("z", zb, (s0 + Math.min(s1, mid)) / 2, 0.86);
-      room(f, "bed", [[mid, b, z0, zb], [s1, b - 1.95, zb, zl]]); door("x", s1, zb + 0.75, 0.86); room(f, "bath", [[b - 1.95, b, zb, zl]]); door("x", b - 1.95, zl - 0.55, 0.8, { bath: true });
-      if (!four) { room(f, "master", [[s1, b, zl + 2.3, z1], [s1, b - 1.95, zl, zl + 2.3]]); room(f, "bath", [[b - 1.95, b, zl, zl + 2.3]]); door("x", s1, zl + 0.75, 0.9); door("x", b - 1.95, zl + 1.65, 0.8, { bath: true }); }
+      room(f, "bed", [[mid, b, z0, zb], [s1, b - 1.95, zb, zl]]); door("x", s1, zb + 0.75, 0.86); room(f, "bath", [[b - 1.95, b, zb, zl]]); door("x", b - 1.95, zl - 0.56, 0.8, { bath: true });
+      if (!four) { room(f, "master", [[s1, b, zl + 2.3, z1], [s1, b - 1.95, zl, zl + 2.3]]); room(f, "bath", [[b - 1.95, b, zl, zl + 2.3]]); door("x", s1, zl + 0.75, 0.9); door("x", b - 1.95, zl + 1.74, 0.8, { bath: true }); }
       else {
         var m4 = s1 + (b - s1) * 0.48;
         room(f, "passage", [[s1, m4, zl, zl + 1.15]]); door("x", s1, zl + 0.575, 0.98, { open: true });
-        room(f, "bed", [[s1, m4, zl + 3.2, z1], [s1, m4 - 1.75, zl + 1.15, zl + 3.2]]); door("z", zl + 1.15, s1 + 0.7, 0.86); room(f, "bath", [[m4 - 1.75, m4, zl + 1.15, zl + 3.2]]); door("x", m4 - 1.75, zl + 2.5, 0.8, { bath: true });
-        room(f, "master", [[m4, b, zl + 2.3, z1], [m4, b - 1.95, zl, zl + 2.3]]); door("x", m4, zl + 0.575, 0.86); room(f, "bath", [[b - 1.95, b, zl, zl + 2.3]]); door("x", b - 1.95, zl + 1.65, 0.8, { bath: true });
+        room(f, "bed", [[s1, m4, zl + 3.2, z1], [s1, m4 - 1.75, zl + 1.15, zl + 3.2]]); door("z", zl + 1.15, s1 + 0.7, 0.86); room(f, "bath", [[m4 - 1.75, m4, zl + 1.15, zl + 3.2]]); door("x", m4 - 1.75, zl + 2.64, 0.8, { bath: true });
+        room(f, "master", [[m4, b, zl + 2.3, z1], [m4, b - 1.95, zl, zl + 2.3]]); door("x", m4, zl + 0.575, 0.86); room(f, "bath", [[b - 1.95, b, zl, zl + 2.3]]); door("x", b - 1.95, zl + 1.74, 0.8, { bath: true });
       }
     }
     // small storeys: the living room across the front (or the back, where the landing is), the rest behind it
     function small() {
-      var rk = W < 5.3, f = flat(rk ? 0 : 1), back = rk ? 2.1 : Math.max(2.9, Math.min(4.2, D * 0.45)), up = o.dz - z0 > back + 0.6, y0 = up ? z0 : z1 - back, y1 = up ? z0 + back : z1, w = up ? y1 : y0;
+      var rk = W < 5.3, f = flat(rk ? 0 : 1), back = rk ? 2.4 : Math.max(2.9, Math.min(4.2, D * 0.45)), up = o.dz - z0 > back + 0.6, y0 = up ? z0 : z1 - back, y1 = up ? z0 + back : z1, w = up ? y1 : y0;
       if (!up && z1 - back < o.dz + 0.55) { room(f, "living", [[a, b, z0, z1]]); door("x", a, o.dz, 1.0, { front: true }); return; }
       door("x", a, o.dz, 1.0, { front: true });
-      if (rk) { var c = b - Math.min(1.55, W * 0.45); room(f, "studio", [up ? [a, b, y1, z1] : [a, b, z0, y0]]); room(f, "bath", [[c, b, y0, y1]]); door("z", w, (c + b) / 2, 0.8, { bath: true }); room(f, "kitchen", [[a, c, y0, y1]]); door("z", w, (a + c) / 2, 0.9, { open: true }); }
-      else { var k1 = a + Math.max(1.8, W * 0.30), k2 = k1 + Math.max(1.3, W * 0.2); room(f, "living", [up ? [a, b, y1, z1] : [a, b, z0, y0]]); room(f, "kitchen", [[a, k1, y0, y1]]); door("z", w, (a + k1) / 2, 0.86); room(f, "bath", [[k1, k2, y0, y1]]); door("z", w, (k1 + k2) / 2, 0.8, { bath: true }); room(f, "master", [[k2, b, y0, y1]]); door("z", w, k2 + 0.65, 0.86); }
+      if (rk) { var c = b - Math.min(1.62, W * 0.48); room(f, "studio", [up ? [a, b, y1, z1] : [a, b, z0, y0]]); room(f, "bath", [[c, b, y0, y1]]); door("z", w, c + 0.56, 0.8, { bath: true }); room(f, "kitchen", [[a, c, y0, y1]]); door("z", w, (a + c) / 2, 0.9, { open: true }); }
+      else { var k1 = a + Math.max(1.8, W * 0.30), k2 = k1 + Math.max(1.5, W * 0.2); room(f, "living", [up ? [a, b, y1, z1] : [a, b, z0, y0]]); room(f, "kitchen", [[a, k1, y0, y1]]); door("z", w, (a + k1) / 2, 0.86); room(f, "bath", [[k1, k2, y0, y1]]); door("z", w, k1 + 0.56, 0.8, { bath: true }); room(f, "master", [[k2, b, y0, y1]]); door("z", w, k2 + 0.65, 0.86); }
     }
     if (W >= 9.9 && D >= 11.2) {
       var cut = o.dz + 0.72, two = z1 - cut >= 4.3 && cut - z0 >= 6.4, kind = R();
@@ -125,17 +125,18 @@ LVS.Homes = (function () {
     P.rooms.forEach(function (r, ri) {
       var q = r.rects[0], area = 0; r.rects.forEach(function (e) { area += (e[1] - e[0]) * (e[3] - e[2]); });
       var bb = [1e9, -1e9, 1e9, -1e9]; r.rects.forEach(function (e) { bb = [Math.min(bb[0], e[0]), Math.max(bb[1], e[1]), Math.min(bb[2], e[2]), Math.max(bb[3], e[3])]; });
-      var nx = Math.ceil((bb[1] - bb[0]) / CELL), nz = Math.ceil((bb[3] - bb[2]) / CELL), solid = [], clear = [], pts = [], M = 0.06;
+      var nx = Math.ceil((bb[1] - bb[0]) / CELL), nz = Math.ceil((bb[3] - bb[2]) / CELL), solid = [], clear = [], pts = [], M = 0.06, floorG = null;
       function inside(x, z, m) { return r.rects.some(function (e, i) { return r.rects.length === 1 ? x > e[0] + m && x < e[1] - m && z > e[2] + m && z < e[3] - m : x >= e[0] && x <= e[1] && z >= e[2] && z <= e[3]; }) && (r.rects.length === 1 || !nearWall(x, z, m)); }
       function nearWall(x, z, m) { return P.walls.some(function (w) { if (w.lo !== ri && w.hi !== ri) return false; var u = w.ax === "x" ? x : z, v = w.ax === "x" ? z : x; return Math.abs(u - w.at) < m && v > w.a - m && v < w.b + m; }) || x < o.x0 + m || x > o.x1 - m || z < o.z0 + m || z > o.z1 - m; }
       P.doors.forEach(function (d) {
-        if (d.lo !== ri && d.hi !== ri) return; var s = d.hi === ri ? 1 : -1, w = d.w / 2 + 0.08, dp = d.open ? 0.75 : 0.98;
+        if (d.lo !== ri && d.hi !== ri) return; var s = d.hi === ri ? 1 : -1, w = d.w / 2 + 0.08, dp = d.open ? 0.75 : d.bath && r.type === "bath" ? 0.9 : 0.98;
         clear.push(d.ax === "x" ? [Math.min(d.at, d.at + s * dp), Math.max(d.at, d.at + s * dp), d.c - w, d.c + w] : [d.c - w, d.c + w, Math.min(d.at, d.at + s * dp), Math.max(d.at, d.at + s * dp)]);
         pts.push(d.ax === "x" ? [d.at + s * 0.5, d.c] : [d.c, d.at + s * 0.5]);
       });
       function walk() {                                                              // can one still get from door to door?
-        if (!pts.length) return true; var ok = new Uint8Array(nx * nz), i, j, seen = 0;
-        for (j = 0; j < nz; j++) for (i = 0; i < nx; i++) { var x = bb[0] + (i + 0.5) * CELL, z = bb[2] + (j + 0.5) * CELL; ok[j * nx + i] = inside(x, z, M + BODY) && !solid.some(function (s) { return x > s[0] - BODY && x < s[1] + BODY && z > s[2] - BODY && z < s[3] + BODY; }) ? 1 : 0; }
+        if (!pts.length) return true; var i, j, ok, seen = 0;
+        if (!floorG) { floorG = new Uint8Array(nx * nz); for (j = 0; j < nz; j++) for (i = 0; i < nx; i++) floorG[j * nx + i] = inside(bb[0] + (i + 0.5) * CELL, bb[2] + (j + 0.5) * CELL, M + BODY) ? 1 : 0; }
+        ok = floorG.slice(); solid.forEach(function (s) { var i0 = Math.max(0, Math.floor((s[0] - BODY - bb[0]) / CELL + 0.5)), i1 = Math.min(nx, Math.ceil((s[1] + BODY - bb[0]) / CELL - 0.5)), j0 = Math.max(0, Math.floor((s[2] - BODY - bb[2]) / CELL + 0.5)), j1 = Math.min(nz, Math.ceil((s[3] + BODY - bb[2]) / CELL - 0.5)); for (var v = j0; v < j1; v++) for (var u = i0; u < i1; u++) ok[v * nx + u] = 0; });
         function cell(p) { return Math.max(0, Math.min(nz - 1, Math.floor((p[1] - bb[2]) / CELL))) * nx + Math.max(0, Math.min(nx - 1, Math.floor((p[0] - bb[0]) / CELL))); }
         function near(p) { var c = cell(p); for (var a = 0; a <= 2; a++) for (var u = -a; u <= a; u++) for (var v = -a; v <= a; v++) { var e = c + v * nx + u; if (ok[e]) return e; } return -1; }
         var goal = pts.map(near); if (goal.some(function (g) { return g < 0; })) return false; var Q = [goal[0]]; ok[goal[0]] = 2;
@@ -172,6 +173,41 @@ LVS.Homes = (function () {
       function fan(e) { put("ceiling_fan", (e[0] + e[1]) / 2, (e[2] + e[3]) / 2, R(), null, null, { top: true, v: 0 }); }
       function light(e) { var m = [(e[0] + e[1]) / 2, (e[2] + e[3]) / 2]; ["N", "S", "W", "E"].some(function (w) { var ns = w === "N" || w === "S", t = ns ? m[0] : m[1]; if (isWall(e, w, at(e, w, t, [1.24, 0.1]).b) !== true) return false; hang("tube_light", w, e, t, 0); return true; }); }
       function behind(B) { return { N: "S", S: "N", W: "E", E: "W" }[B.w]; }
+      // a bathroom: the shower a dry-walled corner of its own at the far end, the WC next, the basin by the door; one stands free before each of them
+      function bath() {
+        var dr = P.doors.filter(function (d) { return d.bath && (d.hi === ri || d.lo === ri); })[0], dp = dr ? (dr.ax === "x" ? [dr.at, dr.c] : [dr.c, dr.at]) : mid, WC = SIZE.wc_western, WB = SIZE.washbasin, got = null, ns = pts.length;
+        function far(A) { return Math.hypot(A.x - dp[0], A.z - dp[1]); }
+        function list(sz, ends, front) {
+          var L = []; ALL.forEach(function (w) {
+            var S = spots(q, w, sz), T = S.b < S.a - 0.001 ? [] : ends ? [S.a, S.b] : []; if (!ends) { for (var t = S.a; t < S.b; t += 0.16) T.push(t); if (S.b >= S.a) T.push(S.b); }
+            T.forEach(function (t) { var A = at(q, w, t, sz), F = FACE[w], wl = isWall(q, w, A.b); if (!wl || hit(A.b, clear, ends ? 0.02 : 0)) return; L.push({ A: A, w: w, t: t, sz: sz, out: wl === "out", low: Math.abs(t - S.a) < 0.01, zone: [A.b[0] + Math.min(0, F[1] * front), A.b[1] + Math.max(0, F[1] * front), A.b[2] + Math.min(0, F[2] * front), A.b[3] + Math.max(0, F[2] * front)], p: [A.x + F[1] * (sz[1] + 0.40), A.z + F[2] * (sz[1] + 0.40)] }); });
+          }); return L;
+        }
+        [[0.9, 0.9], [0.8, 0.8], [0.72, 0.72]].some(function (ss) {
+          var Sh = list(ss, true, 0), C = list(WC, false, 0.36), W = list(WB, false, 0.34), all = [];
+          Sh.forEach(function (s) { var cs = [(s.A.b[0] + s.A.b[1]) / 2, (s.A.b[2] + s.A.b[3]) / 2]; C.forEach(function (c) {
+            if (hit(c.A.b, [s.A.b], 0.05) || hit(c.zone, [s.A.b], -0.12)) return; var cc = [(c.A.b[0] + c.A.b[1]) / 2, (c.A.b[2] + c.A.b[3]) / 2], ds = Math.hypot(cc[0] - cs[0], cc[1] - cs[1]); if (ds < 0.75) return;
+            W.forEach(function (w) { if (hit(w.A.b, [s.A.b, c.A.b], 0.05) || hit(w.zone, [s.A.b, c.A.b], -0.1)) return; all.push([-1.3 * far(s.A) + 0.5 * ds + far(w.A) + (w.out ? 0.6 : 0) + (c.w === s.w ? -0.3 : 0), s, c, w]); });
+          }); });
+          all.sort(function (a, b) { return a[0] - b[0]; });
+          for (var i = 0; i < all.length && i < 900 && !got; i += i < 60 ? 1 : 7) {
+            var e = all[i], n = solid.length; solid.push(e[2].A.b, e[3].A.b); pts.push(e[2].p, e[3].p, [(e[1].A.b[0] + e[1].A.b[1]) / 2, (e[1].A.b[2] + e[1].A.b[3]) / 2]); if (walk()) got = e; else solid.length = n; pts.length = ns;
+          }
+          return got;
+        });
+        if (!got) { wall("wc_western", ALL, { far: dp, pull: "end" }); wall("washbasin", ALL, { near: dp }); r.tight = true; return; }
+        var s = got[1], F = FACE[s.w], c = got[2], b = got[3], h = s.sz[0] / 2, cs = Math.cos(F[0]), sn = Math.sin(F[0]), side = (mid[0] - s.A.x) * cs - (mid[1] - s.A.z) * sn > 0 ? 1 : -1;        // side: which way, in the shower's own frame, the room is
+        put("wc_western", c.A.x, c.A.z, FACE[c.w][0], c.A.b, WC, { v: style }); put("washbasin", b.A.x, b.A.z, FACE[b.w][0], b.A.b, WB, { v: style });
+        // a glass screen on the room's side of it, where one can still step in past its end
+        var gx = -0.45, g0 = [s.A.x + gx * cs + 0.02 * sn, s.A.z - gx * sn + 0.02 * cs], g1 = [s.A.x + gx * cs + 0.89 * sn, s.A.z - gx * sn + 0.89 * cs], gb = [Math.min(g0[0], g1[0]) - 0.02, Math.max(g0[0], g1[0]) + 0.02, Math.min(g0[1], g1[1]) - 0.02, Math.max(g0[1], g1[1]) + 0.02], glass = false;
+        if (side < 0 && h > 0.44 && !hit(gb, solid, 0.03) && !hit(gb, clear, 0)) { solid.push(gb); pts.push(c.p, b.p, [(s.A.b[0] + s.A.b[1]) / 2 + F[1] * 0.1, (s.A.b[2] + s.A.b[3]) / 2 + F[2] * 0.1]); glass = walk(); pts.length = ns; if (!glass) solid.pop(); }
+        put("shower", s.A.x, s.A.z, F[0], glass ? gb : null, glass ? [0, 0, 2, 1] : null, { v: glass ? 1 : 0 }); r.wet = s.A.b;
+        put("geyser", s.A.x - side * 0.25 * cs, s.A.z + side * 0.25 * sn, F[0], null, null, { v: 0 });
+        put("bucket_mug", s.A.x - side * (h - 0.24) * cs + (s.sz[1] - 0.24) * sn, s.A.z + side * (h - 0.24) * sn + (s.sz[1] - 0.24) * cs, F[0], null, null, {});
+        // the towel rail: a wall with nothing before it, out of the wet
+        var TR = [0.64, 0.12], best = null, bs = 1e9; ALL.forEach(function (w) { var S = spots(q, w, TR); for (var t = S.a; t <= S.b + 0.001; t += 0.1) { var A = at(q, w, t, TR); if (hit(A.b, [s.A.b, c.A.b, b.A.b], 0.04) || !isWall(q, w, A.b) || clear.some(function (k) { return hit(A.b, [k], 0) && Math.abs(A.x - dp[0]) + Math.abs(A.z - dp[1]) < 0.9; })) continue; var sc = Math.hypot(A.x - s.A.x, A.z - s.A.z) + (isWall(q, w, A.b) === "out" ? 0.5 : 0); if (sc < bs) { bs = sc; best = [w, t]; } } });
+        if (best) hang("towel_rail", best[0], q, best[1], style);
+      }
       var ALL = ["N", "W", "E", "S"], mid = [(q[0] + q[1]) / 2, (q[2] + q[3]) / 2];
       if (r.type === "living" || r.type === "studio") {
         fan(q); light(q); var en = P.doors.filter(function (d) { return d.front && (d.hi === ri || d.lo === ri); })[0], tv = null, W = q[1] - q[0], D = q[3] - q[2], or = W < D ? ["W", "E"] : ["N", "S"], sofa = area > 11 ? "sofa3" : "sofa2";
@@ -196,10 +232,7 @@ LVS.Homes = (function () {
         if (run && run.n === 1) wall("kitchen_sink", ALL, {}); if (run && run.n < 3 && area > 5) wall("kitchen_counter", ALL, {});
         wall("fridge", ALL, { tall: 2, front: 0.4 }); if (area > 6) wall("washing_machine", ALL, {}); put("tube_light", mid[0], q[2] + 0.08, 0, null, null, { v: 0 });
       } else if (r.type === "bath") {
-        var dr = P.doors.filter(function (d) { return d.bath && (d.hi === ri || d.lo === ri); })[0], dp = dr ? (dr.ax === "x" ? [dr.at, dr.c] : [dr.c, dr.at]) : mid;
-        var sh = wall("shower", ALL, { far: dp, pull: "end" }); var wc = wall("wc_western", ALL, { front: 0.35, far: dp, pull: "end" }) || wall("wc_western", ALL, {}); wall("washbasin", ALL, { near: dp, front: 0.3 }) || wall("washbasin", ALL, {});
-        if (sh) { put("bucket_mug", sh.A.x + FACE[sh.w][1] * 0.3 + (FACE[sh.w][2] ? 0.3 : 0), sh.A.z + FACE[sh.w][2] * 0.3 + (FACE[sh.w][1] ? 0.3 : 0), 0, null, null, {}); hang("geyser", sh.w, q, Math.max(spots(q, sh.w, [0.42]).a, sh.t - 0.62), 0); }
-        var tw = ALL.filter(function (w) { return (!sh || w !== sh.w) && (!wc || w !== wc.w); }).filter(function (w) { var t = w === "N" || w === "S" ? mid[0] : mid[1]; return isWall(q, w, at(q, w, t, [0.64, 0.1]).b); })[0]; if (tw) hang("towel_rail", tw, q, tw === "N" || tw === "S" ? mid[0] : mid[1], style);
+        bath();
       }
       r.area = area;
     });

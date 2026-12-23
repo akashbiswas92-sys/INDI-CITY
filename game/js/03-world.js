@@ -412,7 +412,7 @@ LVS.World = (function () {
 
     // past the city's west wall: a strip of path, then broken rock down into the sea
     if (LVS.Terrain && LVS.Terrain.rockGeo) {
-      var rgs = [LVS.Terrain.rockGeo(101), LVS.Terrain.rockGeo(202), LVS.Terrain.rockGeo(303, { flat: true })], rmat = LVS.Terrain.rockMat(0x8a8884);
+      var rgs = [LVS.Terrain.rockGeo(101, { detail: 2 }), LVS.Terrain.rockGeo(202, { detail: 2 }), LVS.Terrain.rockGeo(303, { flat: true, detail: 2 })], rmat = LVS.Terrain.rockMat(0x8a8884);
       var rr3 = 5; function r3() { rr3 = (rr3 * 16807) % 2147483647; return rr3 / 2147483647; }
       var rims = rgs.map(function (g) { var im = new THREE.InstancedMesh(g, rmat, 260); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.userData.noEdit = true; scene.add(im); return im; });
       var rq = new THREE.Quaternion(), rm4 = new THREE.Matrix4(), ry = new THREE.Vector3(0, 1, 0);
@@ -592,6 +592,7 @@ LVS.World = (function () {
     }
 
     if (LVS.Bayfront) LVS.Bayfront.update(dt);
+    if (LVS.SeaTraffic) LVS.SeaTraffic.update(dt);
 
     // birds circle over the bay, boats drift
     for (var b = 0; b < birds.length; b++) {

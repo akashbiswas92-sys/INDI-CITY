@@ -51,8 +51,9 @@ LVS.City = (function () {
     m("metal", { roughness: 0.35, metalness: 0.6 }); TILE.metal = 1;
     m("glass", { roughness: 0.06, metalness: 0.5, envMapIntensity: 1.6, transparent: true, opacity: 0.4, depthWrite: false }); TILE.glass = 1;
     m("water", { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 }); TILE.water = 1;
+    m("pane", { roughness: 0.12 });     TILE.pane = 1;        // a window with a room worked out behind it (LVS.Bayfront.skin)
     MAT.facade.polygonOffset = false;
-    if (LVS.Bayfront) { LVS.Bayfront.skin(MAT.facade); LVS.Bayfront.skin(MAT.concrete); MAT.facade.userData.sk = MAT.concrete.userData.sk = 1.2; MAT.glass.userData.glass = true; LVS.Bayfront.indoor(MAT.plaster); LVS.Bayfront.indoor(MAT.tiles); }      // rain streaks, soot, patches (js/03yd-bayfront.js)
+    if (LVS.Bayfront) { LVS.Bayfront.skin(MAT.facade); LVS.Bayfront.skin(MAT.concrete); LVS.Bayfront.skin(MAT.pane); MAT.pane.userData.sk = 2.3; LVS.Bayfront.ground(MAT.asphalt, "lane"); LVS.Bayfront.ground(MAT.pavers, "pave"); MAT.facade.userData.sk = MAT.concrete.userData.sk = 1.2; MAT.glass.userData.glass = true; LVS.Bayfront.indoor(MAT.plaster); LVS.Bayfront.indoor(MAT.tiles); }      // rain streaks, soot, patches (js/03yd-bayfront.js)
     var tl = new THREE.TextureLoader();
     function tex(mat, file, nfile, aniso) {
       tl.load(file, function (t) {
@@ -410,22 +411,25 @@ LVS.City = (function () {
     dining: ["dining4", 0], chair: [null], night: ["nightstand", 0.27], sdesk: ["study_desk", 0.42], schair: ["office_chair", 0], frame: ["picture", 0], clock: ["clock", 0], plant: ["plant", 0], microwave: [null], pot: [null], rug: ["rug", 0] };
   var dressed = null, dressKey = "", dressV = 0, GHOST = null;
   function isHome(b) { return b && (b.kind === "house" || b.kind === "flat"); }
-  function fits(pl, type) { return pl.bld >= 0 && FIT[type] && LVS.Fittings && LVS.Fittings.place && isHome(buildings[pl.bld]); }
+  // shops, the hospital, the school and the police station: the same, but only these of theirs (the rest stay as they are)
+  var FITS = { shelf: ["shop_shelf", 0.22], goods: [null] }; ["toilet", "bsink", "bucket", "clock", "frame", "plant", "fan"].forEach(function (k) { FITS[k] = FIT[k]; }); FITS.hospbed = ["hospital_bed", 1.06]; FITS.ochair = ["office_chair", 0]; FITS.woodshelf = ["bookshelf", 0.18];
+  function fitOf(b, type) { var f = isHome(b) ? FIT : b ? FITS : null; if (type === "woodshelf" && b && (b.kind === "shop" || b.kind === "hospital")) return null; return f && f[type]; }
+  function fits(pl, type) { return pl.bld >= 0 && LVS.Fittings && LVS.Fittings.place && !!fitOf(buildings[pl.bld], type); }
   function ghosts(pt) {
     if (!GHOST) { GHOST = new THREE.MeshBasicMaterial(); GHOST.visible = false; }
     pt.gh = pt.subs.map(function (im) { var g = new THREE.InstancedMesh(im.geometry, GHOST, Math.max(1, im.instanceMatrix.count)); g.count = 0; g.frustumCulled = false; g.userData.propType = pt.type; g.userData.ghost = true; propRoot.add(g); return g; });
   }
   function dressHome(px, pz) {
     var F = LVS.Fittings; if (!F || !F.place) return;
-    var B = isHome(inside) ? inside : null, lv = B ? lvShown : 0, bd = 9;
-    if (!B && !inside) buildings.forEach(function (b) { if (!nearB[b.idx] || !isHome(b)) return; var d = Math.max(b.minX - px, px - b.maxX, b.minZ - pz, pz - b.maxZ); if (d < bd) { bd = d; B = b; } });
+    var B = inside || null, lv = B ? lvShown : 0, bd = 9;
+    if (!B && !inside) buildings.forEach(function (b) { if (!nearB[b.idx]) return; var d = Math.max(b.minX - px, px - b.maxX, b.minZ - pz, pz - b.maxZ); if (d < bd) { bd = d; B = b; } });
     if (B && B.upper && lv > B.upper) lv = B.upper;
     var key = B ? B.idx + ":" + lv + ":" + dressV : ""; if (key === dressKey) return; dressKey = key;
     if (dressed) { root.remove(dressed); if (dressed.userData.dispose) dressed.userData.dispose(); dressed = null; }
     if (!B) return;
     var L = [], n = 0;
     Object.keys(FIT).forEach(function (type) {
-      var f = FIT[type], pt = props[type]; if (!f[0] || !pt) return;
+      var f = fitOf(B, type), pt = props[type]; if (!f || !f[0] || !pt) return;
       pt.place.forEach(function (pl) {
         if (pl.bld !== B.idx || pl.lv !== lv || pl.del) return; n++;
         var y = pl.m.elements[13]; if (f[0] === "picture" || f[0] === "clock") y = B.y0 + lv * WALL_H;                // (they know their height on the wall)
@@ -744,11 +748,35 @@ LVS.City = (function () {
         var fc = o.door ? "#8a745c" : "#b9b6ab", f0 = o.door ? 0 : Math.max(0, o.y0 - 0.05), f1 = Math.min(H, o.y1 + 0.06);
         seg(o.a - 0.06, o.a, f0, f1, false, fc); seg(o.b, o.b + 0.06, f0, f1, false, fc); seg(o.a - 0.06, o.b + 0.06, o.y1, f1, false, fc); if (o.y0 > 0.06) seg(o.a - 0.06, o.b + 0.06, f0, o.y0, false, fc);
       }
+      if (!o.door && !toRoof && o.glass !== false && self.kind !== "house" && self.kind !== "flat" && Math.abs(Math.abs(at) - (alongZ ? self.W : self.D) / 2) < 0.02) self.sash(alongZ, at, o.a, o.b, o.y0, o.y1, at > 0 ? 1 : -1, { grille: self.kind === "police" || (self.kind === "school" && at < 0), flat: o.y1 > 2.45, plain: o.b - o.a <= 2.2 });
       if (o.door) { col(cs, o.a); cs = o.b; }
       u = o.b;
     });
     seg(u, b, 0, H);
     col(cs, b);
+  };
+  /* The outside of a window of the public buildings and shops: a sill, a slab against sun and rain, a frame
+     in lights and, if wanted, a grille. out: +1 or -1 along the wall's normal; v0, v1: heights over the floor.
+     room: also a pane with a room behind it (an upper storey with nothing inside). */
+  Bld.prototype.sash = function (alongZ, at, a, b, v0, v1, out, o) {
+    var self = this, y = this.y0, f = at + out * 0.08; o = o || {};
+    function bx(u0, u1, h0, h1, d0, d1, col, mk) { var p = Math.min(f + out * d0, f + out * d1), q = Math.max(f + out * d0, f + out * d1); if (alongZ) self.box(p, q, y + h0, y + h1, u0, u1, col, mk || "plain", o.roof); else self.box(u0, u1, y + h0, y + h1, p, q, col, mk || "plain", o.roof); }
+    var fc = o.frame || "#e6e4dc", n = Math.max(1, Math.round((b - a) / 0.85)), i;
+    if (o.room) {
+      var B = o.roof ? this.roofB : this.shell, d = B.arr("pane"), c0 = d.c.length; bx(a, b, v0, v1, 0, 0.015, "#808080", "pane");
+      for (i = c0; i < d.c.length; i += 3) { d.c[i] = 0.3; d.c[i + 1] = (d.p[i + 1] - y - (o.lift || 0)) / 4; d.c[i + 2] = rng(a * 3.1 + at + v0); }
+      [[a - 0.07, a, v0, v1], [b, b + 0.07, v0, v1], [a - 0.07, b + 0.07, v1, v1 + 0.07]].forEach(function (e) { bx(e[0], e[1], e[2], e[3], 0, 0.07, fc); });
+    }
+    bx(a - 0.12, b + 0.12, v0 - 0.12, v0 - 0.03, 0, 0.16, "#cfcabd", "concrete");
+    if (!o.flat) bx(a - 0.22, b + 0.22, v1 + 0.16, v1 + 0.23, 0, 0.42, "#cfcabd", "concrete");
+    var d0 = o.room ? 0.015 : -0.08, d1 = o.room ? 0.05 : -0.03;
+    if (!o.plain) for (i = 1; i < n; i++) { var u = a + (b - a) * i / n; bx(u - 0.025, u + 0.025, v0, v1, d0, d1, fc); }
+    if (!o.plain && v1 - v0 > 1.1) bx(a, b, v1 - 0.42, v1 - 0.38, d0, d1, fc);
+    if (o.grille) { for (var g = a + 0.14; g < b - 0.05; g += 0.17) bx(g - 0.008, g + 0.008, v0, v1, 0.075, 0.09, "#3c4144"); [0.25, 0.75].forEach(function (k) { var h = v0 + (v1 - v0) * k; bx(a - 0.04, b + 0.04, h - 0.012, h + 0.012, 0.075, 0.095, "#3c4144"); }); }
+  };
+  /* rain-water pipes down an outside wall (both long sides): at these places along it */
+  Bld.prototype.pipes = function (list, h) {
+    var self = this, d = this.D / 2; list.forEach(function (x) { [-1, 1].forEach(function (e) { var f = e * (d + 0.09), q = f + e * 0.1; self.box(x - 0.05, x + 0.05, FLOOR, self.y0 + h, Math.min(f, q), Math.max(f, q), "#8d9092", "plain"); for (var y = 1.2; y < h; y += 2) self.box(x - 0.08, x + 0.08, self.y0 + y, self.y0 + y + 0.05, Math.min(f, q + e * 0.02), Math.max(f, q + e * 0.02), "#6d7072", "plain"); }); });
   };
   /* Open door leaf standing against the wall beside a doorway. */
   /* The way a doorway's leaf swings and its colour (the leaf itself is js/03k-doors.js). */
@@ -818,7 +846,7 @@ LVS.City = (function () {
     roofChunk(this.x, this.z).push(this.roofB);
     var dp = this.w(door[0], door[1] + 1.2), ip = this.w(door[0], door[1] - 1.5);
     var b = { idx: this.idx, chunk: chunkKey(this.x, this.z), kind: this.kind, name: this.name, label: label, minX: r[0] + 0.1, maxX: r[1] - 0.1, minZ: r[2] + 0.1, maxZ: r[3] - 0.1, roof: roof,
-      y0: this.y0, extra: [], door: { x: dp[0], z: dp[1] }, inside: { x: ip[0], z: ip[1] }, rooms: this.rooms || [],
+      y0: this.y0, extra: this.extra || [], door: { x: dp[0], z: dp[1] }, inside: { x: ip[0], z: ip[1] }, rooms: this.rooms || [],
       ox: this.x, oz: this.z, c: this.c, s: this.s, rot: this.rot };
     buildings.push(b);
     this.bref = b;
@@ -1130,7 +1158,8 @@ LVS.City = (function () {
   function buildShop(B, kind, seed) {
     var d = SHOPS[kind], ext = S(FACADES[(seed + 3) % FACADES.length], "facade"), inn = S(kind === "pharmacy" ? "#f3f6f7" : "#f1e9d8");
     B.W = 10; B.D = 12;
-    B.floor(-5, 5, -6, 6, "terrazzo", kind === "cafe" ? "#e6d8c4" : "#eeeae2");
+    B.floor(-5, 5, -6, 6, "tiles", kind === "cafe" ? "#d9cdb8" : "#dfdcd4");
+    B.pipes([-4.7, 4.7], WALL_H);
     B.room("shop", -5, 5, -3, 6); B.room("store room", -5, 1, -6, -3); B.room("toilet", 1, 5, -6, -3);
     // glass shopfront with a wide door
     B.wall(false, 6, -5, 5, ext, inn, [{ a: -4.6, b: -1.3, y0: 0.45, y1: 2.6 }, { a: -1.1, b: 1.1, y0: 0, y1: 2.6, door: true }, { a: 1.3, b: 4.6, y0: 0.45, y1: 2.6 }]);
@@ -1142,7 +1171,10 @@ LVS.City = (function () {
     B.wall(true, 1, -6, -3, inn, inn, []);
     B.doorLeaf(false, -3, 2.5, 3.5, -1);
     B.prop("toilet", 3, -5.55, 0); B.prop("bsink", 4.6, -4.2, -Math.PI / 2); B.prop("bucket", 1.6, -5.6, 0);
-    B.prop("box", -4.5, -5.5, 0.3); B.prop("box", -4.4, -4.9, -0.2); B.prop("box", -3.8, -5.5, 0.1); B.prop("shelf", -1.0, -5.65, 0); B.prop("goods", -1.0, -5.65, 0);
+    B.prop("box", -4.5, -5.5, 0.3); B.prop("box", -4.4, -4.9, -0.2); B.prop("box", -3.8, -5.5, 0.1); B.prop("box", -4.45, -5.45, 0.1, 0.42); B.prop("box", -3.85, -5.45, -0.15, 0.42); B.prop("box", -4.4, -5.0, 0.4, 0.42); B.prop("shelf", -1.0, -5.65, 0); B.prop("goods", -1.0, -5.65, 0);
+    B.prop("shelf", 0.72, -4.3, -Math.PI / 2); B.prop("goods", 0.72, -4.3, -Math.PI / 2);
+    [[-5, 1, -5.92, -5.905], [-5, -2.7, -3.095, -3.08], [-1.5, 1, -3.095, -3.08]].forEach(function (e) { B.box(e[0] + 0.08, e[1] - 0.08, B.y0, B.y0 + 0.1, e[2], e[3], "#7a6a5a", "plain"); }); B.box(-4.92, -4.905, B.y0, B.y0 + 0.1, -5.92, -3.08, "#7a6a5a", "plain"); B.box(0.905, 0.92, B.y0, B.y0 + 0.1, -5.92, -3.08, "#7a6a5a", "plain");
+    (function () { [["tube_light", -2, -3.1, Math.PI, 2.45], ["tube_light", 0, -2.9, 0, 2.6], ["gas_cylinder", -4.6, -3.5, 0, 0]].forEach(function (e, i) { var w = B.w(e[1], e[2]); if (e[0] === "gas_cylinder" && kind !== "cafe" && kind !== "bakery") return; B.extra = (B.extra || []).concat([{ name: e[0], x: w[0], y: B.y0 + e[4], z: w[1], ry: B.yaw(e[3]), lv: 0, variant: i }]); }); })();
     B.prop("fan", 0, 1.5, 0, WALL_H);
     var sx = kind === "pharmacy" ? 0 : -2.8;
     if (kind === "grocery") {
@@ -1196,7 +1228,7 @@ LVS.City = (function () {
   function buildHospital(B) {
     var ext = S("#eef1ee", "facade"), inn = S("#eef5f1"), ward = S("#e3f0ea"), loo = S("#f4f7f8", "tiles");
     B.W = 40; B.D = 18;
-    B.floor(-20, 20, -9, 9, "terrazzo", "#eef0ec");
+    B.floor(-20, 20, -9, 9, "tiles", "#eef0ec");
     var win = function (a, b) { return { a: a, b: b, y0: 0.9, y1: 2.3 }; };
     B.wall(false, 9, -20, 20, ext, inn, [win(-18.5, -15.5), win(-13, -10), { a: -6.5, b: -2.2, y0: 0.4, y1: 2.6 }, { a: -2, b: 2, y0: 0, y1: 2.6, door: true }, { a: 2.2, b: 6.5, y0: 0.4, y1: 2.6 }, win(10, 13), win(15.5, 18.5)]);
     B.wall(false, -9, -20, 20, inn, ext, [win(-19, -17), win(-15, -13), win(-11, -9), win(10, 13), win(15, 18)]);
@@ -1255,10 +1287,10 @@ LVS.City = (function () {
     B.box(-20.08, -19.92, y, y + WALL_H, -9, 9, ext.col, "facade", true);
     B.box(19.92, 20.08, y, y + WALL_H, -9, 9, ext.col, "facade", true);
     for (var wx = -18; wx <= 16; wx += 4) {
-      B.box(wx, wx + 2.4, y + 0.9, y + 2.3, 9.08, 9.12, "#4b5b66", "glass", true);
-      B.box(wx, wx + 2.4, y + 0.9, y + 2.3, -9.12, -9.08, "#4b5b66", "glass", true);
+      [9, -9].forEach(function (at) { B.sash(false, at, wx, wx + 2.4, WALL_H + 0.9, WALL_H + 2.3, at > 0 ? 1 : -1, { room: true, roof: true, lift: WALL_H }); });
     }
-    B.box(-20.05, 20.05, y + 1.1, y + 1.3, 9.08, 9.14, "#c62f3a", "plain", true);   // red band
+    B.box(-20.05, 20.05, y + 0.24, y + 0.44, 9.08, 9.14, "#c62f3a", "plain", true); B.box(-20.05, 20.05, y + 0.24, y + 0.44, -9.14, -9.08, "#c62f3a", "plain", true);   // red band
+    B.pipes([-19.2, -14.2, -7.5, 7.5, 14.2, 19.2], WALL_H * 2);
     B.roof(WALL_H * 2 - 0.1, "#e2e2dc");
     B.sign("अस्पताल", "CITY HOSPITAL", "#ffffff", "#c62f3a", 0, 3.6, 9.45, 9, 1.7, "cross");
     B.box(-4, 4, B.y0 + 2.8, B.y0 + 3.0, 9, 11.5, "#dcdcd6", "concrete");       // entrance canopy
@@ -1271,7 +1303,7 @@ LVS.City = (function () {
   function buildSchool(B) {
     var ext = S("#f0d49a", "facade"), inn = S("#f6f0dc"), cls = S("#e8efe0");
     B.W = 36; B.D = 16;
-    B.floor(-18, 18, -8, 8, "terrazzo", "#e9e2d2");
+    B.floor(-18, 18, -8, 8, "tiles", "#e9e2d2");
     var win = function (a, b) { return { a: a, b: b, y0: 0.9, y1: 2.3 }; };
     B.wall(false, 8, -18, 18, ext, inn, [win(-16, -12), win(-9, -5), { a: -1.1, b: 1.1, y0: 0, y1: 2.4, door: true }, win(5, 9), win(12, 16)]);
     B.wall(false, -8, -18, 18, cls, ext, [win(-16, -13), win(-10, -7), win(-4, -1), win(1, 4), win(7, 10), win(13, 16)]);
@@ -1302,7 +1334,8 @@ LVS.City = (function () {
     B.box(-18.05, 18.05, y, y + WALL_H, -8.08, -7.92, ext.col, "facade", true);
     B.box(-18.08, -17.92, y, y + WALL_H, -8, 8, ext.col, "facade", true);
     B.box(17.92, 18.08, y, y + WALL_H, -8, 8, ext.col, "facade", true);
-    for (var wx = -16; wx <= 14; wx += 3.5) { B.box(wx, wx + 2, y + 0.9, y + 2.3, 8.08, 8.12, "#4b5b66", "glass", true); B.box(wx, wx + 2, y + 0.9, y + 2.3, -8.12, -8.08, "#4b5b66", "glass", true); }
+    for (var wx = -16; wx <= 14; wx += 3.5) [8, -8].forEach(function (at) { B.sash(false, at, wx, wx + 2, WALL_H + 0.9, WALL_H + 2.3, at > 0 ? 1 : -1, { room: true, roof: true, lift: WALL_H, grille: at < 0 }); });
+    B.box(-18.05, 18.05, y + 0.2, y + 0.42, 8.08, 8.13, "#8c3b2a", "plain", true); B.box(-18.05, 18.05, y + 0.2, y + 0.42, -8.13, -8.08, "#8c3b2a", "plain", true); B.pipes([-17.3, -4.6, 11, 17.3], WALL_H * 2);
     B.roof(WALL_H * 2 - 0.1, "#d9cdb2");
     B.sign("सरकारी विद्यालय", "CITY PUBLIC SCHOOL", "#7a1f1f", "#fff2cc", 0, 3.5, 8.42, 9, 1.6);
     B.box(-1.5, 1.5, FLOOR - 0.02, B.y0 - 0.02, 8, 10, "#b7aea2", "concrete");
@@ -1313,7 +1346,7 @@ LVS.City = (function () {
   function buildPolice(B) {
     var ext = S("#e8e4dc", "facade"), inn = S("#eef0f2");
     B.W = 16; B.D = 14;
-    B.floor(-8, 8, -7, 7, "terrazzo", "#dedcd6");
+    B.floor(-8, 8, -7, 7, "tiles", "#dedcd6");
     var win = function (a, b) { return { a: a, b: b, y0: 0.9, y1: 2.2 }; };
     B.wall(false, 7, -8, 8, ext, inn, [win(-7, -5), { a: -3.6, b: -2.4, y0: 0, y1: 2.3, door: true }, win(2, 6)]);
     B.wall(false, -7, -8, 8, inn, ext, [{ a: 5.2, b: 6.8, y0: 1.8, y1: 2.3 }]);

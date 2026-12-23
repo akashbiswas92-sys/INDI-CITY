@@ -831,13 +831,16 @@ LVS.Main = (function () {
     // drag up or down (Page Up / Down) tilts the camera over you or down low
     var pit = Math.max(-1.35, Math.min(1.25, tilt)) * (1 - st.camIndoor), hd = dist * Math.cos(pit), vu = up + dist * Math.sin(pit);
     // ☁ tilted below -0.5 (outdoors): the camera stays just over the ground and looks up past you at the sky
-    var sky = !indoor && pit < -0.5 ? Math.min(0.85, -pit - 0.5) : 0;
+    var inS = null, sky = !indoor && pit < -0.5 ? Math.min(0.85, -pit - 0.5) : 0;
     // indoors, the chase, wide and front views come in close and stay this side of the walls
     if (indoor && st.camIndoor < 0.5) {
       hd = Math.min(hd, 2.4 * zoom); vu = Math.min(vu, 1.1 + hd * Math.sin(Math.max(0, pit)));
       var k = 1, n = 12;
       for (var si = 1; si <= n; si++) { var f = si / n, sx = tx - Math.sin(ang) * hd * f, sz = tz - Math.cos(ang) * hd * f; if (PH.resolveCircle(sx, sz, 0.18, 0, st.player.lv).hit) { k = Math.max(0.12, (si - 1) / n); break; } }
       hd *= k;
+      // the camera at a person's height, under the doors' lintels: it can stand in a doorway behind you; close in, it looks over your shoulder
+      vu = Math.min(vu, (hd < 0.9 ? 0.56 : 0.36) + Math.max(0, pit) * 0.35);
+      if (hd < 1.1 && !st.focus) { var sh = 0.34 * (1 - hd / 1.6), rx = -Math.cos(ang), rz = Math.sin(ang); if (PH.resolveCircle(tx + rx * sh, tz + rz * sh, 0.12, 0, p.lv).hit) { rx = -rx; rz = -rz; } if (!PH.resolveCircle(tx + rx * sh, tz + rz * sh, 0.12, 0, p.lv).hit) { inS = [rx * sh, rz * sh]; } }
     }
     // in an island road tunnel (js/03d-islands.js) the camera stays under the vault and inside the bore
     var IS = LVS.Islands, tr0 = !indoor && IS && IS.roadAt ? IS.roadAt(p.x, p.z) : null;
@@ -848,7 +851,9 @@ LVS.Main = (function () {
     // 🤿 diving (js/03o-swim.js): the camera follows you down under the surface
     var dv = !st.focus && p.swim && (p.swim.diveY || 0) < -0.4;
     if (dv) { ty = p.y + 0.5; vu = Math.min(vu, 0.8); hd = Math.min(hd, 3.6 * zoom); }
+    if (inS) { tx += inS[0]; tz += inS[1]; }
     st.camera.position.set(tx - Math.sin(ang) * hd, ty + vu, tz - Math.cos(ang) * hd);
+    if (!indoor && LVS.Bayfront && LVS.Bayfront.roofAt) st.camera.position.y = Math.min(st.camera.position.y, LVS.Bayfront.roofAt(st.camera.position.x, st.camera.position.z));    // (under the bus shelter's roof, not through it)
     if (dv) st.camera.position.y = Math.min(st.camera.position.y, -0.35);
     else if (LVS.Bharat && LVS.Bharat.current() && !topT) LVS.Bharat.camera(st.camera, tx, ty, tz);
     if (st.camIndoor > 0.6) st.camera.position.y = Math.max(st.camera.position.y, ty + 1);
@@ -860,6 +865,7 @@ LVS.Main = (function () {
     // a face close-up after tapping a person (js/06g-face.js)
     var now = performance.now(), cdt = Math.min(0.1, (now - (st._camT || now)) / 1000); st._camT = now;
     if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), cdt)) return;
+    if (indoor && !topT && M !== 1 && !st.focus) { var ah = 1.7 * Math.max(0, 1 - hd / 2.6) + 0.3; tx += Math.sin(ang) * ah; tz += Math.cos(ang) * ah; ty -= 0.25; }       // (close behind you in a small room: it looks ahead, not down on your hair)
     st.camera.lookAt(tx, ty, tz);
   }
 

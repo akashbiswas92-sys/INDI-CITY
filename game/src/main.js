@@ -37,6 +37,7 @@ import "../js/03y-temples.js";      // 🛕 their temples: spires, halls, sanctu
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
 import "../js/03wb-fittings.js";    // 🛋 what stands in a home: beds, sofas, wardrobes, kitchens, bathrooms, doors
 import "../js/03yd-bayfront.js";   // 🌊 the seafront: weathered fronts, road, parapet, tetrapods, palms, lamps, signs, skyline
+import "../js/03yf-seatraffic.js"; // 🚕 the seafront road kept busy: taxis and cars going up and down it
 import "../js/03ye-homes.js";      // 🚪 1 RK to 4 BHK homes on every storey of the blocks
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work

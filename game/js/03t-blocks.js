@@ -193,7 +193,7 @@ LVS.Blocks = (function () {
         outb(S.dec, trim, o.a - 0.08, o.b + 0.08, o.y0 - 0.07, o.y0, 0, 0.09, OF + "+y-y");
         if (style && style.chajja && !o.bay && !o.bath) { outb(S.dec, trim, o.a - 0.2, o.b + 0.2, o.y1 + 0.03, o.y1 + 0.10, 0, 0.46, OF + SD + "+y-y"); if (B.farAO) outb(B.farAO, 0x55504a, o.a - 0.12, o.b + 0.12, o.y1 - 0.16, o.y1 + 0.03, 0.055, 0.06, OF); }      // the sun shade
         else outb(S.dec, trim, o.a - 0.06, o.b + 0.06, o.y1, o.y1 + 0.1, 0, 0.05, OF + "+y-y");   // the lintel
-        if (style && !o.bath && rr() < style.ac) acBox(S.dec, function (h, u0, u1, v0, v1, d0, d1, f) { outb(S.dec, h, u0, u1, v0, v1, d0, d1, f); }, rr() < 0.5 ? o.a + 0.1 : o.b - 0.9, o.y0 - 0.72, OF, SD);
+        if (style && !o.bath && !(lv === 1 && axis === "x" && out > 0 && B.o.ground === "shop") && rr() < style.ac) acBox(S.dec, function (h, u0, u1, v0, v1, d0, d1, f) { outb(S.dec, h, u0, u1, v0, v1, d0, d1, f); }, rr() < 0.5 ? o.a + 0.1 : o.b - 0.9, o.y0 - 0.72, OF, SD);
       } else {
         if (o.kind === "door" || o.kind === "open") { B.farGl.s = 2.8; outb(B.farGl, 0x14110e, o.a, o.b, y, o.y1, 0.02, 0.04, OF); }
         sol(run0, o.a); run0 = o.b;                                     // a door or an open front: a gap
@@ -225,6 +225,13 @@ LVS.Blocks = (function () {
       if (bath) out.push({ a: m - 0.32, b: m + 0.32, y0: y + 1.6, y1: y + 2.2, kind: "win", bath: true });
       else out.push({ a: got[0], b: got[1], y0: y + (wide ? 0.55 : 0.9), y1: y + Math.min(fh - 0.45, wide ? fh - 0.4 : 2.35), kind: "win" });
     }
+    return out;
+  }
+
+  // the same along a wall of a home, room by room: every room on it has its own (L: the rooms along it; between the homes and the hall, as before)
+  function roomWindows(L, a0, a1, y, fh, keep, homes) {
+    if (!homes) return windows(a0, a1, y, fh, keep, false, []); var out = [];
+    L.forEach(function (r, i) { var a = i ? r.a : a0, b = i < L.length - 1 ? r.b : a1; if (b - a < 1.0) return; windows(a, b, y, fh, keep, false, r.bath ? [[a, b]] : []).forEach(function (w, j) { if (!r.bath || !j) out.push(w); }); });
     return out;
   }
 
@@ -386,7 +393,7 @@ LVS.Blocks = (function () {
         else front = front.concat(windows(S0 + 0.2, I.x1, y, fh, keepF, office, baths(rf)));
       } else front = windows(I.x0 - T, I.x1 + T, y, fh, keepF, office, baths(rf));
       if (PL && k > 0) dress(B, S, k, y, top, front, PL);
-      var wb = windows(I.x0 - T, I.x1 + T, y, fh, [keepS, [C.ax0 - 0.2, C.bx1 + 0.2]].concat(cuts(rk)), office, baths(rk)), wr = windows(I.z0, I.z1, y, fh, cuts(rr), office, baths(rr));
+      var keepB = [keepS, [C.ax0 - 0.2, C.bx1 + 0.2]].concat(cuts(rk)), wb = office ? windows(I.x0 - T, I.x1 + T, y, fh, keepB, true, []) : roomWindows(rk, I.x0 - T, I.x1 + T, y, fh, keepB, H), wr = office ? windows(I.z0, I.z1, y, fh, cuts(rr), true, []) : roomWindows(rr, I.z0, I.z1, y, fh, cuts(rr), H);
       // (the walls' ends reach the corners outside; inside they stop at the rooms)
       wallRun(B, S, "x", I.z1, 1, I.x0 - T, I.x1 + T, yb, top, front, k, paint, trim, rf, style);
       wallRun(B, S, "x", I.z0, -1, I.x0 - T, I.x1 + T, yb, top, wb, k, paint, trim, rk, style);
@@ -600,30 +607,72 @@ LVS.Blocks = (function () {
     B.shopPost = toW(B, (c0 + c1) / 2, cz - 0.6);
     for (var sk = 0; sk < 3; sk++) { var px = F.x1 - 0.8 - sk * 0.7; box(A, 0xd9c9a0, px - 0.3, px + 0.3, y, y + 0.65, I.z1 - 1.3, I.z1 - 0.8); }
   }
-  // the seafront's shops: walls of goods (drawn once for the row, js/03yd-bayfront.js), a glass counter, what each trade keeps on its floor
+  // the seafront's shops: walls of goods (drawn once for the row, js/03yd-bayfront.js), a glass counter near the street, a rack down
+  // the middle, what each trade keeps on its floor; behind a partition the store room. A chemist, a jeweller, a dress shop: glass in front
   function seaShop(B, S, y, top, F, R) {
-    var A = S.inn, I = B.I, H = LVS.Bayfront.signs, kind = [2, 2, 3, 0, 1, 3][B.o.deco % 6], tw = function (x, z) { return toW(B, x, z); }, h = 2.45, zb = I.z0 + 0.42, xr = I.x1 - 0.36, xl = F.x0 + 0.36;
-    H.shelf(tw, kind, F.x0 + 0.05, F.x1 - 0.05, y + 0.02, y + h, kind === 2 ? I.z0 + 0.03 : zb);
-    if (kind !== 2) {
-      box(A, 0x4a3a2c, F.x0, F.x1, y + h, y + h + 0.05, I.z0, zb + 0.02); solid(B, F.x0, F.x1, I.z0, zb, 0);
-      H.shelf(function (q, p) { return tw(p, q); }, kind, I.z0 + 0.5, I.z1 - 1.6, y + 0.02, y + h, xr); box(A, 0x4a3a2c, xr, I.x1, y, y + h + 0.05, I.z1 - 1.6, I.z1 - 1.56); box(A, 0x4a3a2c, xr - 0.02, I.x1, y + h, y + h + 0.05, zb, I.z1 - 1.56); solid(B, xr, I.x1, zb, I.z1 - 1.56, 0);
-      H.shelf(function (q, p) { return tw(p, -q); }, kind, -(I.z1 - 1.6), -(I.z0 + 0.5), y + 0.02, y + h, xl); box(A, 0x4a3a2c, F.x0, xl, y, y + h + 0.05, I.z1 - 1.6, I.z1 - 1.56); box(A, 0x4a3a2c, F.x0, xl + 0.02, y + h, y + h + 0.05, zb, I.z1 - 1.56); solid(B, F.x0, xl, zb, I.z1 - 1.56, 0);
-    } else { H.shelf(function (q, p) { return tw(p, q); }, kind, I.z0 + 0.1, I.z1 - 0.1, y + 0.02, y + h, I.x1 - 0.03); }
-    var cz = I.z0 + 2.0, c0 = F.x0 + 0.9, c1 = Math.min(F.x1 - 1.6, c0 + 3.4);
+    var A = S.inn, I = B.I, H = LVS.Bayfront.signs, dk0 = B.o.deco % 12, trade = dk0 % 6, kind = [2, 2, 3, 0, 1, 4][trade], tw = function (x, z) { return toW(B, x, z); }, h = 2.45, zp = I.z1 - 7.2, zb = zp + 0.44, xr = I.x1 - 0.36, xl = F.x0 + 0.36, WD = 0x4a3a2c, cafe = kind === 2;
+    if (dk0 === 9) kind = 5;
+    function left(q, p) { return tw(p, -q); } function right(q, p) { return tw(p, q); }
+    // the partition, with the store's door in it
+    var g0 = F.x0 + 0.5, g1 = g0 + 0.9, pc = [0xcbb98f, 0xb9c4ae, 0xd3bfae, 0xc9bb98, 0xc6cfcd, 0xb79a8c][trade]; [[F.x0, g0, y], [g0, g1, y + 2.1], [g1, F.x1, y]].forEach(function (q) { box(A, pc, q[0], q[1], q[2], top, zp - 0.05, zp + 0.05); if (q[2] === y) solid(B, q[0], q[1], zp - 0.05, zp + 0.05, 0); });
+    [[g0 - 0.05, g0], [g1, g1 + 0.05]].forEach(function (q) { box(A, 0x5a4632, q[0], q[1], y, y + 2.12, zp - 0.07, zp + 0.07); }); box(A, 0x5a4632, g0 - 0.05, g1 + 0.05, y + 2.08, y + 2.14, zp - 0.07, zp + 0.07); door(B, g0, zp, 1, 0, 0, -1, 0.9, 2.08, y, false, "#7b6a55", 0);
+    for (var c = 0; c < 9; c++) { var cx = F.x0 + 3 + (c % 5) * 1.25 + R() * 0.3, cy = c > 4 ? 0.46 : 0, cs = 0.46; box(A, [0x9c7b52, 0xa88659, 0x8d6e49][c % 3], cx, cx + 0.62, y + cy, y + cy + cs, I.z0 + 0.3, I.z0 + 0.8); box(A, 0xc4b48e, cx + 0.27, cx + 0.35, y + cy + cs, y + cy + cs + 0.003, I.z0 + 0.3, I.z0 + 0.8, "+y"); } solid(B, F.x0 + 3, F.x0 + 8.9, I.z0 + 0.3, I.z0 + 0.8, 0, "prop", 0.9);
+    H.shelf(tw, kind, g1 + 0.15, F.x1 - 0.05, y + 0.02, y + h, cafe ? zp + 0.06 : zb);
+    if (!cafe) {
+      box(A, WD, g1 + 0.1, F.x1, y + h, y + h + 0.05, zp, zb + 0.02); box(A, WD, g1 + 0.1, g1 + 0.15, y, y + h, zp, zb + 0.02); solid(B, g1 + 0.1, F.x1, zp, zb, 0);
+      H.shelf(right, kind, zb + 0.05, I.z1 - 1.6, y + 0.02, y + h, xr); box(A, WD, xr, I.x1, y, y + h + 0.05, I.z1 - 1.6, I.z1 - 1.56); box(A, WD, xr - 0.02, I.x1, y + h, y + h + 0.05, zb, I.z1 - 1.56); solid(B, xr, I.x1, zb, I.z1 - 1.56, 0);
+      H.shelf(left, kind, -(I.z1 - 1.6), -(zp + 1.25), y + 0.02, y + h, xl); box(A, WD, F.x0, xl, y, y + h + 0.05, I.z1 - 1.6, I.z1 - 1.56); box(A, WD, F.x0, xl, y, y + h + 0.05, zp + 1.2, zp + 1.25); box(A, WD, F.x0, xl + 0.02, y + h, y + h + 0.05, zp + 1.2, I.z1 - 1.56); solid(B, F.x0, xl, zp + 1.2, I.z1 - 1.56, 0);
+    } else { H.shelf(right, kind, zp + 0.1, I.z1 - 0.1, y + 0.02, y + h, I.x1 - 0.03); H.shelf(left, kind, -(I.z1 - 0.1), -(zp + 1.2), y + 0.02, y + h, F.x0 + 0.03); }
+    // over the shelves: a painted band; a beam across the ceiling
+    box(A, [0x7d1f1a, 0x24533f, 0x5b2f52, 0x8a5a1c, 0x1f5a4a, 0x3a1a22][trade], F.x0 + 0.01, F.x1 - 0.01, y + h + 0.06, y + h + 0.16, zp + 0.05, zp + 0.07, "+z");
+    var cz = I.z1 - (cafe ? 4.4 : 3.1), c0 = F.x0 + (cafe ? 0.4 : 1.0), c1 = c0 + (cafe ? 2.8 : 3.2);
     // the counter: a glass front with a lit shelf in it, a steel or stone top
     box(A, 0x53402e, c0, c1, y, y + 0.32, cz, cz + 0.62); box(A, 0x18130f, c0 + 0.03, c1 - 0.03, y + 0.32, y + 0.88, cz + 0.05, cz + 0.56); box(A, 0x7b7469, c0 - 0.03, c1 + 0.03, y + 0.9, y + 0.95, cz - 0.03, cz + 0.65); box(A, 0x8b8d8e, c0 + 0.03, c1 - 0.03, y + 0.6, y + 0.615, cz + 0.05, cz + 0.6);
-    var G2 = [0x9a2a22, 0xb98a2a, 0x2f5f86, 0x3f6a3a, 0xc9c0a8, 0x7a4a2a]; for (var g = 0; g < 14; g++) { var gx = c0 + 0.1 + g * (c1 - c0 - 0.3) / 14; box(A, G2[Math.floor(R() * 6)], gx, gx + 0.15, y + 0.615, y + 0.70 + R() * 0.12, cz + 0.4, cz + 0.58, "+x-x+y+z"); box(A, G2[Math.floor(R() * 6)], gx, gx + 0.13, y + 0.33, y + 0.42 + R() * 0.12, cz + 0.4, cz + 0.6, "+x-x+y+z"); }
-    box(A, 0x3a3d3f, c0 + 0.2, c0 + 0.5, y + 0.95, y + 1.02, cz + 0.15, cz + 0.45); box(A, 0x8f9396, c0 + 0.24, c0 + 0.46, y + 1.02, y + 1.05, cz + 0.18, cz + 0.42); [0, 1, 2, 3].forEach(function (j) { cyl(A, [0x8a3a22, 0xb98a3a, 0x6a4a2a, 0x9aa09c][j], c1 - 0.25 - j * 0.2, y + 0.95, y + 1.17, cz + 0.3, 0.075, 9); cyl(A, 0x5c1f1a, c1 - 0.25 - j * 0.2, y + 1.17, y + 1.2, cz + 0.3, 0.06, 9); });
+    var G2 = [0x9a2a22, 0xb98a2a, 0x2f5f86, 0x3f6a3a, 0xc9c0a8, 0x7a4a2a], GJ = [0xc99a34, 0xb98526, 0xd6b25a, 0xc9c0a8], GC = kind === 4 ? GJ : G2;
+    for (var g = 0; g < 14; g++) { var gx = c0 + 0.1 + g * (c1 - c0 - 0.3) / 14, gh = kind === 4 ? 0.3 : 1; box(A, GC[Math.floor(R() * GC.length)], gx, gx + 0.15, y + 0.615, y + 0.615 + (0.085 + R() * 0.12) * gh, cz + 0.4, cz + 0.58, "+x-x+y+z"); box(A, GC[Math.floor(R() * GC.length)], gx, gx + 0.13, y + 0.33, y + 0.33 + (0.09 + R() * 0.12) * gh, cz + 0.4, cz + 0.6, "+x-x+y+z"); }
+    as(S.gl, 2, function () { box(S.gl, 0x26302f, c0 + 0.02, c1 - 0.02, y + 0.33, y + 0.89, cz + 0.615, cz + 0.618, "+z"); });
+    box(A, 0x3a3d3f, c0 + 0.2, c0 + 0.5, y + 0.95, y + 1.02, cz + 0.15, cz + 0.45); box(A, 0x8f9396, c0 + 0.24, c0 + 0.46, y + 1.02, y + 1.05, cz + 0.18, cz + 0.42); if (kind !== 4) [0, 1, 2, 3].forEach(function (j) { cyl(A, [0x8a3a22, 0xb98a3a, 0x6a4a2a, 0x9aa09c][j], c1 - 0.25 - j * 0.2, y + 0.95, y + 1.17, cz + 0.3, 0.075, 9); cyl(A, 0x5c1f1a, c1 - 0.25 - j * 0.2, y + 1.17, y + 1.2, cz + 0.3, 0.06, 9); });
     solid(B, c0, c1, cz, cz + 0.6, 0, "prop", 1.0); B.shopPost = toW(B, (c0 + c1) / 2, cz - 0.6);
-    if (kind === 2) for (var t = 0; t < 2; t++) for (var u = 0; u < 2; u++) {             // marble-topped tables and bentwood chairs
-      var tx = F.x0 + 2.6 + u * 3.4, tz = I.z1 - 1.9 - t * 1.7; if (tx > F.x1 - 1.2 || tz < cz + 1.6) continue; box(A, 0xb7b2a6, tx - 0.5, tx + 0.5, y + 0.71, y + 0.74, tz - 0.33, tz + 0.33); cyl(A, 0x2a2a2a, tx, y, y + 0.71, tz, 0.035, 8); cyl(A, 0x2a2a2a, tx, y, y + 0.03, tz, 0.22, 10); solid(B, tx - 0.5, tx + 0.5, tz - 0.33, tz + 0.33, 0, "prop", 0.76);
-      [-0.72, 0.72].forEach(function (e) { cyl(A, 0x4a2c18, tx + e, y + 0.43, y + 0.46, tz, 0.19, 12); [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]].forEach(function (l) { box(A, 0x3a2414, tx + e + l[0] - 0.013, tx + e + l[0] + 0.013, y, y + 0.43, tz + l[1] - 0.013, tz + l[1] + 0.013); }); var bx = tx + e * 1.22; [-0.15, 0.15].forEach(function (z) { box(A, 0x3a2414, bx - 0.013, bx + 0.013, y + 0.43, y + 0.88, tz + z - 0.013, tz + z + 0.013); }); box(A, 0x4a2c18, bx - 0.015, bx + 0.015, y + 0.8, y + 0.9, tz - 0.17, tz + 0.17); });
+    var L = B.shopItems = [], mx = (F.x0 + F.x1) / 2; [mx - 2.6, mx + 2.6].forEach(function (x) { L.push({ name: "ceiling_fan", x: x, y: top, z: I.z1 - 3.4, ry: x, variant: 0 }); }); L.push({ name: "clock", x: g1 + 0.6, y: y, z: zp + (cafe ? 0.07 : 0.46), ry: 0, variant: 0 });
+    if (kind !== 4) { L.push({ name: "bottle_cooler", x: xr - (cafe ? 0.1 : 0.5), y: y, z: I.z1 - 1.05 + (cafe ? -0.4 : 0), ry: -Math.PI / 2, variant: 0 }); solid(B, xr - (cafe ? 0.8 : 1.2), xr - (cafe ? 0.1 : 0.5), I.z1 - 1.4 + (cafe ? -0.4 : 0), I.z1 - 0.7 + (cafe ? -0.4 : 0), 0); box(A, 0x8d9296, xr - (cafe ? 0.7 : 1.1), xr - (cafe ? 0.12 : 0.52), y + 0.02, y + 1.9, I.z1 - 1.34 + (cafe ? -0.4 : 0), I.z1 - 0.76 + (cafe ? -0.4 : 0), "+z-z+y"); }
+    if (cafe) {                                                                             // marble-topped tables and bentwood chairs on a chequered floor
+      for (var fx = 0; F.x0 + fx * 0.62 < F.x1 - 0.05; fx++) for (var fz = 0; zp + 0.06 + fz * 0.62 < I.z1 - 0.05; fz++) box(S.fl, (fx + fz) % 2 ? 0x4c4740 : 0xa89f8c, F.x0 + fx * 0.62, Math.min(F.x1, F.x0 + fx * 0.62 + 0.62), y + 0.002, y + 0.004, zp + 0.06 + fz * 0.62, Math.min(I.z1, zp + 0.68 + fz * 0.62), "+y");
+      for (var t = 0; t < 3; t++) for (var u = 0; u < 3; u++) {
+        var tx = F.x0 + 4.7 + u * 2.7, tz = I.z1 - 1.4 - t * 1.85; if (tx > F.x1 - 1.4 || Math.abs(tx - mx) < 1.0 && t === 0 || t === 0 && u === 2) continue; box(A, 0xb7b2a6, tx - 0.5, tx + 0.5, y + 0.71, y + 0.74, tz - 0.33, tz + 0.33); cyl(A, 0x2a2a2a, tx, y, y + 0.71, tz, 0.035, 8); cyl(A, 0x2a2a2a, tx, y, y + 0.03, tz, 0.22, 10); solid(B, tx - 0.5, tx + 0.5, tz - 0.33, tz + 0.33, 0, "prop", 0.76);
+        cyl(A, 0x9aa3a4, tx - 0.1, y + 0.74, y + 0.90, tz - 0.12, 0.035, 8); cyl(A, 0x8a3a22, tx + 0.05, y + 0.74, y + 0.88, tz - 0.16, 0.03, 8); if (R() < 0.6) [-0.28, 0.28].forEach(function (e) { cyl(A, 0xc9c6bc, tx + e, y + 0.74, y + 0.75, tz + 0.06, 0.085, 12); cyl(A, 0x7a4a26, tx + e, y + 0.75, y + 0.80, tz + 0.06, 0.033, 9); });
+        [-0.72, 0.72].forEach(function (e) { cyl(A, 0x4a2c18, tx + e, y + 0.43, y + 0.46, tz, 0.19, 12); [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]].forEach(function (l) { box(A, 0x3a2414, tx + e + l[0] - 0.013, tx + e + l[0] + 0.013, y, y + 0.43, tz + l[1] - 0.013, tz + l[1] + 0.013); }); var bx = tx + e * 1.22; [-0.15, 0.15].forEach(function (z) { box(A, 0x3a2414, bx - 0.013, bx + 0.013, y + 0.43, y + 0.88, tz + z - 0.013, tz + z + 0.013); }); box(A, 0x4a2c18, bx - 0.015, bx + 0.015, y + 0.8, y + 0.9, tz - 0.17, tz + 0.17); });
+      }
+      cyl(A, 0x8f9396, c0 + 1.0, y + 0.95, y + 1.4, cz + 0.32, 0.17, 14); cyl(A, 0x6f7376, c0 + 1.0, y + 1.4, y + 1.46, cz + 0.32, 0.12, 12); cyl(A, 0x8f9396, c0 + 1.45, y + 0.95, y + 1.12, cz + 0.32, 0.14, 12);      // the urn, the milk
+      [0.25, 0.75].forEach(function (e) { L.push({ name: "picture", x: g1 + 0.15 + (F.x1 - g1) * e, y: y + 0.25, z: zp + 0.07, ry: 0, variant: Math.round(e * 9) + dk0 }); });
+      return;
     }
-    else if (kind === 0) for (var sk = 0; sk < 4; sk++) { var px = F.x1 - 1.0 - sk * 0.62, pz = I.z1 - 0.95; cyl(A, 0x9a8a62, px, y, y + 0.46, pz, 0.25, 10); cyl(A, 0xb0a078, px, y + 0.46, y + 0.55, pz, 0.27, 10); cyl(A, [0xb98a2a, 0xa9502a, 0xc9bfa0, 0x5f7a3a][sk], px, y + 0.545, y + 0.56, pz, 0.23, 10); B.cols.push(LVS.Physics.addCircle(toW(B, px, pz).x, toW(B, px, pz).z, 0.25, "prop", 0.56)); }      // open sacks of dal, chillies, rice
-    else for (var dk = 0; dk < 3; dk++) {                                                    // low tables down the middle, stacked with what's new
-      var dx = F.x0 + 2.4 + dk * 2.9, dz = cz + 2.9; if (dx > F.x1 - 1.9 || dz > I.z1 - 1.7) continue; box(A, 0x5b4632, dx - 0.7, dx + 0.7, y + 0.66, y + 0.70, dz - 0.4, dz + 0.4); [[-0.64, -0.34], [0.64, -0.34], [-0.64, 0.34], [0.64, 0.34]].forEach(function (l) { box(A, 0x3c2d1f, dx + l[0] - 0.03, dx + l[0] + 0.03, y, y + 0.66, dz + l[1] - 0.03, dz + l[1] + 0.03); }); box(A, 0x4b3926, dx - 0.64, dx + 0.64, y + 0.2, y + 0.23, dz - 0.35, dz + 0.35); solid(B, dx - 0.7, dx + 0.7, dz - 0.4, dz + 0.4, 0, "prop", 0.8);
+    // the middle of the shop: a rack you walk round, or low tables stacked with cloth, or the jeweller's cases
+    if (kind === 0 || kind === 5 || kind === 1) for (var m = 0; m < 2; m++) {
+      var r0 = F.x0 + 5.7, r1 = F.x1 - 2.3, rz = zb + 1.35 + m * 1.75, rh = 1.42; if (kind === 1 && m) break; box(A, WD, r0 - 0.03, r1 + 0.03, y, y + rh + 0.03, rz - 0.03, rz + 0.03); box(A, WD, r0 - 0.03, r1 + 0.03, y + rh, y + rh + 0.04, rz - 0.28, rz + 0.28); [r0 - 0.03, r1].forEach(function (x) { box(A, WD, x, x + 0.03, y, y + rh, rz - 0.28, rz + 0.28); });
+      H.shelf(tw, kind, r0, r1, y + 0.05, y + rh, rz + 0.25, false, 4); H.shelf(function (q, p) { return tw(-q, -p); }, kind, -r1, -r0, y + 0.05, y + rh, -(rz - 0.25), false, 4); solid(B, r0 - 0.03, r1 + 0.03, rz - 0.28, rz + 0.28, 0, "prop", 1.45);
+      if (kind === 1) { L.push({ name: "sofa2", x: r0 + 1.5, y: y, z: rz + 0.35, ry: 0, variant: 1 }); solid(B, r0 + 0.7, r0 + 2.3, rz + 0.3, rz + 1.2, 0, "prop", 0.6); }
+    }
+    if (kind === 0 || kind === 5) for (var sk = 0; sk < 5; sk++) { var px = F.x1 - 2.1 - sk * 0.62, pz = I.z1 - 0.85; cyl(A, 0x9a8a62, px, y, y + 0.46, pz, 0.25, 10); cyl(A, 0xb0a078, px, y + 0.46, y + 0.55, pz, 0.27, 10); cyl(A, [0xb98a2a, 0xa9502a, 0xc9bfa0, 0x5f7a3a, 0x6a4a2a][sk], px, y + 0.545, y + 0.56, pz, 0.23, 10); B.cols.push(LVS.Physics.addCircle(toW(B, px, pz).x, toW(B, px, pz).z, 0.25, "prop", 0.56)); }      // open sacks of dal, chillies, rice
+    if (kind === 3 || kind === 4) for (var dk = 0; dk < 4; dk++) {
+      var dx = F.x0 + 6.0 + (dk % 2) * 2.9, dz = I.z1 - 2.5 - (dk >> 1) * 2.0; if (dx > F.x1 - 1.9) continue; box(A, 0x5b4632, dx - 0.7, dx + 0.7, y + 0.66, y + 0.70, dz - 0.4, dz + 0.4); [[-0.64, -0.34], [0.64, -0.34], [-0.64, 0.34], [0.64, 0.34]].forEach(function (l) { box(A, 0x3c2d1f, dx + l[0] - 0.03, dx + l[0] + 0.03, y, y + 0.66, dz + l[1] - 0.03, dz + l[1] + 0.03); }); box(A, 0x4b3926, dx - 0.64, dx + 0.64, y + 0.2, y + 0.23, dz - 0.35, dz + 0.35); solid(B, dx - 0.7, dx + 0.7, dz - 0.4, dz + 0.4, 0, "prop", 0.8);
+      if (kind === 4) { box(A, 0x2a1018, dx - 0.64, dx + 0.64, y + 0.70, y + 0.73, dz - 0.35, dz + 0.35); for (var j2 = 0; j2 < 10; j2++) { var jx = dx - 0.55 + (j2 % 5) * 0.26, jz = dz - 0.2 + (j2 >> 2 & 1) * 0.3; cyl(A, 0x1c0b10, jx, y + 0.73, y + 0.75 + R() * 0.05, jz, 0.06, 10); cyl(A, GJ[j2 % 3], jx, y + 0.78, y + 0.79, jz, 0.045, 10); } as(S.gl, 2, function () { box(S.gl, 0x26302f, dx - 0.68, dx + 0.68, y + 0.72, y + 0.98, dz - 0.38, dz + 0.38, "+x-x+z-z+y"); }); continue; }
       for (var a1 = 0; a1 < 5; a1++) for (var b1 = 0; b1 < 2; b1++) { var ux = dx - 0.62 + a1 * 0.25, uz = dz - 0.33 + b1 * 0.34, n1 = 2 + Math.floor(R() * 4); for (var e1 = 0; e1 < n1; e1++) { var o1 = R() * 0.012; box(A, G2[Math.floor(R() * 6)], ux + o1, ux + 0.2 + o1, y + 0.7 + e1 * 0.035, y + 0.732 + e1 * 0.035, uz, uz + 0.28, "+x-x+y+z-z"); } }
     }
+    // glass across the front, a way in through the middle
+    if (kind === 1 || kind === 4 || dk0 === 8) {
+      var s0 = F.x0 + 0.33, s1 = F.x1 - 0.45, md = (s0 + s1) / 2, gz = I.z1 + 0.09, FR = kind === 4 ? 0x9a7a3a : 0x8d9296;
+      [[s0, md - 0.85], [md + 0.85, s1]].forEach(function (q) {
+        solid(B, q[0], q[1], gz - 0.04, gz + 0.04, 0); S.gl.s = 2; box(S.gl, [0x26302f, 0x1c3a2c, 0x1b2f40, 0x3c2a18][B.id % 4], q[0], q[1], y + 0.3, y + 2.72, gz, gz + 0.001, "+z"); S.ext.s = 3; box(S.ext, 0x4a4540, q[0], q[1], y, y + 0.3, gz - 0.05, gz + 0.05); box(S.ext, FR, q[0], q[1], y + 0.3, y + 0.35, gz - 0.03, gz + 0.03); box(S.ext, FR, q[0], q[1], y + 2.68, y + 2.75, gz - 0.03, gz + 0.03);
+        var np = Math.round((q[1] - q[0]) / 1.5); for (var e = 0; e <= np; e++) { var ex = q[0] + (q[1] - q[0]) * e / np; box(S.ext, FR, ex - 0.025, ex + 0.025, y + 0.3, y + 2.7, gz - 0.03, gz + 0.03); } S.ext.s = 1;
+      }); S.ext.s = 3; box(S.ext, FR, md - 0.85, md + 0.85, y + 2.3, y + 2.36, gz - 0.03, gz + 0.03); S.ext.s = 1; S.gl.s = 2; box(S.gl, 0x26302f, md - 0.85, md + 0.85, y + 2.36, y + 2.72, gz, gz + 0.001, "+z");
+    }
+  }
+  // a shop's fans, cooler, clock: LVS.Fittings, while you're at its door or in it (one shop at a time)
+  var shopOn = null, shopG = null;
+  function drawShop(B) {
+    if (shopOn === B) return; if (shopG) { if (shopG.parent) shopG.parent.remove(shopG); if (shopG.userData.dispose) shopG.userData.dispose(); shopG = null; } shopOn = B; var F = LVS.Fittings; if (!B || !F || !F.place) return;
+    try { shopG = F.place(B.shopItems.filter(function (i) { return !F.NAMES || F.NAMES[i.name]; }), 0, 0); } catch (e) { if (window.console) console.warn("Shop:", e && e.message); return; }
+    shopG.traverse(function (m) { if (m.isMesh) m.userData.noEdit = true; }); B.levels[0].add(shopG);
   }
   // an open-plan office floor: rows of desks with screens and chairs, a meeting table by the windows
   function officeFloor(B, S, k, y, top, F, R, C) {
@@ -669,7 +718,7 @@ LVS.Blocks = (function () {
   }
   function unmake(B) {
     if (!B) return;
-    if (shown === B) drawHome(null);
+    if (shown === B) drawHome(null); if (shopOn === B) drawShop(null);
     B.cols.forEach(function (c) { if (c) LVS.Physics.remove(c); });
     B.floors.forEach(function (c) { LVS.Physics.remove(c); });
     B.ramps.forEach(function (c) { LVS.Physics.remove(c); });
@@ -694,6 +743,7 @@ LVS.Blocks = (function () {
     var inB = null;
     if (!p.inVehicle) for (var i = 0; i < all.length; i++) if (Math.abs(all[i].x - p.x) < 30 && Math.abs(all[i].z - p.z) < 30 && inside(all[i], p.x, p.z, p.y)) { inB = all[i]; break; }
     cur = inB; if (inB ? inB.homeAt !== lvl(inB, p) || !inB.homeG : shown) drawHome(inB, inB ? lvl(inB, p) : -1);
+    if (acc + dt >= 0.25) { var sb = null, sd = 15; if (!p.lv) all.forEach(function (q) { if (!q.shopItems) return; var w = toW(q, 0, q.hd - 2.5), e = Math.hypot(w.x - p.x, w.z - p.z) - 4; if (e < sd) { sd = e; sb = q; } }); drawShop(sb); }
     acc += dt;
     var lv = p.lv || 0, top = st.camMode === 3, now = performance.now() / 1000;
     for (var j = 0; j < all.length; j++) {

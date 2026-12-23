@@ -950,6 +950,7 @@ LVS.Vehicles = (function () {
     var playerSpeeding = false;
 
     st.cars.forEach(function (c) {
+      if (c.passing) return;          // the seafront's through traffic (js/03yf-seatraffic.js)
       if (c.onFerry) return;          // carried across the bay (js/03n-ferry.js)
       if (c.sunk && !c.isPlayer) { sinkStep(c, dt); return; }   // gone down in the water
       if (c.isPlayer) {
