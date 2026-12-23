@@ -214,22 +214,69 @@ LVS.Character = (function () {
 
   /* Shape keys (a face's expressions, breathing ...). Kept on the meshes
      that have them, named from the file, positions only (normals follow
-     the base), as plain arrays, turned and scaled with the mesh. A model
-     with very many keys over many vertices keeps what a phone can hold:
-     keys that move nothing are left out, then the most useful first (the
-     body's automatic fix-up keys, js/08e-correctives.js, then the face's),
-     the rest in the file's order while there is room. A key left out of
-     one part of a body is left out of all its parts (every mesh on its
-     skeleton: a glTF mesh's primitives and the other meshes), so a slider
-     never moves one patch of skin and not the rest; the studios show those
-     keys greyed, "not loaded". */
-  var MORPH_BUDGET = 4.5e6;         // vertices × keys on one mesh (~54 MB; enough for every key of the game bodies)
+     the base), as plain arrays, turned and scaled with the mesh.
+     Every key the model's file brings is kept, except what is truly
+     redundant:
+     - a key that moves nothing on one part of the body (|offset| under
+       KEY_TOL, 0.01 mm, everywhere on that part) is left off that part only:
+       nothing moves there anyway, and the systems that drive keys by name
+       look the key up mesh by mesh (a part without it is skipped). A key that
+       moves nothing anywhere goes from every part. Never the fix-up keys
+       (js/08e-correctives.js tells the body by them), and never when what is
+       left on a part would be eye keys only where the file's were not (the
+       face, js/06g-face.js, and js/09c-look.js take such a mesh for an eye);
+     - a key whose offsets equal another key's (within KEY_TOL, on every part
+       of the body) keeps no copy of its own: its name is an alias of the
+       other's morph index in morphTargetDictionary (writing either name sets
+       the same influence; the alias is not enumerable, so the lists of keys,
+       the studios' sliders and the loops that write every key see the shape
+       once, under the first name in the file). Only plain body keys are
+       merged: never the fix-up keys, js/08f's groin and glute keys, the face
+       and expression keys (KEY_FACE, Breath: the face, js/06t-women.js and
+       js/06s-sight.js drive several of them at once, adding up) or a key the
+       model's own animations move.
+     A key equal to the sum of a .L and a .R key stays: a name can only point
+     at one morph, so it can't be made of two.
+     Nothing unique is dropped, unless the device can't hold it: the
+     graphics card's limits (a key is a layer of a texture array and a
+     uniform of the shader: MAX_ARRAY_TEXTURE_LAYERS, MAX_VERTEX_UNIFORM_VECTORS,
+     MAX_TEXTURE_SIZE), a ceiling for a crazy file (MORPH_CEIL vertex × keys
+     over the body, ~190 MB of graphics memory at 16 bytes each), and on a
+     small phone (navigator.deviceMemory under 4 GB) SMALL_BUDGET vertex ×
+     keys on one mesh. Then the most useful stay first (the fix-up keys,
+     then the face's and the expressions', then the rest in the file's
+     order). A key left out of one part of a body is left out of all its
+     parts (every mesh on its skeleton: a glTF mesh's primitives and the
+     other meshes), so a slider never moves one patch of skin and not the
+     rest; the studios show those keys greyed, "not loaded". */
+  var SMALL_BUDGET = 3e6;           // vertices × keys on one mesh, on a small phone (~36 MB)
+  var MORPH_CEIL = 12e6;            // vertices × keys over a whole body, anywhere (~190 MB)
+  var KEY_TOL = 1e-5;               // metres (on the body as the game sizes it, 1.75 m tall)
   var KEY_FIX = /^(Fix_|Leg_Spread|Arm_Raise|Arm_Up|Glute_Flex|Anus_Squat|Labia_Part)/;
-  var KEY_FACE = /blink|wink|jaw|mouth|smile|frown|brow|eye|lid|lip|cheek|tongue|nose|sneer|pucker|kiss|pout|squint|viseme|^v_|^fcl_|happy|sad|angry|surprise/i;
-  function morphBudget() {
-    if (LVS.morphBudget) return LVS.morphBudget;      // (a test can make it smaller)
-    var dm = navigator.deviceMemory;
-    return dm && dm < 4 ? 3e6 : MORPH_BUDGET;          // a small phone keeps less
+  var KEY_FACE = /blink|wink|jaw|mouth|smile|frown|brow|eye|lid|lip|cheek|tongue|nose|sneer|pucker|kiss|pout|squint|viseme|^v_|^fcl_|^exp_|happy|sad|angry|anger|surprise|fear|disgust|contempt|smirk|think|tease|joy|sorrow|fun|emotion|express|cry|scare|shock|worr|confus|pain|grin|laugh|shy|blush|breath|^[aeiou]$/i;
+  var KEY_KEEPNAME = /^Glute_/;     // (js/08f-morphnormals.js works out the normals of these keys' points)
+  var EYE_KEY = /eye/i;
+  function smallBudget() {
+    if (LVS.morphBudget) return LVS.morphBudget;      // (a test can make it smaller: vertices × keys on one mesh)
+    var dm = typeof navigator !== "undefined" && navigator.deviceMemory;
+    return dm && dm < 4 ? SMALL_BUDGET : 0;            // a small phone keeps less (0: no budget)
+  }
+  /* what the graphics card can take: keys on one mesh, and points (a mesh's offsets are one row of
+     a texture array, folded at MAX_TEXTURE_SIZE) */
+  var GPU_RESERVE = 96;              // the vertex shader's other uniforms (matrices, maps, shadows ...), in vec4s
+  function gpuLimits() {
+    if (LVS.morphGpu) return LVS.morphGpu;            // (a test sets its own)
+    var out = { keys: 256 - GPU_RESERVE, verts: 2048 * 2048, layers: 256, uniforms: 256 };   // (WebGL 2's least, until the renderer says)
+    try {
+      var r = LVS.State && LVS.State.state && LVS.State.state.renderer, gl = r && r.getContext && r.getContext(), cap = r && r.capabilities;
+      if (gl) {
+        out.layers = gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) || 256;
+        out.uniforms = (cap && cap.maxVertexUniforms) || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) || 256;
+        var tex = (cap && cap.maxTextureSize) || gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
+        out.keys = Math.max(8, Math.min(out.layers, out.uniforms - GPU_RESERVE)); out.verts = tex * tex;
+      }
+    } catch (e) { /* the defaults */ }
+    return out;
   }
   function keyNames(child) {
     var dict = child.morphTargetDictionary || {}, nameOf = [];
@@ -237,18 +284,8 @@ LVS.Character = (function () {
     return nameOf;
   }
   function keyName(a, ti, nameOf) { return a.name || nameOf[ti] || ("key" + ti); }
-  // the keys a mesh can't keep (names), or null
-  function keysLeftOut(geo, child) {
-    var mp = geo.morphAttributes && geo.morphAttributes.position, BUD = morphBudget();
-    if (!mp || !mp.length || mp[0].count * mp.length <= BUD) return null;
-    var nameOf = keyNames(child), all = mp.map(function (a, ti) { return ti; });
-    var moves = function (a) { for (var i = 0; i < a.count; i++) if (a.getX(i) || a.getY(i) || a.getZ(i)) return true; return false; };
-    var rank = function (ti) { var nm = keyName(mp[ti], ti, nameOf); return KEY_FIX.test(nm) ? 0 : KEY_FACE.test(nm) ? 1 : 2; };
-    var room = Math.max(0, Math.floor(BUD / mp[0].count)), pick = all.filter(function (ti) { return rank(ti) === 0 || moves(mp[ti]); });   // (fix-up keys always: they tell which body it is)
-    pick.sort(function (x, y) { return rank(x) - rank(y) || x - y; });
-    var kept = pick.slice(0, room);
-    return all.filter(function (ti) { return kept.indexOf(ti) < 0; }).map(function (ti) { return keyName(mp[ti], ti, nameOf); });
-  }
+  function keyRank(nm) { return KEY_FIX.test(nm) ? 0 : KEY_FACE.test(nm) ? 1 : 2; }
+  function eyeOnly(names) { return names.length > 0 && names.every(function (n) { return EYE_KEY.test(n); }); }
   /* a body's parts: every mesh skinned to one skeleton (the body skin, the
      genital and groin patches, the face, teeth …: their key lists differ, a
      small patch keeps all its keys within the budget, so they must share one
@@ -268,37 +305,209 @@ LVS.Character = (function () {
     });
     return out;
   }
-  // before the meshes are baked: which keys each family leaves out (a set of names), and a word to the player
-  function planMorphs(scene) {
-    var fam = {}, total = {};
-    scene.traverse(function (o) {
-      if (!o.isMesh || !o.geometry || !o.geometry.morphAttributes || !o.geometry.morphAttributes.position) return;
-      var left = keysLeftOut(o.geometry, o); if (!left) return;
-      var f = keyFamily(o), set = fam[f] || (fam[f] = {});
-      left.forEach(function (n) { set[n] = true; total[n] = true; });
+  // 🔑 the merged copies of a model's keys: {copy's name: the key it moves}
+  function keyAliases(root) {
+    var out = {};
+    if (root) root.traverse(function (o) {
+      var A = o.geometry && o.geometry.userData && o.geometry.userData.lvsKeyAlias;
+      if (A) Object.keys(A).forEach(function (n) { out[n] = A[n]; });
     });
-    var names = Object.keys(total);
-    if (names.length) {
-      if (window.console) console.warn("Shape keys left out to save memory (" + names.length + "):", names.join(", "));
-      if (window.showToast) window.showToast("🔑 " + names.length + " of this model's shape keys were left out to save memory (the face and fix-up keys are kept first)", 4000);
+    return out;
+  }
+  /* A merged copy's name in a mesh's key dictionary, pointing at the key it
+     equals (not enumerable). three.js builds the dictionary again from the
+     morphs' names (a new mesh on the geometry, updateMorphTargets) and copies
+     only its enumerable names (clone), so both put the aliases back. */
+  function addAliases(m) {
+    var g = m.geometry, A = g && g.userData && g.userData.lvsKeyAlias, d = m.morphTargetDictionary;
+    if (!A || !d) return;
+    for (var n in A) {
+      var ti = d[A[n]];
+      if (ti !== undefined && !Object.prototype.hasOwnProperty.call(d, n)) Object.defineProperty(d, n, { value: ti, enumerable: false, writable: true, configurable: true });
     }
-    return fam;
+  }
+  function installAliases() {
+    var P = THREE.Mesh && THREE.Mesh.prototype;
+    if (!P || P._lvsAliases) return;
+    var up = P.updateMorphTargets, cp = P.copy;
+    P.updateMorphTargets = function () { var r = up.apply(this, arguments); addAliases(this); return r; };
+    P.copy = function () { var r = cp.apply(this, arguments); addAliases(this); return r; };
+    P._lvsAliases = true;
+  }
+  // the keys the model's own animations move (names), never merged
+  function animatedKeys(scene, clips) {
+    var out = {};
+    (clips || []).forEach(function (c) {
+      (c.tracks || []).forEach(function (tr) {
+        var mt = /^(.*)\.morphTargetInfluences(?:\[(.+)\])?$/.exec(tr.name || "");
+        if (!mt) return;
+        var o = scene.getObjectByName(mt[1]) || scene.getObjectByProperty("uuid", mt[1]), vals = tr.values, nt = tr.times ? tr.times.length : 0;
+        if (!nt || !vals) return;
+        if (mt[2] !== undefined) { out[mt[2]] = 1; return; }
+        var nameOf = o ? keyNames(o) : [], n = Math.round(vals.length / nt);
+        for (var i = 0; i < n; i++) for (var t = 0; t < nt; t++) if (Math.abs(vals[t * n + i]) > 1e-3 * (vals instanceof Float32Array || vals instanceof Float64Array ? 1 : 1000)) { out[nameOf[i] || ("key" + i)] = 1; break; }
+      });
+    });
+    return out;
+  }
+  // a key's offsets on a part as plain x,y,z (the file's, maybe packed), minus the base for absolute keys
+  function offsetsOf(a, base) {
+    var plain = !a.isInterleavedBufferAttribute && !a.normalized && a.itemSize === 3 && !base, n = a.count;
+    if (plain) return a.array;
+    var out = new Float32Array(n * 3), get = ["getX", "getY", "getZ"];
+    for (var i = 0; i < n; i++) for (var c = 0; c < 3; c++) out[i * 3 + c] = a[get[c]](i) - (base ? base[get[c]](i) : 0);
+    return out;
+  }
+  /* Before the meshes are baked: for each body (family), which keys go and
+     why. {fam: {family: {drop: {name}, alias: {copy: key}}}, part: {mesh uuid:
+     {zero: {name}}}, info}; and a word to the player. */
+  function planMorphs(scene, clips) {
+    var box = new THREE.Box3(), bb = new THREE.Box3(), fams = {}, famList = [];
+    scene.traverse(function (o) {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      box.union(bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld));
+      var mp = o.geometry.morphAttributes && o.geometry.morphAttributes.position;
+      if (!mp || !mp.length) return;
+      var f = keyFamily(o), F = fams[f];
+      if (!F) { F = fams[f] = { parts: [], names: [], idx: {} }; famList.push(F); }
+      F.parts.push(o);
+    });
+    var height = box.isEmpty() ? 1 : Math.max(1e-4, box.max.y - box.min.y), scale = 1.75 / height;
+    var anim = animatedKeys(scene, clips), gpu = gpuLimits(), small = smallBudget();
+    var plan = { fam: {}, part: {}, info: { file: 0, kept: 0, empty: [], merged: [], patches: 0, left: [], why: "", gpuBytes: 0, gpuBytesFile: 0 } }, I = plan.info;
+    famList.forEach(function (F) {
+      // each part: its keys' offsets, how far they move, a fingerprint
+      var parts = F.parts.map(function (o) {
+        var g = o.geometry, mp = g.morphAttributes.position, nameOf = keyNames(o), n = g.attributes.position.count;
+        var base = g.morphTargetsRelative === false ? g.attributes.position : null;
+        var tol = KEY_TOL / (scale * (o.matrixWorld.getMaxScaleOnAxis() || 1));
+        var P = { o: o, n: n, tol: tol, keys: {}, order: [] };
+        mp.forEach(function (a, ti) {
+          var nm = keyName(a, ti, nameOf);
+          if (P.keys[nm]) return;                     // (one name twice in a file: the first)
+          var arr = offsetsOf(a, base), mx = 0, sx = 0, sy = 0, sz = 0, sa = 0;
+          for (var i = 0; i < arr.length; i += 3) {
+            var x = arr[i], y = arr[i + 1], z = arr[i + 2], ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, az = z < 0 ? -z : z;
+            if (ax > mx) mx = ax; if (ay > mx) mx = ay; if (az > mx) mx = az;
+            sx += x; sy += y; sz += z; sa += ax + ay + az;
+          }
+          P.keys[nm] = { ti: ti, arr: arr, max: mx, fp: [sx, sy, sz, sa] };
+          P.order.push(nm);
+          if (F.idx[nm] === undefined) { F.idx[nm] = F.names.length; F.names.push(nm); }
+        });
+        return P;
+      });
+      I.file += F.names.length;
+      parts.forEach(function (P) { I.gpuBytesFile += P.n * P.order.length * 16; });
+      // 1. what moves nothing on a part (never a fix-up key; never leaving eye keys only where the file had more)
+      parts.forEach(function (P) {
+        var z = {};
+        P.order.forEach(function (nm) { if (!KEY_FIX.test(nm) && P.keys[nm].max <= P.tol) z[nm] = true; });
+        var rest = P.order.filter(function (nm) { return !z[nm]; });
+        if (eyeOnly(rest) !== eyeOnly(P.order) || (!rest.length && eyeOnly(P.order))) z = {};
+        P.zero = z;
+      });
+      var empty = F.names.filter(function (nm) { return parts.every(function (P) { return !P.keys[nm] || P.zero[nm]; }); });
+      var isEmpty = {}; empty.forEach(function (nm) { isEmpty[nm] = true; });
+      // 2. copies: the same offsets as an earlier key on every part (a part without one of them: it must not move there)
+      var alias = {}, reps = [];
+      var mergeable = function (nm) { return !KEY_FIX.test(nm) && !KEY_FACE.test(nm) && !KEY_KEEPNAME.test(nm) && !anim[nm] && !isEmpty[nm]; };
+      var same = function (A, B) {
+        for (var pi = 0; pi < parts.length; pi++) {
+          var P = parts[pi], a = P.keys[A], b = P.keys[B], tol = P.tol, lim = P.n * tol * 3;
+          if (!a && !b) continue;
+          if (!a || !b) { if ((a || b).max > tol) return false; continue; }
+          for (var c = 0; c < 4; c++) if (Math.abs(a.fp[c] - b.fp[c]) > lim) return false;
+        }
+        for (pi = 0; pi < parts.length; pi++) {
+          var Q = parts[pi], qa = Q.keys[A], qb = Q.keys[B];
+          if (!qa || !qb) continue;
+          var x = qa.arr, y = qb.arr, t2 = Q.tol;
+          for (var i = 0; i < x.length; i++) { var dd = x[i] - y[i]; if (dd > t2 || dd < -t2) return false; }
+        }
+        return true;
+      };
+      F.names.forEach(function (nm) {
+        if (!mergeable(nm)) return;
+        for (var r = 0; r < reps.length; r++) if (same(reps[r], nm)) { alias[nm] = reps[r]; I.merged.push(nm + " = " + reps[r]); return; }
+        reps.push(nm);
+      });
+      // 3. what each part keeps, and while the device can't hold it, the least useful key goes from every part
+      var drop = {}, why = "";
+      var keptOn = function (P) { return P.order.filter(function (nm) { return !P.zero[nm] && !alias[nm] && !drop[nm]; }); };
+      var prio = F.names.filter(function (nm) { return !alias[nm]; }).sort(function (x, y) { return keyRank(x) - keyRank(y) || F.idx[x] - F.idx[y]; });
+      for (var guard = 0; guard <= F.names.length; guard++) {
+        var over = null, total = 0, any = {};
+        parts.forEach(function (P) {
+          var k = keptOn(P), set = {};
+          k.forEach(function (nm) { set[nm] = any[nm] = true; });
+          total += P.n * k.length;
+          if (!over && k.length) {
+            if (k.length > gpu.keys || P.n > gpu.verts) over = { set: set, why: "the graphics card's limits" };
+            else if (small && P.n * k.length > small) over = { set: set, why: "a small phone's memory" };
+          }
+        });
+        if (!over && total > (LVS.morphCeil || MORPH_CEIL)) over = { set: any, why: "the graphics memory one body may take" };
+        if (!over) break;
+        var victim = null;
+        for (var q = prio.length - 1; q >= 0 && !victim; q--) if (over.set[prio[q]]) victim = prio[q];
+        if (!victim) break;
+        drop[victim] = true; why = why || over.why;
+      }
+      Object.keys(alias).forEach(function (nm) { if (drop[alias[nm]]) drop[nm] = true; });   // (a copy of a key left out: out too)
+      var fk = keyFamily(F.parts[0]);
+      plan.fam[fk] = { drop: drop, alias: alias };
+      parts.forEach(function (P) {
+        plan.part[P.o.uuid] = { zero: P.zero };
+        I.patches += Object.keys(P.zero).filter(function (nm) { return !isEmpty[nm]; }).length;
+        var k = keptOn(P); I.gpuBytes += P.n * k.length * 16;
+      });
+      I.kept += F.names.filter(function (nm) { return !drop[nm] && !alias[nm] && !isEmpty[nm]; }).length;
+      I.empty = I.empty.concat(empty);
+      I.left = I.left.concat(F.names.filter(function (nm) { return drop[nm]; }));
+      if (why) I.why = why;
+    });
+    sayMorphs(I);
+    return plan;
+  }
+  function sayMorphs(I) {
+    if (!I.file || !window.console) return;
+    var mb = function (b) { return (b / 1048576).toFixed(1) + " MB"; };
+    var red = I.empty.length + I.merged.length;
+    console.info("Shape keys: " + I.file + " in the file, " + I.kept + " kept (graphics memory " + mb(I.gpuBytes) + "; all of them on every part: " + mb(I.gpuBytesFile) + ")" +
+      (I.empty.length ? "; moving nothing, removed: " + I.empty.join(", ") : "") +
+      (I.merged.length ? "; copies merged: " + I.merged.join(", ") : "") +
+      (I.patches ? "; " + I.patches + " left off parts they don't move" : ""));
+    if (I.left.length) {
+      console.warn("Shape keys left out (" + I.why + ", " + I.left.length + "):", I.left.join(", "));
+      if (window.showToast) window.showToast("🔑 " + I.left.length + " of this model's " + I.file + " shape keys were left out (" + I.why + "; the fix-up and face keys are kept first)", 4500);
+    } else if (red && window.showToast) {
+      window.showToast("🔑 All of this model's own shape keys are kept: " + red + " redundant " + (red === 1 ? "copy" : "copies") + " (empty or duplicate) merged, nothing unique lost", 4000);
+    }
   }
   function keepMorphs(g, child, plan) {
     var mp = g.morphAttributes && g.morphAttributes.position;
     g.morphAttributes = {};
+    g.userData = Object.assign({}, g.userData);      // (a clone shares its source's userData)
+    delete g.userData.lvsKeysLeftOut; delete g.userData.lvsKeyAlias;
     if (!mp || !mp.length) return;
     var get = ["getX", "getY", "getZ"], nameOf = keyNames(child);
-    var drop = plan ? plan[keyFamily(child)] : null;
-    if (!drop) { var lo = keysLeftOut(mp && { morphAttributes: { position: mp } }, child); if (lo) { drop = {}; lo.forEach(function (n) { drop[n] = true; }); } }
-    var all = mp.map(function (a, ti) { return ti; });
-    if (drop) {
-      var left = all.filter(function (ti) { return drop[keyName(mp[ti], ti, nameOf)]; }).map(function (ti) { return keyName(mp[ti], ti, nameOf); });
-      if (left.length) g.userData.lvsKeysLeftOut = left;
-      all = all.filter(function (ti) { return !drop[keyName(mp[ti], ti, nameOf)]; });
-      if (!all.length) return;
-    }
-    g.morphAttributes.position = all.map(function (ti) { var a = mp[ti];
+    var F = (plan && plan.fam[keyFamily(child)]) || { drop: {}, alias: {} }, zero = (plan && plan.part[child.uuid] && plan.part[child.uuid].zero) || {};
+    var seen = {}, keep = [], left = [];
+    mp.forEach(function (a, ti) {
+      var nm = keyName(a, ti, nameOf);
+      if (seen[nm]) return; seen[nm] = 1;
+      if (F.drop[nm]) left.push(nm);
+      else if (!F.alias[nm] && !zero[nm]) keep.push(ti);
+    });
+    if (left.length) g.userData.lvsKeysLeftOut = left;
+    var A = {}, kn = {};
+    keep.forEach(function (ti) { kn[keyName(mp[ti], ti, nameOf)] = 1; });
+    Object.keys(F.alias).forEach(function (nm) { if (kn[F.alias[nm]] && seen[nm]) A[nm] = F.alias[nm]; });
+    if (Object.keys(A).length) g.userData.lvsKeyAlias = A;
+    if (!keep.length) return;
+    g.morphAttributes.position = keep.map(function (ti) { var a = mp[ti];
       var n = a.count, out = new Float32Array(n * 3);
       for (var i = 0; i < n; i++) for (var c = 0; c < 3; c++) out[i * 3 + c] = a[get[c]](i);
       var b = new THREE.BufferAttribute(out, 3);
@@ -369,7 +578,8 @@ LVS.Character = (function () {
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
     var v = new THREE.Vector3();
 
-    var morphPlan = planMorphs(loadedScene);
+    installAliases();
+    var morphPlan = planMorphs(loadedScene, clips);
     loadedScene.traverse(function (child) {
       if (!child.isMesh || !child.geometry || !child.geometry.attributes.position) return;
       // Always clone before baking the world matrix: the previous code mutated the
@@ -578,6 +788,6 @@ LVS.Character = (function () {
     );
   }
 
-  return { createDefaultHero: createDefaultHero, loadFile: loadFile, loadFromUrl: loadFromUrl, loadParts: loadParts, morphXform: morphXform, disposeObject: disposeObject, normalizeModel: normalizeModel, leftOutKeys: leftOutKeys };
+  return { createDefaultHero: createDefaultHero, loadFile: loadFile, loadFromUrl: loadFromUrl, loadParts: loadParts, morphXform: morphXform, disposeObject: disposeObject, normalizeModel: normalizeModel, leftOutKeys: leftOutKeys, keyAliases: keyAliases };
 })();
   
