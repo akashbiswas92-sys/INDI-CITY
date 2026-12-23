@@ -1108,6 +1108,7 @@ LVS.Cast = (function () {
     var R = b.dataset.r ? residentById(b.dataset.r) : null;
     if (/^ol-/.test(c) && LVS.Online && LVS.Online.onClick(c, panel, function () { renderPanel(); }, b)) return;     // ☁️ (src/online.js)
     if (/^ai-/.test(c) && LVS.Brain && LVS.Brain.onClick(c, R, panel, function () { renderPanel(); }, b)) return;   // 🤖 (js/06k-brain.js)
+    if (/^sk-/.test(c) && LVS.Skills && LVS.Skills.onClick(c, R)) { panel.style.display = "none"; return; }       // 🎯 (js/06z-skills.js)
     if (c === "res") {
       openRes = openRes === b.dataset.r ? null : b.dataset.r; swapPick = false; renderPanel();
       if (openRes && R && LVS.Brain && R.brain) LVS.Brain.meet(R).then(function () { renderPanel(); });   // today's plan
@@ -1191,6 +1192,7 @@ LVS.Cast = (function () {
         (LVS.AnimSet ? '<button type="button" data-c="as-all" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px">🎞 Everyone\'s animations' + (LVS.AnimSet.count("all") ? " • " + LVS.AnimSet.count("all") + " set" : "") + '</button>' : '') +
         (LVS.Online ? LVS.Online.settingsHtml(BTN) : '') +      // ☁️ account and cloud saves (src/online.js)
         (LVS.Brain ? LVS.Brain.settingsHtml(BTN) : '') +
+        (LVS.Skills ? LVS.Skills.settingsHtml(BTN) : '') +   // 🎯 skills the city knows (js/06z-skills.js)
         '<div style="margin-bottom:5px;font-size:12px">🕰 ' + P.clockText() + ' · Day ' + P.clock.day + ' ' + [1, 5, 20, 60].map(function (v) {
           return '<button type="button" data-c="speed" data-v="' + v + '" style="margin-left:2px;border-radius:9px;border:1px solid rgba(255,255,255,.3);cursor:pointer;padding:1px 6px;color:#fff;font:11px system-ui;background:' + (P.clock.speed === v ? '#c0567a' : 'rgba(255,255,255,.08)') + '">×' + v + '</button>';
         }).join('') + '</div>' +
@@ -1228,6 +1230,7 @@ LVS.Cast = (function () {
                 (R.played ? '<div style="font-weight:700;margin:8px 0 2px">🎮 When you play ' + esc(R.first) + '</div>' + LVS.AnimSet.view("play:" + R.id, BTN) : '') + '</div>';
             }
             if (LVS.Brain) h += LVS.Brain.residentHtml(R, BTN);
+            if (LVS.Skills) h += LVS.Skills.residentHtml(R, BTN);   // 🎯 learn a skill by trying (js/06z-skills.js)
             if (swapPick) {
               // every 3D character: the one you play (you go on as the resident,
               // in that body), ones in other residents (they move over)

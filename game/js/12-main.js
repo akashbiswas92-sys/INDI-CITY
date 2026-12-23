@@ -945,6 +945,7 @@ LVS.Main = (function () {
     if (LVS.FightPad) LVS.FightPad.init(st); // 🎮 A B X Y fight buttons (js/06j-fightpad.js)
     if (LVS.Brain) LVS.Brain.init(st);       // 🤖 Gemini personalities for the residents (optional, your own key)
     if (LVS.Gestures) LVS.Gestures.init(st); // 🎭 moves: wave, hug, dance … and new ones the AI learns
+    if (LVS.Skills) LVS.Skills.init(st);     // 🎯 skills learned by trying: throwing and catching a ball (js/06z-skills.js)
     if (LVS.React) LVS.React.init(st);       // 👀 people react to what they see you do (naked, knocked out, chased, speeding)
     if (LVS.Actions) LVS.Actions.init(st);   // a loaded character's extra animations
     if (LVS.Population) LVS.Population.init(st); // the families living in the city district
@@ -1038,6 +1039,7 @@ LVS.Main = (function () {
           if (LVS.WorldMap) LVS.WorldMap.update(dt);
           LVS.Pedestrians.update(dt, st);
           if (LVS.Population) LVS.Population.update(dt);
+          if (LVS.Skills) LVS.Skills.update(dt);
           if (LVS.Minds) LVS.Minds.update(dt);
           if (LVS.Cast) LVS.Cast.update(dt);
           LVS.World.update(dt, st);

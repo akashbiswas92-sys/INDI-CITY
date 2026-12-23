@@ -63,6 +63,7 @@ import "../js/06t-women.js";
 import "../js/06v-ownmoves.js";
 import "../js/06w-animset.js";
 import "../js/06x-scenes.js";          // 👥 actions for many people at once (made in 🎞 Keyframe Studio)
+import "../js/06z-skills.js";          // 🎯 skills residents learn by trying (throw, catch …), remembered by the whole city
 import "../js/05e-fashionstudio.js";
 import "../js/05h-inventory.js";     // 🎒 each character's inventory: their clothes, shoes, hair, accessories (wear on / off)
 import "../js/05i-saree.js";        // 🥻 sarees: the Nivi drape, and cloth that moves with her legs
@@ -72,8 +73,8 @@ import "../js/07-autorigger.js";
 import "../js/08-animator.js";
 import "../js/08c-nativeanim.js";
 import "../js/08e-correctives.js";   // 🩹 a body's automatic corrective shape keys (Naina v12, Zara v11, Carol v9, Male v9), from the bones
-import "../js/08d-modelinfo.js";   // ℹ every studio's Info button: a model's details and your .txt notes
 import "../js/08f-morphnormals.js";   // 💡 the groin seam's lighting in deep bends (normals worked out again, only for a bent body near the camera)
+import "../js/08d-modelinfo.js";   // ℹ every studio's Info button: a model's details and your .txt notes
 import "../js/08b-studionav.js";
 import "../js/09-rigstudio.js";
 import "../js/09b-modelparts.js";
