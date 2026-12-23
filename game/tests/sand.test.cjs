@@ -13,6 +13,7 @@ const URL = process.env.SMOKE_URL || "http://localhost:4173/";
   await p.goto(URL); await p.waitForFunction(() => window.THREE && window.enterViceCity && window._engineReady, null, { timeout: 90000 });
   await p.evaluate(() => { if (LVS.Online && LVS.Online.gated && LVS.Online.gated()) LVS.Online._pass(); LVS.Quality.set("low"); window.enterViceCity(); });
   await p.waitForFunction(() => LVS.State.state.appMode === "game" && LVS.Islands.ready() && LVS.State.state.player.root && LVS.State.state.player.rig && !LVS.State.state.player.rig.isProcedural, null, { timeout: 90000 });
+  await p.waitForFunction(() => LVS.Population.ready() && (LVS.State.state.residents || []).some((q) => q.root && q.rig && !q.ride && !q.ctl && q.role !== "kid"), null, { timeout: 150000 });      // the people load after the city
   const r = await p.evaluate(async () => {
     const st = LVS.State.state, S = LVS.Sand, PH = LVS.Physics, C = LVS.Climate, pl = st.player, F = [], out = {}, dt = 1 / 30;
     const ck = (ok, m) => { if (!ok) F.push(m); }, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -51,6 +52,11 @@ const URL = process.env.SMOKE_URL || "http://localhost:4173/";
     let gone = -1; for (let i = 0; i < 30 * 40 && gone < 0; i++) { st.elapsed += dt; S.update(dt); if (!S.prints().some((q) => q.who === "wave")) gone = i * dt; }
     out.washedAfter = r3(gone); ck(id >= 0 && dry >= 0 && had && gone >= 0 && S.stats().washed > before.washed && S.prints().some((q) => q.who === "dry"), "the wave didn't wash it away " + gone);
     for (let i = 0; i < 90; i++) { st.elapsed += 1.5; S.update(dt); } ck(!S.prints().some((q) => q.who === "dry"), "a print never wears away");
+    // --- the others leave prints too, sink as you do, and go slower
+    { go(30, -56); const R = st.residents.filter((q) => q.root && q.rig && !q.ride && !q.ctl && q.role !== "kid")[0], P0 = st.elapsed; let nR = 0, sunk = 0, y = 0; const cz0 = -58;
+      if (R) { R.x = 32; R.z = cz0; R.trip = null; R.lie = 0; for (let i = 0; i < 180; i++) { R.state = "walk"; R.path = [{ x: 32, z: cz0 + 40 }]; R.act = R.act || "stroll"; st.elapsed += dt; LVS.Population.update(dt); R.root.visible = true; R.root.updateMatrixWorld(true); S.update(dt); }
+        nR = S.prints().filter((q) => q.t > P0 && q.who !== "you" && Math.abs(q.x - 32) < 1.5).length; sunk = PH.groundY(R.x, R.z) - R.y; y = R.z - cz0; }
+      out.others = { prints: nR, sunk: r3(sunk), walked: r3(y) }; ck(R && y > 2 && nR >= 3 && sunk > 0.02 && sunk < 0.07, "a resident on the sand " + JSON.stringify(out.others)); }
     // --- a wave wets the sand, and it dries
     let hi = 0, lo = 1; for (let i = 0; i < 600; i++) { const w = S.washWet(2.2, 0, st.elapsed + i / 20); hi = Math.max(hi, w); lo = Math.min(lo, w); } out.wash = [r3(lo), r3(hi)]; ck(hi === 1 && lo < 0.7, "wash " + out.wash);
     C.choose("kind", "rain"); C.snap(); const rw = S.at(30, 0); C.choose("kind", "clear"); C.snap(); ck(rw.wet > 0.8 && S.at(30, 0).wet < 0.1, "rain doesn't wet the beach");
@@ -60,7 +66,7 @@ const URL = process.env.SMOKE_URL || "http://localhost:4173/";
     pl.x = 12.3; pl.z = 90; const ba = roll(8.7, 60), bb = roll(30, 60), da = drop(8.7, 60), db = drop(30, 60); LVS.Props.place(null); out.ball = { paving: [r3(ba), r3(da)], sand: [r3(bb), r3(db)] };
     ck(bb < ba * 0.35 && bb > 0.3, "ball rolls " + r3(ba) + " / " + r3(bb)); ck(db < da * 0.3, "ball bounces " + r3(da) + " / " + r3(db)); ck(S.stats().stamped > 0, "nothing stamped");
     // --- a car: down through a gap in the sea wall, about, and off again
-    const c = st.cars.filter((q) => !q.auto && !q.traffic && !q.isPolice)[0] || st.cars[0]; Object.assign(c, { parked: false, isPlayer: true, speed: 0, steer: 0, yaw: Math.PI / 2, onFerry: null }); c.mesh.rotation.set(0, Math.PI / 2, 0); pl.inVehicle = c; const cars = st.cars; st.cars = [c];
+    const c = st.cars.filter((q) => !q.auto && !q.isPolice && LVS.Vehicles.footprint(q).hz < 2.4)[0]; Object.assign(c, { parked: false, isPlayer: true, speed: 0, steer: 0, yaw: Math.PI / 2, onFerry: null }); c.mesh.rotation.set(0, Math.PI / 2, 0); pl.inVehicle = c; const cars = st.cars; st.cars = [c];
     const drive = (n, gas, to) => { let mx = 0; for (let i = 0; i < n; i++) { st.keys.KeyW = !!gas; if (to !== undefined) { let e = to - c.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); st.joyX = Math.max(-1, Math.min(1, -e * 2.5)); } else st.joyX = 0; st.elapsed += dt; LVS.Vehicles.update(dt, st); S.update(dt); mx = Math.max(mx, Math.abs(c.speed)); } st.keys.KeyW = false; st.joyX = 0; return mx; };
     let gz = null; for (let z = -120; z < 120 && gz === null; z += 0.2) { let ok = true; for (let x = 12.8; x < 30 && ok; x += 0.4) if (PH.resolveCircle(x, z, 1.02).hit) ok = false; if (ok) gz = z; } ck(gz !== null, "no gap in the sea wall wide enough for a car"); gz = r3(gz || 0);
     c.mesh.position.set(13.5, 0.17, gz); drive(150, true, Math.PI / 2); out.car = { gap: gz, on: r3(c.mesh.position.x) }; ck(c.mesh.position.x > 24 && S.at(c.mesh.position.x, c.mesh.position.z), "the car didn't get onto the beach");

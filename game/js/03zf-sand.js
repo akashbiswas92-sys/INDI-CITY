@@ -507,7 +507,7 @@ LVS.Sand = (function () {
     if (!c && !p.swim && !p.ferry && !p.climbing && !(p.lv > 0) && !st.away) {
       if (p.onGround) {
         var on = at(p.x, p.z), hr = p.humanRig, me = LVS.Fight && LVS.Fight._me, landed = !!air && air.v < -2;
-        if (landed && on) { puff(p.x, p.y + on.depth, p.z, Math.min(16, 4 + Math.round(-air.v * 1.6)), 0.7 + Math.min(1.2, -air.v * 0.1)); [["L", 1], ["R", -1]].forEach(function (q) { stamp({ kind: "shoe", x: p.x + Math.cos(p.yaw) * 0.1 * q[1], z: p.z - Math.sin(p.yaw) * 0.1 * q[1], yaw: p.yaw + 0.12 * q[1], left: q[1] > 0, w: 1.12, k: 1.5, at: on, who: "you" }); }); }
+        if (landed && on) { puff(p.x, p.y + on.depth, p.z, Math.min(16, 4 + Math.round(-air.v * 1.6)), 0.7 + Math.min(1.2, -air.v * 0.1)); [["L", 1], ["R", -1]].forEach(function (q) { stamp({ kind: (feet.get(p) || {}).bare ? "bare" : "shoe", x: p.x + Math.cos(p.yaw) * 0.1 * q[1], z: p.z - Math.sin(p.yaw) * 0.1 * q[1], yaw: p.yaw + 0.12 * q[1], left: q[1] > 0, w: 1.12, k: 1.5, at: on, who: "you" }); }); }
         air = null; if (on || feet.has(p)) walker(p, { id: "you", root: p.root, rig: hr ? null : p.rig, x: p.x, z: p.z, y: p.y, yaw: p.yaw, run: st._sandRun, near: true, lying: !!(me && me.down) || !!p._lying }, dt);
       } else air = { v: p.vy };
     } else air = null;
