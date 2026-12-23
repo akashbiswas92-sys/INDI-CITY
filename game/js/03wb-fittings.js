@@ -546,13 +546,14 @@ LVS.Fittings = (function () {
   /* ---------------- doors: the origin is the middle of the opening, they open towards +z ---------------- */
   function frame(s, W, H, k, t) { t = t || 0.13; [-1, 1].forEach(function (e) { s.box(k, e * (W / 2 - 0.025), H / 2, 0, 0.05, H, t, { g: 1, b: 0.006, n: 0.7 }); s.box(k, e * (W / 2 + 0.02), H / 2 + 0.02, 0, 0.055, H + 0.04, t + 0.024, { g: 1, b: 0, n: 0.7 }); }); s.box(k, 0, H - 0.025, 0, W - 0.1, 0.05, t, { g: 0, no: "lr", b: 0.006 }); s.box(k, 0, H + 0.03, 0, W + 0.09, 0.06, t + 0.026, { g: 0, b: 0.004 }); }
   function lever(s, x, y, z) { [-1, 1].forEach(function (e) { s.box("steel", x, y - 0.03, z + e * 0.022, 0.036, 0.2, 0.006, { b: 0.002 }); s.cyl("chrome", x, y, z + e * 0.045, 0.009, 0.045, 2, 8); s.box("chrome", x - 0.05, y, z + e * 0.066, 0.12, 0.017, 0.013, { b: 0.005 }); s.cyl("ink", x, y - 0.075, z + e * 0.0255, 0.006, 0.002, 2, 8); }); }
-  function openAt(s, W) { s.at(-W / 2 + 0.052, 0, 0.045, -85 * PI / 180); }   // the leaf's own frame: x from the hinge along the leaf
-  def("door_wood", 0.9, 1, 2.16, false, false, function (s, g) {
-    var W = 0.9, H = 2.1, w = W - 0.105, h = H - 0.062, y = 0.01 + h / 2, i; frame(s, W, H, g % 3 === 2 ? "lam" : "wood2"); openAt(s, W);
+  function openAt(s, W, how) { if (how === "shut") s.at(-W / 2 + 0.052, 0, 0.03); else if (how === "right") s.at(W / 2 - 0.052, 0, 0.045, -95 * PI / 180); else s.at(-W / 2 + 0.052, 0, 0.045, -85 * PI / 180); }   // the leaf's own frame: x from the hinge along the leaf
+  // (door_shut: the same doors, closed; door_right: hung on the other side)
+  [["door_wood"], ["door_shut", "shut"], ["door_right", "right"]].forEach(function (D) { def(D[0], 0.9, D[1] === "shut" ? 0.16 : 1, 2.16, false, false, function (s, g) {
+    var W = 0.9, H = 2.1, w = W - 0.105, h = H - 0.062, y = 0.01 + h / 2, i; frame(s, W, H, g % 3 === 2 ? "lam" : "wood2"); openAt(s, W, D[1]);
     if (g % 3 === 2) { s.box("lam", w / 2, y, 0, w, h, 0.03, { b: 0.004, g: 1, n: 0.8 }); [-1, 1].forEach(function (e) { for (i = 0; i < 6; i++) s.box("lam", (i + 0.5) * w / 6, y + 0.12, e * 0.0155, w / 6 - 0.012, h - 0.42, 0.006, { b: 0, g: 1, no: e > 0 ? "b" : "f" }); for (i = 0; i < 6; i++) s.box("lam", w / 2, 0.12 + i * 0.032, e * 0.018, w * 0.6, 0.02, 0.01, { b: 0, no: e > 0 ? "b" : "f" }); }); }
     else { s.box("wood", w / 2, y, 0, w, h, 0.034, { b: 0.004, g: g % 3 ? 0 : 1, n: 0.42 }); [-1, 1].forEach(function (e) { if (g % 3) { [0.45, 0.85, 1.25, 1.65].forEach(function (t) { s.box("steel", w / 2, t, e * 0.0172, w - 0.004, 0.012, 0.002, { b: 0, no: e > 0 ? "b" : "f" }); }); } else { s.box("wood2", 0.13, y, e * 0.0175, 0.09, h - 0.01, 0.003, { b: 0, g: 1, no: e > 0 ? "b" : "f" }); s.box("steel", 0.18, y, e * 0.018, 0.005, h - 0.01, 0.003, { b: 0, no: e > 0 ? "b" : "f" }); } }); }
     lever(s, w - 0.065, 1.02, 0); s.cyl("steel", w - 0.05, 1.62, 0.024, 0.006, 0.18, 1, 7); [1.55, 1.69].forEach(function (t) { s.box("steel", w - 0.05, t, 0.021, 0.03, 0.02, 0.008, { b: 0.002 }); }); [0.25, 1.05, 1.85].forEach(function (t) { s.cyl("steel", -0.004, t, 0.018, 0.007, 0.1, 1, 7); }); s.cyl("rubber", w - 0.12, 0.05, 0.03, 0.012, 0.03, 2, 8); s.tube("towel", [[w * 0.42, 1.72, 0.02], [w * 0.42, 1.715, 0.045], [w * 0.42, 1.74, 0.06]], 0.005, 5, 4); s.at();
-  }, 3);
+  }, 3); });
   def("door_main", 1, 1.1, 2.4, false, false, function (s, g) {
     var W = 1, H = 2.1, w = W - 0.105, h = H - 0.062, i, j; frame(s, W, H, "wood2", 0.16); openAt(s, W);
     // the leaf: frame and carved panels, or a safety grille above a carved panel; both faces

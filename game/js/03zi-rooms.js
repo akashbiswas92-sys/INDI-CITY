@@ -53,7 +53,7 @@ LVS.Rooms = (function () {
     var F = LVS.Fittings; blocks(R, k, A, this).forEach(function (q, n) {
       var m = q.at(q.W / 2, q.D / 2), C = [q.at(0, 0), q.at(q.W, 0), q.at(q.W, q.D), q.at(0, q.D)]; s.box("cream", m[0] - A.ox, (y + top) / 2, m[1] - A.oz, q.W, top - y, q.D, q.ry); C.forEach(function (a, i) { var b = C[(i + 1) % 4]; A.wall(a[0], a[1], b[0], b[1], y - 0.1, top, 0.02); });
       [[0, 0, 1, 0, PI, q.W], [0, q.D, 1, 0, 0, q.W], [0, 0, 0, 1, -PI / 2, q.D], [q.W, 0, 0, 1, PI / 2, q.D]].forEach(function (f, i) {
-        var r = Math.max(1, Math.floor(f[5] / 2.6)), room = { R: R, y: y, at: q.at(f[0] + f[2] * f[5] / 2, f[1] + f[3] * f[5] / 2), list: [], G: null }; for (var j = 0; j < Math.min(r, 6); j++) { var a = f[5] * (j + 0.5) / Math.min(r, 6), p = q.at(f[0] + f[2] * a, f[1] + f[3] * a), name = (j + i + n) % 2 ? "picture" : "door_wood", hy = F.NAMES[name].y || 0; if (f[5] < 1.6) continue; room.list.push({ name: name, variant: name === "picture" ? j + i : kind === "health" ? 2 : 1, m: F.matrix(p[0] - A.ox, y + hy, p[1] - A.oz, q.ry + f[4]) }); }
+        var r = Math.max(1, Math.floor(f[5] / 2.6)), room = { R: R, y: y, at: q.at(f[0] + f[2] * f[5] / 2, f[1] + f[3] * f[5] / 2), list: [], G: null }; for (var j = 0; j < Math.min(r, 6); j++) { var a = f[5] * (j + 0.5) / Math.min(r, 6), p = q.at(f[0] + f[2] * a, f[1] + f[3] * a), name = (j + i + n) % 2 ? "picture" : "door_shut", hy = F.NAMES[name].y || 0; if (f[5] < 1.6) continue; room.list.push({ name: name, variant: name === "picture" ? j + i : kind === "health" ? 2 : 1, m: F.matrix(p[0] - A.ox, y + hy, p[1] - A.oz, q.ry + f[4]) }); }
         if (room.list.length) R.suites.push(room);
       });
     });
@@ -73,7 +73,7 @@ LVS.Rooms = (function () {
       if (!q.end) L.push(["picture", W - T, small ? 1.3 : 2.35, -PI / 2, n]);
       L.push(["bed", T + 0.13, bed, PI / 2, n, 1], ["=wardrobe", 0.82, BV - 0.06, PI, n >> 1, 1], small ? ["nightstand", W - T - 0.02, 0.36, -PI / 2, n] : ["=armchair", W - T - 0.02, 0.98, -PI / 2, n >> 1, 1]);
       L.push(["curtain_window", W / 2, 0.08, 0, n], ["wall_ac", W - T, small ? 2.3 : 3.3, -PI / 2, 0], ["ceiling_fan", W / 2 + 0.2, bed, 0, 0], ["door_wood", q.door, D - T, PI, n % 2], ["doormat", q.door, D + 0.35, PI, 0]);
-      L.push(["door_wood", BW, BD, -PI / 2, 2], ["wc_western", T, BV + 0.52, PI / 2, 0], ["washbasin", 1.28, BV + T, 0, n], ["shower", T, BV + 1.36, PI / 2, 0], ["geyser", T, BV + 0.52, PI / 2, 0], ["towel_rail", 1.3, D - T, PI, n]); return L;
+      L.push(["door_right", BW, BD, -PI / 2, 2], ["wc_western", T, BV + 0.52, PI / 2, 0], ["washbasin", 1.28, BV + T, 0, n], ["shower", T, BV + 1.36, PI / 2, 0], ["geyser", T, BV + 0.52, PI / 2, 0], ["towel_rail", 1.3, D - T, PI, n]); return L;
     }
     var nb = Math.max(1, Math.floor((W - 0.16) / 2.12)), g = (W - 0.16) / nb, side = W / 2 - 0.85; for (i = 0; i < nb; i++) { L.push(["ward", 0.08 + (i + 0.5) * g + 0.24, 0.13, 0, n + i, 1]); if (i) L.push(["ward_curtain", 0.08 + i * g, 0.1, 0, n]); } if (side > 2.12) [side / 2 + 0.04, W - side / 2 - 0.04].forEach(function (u) { L.push(["ward", u - 0.24, D - T - 0.07, PI, n, 1]); });
     L.push(["washbasin", T, D / 2 + 0.02, PI / 2, 0], ["clock", W / 2 + 1.2, D - T, PI, 0], ["tube_light", T, D / 2, PI / 2, 0], ["ceiling_fan", W / 2, D / 2, 0, 0]); return L;
