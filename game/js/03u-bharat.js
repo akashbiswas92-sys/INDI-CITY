@@ -341,7 +341,7 @@ LVS.Bharat = (function () {
     [0xe8862a, 0xc9302c, 0x7fae3a, 0xf0c936].forEach(function (cl, i) { inst(P, new THREE.IcosahedronGeometry(0.2, 1).scale(1.3, 0.8, 1.2).translate(-0.6 + i * 0.4, 1.0, (i % 2) * 0.3 - 0.15), std(P, cl, 0.7, false, "wood"), carts); });
     var stones = [rock(0xc9a873, 3), rock(0xd4775a, 2.5), rock(0xe0b277, 3)]; landmarks(P, y); P.group.traverse(function (o) { if (o.isMesh && stones.indexOf(o.material) >= 0) metres(o.geometry); });
     trees(P, y);
-    parkedAutos(P);
+    if (!LVS.CityLife) parkedAutos(P);      // (js/03zd-citylife.js parks the streets of each city with its own)
     // a ring of plain blocks beyond the edge, so the city goes on into the haze
     var ringB = [], rg = new Buf(), R2 = rng(99);
     for (var ex = -760; ex <= 760; ex += 40) for (var ez = -760; ez <= 760; ez += 40) { if (Math.max(Math.abs(ex), Math.abs(ez)) < 420 || shoreD(P, ex, ez) < (Math.max(Math.abs(ex), Math.abs(ez)) > 480 ? 40 : 45)) continue; ringB.push([ex + R2() * 12, landY(P, ex, ez) - 1, ez + R2() * 12, 0.7 + R2() * 0.6, R2() * 0.4]); }
@@ -510,7 +510,7 @@ LVS.Bharat = (function () {
     return new Promise(function (r) { setTimeout(r, 380); });
   }
   function unload(P) {
-    if (!P) return; P.dead = true; LVS.Interiors.reset(); LVS.Daily.leave(); LVS.Objects.left(); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
+    if (!P) return; P.dead = true; LVS.Interiors.reset(); LVS.Daily.leave(); LVS.Objects.left(); if (LVS.CityLife && P === cur) LVS.CityLife.leave(); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
     P.group.traverse(function (o) { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); P.own.forEach(function (m) { if (m && m.dispose) m.dispose(); });
     if (P.waterMat) P.waterMat.visible = false; P.map = P.kind = null;
   }
@@ -528,7 +528,7 @@ LVS.Bharat = (function () {
     busy = true; if (!cur) home = { x: p.x, z: p.z, yaw: p.yaw };
     try {
       await curtain(def ? [def.train + " · " + def.city, "Laying out " + def.name + "…"] : ["मुंबई · Mumbai Bayfront", "Heading home…"]);
-      var data = null, plaster = null;
+      var data = null, plaster = null; if (def && LVS.CityLife) LVS.CityLife.warm().catch(function () {});
       if (def) { if (!cache[key]) { var r = await fetch("assets/bharat/" + key + ".json"); if (!r.ok) throw new Error("map file " + r.status); cache[key] = await r.json(); } data = cache[key]; plaster = await img("assets/world/plaster_diff.jpg"); }
       var old = cur, P = null;
       if (def) {
@@ -540,6 +540,7 @@ LVS.Bharat = (function () {
       var far = scene.getObjectByName("far-sea"); if (far) far.visible = !P;
       if (P) { var s = again ? [again.x - P.ox, again.z - P.oz, again.yaw] : P.def.spawn, sp = LVS.Physics.resolveCircle(P.ox + s[0], P.oz + s[1], st.player.inVehicle ? 1.6 : 0.5); move(sp.x, sp.z, s[2]); } else move(home.x, home.z, home.yaw);
       if (LVS.Climate) LVS.Climate.arrive(P ? key : "mumbai");
+      if (LVS.CityLife && P) await LVS.CityLife.arrive(P);      // traffic and people (js/03zd-citylife.js)
       if (LVS.Props) LVS.Props.place(P ? { x: st.player.x, z: st.player.z } : null);
       say(P ? P.def.icon + " " + P.def.name + ", " + P.def.city : "🏠 Back in the city"); return true;
     } catch (e) { if (window.console) console.warn("Bharat:", e.message); say("The line is blocked: couldn't load that place (" + e.message + ")"); return false; }
@@ -550,7 +551,7 @@ LVS.Bharat = (function () {
   /* ---------------- each frame ---------------- */
   var lt = 0;
   function update(dt) {
-    LVS.Interiors.update(dt, cur ? cur.recs : []); if (!cur) return; var P = cur, t = st.elapsed, n = LVS.Climate ? LVS.Climate.night() : 0;
+    LVS.Interiors.update(dt, cur ? cur.recs : []); if (LVS.CityLife) LVS.CityLife.update(dt, cur); if (!cur) return; var P = cur, t = st.elapsed, n = LVS.Climate ? LVS.Climate.night() : 0;
     if ((lt -= dt) < 0) {
       lt = 0.3; var cp = st.camera.position, R = 130 * (LVS.Quality ? LVS.Quality.draw() : 1);
       (P.treeTiles || []).forEach(function (q) { var near = Math.hypot(q.x - cp.x, q.z - cp.z) < R; if (near !== q.near) { q.near = near; q.lod[0].forEach(function (m) { m.visible = near; }); q.lod[1].forEach(function (m) { m.visible = !near; }); } });
@@ -595,7 +596,7 @@ LVS.Bharat = (function () {
     panel.style.display = on ? "block" : "none"; render();
   }
   function init(state) {
-    st = state; scene = st.scene; tl = new THREE.TextureLoader(); extendIslands(); LVS.Gloss.init(st); LVS.Interiors.init(st); LVS.Daily.init(st); LVS.Objects.init(st);
+    st = state; scene = st.scene; tl = new THREE.TextureLoader(); extendIslands(); LVS.Gloss.init(st); LVS.Interiors.init(st); LVS.Daily.init(st); LVS.Objects.init(st); if (LVS.CityLife) LVS.CityLife.init(st);
     var b = document.createElement("button"); b.id = "btn-bharat"; b.type = "button"; b.textContent = "🇮🇳 India"; b.style.cssText = "background:rgba(27,30,39,0.85);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:18px;padding:7px 14px;font:600 13px system-ui;cursor:pointer;"; b.onclick = function () { toggle(); }; LVS.State.sideButton(b, 1);
   }
   function shore() { return cur ? shoreD(cur, st.player.x - cur.ox, st.player.z - cur.oz) : 1e9; }

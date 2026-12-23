@@ -1,0 +1,5 @@
+// node dump.cjs <address of a plain server at game/> <outdir>
+const { chromium } = require("playwright"), fs = require("fs"), [, , url, out] = process.argv;
+const WHO = [["Male_Adult_01", 1.72, "m"], ["Male_Adult_04", 1.7, "m"], ["Male_Adult_07", 1.74, "m"], ["Police_Male_01", 1.7, "m"], ["Police_Male_05", 1.73, "m"], ["Female_Adult_01", 1.58, "f"], ["Female_Adult_04", 1.56, "f"], ["Female_Adult_08", 1.61, "f"], ["Male_Child_01", 1.26, "m"], ["Female_Child_02", 1.2, "f"]];
+(async () => { const b = await chromium.launch({ args: ["--no-sandbox"] }), p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.stack)); await p.goto(url + "tools/people/dump.html"); await p.waitForFunction(() => window.ok, null, { timeout: 60000 }); fs.mkdirSync(out, { recursive: true });
+  for (const w of WHO) { const s = await p.evaluate(async (w) => JSON.stringify(await window.dump(...w)), w); fs.writeFileSync(out + "/" + w[0] + ".json", s); console.log(w[0], s.length >> 10, "KB"); } await b.close(); })();

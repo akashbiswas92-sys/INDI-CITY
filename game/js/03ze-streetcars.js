@@ -2,7 +2,7 @@
    LVS.StreetCars — 🚕 what drives, stands and is pushed along the real streets
    Kaali-peeli taxis, hatchbacks, sedans, SUVs, buses, a school bus, a tarp-
    covered tempo, scooters, motorcycles, auto-rickshaws and a handcart, all
-   modelled in numbers (tools/vehicles/build.py → assets/city/vehicles.bin):
+   modelled in numbers (tools/vehicles/build.py → assets/city/vehicles-*.bin):
    invented makes, plates and lettering.
    - One file, one paint. A vehicle is a single mesh whose corners say what they
      are (paint, glass, lamp, rubber …), how much light reaches them, and which
@@ -22,15 +22,15 @@ LVS.StreetCars = (function () {
 
   /* ---------------- the models ---------------- */
   function load() {
-    return wait || (wait = Promise.all([import("three/addons/libs/meshopt_decoder.module.js").then(function (m) { return m.MeshoptDecoder.ready.then(function () { return m.MeshoptDecoder; }); }), fetch((LVS.assetBase ? LVS.assetBase() : "") + "assets/city/vehicles.bin").then(function (r) { if (!r.ok) throw new Error("vehicles " + r.status); return r.arrayBuffer(); })]).then(function (two) {
-      var DEC = two[0], buf = two[1]; if (kinds) return kinds;
-      var dv = new DataView(buf), n = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), out = {};
-      Object.keys(H).forEach(function (k) {
-        var h = H[k], b = h.box, unit = Math.max.apply(null, b.map(Math.abs)) < 16 ? 1 / 2000 : 1 / 1000;
-        out[k] = { name: k, box: b, axles: h.axles, R: h.R, track: h.track, len: b[5] - b[2], wid: b[3] - b[0], cz: (b[5] + b[2]) / 2, lod: h.lod.map(function (L, q) { return geo(DEC, buf, 8 + n, L, unit, q === 0); }) };
-      });
-      kinds = out; return out;
-    }).catch(function (e) { wait = null; throw e; }));
+    var out = {};
+    return wait || (wait = import("three/addons/libs/meshopt_decoder.module.js").then(function (m) { return m.MeshoptDecoder.ready.then(function () { return m.MeshoptDecoder; }); }).then(function (DEC) {
+      return ["cars", "cars2", "heavy", "light"].reduce(function (before, f) {          // one file after the other, a breath between: opening them must not be felt
+        return before.then(function () { return fetch((LVS.assetBase ? LVS.assetBase() : "") + "assets/city/vehicles-" + f + ".bin"); }).then(function (r) { if (!r.ok) throw new Error("vehicles " + r.status); return r.arrayBuffer(); }).then(function (buf) {
+          var n = new DataView(buf).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
+          return Object.keys(H).reduce(function (p, k) { return p.then(function () { var h = H[k], b = h.box, unit = Math.max.apply(null, b.map(Math.abs)) < 16 ? 1 / 2000 : 1 / 1000; out[k] = { name: k, box: b, axles: h.axles, R: h.R, track: h.track, len: b[5] - b[2], wid: b[3] - b[0], cz: (b[5] + b[2]) / 2, lod: h.lod.map(function (L, q) { return geo(DEC, buf, 8 + n, L, unit, q === 0); }) }; return new Promise(function (ok) { setTimeout(ok, 4); }); }); }, Promise.resolve());
+        });
+      }, Promise.resolve());
+    }).then(function () { kinds = out; return out; }).catch(function (e) { wait = null; throw e; }));
   }
   function geo(DEC, buf, at, L, unit, split) {
     var src = new Uint8Array(L.v * 24), idx = new Uint16Array(L.i), i, j; DEC.decodeGltfBuffer(src, L.v, 24, new Uint8Array(buf, at + L.at, L.va), "ATTRIBUTES"); DEC.decodeGltfBuffer(new Uint8Array(idx.buffer), L.i, 2, new Uint8Array(buf, at + L.ib, L.ia), "TRIANGLES");
@@ -80,11 +80,11 @@ LVS.StreetCars = (function () {
         .replace("#include <begin_vertex>", "#include <begin_vertex>\n if (cWheel || cPart > 3.5) transformed = cTurn * (transformed - cAt) + cAt; if (cPart > 2.5 && cPart < 3.5 && mod(iLook.z, 2.0) < 0.5) transformed = vec3(0.0, 0.6, 0.0);\n vC = vec4(aCol.rgb * aCol.rgb, aCol.a); vC.rgb *= mix(vec3(1.0), iTint.rgb, aCol.a); vF = aFin.xyz; vO = position; vS = iLook.z; vU = aUv; if (vK > 5.5 && aUv.x < 0.251 && aUv.y < 0.063) vU += vec2(mod(iLook.w, 4.0) * 0.25, floor(iLook.w / 4.0) * 0.0625);");
       s.fragmentShader = "uniform sampler2D cTxt; uniform float cLit, cWet; varying vec4 vC; varying vec3 vF; varying vec2 vU; varying vec3 vO; flat varying float vK, vS;\n" + s.fragmentShader
         .replace("#include <color_fragment>", "diffuseColor.rgb = vC.rgb; if (vK > 5.5) { vec3 t = texture2D(cTxt, vU).rgb; diffuseColor.rgb = t * 0.6; }\n" +
-          " float cDust = smoothstep(0.75, 0.12, vO.y) * (0.22 + 0.2 * fract(sin(floor(vS / 32.0) * 12.9) * 43.7)) * (vK > 0.5 ? 0.35 : 1.0) * (1.0 - 0.7 * cWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.165, 0.125), cDust); diffuseColor.rgb *= 0.35 + 0.65 * vF.z;" + (glass ? " diffuseColor.a = 0.42;" : ""))
+          " float cDust = smoothstep(0.75, 0.12, vO.y) * (0.22 + 0.2 * fract(sin(floor(vS / 32.0) * 12.9) * 43.7)) * (vK > 0.5 ? 0.35 : 1.0) * (1.0 - 0.7 * cWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.165, 0.125), cDust); diffuseColor.rgb *= 0.35 + 0.65 * vF.z;" + (glass ? " float cG = floor(vS / 32.0); diffuseColor.rgb = (cG < 3.0 ? vec3(0.035, 0.062, 0.05) : cG < 6.0 ? vec3(0.04, 0.052, 0.062) : vec3(0.07, 0.05, 0.034)); diffuseColor.a = 0.34;" : ""))
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vF.x + cDust * 0.7, 0.04, 1.0);").replace("#include <metalnessmap_fragment>", "float metalnessFactor = vF.y * (1.0 - cDust);")
         .replace("#include <emissivemap_fragment>", "float cB = floor(vS); if (vK > 0.5 && vK < 1.5) totalEmissiveRadiance = vec3(1.0, 0.93, 0.8) * (mod(floor(cB / 2.0), 2.0) * cLit * 2.6 + 0.03); else if (vK > 1.5 && vK < 2.5) totalEmissiveRadiance = vec3(1.0, 0.03, 0.02) * (mod(floor(cB / 4.0), 2.0) * 0.9 + mod(floor(cB / 2.0), 2.0) * cLit * 0.5); else if (vK > 2.5 && vK < 3.5) { float sd = vO.x > 0.0 ? 8.0 : 16.0; totalEmissiveRadiance = vec3(1.0, 0.36, 0.02) * mod(floor(cB / sd), 2.0) * 1.4; } else if (vK > 5.5) totalEmissiveRadiance = diffuseColor.rgb * cLit * 0.5;")
         .replace("#include <aomap_fragment>", "float cAo = vF.z; reflectedLight.indirectDiffuse *= cAo; reflectedLight.indirectSpecular *= smoothstep(0.05, 0.75, cAo); reflectedLight.directDiffuse *= mix(0.45, 1.0, cAo); reflectedLight.directSpecular *= smoothstep(0.2, 0.7, cAo);")
-        .replace("#include <opaque_fragment>", (glass ? "float cFr = 1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0); diffuseColor.a = mix(diffuseColor.a, 1.0, cFr * cFr * cFr);" : "") + "\n#include <opaque_fragment>");
+        .replace("#include <opaque_fragment>", (glass ? "float cFr = 1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0); diffuseColor.a = mix(diffuseColor.a, 0.94, cFr * cFr * cFr); outgoingLight = outgoingLight / max(0.3, diffuseColor.a) * mix(1.0, diffuseColor.a, 0.45);" : "") + "\n#include <opaque_fragment>");
     };
     m.customProgramCacheKey = function () { return "streetcar" + (glass ? "g" : ""); }; m.userData.keep = true; return m;
   }
@@ -110,7 +110,7 @@ LVS.StreetCars = (function () {
       e[0] = (c * u + s * b * v) * sx; e[1] = a * v * sx; e[2] = (-s * u + c * b * v) * sx; e[4] = (-c * v + s * b * u) * sy; e[5] = a * u * sy; e[6] = (s * v + c * b * u) * sy; e[8] = s * a * sz; e[9] = -b * sz; e[10] = c * a * sz; e[12] = x; e[13] = y; e[14] = z; E.toArray(m.instanceMatrix.array, i * 16);
     }
     return {
-      begin: function (cam, draw) { var w = cam.matrixWorld.elements; cx = w[12] - group.position.x; cy = w[13]; cz = w[14] - group.position.z; var l = Math.hypot(w[8], w[10]) || 1; fx = -w[8] / l; fz = -w[10] / l; D = 0.75 + 0.35 * (draw || 1); if (Math.abs(w[9]) > 0.8) fx = fz = 0; n = 0; drawn = 0; Object.keys(M).forEach(function (k) { M[k].count = 0; }); },
+      begin: function (cam, draw) { var w = cam.matrixWorld.elements; group.updateWorldMatrix(true, false); var gm = group.matrixWorld.elements; cx = w[12] - gm[12]; cy = w[13]; cz = w[14] - gm[14]; var l = Math.hypot(w[8], w[10]) || 1; fx = -w[8] / l; fz = -w[10] / l; D = 0.75 + 0.35 * (draw || 1); if (Math.abs(w[9]) > 0.8) fx = fz = 0; n = 0; drawn = 0; Object.keys(M).forEach(function (k) { M[k].count = 0; }); },
       /* look: { tint: [r, g, b], spin, steer, driver, lights, brake, left, right, plate, pitch, roll, grime } */
       add: function (k, x, y, z, yaw, o) {
         var K = kinds[k]; if (!K) return false; var dx = x - cx, dz = z - cz, d = Math.sqrt(dx * dx + dz * dz + (cy - y) * (cy - y) * 0.6), r = K.len * 0.6; if (d > far) return false; if ((fx || fz) && dx * fx + dz * fz < -r - 1 && d > r + 4 && !(d < 26 && D > 1)) return false;
