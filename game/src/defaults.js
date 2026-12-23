@@ -38,11 +38,12 @@ export const PARTS = [
   { id: "inventory", icon: "🎒", name: "Inventories" },
   { id: "actions", icon: "🤝", name: "Actions, 🎞 keyframes & scenes" },
   { id: "world", icon: "🌍", name: "World edits" },
+  { id: "skills", icon: "🎯", name: "Skills the city knows (throw, kick, jump, lift & carry)" },
   { id: "minds", icon: "🧠", name: "Minds, relations & city life", off: true },
   { id: "other", icon: "⚙", name: "Other game settings", off: true }
 ];
 // the player's own progress and choices: never rolled out (the device's own settings are NOT_SAVED in src/online.js)
-const NEVER = /^lvs-(bank-v1|active-char|memsaver|own-native-told|defaults-.*)$/;
+const NEVER = /^lvs-(bank-v1|active-char|memsaver|own-native-told|defaults-.*|skills-ai)$/;   // (lvs-skills-ai: this device's AI requests this hour)
 const LS_RULES = [
   [/^lvs-(citizens|res-own|swaps|cast-home-.*|outfit-name-res-.*)$/, "citizens"],
   [/^lvs-(looks|face-(?!mood$).*|expr-custom)$/, "looks"],
@@ -51,7 +52,8 @@ const LS_RULES = [
   [/^lvs-inventory/, "inventory"],
   [/^lvs-(actions.*|objects|anims|keyanims|ks-.*|scenes.*|mocap-clips|gestures-learned|fightpad-.*)$/, "actions"],
   [/^lvs-(world.*|edits-v1|civic-seed-v1|doors)$/, "world"],
-  [/^lvs-(minds-v1|brain-.*|relations|rel-rules|society)$/, "minds"],
+  [/^lvs-skills(-log)?$/, "skills"],
+  [/^lvs-(minds-v1|brain-.*|relations|rel-rules|society|skills-people)$/, "minds"],
   [/^lvs-(cast.*|clipmap-.*|rig-.*|skeletons|parts|keynames|model.*)$/, "cast"]
 ];
 const DB_PARTS = { "lvs-cast": "cast", "lvs-model-info": "cast", "lvs-model-parts": "cast", "lvs-fashion": "fashion", "lvs-hair": "hair", "lvs-world": "world", "lvs-inventory": "inventory" };
@@ -60,7 +62,8 @@ const NAMES = {
   "lvs-actions": "actions", "lvs-keyanims": "keyframe animations", "lvs-anims": "who plays which animation", "lvs-world-v1": "world objects",
   "lvs-world-land": "land shaping", "lvs-world-roads": "roads", "lvs-edits-v1": "moved buildings", "lvs-custom-outfits": "outfits", "lvs-fashion-items": "fashion items",
   "lvs-cast": "3D characters", "lvs-chars": "3D characters", "lvs-fashion": "uploaded clothes", "lvs-hair": "hair", "lvs-world": "world models",
-  "lvs-model-info": "model notes", "lvs-model-parts": "added objects", "lvs-relations": "relations", "lvs-society": "city life"
+  "lvs-model-info": "model notes", "lvs-model-parts": "added objects", "lvs-relations": "relations", "lvs-society": "city life",
+  "lvs-skills": "skills the city knows", "lvs-skills-log": "what the city learned, and when", "lvs-skills-people": "each person's practice"
 };
 export function partOfKey(k) {
   if (!/^lvs-/.test(k) || NEVER.test(k)) return null;

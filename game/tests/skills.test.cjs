@@ -186,7 +186,8 @@ var refs = null, learnedRes = {};
 (function () {
   var B = body(1, { keys: ["Breath", "Angry", "MouthSmile_L", "Biceps_Flex_R", "Fix_Sq_Groin.L", "Labia_Part", "Glute_Flex.L", "Breast_Lift", "Leg_Spread_L", "Arm_Raise_R", "Nipple_Erect", "Anus_Squat"] });
   var keys = K.keysOn(B.rig), ctx = { refs: refs, keys: keys, kid: false };
-  check(keys.join(",") === "Breath,Angry,MouthSmile_L,Biceps_Flex_R", "shape keys allowed on this body: face, breath, muscle flex only", keys.join(", "));
+  // their own keys, all of them that aren't intimate, breast, corrective (js/08e-correctives.js) or body-shape keys
+  check(keys.join(",") === "Breath,Angry,MouthSmile_L,Biceps_Flex_R,Glute_Flex.L", "shape keys allowed on this body: face, breath, muscles (not intimate, breast, corrective)", keys.join(", "));
   var v = _.validateAI({ say: "Swing faster", params: { swingT: 0.2, armBack: 9, flyHigher: 1, grip: "x" },
     extra: { windup: { uArmRX: -2.0, wingL: 1, spineX: 5 }, sideways: { headY: 0.1 } },
     keys: { release: { Angry: 0.8, Labia_Part: 1, Fix_Sq_Groin_L: 1, "Fix_Sq_Groin.L": 1, Glute_Flex_L: 0.5, Smile_Big: 0.5, Breath: 2 } },
@@ -197,12 +198,12 @@ var refs = null, learnedRes = {};
   check(/unknown parameter flyHigher/.test(rj) && /grip is not a number/.test(rj), "unknown / non-number parameters rejected");
   check(v.extra.windup && v.extra.windup.uArmRX === -2 && /unknown channel wingL/.test(rj) && /spineX=5 is outside/.test(rj) && /unknown phase sideways/.test(rj), "channels: unknown and out-of-range rejected");
   check(v.keys.release && v.keys.release.Angry === 0.8 && Object.keys(v.keys.release).length === 1, "shape keys: only allowed ones present on the body", "kept " + JSON.stringify(v.keys));
-  check(/Labia_Part is not allowed/.test(rj) && /Fix_Sq_Groin.L is not allowed/.test(rj) && /Glute_Flex_L is not allowed/.test(rj), "intimate and corrective keys rejected");
+  check(/Labia_Part is not allowed \(an intimate/.test(rj) && /Fix_Sq_Groin.L is not allowed \((an intimate|a corrective)/.test(rj) && /corrective/.test(K.keyWhy("Fix_Elbow_L")) && /no shape key Glute_Flex_L/.test(rj), "intimate and corrective keys rejected (with the reason); a muscle key the body hasn't got: not there");
   check(/no shape key Smile_Big/.test(rj) && /Breath=2 is outside/.test(rj), "keys the body doesn't have / out of 0..1 rejected");
   check(v.refs.length === 1 && v.refs[0].id === "g:push" && /unknown reference g:moonwalk/.test(rj) && /unknown part tail/.test(rj) && /unknown reference g:kiss/.test(rj), "references: unknown ones (and the left-out kiss) rejected");
   var kv = _.validateAI({ refs: [{ id: "g:push", part: "arm" }], params: { grip: 1 } }, K.DEFS.throw, { refs: refs, keys: [], kid: true });
   check(kv.refs.length === 0 && /not for children/.test(kv.rejected.join()), "a child's coach can't use grown-up references", kv.rejected.join());
-  check(K.keyOk("Biceps_Flex_R") && !K.keyOk("Arm_Raise_L") && !K.keyOk("Leg_Spread_R") && !K.keyOk("Breasts_Smile") && !K.keyOk("Hip_Flex"), "allowlist spot checks");
+  check(K.keyOk("Biceps_Flex_R") && K.keyOk("Hip_Flex") && K.keyOk("Glute_Flex.L") && !K.keyOk("Arm_Raise_L") && !K.keyOk("Leg_Spread_R") && !K.keyOk("Breasts_Smile") && !K.keyOk("Hip_Flex", { kid: true }) && K.keyOk("Calf_Flex_L", { kid: true }), "allowlist spot checks (adults: the body's muscles; children: their own set)");
   var m1 = _.validMeasure({ name: "high throw", base: "throw", measure: { kind: "height", target: 6, tol: 0.5 } }), m2 = _.validMeasure({ base: "throw", measure: { kind: "speed", target: 20 } }), m3 = _.validMeasure({ base: "throw", measure: { kind: "distance", target: 400 } });
   check(!!m1 && !m2 && !m3, "a skill's measure from words: only what the game can measure, in range", JSON.stringify(m1));
 })();

@@ -365,6 +365,7 @@ LVS.Cast = (function () {
       at: aheadOfPlayer(), dir: 1, added: true, src: src, clipMap: o.clipMap || null, fileName: o.fileName, fileBytes: o.buf ? o.buf.byteLength : 0 };
     if (o.clipMap) setClipMap(def.id, o.clipMap);
     return load(def).then(function (rec) {
+      if (LVS.SkillKit) { try { LVS.SkillKit.fromModel(o.buf, rec, o.fileName, def.name); } catch (e) { /* a bad pack never stops the model */ } }     // 🎯 skills inside the model (glTF extras.lvsSkills)
       if (o.buf) dbDo("readwrite", function (os) { return os.put({ id: def.id, name: def.name, height: def.height, bare: def.bare, fileName: o.fileName, buf: o.buf, clipMap: o.clipMap || null }); })
         .catch(function () { toast("Couldn't save " + def.name + " for next time", 2200); });
       return rec;
@@ -1070,10 +1071,13 @@ LVS.Cast = (function () {
   var panelTimer = 0, touchedAt = 0, lastHtml = "";
   function pickFile() {
     if (!fileInp) {
-      fileInp = document.createElement("input"); fileInp.type = "file"; fileInp.accept = ".glb,.gltf,.fbx,.obj"; fileInp.style.display = "none";
+      fileInp = document.createElement("input"); fileInp.type = "file"; fileInp.accept = ".glb,.gltf,.fbx,.obj,.json"; fileInp.multiple = true; fileInp.style.display = "none";
       document.body.appendChild(fileInp);
       fileInp.onchange = function () {
-        var f = fileInp.files && fileInp.files[0]; if (!f) return;
+        // 🎯 a "name.skills.json" picked with the model: its skills come with it (js/06za-skillkit.js)
+        var fs = Array.prototype.slice.call(fileInp.files || []), f = fs.filter(function (q) { return !/\.json$/i.test(q.name); })[0];
+        fs.filter(function (q) { return /\.json$/i.test(q.name); }).forEach(function (j) { if (LVS.SkillKit) LVS.SkillKit.sidecar(j, f ? f.name : null); });
+        if (!f) return;
         openLoad({ file: f, inputEl: fileInp });
       };
     }

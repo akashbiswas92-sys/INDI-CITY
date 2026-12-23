@@ -4,7 +4,7 @@
    (its measure) and a motion. A motion is timed keyframes over the
    animator's channels (js/08-animator.js: every joint, fingers and thumbs
    included) and the body's own shape keys that are allowed (face effort,
-   Breath, muscle flex: see KEY_ALLOW / keyOk), with events (the fingers
+   Breath, the body's muscles: see keyWhy), with events (the fingers
    close at t, let go at t), made from a few parameters the learner can
    change (how far the arm goes back, how fast it swings, when the fingers
    open, how tight they hold, how wide the feet are …).
@@ -91,7 +91,7 @@ LVS.Skills = (function () {
     fArmLX: [-2.6, 0.3], fArmRX: [-2.6, 0.3], fArmLY: [-1.5, 1.5], fArmRY: [-1.5, 1.5], fArmLZ: [-1, 1], fArmRZ: [-1, 1],
     handL: [-1.2, 1.2], handR: [-1.2, 1.2], fingL: [0, 1.6], fingR: [0, 1.6], thumbL: [0, 1.2], thumbR: [0, 1.2], thumbSpreadL: [-0.6, 0.8], thumbSpreadR: [-0.6, 0.8],
     thLX: [-1.9, 0.7], thRX: [-1.9, 0.7], thLZ: [-0.3, 0.7], thRZ: [-0.7, 0.3], shLX: [0, 2.3], shRX: [0, 2.3],
-    footLX: [-1, 1], footRX: [-1, 1], toesLX: [-0.8, 0.8], toesRX: [-0.8, 0.8]
+    footLX: [-1, 1], footRX: [-1, 1], toesLX: [-0.8, 0.8], toesRX: [-0.8, 0.8], bodyPitch: [-0.6, 1.6]
   };
   var REST = { fArmLX: -0.15, fArmRX: -0.15, fingL: 0.3, fingR: 0.3, thumbL: 0.15, thumbR: 0.15, handL: 0.12, handR: 0.12 };
   function rest(k) { return REST[k] || 0; }
@@ -103,29 +103,88 @@ LVS.Skills = (function () {
     return o;
   }
 
-  /* 🛡 shape keys: only these, and only ones the body has. Never intimate keys, never the corrective
-     ones js/08e-correctives.js works out from the bones by itself (they follow on their own). */
-  var KEY_ALLOW = /(brow|eye|blink|squint|lid\b|mouth|jaw|lip|cheek|smile|frown|nose|nostril|sneer|tongue|teeth|happy|angry|sad|surpris|fear|disgust|effort|strain|grimace|clench|puff|breath|inhale|exhale|^v_|viseme|bicep|tricep|forearm|calf|calves|shoulder|deltoid|trapez|neck|flex|muscle|vein|tendon)/i;
-  var KEY_DENY = /(fix_|^fix|leg_?spread|arm_?raise|arm_?up|^ctl|correct|jcm|anus|anal|labia|vulv|vagin|penis|testic|scrot|nipple|areol|breast|boob|\btits?\b|bust|genital|clit|glute|butt|\bass\b|crotch|groin|pubi|perine|mons|cleft|hood|squat|erect|\bcum\b|sperm|pelvi|hip|thigh|belly|navel|pec|cleav|lvsface_|sex|nude|naked)/i;
-  function keyOk(n) {
-    n = String(n || "");
-    if (!n || n.length > 64 || KEY_DENY.test(n)) return false;
-    try { if (LVS.Face && LVS.Face.bodyKey && LVS.Face.bodyKey(n)) return false; } catch (e) { return false; }
-    return KEY_ALLOW.test(n);
+  /* 🛡 shape keys: the body's own keys, by an explicit allowlist and a hard refusal list (keyWhy).
+     Matched by the key's own name once a model's prefixes are taken off ("Face.", "Genesis8Female__",
+     "CC_Base_", "facs_bs_" … as js/06s-sight.js does); the refusals are checked on the whole name.
+     - grown-ups: the face and expressions, Breath, and every other body and muscle key the model ships
+       (glute flex / relax / lift, belly, abs, suck-in, chest muscle, back, shoulders, shrug, neck, arm,
+       forearm, calf and thigh muscles, foot and toe curls, hands and fingers, jaw clench …), also a
+       key the game doesn't know, unless it is refused below;
+     - children: only the face and expressions, Breath, hands and fingers, feet and toes, and the limb
+       muscles (arm, forearm, calf, thigh); no glute, belly, chest, back, shoulder or neck keys;
+     - never, for anyone (AI, skills, packs, manual skills, on their own): genital and anus shapes;
+       breasts and nipples (no part in these skills); the corrective keys js/08e-correctives.js works
+       out from the bones (Fix_*, Leg_Spread, Arm_Raise, Arm_Up, Anus_Squat, Labia_Part, and on its
+       bodies every key of its FORMULAS, Glute_Flex included: they follow the bones by themselves, a
+       skill writing them would fight it); body shape and size (Body_Morph_*, height, weight,
+       proportions, age: a skill doesn't change who someone is); the game's own made-face keys. */
+  var KEY_PREFIX = /^(?:[A-Za-z0-9]+__|[ep]?CTRL(?=[A-Z_])|PHM(?=[A-Z])|facs_(?:bs|jnt|ctrl|cbs)_|Fcl_(?:ALL_|BRW_|EYE_|MTH_|HA_)?|blendShape\d*[._]|BS_|SK_|shapekey_|[A-Z]\d{1,3}_(?=[A-Za-z])|(?:head|face|cc_base|base|body)[_ .])/i;
+  var KEY_FACE = /(brow|eye|blink|wink|squint|lid\b|lid_|lids|mouth|mth|jaw|lip|cheek|smile|frown|nose|nostril|sneer|tongue|teeth|happy|angry|anger|sad|surpris|fear|disgust|contempt|effort|strain|grimace|clench|puff|pout|^v_|viseme|^(?:a|i|u|e|o|aa|ee|ih|oh|ou)$)/i;
+  var KEY_BREATH = /(breath|inhale|exhale)/i;
+  var KEY_HAND = /(hand|finger|thumb|fist|palm|knuckle|wrist|grip)/i;
+  var KEY_FOOT = /(foot|feet|toe|ankle|heel|sole|arch)/i;
+  var KEY_LIMB = /(bicep|tricep|forearm|upper_?arm|arm_?(?:flex|muscle|tense|pump)|(?:^|_|\b)arms?(?=[_.\s-]|$)|calf|calves|thigh|shin|quad|hamstring)/i;
+  var KEY_KID_NO = /(glute|butt|belly|abs\b|abs_|_abs|abdom|stomach|navel|suck|chest|pec|back|spine|lat\b|lats|trapez|shoulder|shrug|deltoid|neck|waist|hip|torso|rib|oblique|pelvi)/i;
+  var KEY_INTIMATE = /(labia|vulv|vagin|clit|penis|phall|scrot|testic|erect|anus|\banal|anal_|_anal|sphinct|groin|crotch|pubi|perine|(?:^|_|\b)mons(?=[_.\s-]|$)|hood|foreskin|genital|cleft|\bcum\b|sperm|sex|nude|naked|camel)/i;
+  var KEY_BREAST = /(nipple|areol|breast|boob|(?:^|_|\b)tits?(?=[_.\s-]|$)|bust|cleav)/i;
+  var KEY_CORR = /((?:^|[^a-z])fix(?:_|\b|[A-Z])|leg_?spread|arm_?raise|arm_?up|anus_?squat|labia_?part|^ctl|correct|jcm|^pjc|_jcs|^jcs)/i;
+  var KEY_SHAPE = /(body_?morph|morph_?body|body_?shape|bodyshape|physique|height|weight|(?:^|_|\b)fat(?=[_.\s-]|$)|fatness|thin(?=[_.\s-]|$)|slim|skinny|obese|overweight|pregnan|(?:^|_|\b)(?:age|older|younger|elder|child|baby|teen|kid)(?=[_.\s-]|\d|$)|aging|ageing|proportion|(?:^|_)size|size(?=[_.\s-]|$)|scale|tall|long_?leg|short_?leg|bmi|gender|masculin|feminin|maleness|femaleness)/i;
+  function keyBase(n) { var s = String(n).replace(/^.*[.:|/\\](?=[A-Za-z]{2})/, ""), g = 0; while (KEY_PREFIX.test(s) && g++ < 4) s = s.replace(KEY_PREFIX, ""); return s || String(n); }
+  // why a key may not be used ("" when it may); o: {kid, owned: {name: 1} (the keys js/08e drives on this body)}
+  function keyWhy(n, o) {
+    n = String(n || ""); o = o || {};
+    if (!n || n.length > 64) return "not a shape key name";
+    if (/[<>{}()`;=]|javascript:/i.test(n)) return "not a shape key name";
+    if (/^lvsface_/i.test(n)) return "the game's own face (js/06g-face.js) moves it";
+    var b = keyBase(n);
+    if (KEY_INTIMATE.test(n) || KEY_INTIMATE.test(b)) return "an intimate shape: never used";
+    if (KEY_BREAST.test(n) || KEY_BREAST.test(b)) return "breasts have no part in these skills";
+    if (KEY_CORR.test(n) || KEY_CORR.test(b) || (o.owned && o.owned[n])) return "a corrective key: js/08e-correctives.js drives it from the bones";
+    if (KEY_SHAPE.test(b)) return "a body-shape or size key: a skill doesn't change who someone is";
+    if (o.kid) {
+      if (KEY_FACE.test(b) || KEY_BREATH.test(b)) return "";
+      if (KEY_KID_NO.test(b)) return "not for children (only face, breath, hands, feet and limb muscles)";
+      if (KEY_HAND.test(b) || KEY_FOOT.test(b) || KEY_LIMB.test(b)) return "";
+      return "not for children (only face, breath, hands, feet and limb muscles)";
+    }
+    return "";
   }
-  function keysOn(rig) {
-    if (!rig || !rig.root) return [];
-    if (rig._skKeys) return rig._skKeys;
-    var seen = {}, out = [];
-    rig.root.traverse(function (o) { var d = o.morphTargetDictionary; if (d) for (var n in d) if (!seen[n]) { seen[n] = 1; if (keyOk(n)) out.push(n); } });
-    return (rig._skKeys = out);
-  }
-  function effortKeys(rig) {
-    var ks = keysOn(rig), out = { strain: [], breath: null };
-    ks.forEach(function (n) {
-      if (/^breath/i.test(n)) out.breath = out.breath || n;
-      else if (out.strain.length < 2 && /angry|brow.?down|squint|clench|press|stretch|effort|strain|grimace|flex/i.test(n)) out.strain.push(n);
+  function keyOk(n, o) { return !keyWhy(n, o); }
+  // the corrective keys js/08e-correctives.js drives on this body (its FORMULAS for the body's profile)
+  function ownedKeys(rig) {
+    if (!rig || !rig.root) return {};
+    if (rig._skOwned) return rig._skOwned;
+    var C = LVS.Correctives, out = {};
+    rig.root.traverse(function (o) {
+      var d = o.morphTargetDictionary; if (!d || !C || !C.profileOf) return;
+      var P = null; try { P = C.profileOf(d); } catch (e) { P = null; }
+      if (P && C.FORMULAS && C.FORMULAS[P]) for (var k in C.FORMULAS[P]) out[k] = 1;
+      if (P && C.VARS && C.VARS[P]) C.VARS[P].forEach(function (v) { if (v && v.key) out[v.key] = 1; });
     });
+    return (rig._skOwned = out);
+  }
+  function keysOn(rig, kid) {
+    if (!rig || !rig.root) return [];
+    var c = kid ? "_skKeysK" : "_skKeys";
+    if (rig[c]) return rig[c];
+    var seen = {}, out = [], ow = ownedKeys(rig);
+    rig.root.traverse(function (o) { var d = o.morphTargetDictionary; if (d) for (var n in d) if (!seen[n]) { seen[n] = 1; if (keyOk(n, { kid: !!kid, owned: ow })) out.push(n); } });
+    return (rig[c] = out);
+  }
+  /* the keys effort shows on: the face's strain, Breath, and the muscles of the part doing the work
+     (region: "arm" a throw or a lift's arms, "back" a lift, "legs" a jump's glutes and thighs, "foot" a kick's toes) */
+  var REGION = { arm: /(bicep|tricep|forearm|arm|hand|fist|grip|finger)/i, back: /(back|spine|lat\b|lats|trapez|shoulder|shrug|neck|abs|belly|core)/i,
+    legs: /(glute|thigh|quad|hamstring|calf|calves|shin)/i, foot: /(foot|toe|calf|calves|ankle)/i };
+  function effortKeys(rig, regions, kid) {
+    var ks = keysOn(rig, kid), out = { strain: [], breath: null, muscle: [] };
+    ks.forEach(function (n) {
+      var b = keyBase(n);
+      if (/^breath/i.test(b)) out.breath = out.breath || n;
+      else if (out.strain.length < 2 && /angry|brow.?down|squint|clench|press|stretch|effort|strain|grimace/i.test(b)) out.strain.push(n);
+      else if (regions && out.muscle.length < 6 && /flex|tense|tight|clench|curl|pump|contract|squeeze|lift|shrug|suck|bulge|muscle/i.test(b) && !/relax/i.test(b) &&
+        regions.some(function (r) { return REGION[r] && REGION[r].test(b); })) out.muscle.push(n);
+    });
+    if (!regions) { ks.forEach(function (n) { if (out.strain.length < 2 && out.strain.indexOf(n) < 0 && /flex/i.test(keyBase(n)) && /bicep|tricep|forearm|arm/i.test(keyBase(n))) out.strain.push(n); }); }
     return out;
   }
 
@@ -355,7 +414,7 @@ LVS.Skills = (function () {
   ];
   var PHASES = ["ready", "windup", "release", "follow"];
   function buildThrow(p, body, ex) {
-    var m = body.measure(), s = p.stance, leg = m.legRig, ek = effortKeys(body.rig), E = p.effort || 0;
+    var m = body.measure(), s = p.stance, leg = m.legRig, ek = effortKeys(body.rig, ["arm"], body.kid), E = p.effort || 0;
     var amp = Math.abs(p.armRel - p.armBack) + 0.4 * Math.abs(p.elbowRel - p.elbowBack);
     var swingT = Math.max(p.swingT, 0.08, 1.5708 * amp / body.wmax);    // the body's top speed
     var legs = { thLX: -s, thRX: s * 0.9, shLX: 0.08, shRX: 0.12, hipsY: -leg * (1 - Math.cos(s * 0.95)) - 0.01 };
@@ -371,7 +430,7 @@ LVS.Skills = (function () {
     // the face and muscles: a breath in at the wind-up, the strain at release
     if (E > 0) {
       if (ek.breath) { K[1].f["k:" + ek.breath] = E; K[2].f["k:" + ek.breath] = 0.2 * E; }
-      ek.strain.forEach(function (n) { K[2].f["k:" + n] = 0.8 * E; K[1].f["k:" + n] = 0.3 * E; });
+      ek.strain.concat(ek.muscle).forEach(function (n) { K[2].f["k:" + n] = 0.8 * E; K[1].f["k:" + n] = 0.3 * E; });
     }
     applyExtra(K, ex);
     var M = Motion(K, { hand: "R", grip: p.grip, open: 0.15, rel: t1 + p.relAt * swingT });
@@ -782,8 +841,8 @@ LVS.Skills = (function () {
     out = out.concat(builtinRefs());
     var S = mem().skills;
     Object.keys(S).forEach(function (id) {
-      var s = S[id], def = DEFS[s.base || id]; if (!s.best || !def || !def.build || !refBody) return;
-      try { var M = def.build(s.best.p, refBody, s.best.ex); var fr = []; for (var i = 0; i < 12; i++) fr.push(frameAt(M, i / 11 * M.dur, {})); out.push(refOf("s:" + id, s.name || def.name, "skill", fr, M.dur, true)); } catch (e) { /* (a body to build it on comes later) */ }
+      var s = S[id], def = DEFS[s.base || id] || (LVS.SkillKit && LVS.SkillKit.DEFS[s.base]); if (!s.best || !s.best.p || !def || !def.build || !refBody) return;
+      try { var M = def.build(s.best.p, refBody, s.best.ex); var fr = []; for (var i = 0; i < 12; i++) fr.push(frameAt(M, i / 11 * M.dur, {})); out.push(refOf("s:" + id, s.name || def.name, "skill", fr, M.dur, s.kid !== false)); } catch (e) { /* (a body to build it on comes later) */ }
     });
     refCache = out; refSig = sig; refT = now();
     return out;
@@ -804,7 +863,7 @@ LVS.Skills = (function () {
         if (!LVS.NativeAnim.apply(rig, null, i / 11 * T * 0.999, c.name)) return;
         body.read(); fr.push(channelsFromRig(body, {}));
         // its shape-key tracks only through the allowlist
-        var fk = rig._fkeys; if (fk) for (var n in fk) { var kn = n.indexOf("k:") === 0 ? n.slice(2) : n; if (keyOk(kn) && isFinite(fk[n])) fr[i]["k:" + kn] = fk[n]; }
+        var fk = rig._fkeys; if (fk) for (var n in fk) { var kn = n.indexOf("k:") === 0 ? n.slice(2) : n; if (keyOk(kn, { kid: body.kid, owned: ownedKeys(rig) }) && isFinite(fk[n])) fr[i]["k:" + kn] = fk[n]; }
       }
       if (fr.length === 12) out.push(refOf("c:" + c.name, c.name, "model clip", fr, T, !ADULT_RX.test(c.name)));
     });
@@ -1026,12 +1085,12 @@ LVS.Skills = (function () {
     return "You coach a person in a 3D game learning a physical skill with their own body, by trying. The game simulates the real outcome (the hand's real velocity, " +
       "gravity and air, grip, balance over the feet), so suggest motions a real body would make. The motion is made from parameters: " +
       JSON.stringify(def.params.map(function (q) { return [q[0], q[1], q[2], q[4]]; })) + " (name, min, max, meaning). " + bodyText(body) +
-      " Optional fine touches per phase (" + PHASES.join(", ") + "): joint channels " + JSON.stringify(Object.keys(CH)) + " with limits " + JSON.stringify(CH) +
+      " Optional fine touches per phase (" + (def.phases || PHASES).join(", ") + "): joint channels " + JSON.stringify(Object.keys(CH)) + " with limits " + JSON.stringify(CH) +
       " (radians; spineX + bends forward, uArmRX 0 = hanging, -1.6 = ahead, -3 = up, + = behind; fArmRX -0.15 straight to -2.5 bent; fingR 0 open to 1.5 fist), and shape keys (0..1) of this body, only these: " +
       JSON.stringify(keys) + ". Moves that already exist, to borrow from (id: name, what moves, phases): " +
       promptRefs(def, body.kid, refs).map(function (r) { return r.id + ": " + r.name + " (" + r.desc + ")"; }).join(" | ") +
-      ". You may say which reference and which part of it (0..1 of its time) to start from, for: arm (the swing), grip (the fingers), legs (the stance), trunk (twist and lean). " +
-      "Answer only JSON: {\"say\": \"what to change and why, in one or two plain sentences\", \"refs\": [{\"id\": \"...\", \"part\": \"arm|grip|legs|trunk\", \"from\": 0, \"to\": 1}], " +
+      ". You may say which reference and which part of it (0..1 of its time) to start from, for: " + (def.refParts ? def.refParts.join(", ") : "arm (the swing), grip (the fingers), legs (the stance), trunk (twist and lean)") + ". " +
+      "Answer only JSON: {\"say\": \"what to change and why, in one or two plain sentences\", \"refs\": [{\"id\": \"...\", \"part\": \"" + (def.refParts || ["arm", "grip", "legs", "trunk"]).join("|") + "\", \"from\": 0, \"to\": 1}], " +
       "\"params\": {name: value}, \"extra\": {phase: {channel: value}}, \"keys\": {phase: {key: value}}}. Only names from these lists, values within the limits.";
   }
   function promptRefs(def, kid, refs) {
@@ -1055,7 +1114,7 @@ LVS.Skills = (function () {
   /* everything the AI says is checked: unknown or out-of-limit things are left out, with the reason */
   function validateAI(o, def, ctx) {
     ctx = ctx || {};
-    var out = { ok: false, params: {}, refs: [], extra: {}, keys: {}, rejected: [], say: "" }, P = {};
+    var out = { ok: false, params: {}, refs: [], extra: {}, keys: {}, rejected: [], say: "" }, P = {}, PH = def.phases || PHASES, PARTS = def.refParts || ["arm", "grip", "legs", "trunk"];
     def.params.forEach(function (q) { P[q[0]] = q; });
     if (!o || typeof o !== "object") { out.rejected.push("no answer"); return out; }
     out.say = String(o.say || o.why || "").slice(0, 300);
@@ -1069,7 +1128,7 @@ LVS.Skills = (function () {
     });
     var ex = o.extra || {};
     Object.keys(ex).forEach(function (ph) {
-      if (PHASES.indexOf(ph) < 0) { out.rejected.push("unknown phase " + ph); return; }
+      if (PH.indexOf(ph) < 0) { out.rejected.push("unknown phase " + ph); return; }
       Object.keys(ex[ph] || {}).forEach(function (c) {
         var lim = CH[c], v = +ex[ph][c];
         if (!lim) out.rejected.push("unknown channel " + c);
@@ -1079,10 +1138,11 @@ LVS.Skills = (function () {
     });
     var ks = o.keys || {}, allowed = ctx.keys || [];
     Object.keys(ks).forEach(function (ph) {
-      if (PHASES.indexOf(ph) < 0) { out.rejected.push("unknown phase " + ph); return; }
+      if (PH.indexOf(ph) < 0) { out.rejected.push("unknown phase " + ph); return; }
       Object.keys(ks[ph] || {}).forEach(function (n) {
         var v = +ks[ph][n];
-        if (!keyOk(n)) out.rejected.push("shape key " + n + " is not allowed");
+        var why = keyWhy(n, { kid: ctx.kid, owned: ctx.owned });
+        if (why) out.rejected.push("shape key " + n + " is not allowed (" + why + ")");
         else if (allowed.indexOf(n) < 0) out.rejected.push("this body has no shape key " + n);
         else if (!isFinite(v) || v < 0 || v > 1) out.rejected.push("shape key " + n + "=" + ks[ph][n] + " is outside 0..1");
         else (out.keys[ph] = out.keys[ph] || {})[n] = v;
@@ -1093,7 +1153,7 @@ LVS.Skills = (function () {
       var r = u && ids[u.id], part = u && u.part, from = u && u.from !== undefined ? +u.from : 0, to = u && u.to !== undefined ? +u.to : 1;
       if (!r) out.rejected.push("unknown reference " + (u && u.id));
       else if (ctx.kid && !r.kid) out.rejected.push("reference " + u.id + " is not for children");
-      else if (["arm", "grip", "legs", "trunk"].indexOf(part) < 0) out.rejected.push("unknown part " + part);
+      else if (PARTS.indexOf(part) < 0) out.rejected.push("unknown part " + part);
       else if (!(from >= 0 && to <= 1 && to > from)) out.rejected.push("bad times " + from + ".." + to);
       else out.refs.push({ id: r.id, part: part, from: from, to: to });
     });
@@ -1124,7 +1184,13 @@ LVS.Skills = (function () {
   function mem() {
     if (_mem) return _mem;
     try { _mem = JSON.parse(localStorage.getItem(MEM_KEY) || "null"); } catch (e) { _mem = null; }
-    if (!_mem || typeof _mem !== "object" || !_mem.skills) _mem = { v: 1, skills: {} };
+    if (!_mem || typeof _mem !== "object" || !_mem.skills || typeof _mem.skills !== "object") _mem = { v: 1, skills: {} };
+    Object.keys(_mem.skills).forEach(function (id) {
+      var r = _mem.skills[id];
+      if (!r || typeof r !== "object" || !/^[A-Za-z0-9_:-]{1,40}$/.test(id)) { delete _mem.skills[id]; return; }
+      if (!Array.isArray(r.hist)) r.hist = []; if (!Array.isArray(r.by)) r.by = []; if (!Array.isArray(r.refs)) r.refs = [];
+      r.n = num(r.n, 0); r.ok = num(r.ok, 0); r.name = String(r.name || id).slice(0, 40);
+    });
     return _mem;
   }
   function saveMem() { try { localStorage.setItem(MEM_KEY, JSON.stringify(mem())); } catch (e) {} }
@@ -1210,7 +1276,7 @@ LVS.Skills = (function () {
   }
   function learnAI(body, T, o) {
     o = o || {};
-    var rng = o.rng || rngOf(o.seed || 1), def = DEFS.throw, refs = o.refs || refIndex(), keys = keysOn(body.rig), ctx = { refs: refs, keys: keys, kid: body.kid };
+    var rng = o.rng || rngOf(o.seed || 1), def = DEFS.throw, refs = o.refs || refIndex(), keys = keysOn(body.rig, body.kid), ctx = { refs: refs, keys: keys, kid: body.kid };
     var L = new Learner(def, o.start || poor(def), { target: T, tol: o.tol || 0.5, rng: rng }), log = [], ex = null, first = 0, max = o.max || 60;
     var sys = aiSystem(def, body, refs, keys);
     function use(a) {
@@ -1342,7 +1408,7 @@ LVS.Skills = (function () {
     else { var sd = seedThrow(kid, refs, null, body); start = sd.p; used = sd.used; S.from = used.length ? "references" : "nothing"; }
     S.refs = used; if (used.length && !rec.refs.length) rec.refs = used.map(function (u) { return { id: u.id, name: u.name, part: u.part }; });
     S.L = new Learner(DEFS.throw, start, { target: T, tol: S.tol, rng: rngOf((Date.now() ^ (R.id * 2654435761)) >>> 0), sigma: known ? 0.04 : 0.15, measure: S.measure });
-    S.ctx = { refs: refs.filter(function (r) { return !kid || r.kid; }), keys: keysOn(body.rig), kid: kid };
+    S.ctx = { refs: refs.filter(function (r) { return !kid || r.kid; }), keys: keysOn(body.rig, kid), kid: kid, owned: ownedKeys(body.rig) };
     S.ex = rec.best && rec.best.ex || null;
     S.pick = ensurePickup(body);
     var y0 = R.yaw || 0, a = openSpot(R.x, R.z, y0, T + 2);
@@ -1599,7 +1665,7 @@ LVS.Skills = (function () {
 
   /* ---- 🤖 on their own: catch in the park, or practice when nobody knows how */
   function auto() {
-    var Pp = P(); if (!Pp || sessions.filter(function (s) { return !s.user; }).length >= 2) return;
+    var Pp = P(); if (!Pp || sessions.filter(function (s) { return !s.user; }).length + (LVS.SkillKit ? LVS.SkillKit.autoCount() : 0) >= 2) return;
     var h = Pp.hourNow ? Pp.hourNow() : 12;
     var cand = Pp.residents().filter(function (R) { return (R.act === "play" || R.act === "park") && R.state === "stay" && freeR(R) && near(R, 32); });
     if (!cand.length) return;
@@ -1620,6 +1686,7 @@ LVS.Skills = (function () {
   }
 
   function update(dt) {
+    if (st && LVS.SkillKit) { try { LVS.SkillKit.update(dt); } catch (e) { if (window.console) console.warn("SkillKit:", e && e.message); } }
     if (!st || !sessions.length && !balls.length) {
       if (st && st.appMode === "game" && now() - lastAuto > 2.5) { lastAuto = now(); try { auto(); } catch (e) { if (window.console) console.warn("Skills:", e.message); } }
       return;
@@ -1679,6 +1746,7 @@ LVS.Skills = (function () {
           '<button type="button" data-sk="go" style="' + BTN + 'background:linear-gradient(90deg,#ff3e8a,#ff8a3d);border:none">▶ Practise</button></div>' +
           '<div style="margin-top:5px"><button type="button" data-sk="catch" style="' + BTN + '">🤾🙌 Play catch with someone near</button></div>' +
           (d > 35 ? '<div style="font-size:11px;color:#ffd27a;margin-top:4px">Go near ' + esc(R.first) + ' (👥 Cast → 🚶 Approach or 👁 Watch) to see it.</div>' : '');
+        if (LVS.SkillKit) h += LVS.SkillKit.residentPanel(R, BTN);
       } else h += ' <button type="button" data-sk="stop" style="' + BTN + 'float:right">⏹ Stop</button><button type="button" data-sk="slow" style="' + BTN + 'float:right;margin-right:4px">' + (S.pace && S.pace < 1 ? "▶ Normal" : "🐢 Slow") + '</button>' + sessionHtml(S);
       h += '</div>';
     } else h += '<div style="opacity:.7;font-size:11px;margin-bottom:6px">Pick someone in 👥 Cast → 🎯 Learn a skill.</div>';
@@ -1687,7 +1755,10 @@ LVS.Skills = (function () {
     var sk = mem().skills, ids = Object.keys(sk);
     h += '<div style="font-weight:700;margin:8px 0 2px">🧠 What the city knows</div>';
     if (!ids.length) h += '<div style="opacity:.6;font-size:11px">Nothing yet: children in the park start practising throwing in the afternoon, or ask someone here.</div>';
+    var KIT = LVS.SkillKit;
+    if (KIT) h += KIT.sessionsPanel();
     ids.forEach(function (id) {
+      if (KIT && KIT.owns(sk[id])) { h += KIT.libLine(id, sk[id], BTN); return; }
       var s = sk[id], def = DEFS[s.base || id] || DEFS.throw, rate = s.n ? Math.round(100 * s.ok / s.n) : 0;
       h += '<div style="border-top:1px solid rgba(255,255,255,.08);padding:5px 0"><b>' + (def.icon || "🎯") + ' ' + esc(s.name) + '</b>' + (s.learned || (id === "catch" && s.ok) ? ' <span style="color:#6dff8a">✓ learned</span>' : s.n ? ' <span style="color:#ffd27a">practising</span>' : '') +
         (s.measure ? ' <span style="opacity:.6;font-size:11px">(' + esc(s.measure.kind) + ' ' + esc(s.measure.target) + ' m ±' + esc(s.measure.tol) + ')</span>' : '') +
@@ -1697,6 +1768,7 @@ LVS.Skills = (function () {
         (s.best && s.best.p && id === "throw" ? '<div style="font-size:10px;opacity:.55">best: arm ' + s.best.p.armBack + '→' + s.best.p.armRel + ' rad in ' + s.best.p.swingT + ' s, let go at ' + Math.round(s.best.p.relAt * 100) + '%, grip ' + s.best.p.grip + ', stance ' + s.best.p.stance + '</div>' : '') +
         '<div style="margin-top:3px"><button type="button" data-sk="reset" data-id="' + esc(id) + '" style="' + BTN + 'padding:1px 7px">↺ Reset</button> <button type="button" data-sk="del" data-id="' + esc(id) + '" style="' + BTN + 'padding:1px 7px">🗑 Delete</button></div></div>';
     });
+    if (KIT) h += KIT.morePanel(BTN);
     h += '<div style="font-weight:700;margin:8px 0 2px">✨ A new skill from your words</div><input id="sk-words" placeholder="e.g. throw the ball as high as 6 m" style="width:68%;font:12px system-ui;border-radius:6px"> <button type="button" data-sk="words" style="' + BTN + '">Make</button>' +
       '<div style="opacity:.6;font-size:11px;margin-top:6px">🤖 AI coach: ' + (aiOn() ? "on (your key) · " + aiUsed() + "/" + AI_CAP + " requests this hour, one per round of " + ROUND + " tries" : "off — they learn on their own; add a key in 🤖 AI brains to let the AI coach them") + '</div>' +
       '<div style="opacity:.45;font-size:10px;margin-top:2px">⏱ ' + (perf.n ? r2(perf.ms / perf.n) + " ms a frame (max " + r1(perf.max) + ")" : "") + '</div>';
@@ -1721,6 +1793,7 @@ LVS.Skills = (function () {
   function onPanel(e) {
     var b = e.target.closest("[data-sk]"); if (!b) return;
     var c = b.dataset.sk;
+    if (LVS.SkillKit && LVS.SkillKit.onPanel(c, b, sel, panel)) { render(true); return; }
     if (c === "close") { panel.style.display = "none"; return; }
     if (c === "del") { var id = b.dataset.id; if (confirm("Forget the skill \"" + ((mem().skills[id] || {}).name || id) + "\" for everyone?")) forget(id); render(true); return; }
     if (c === "reset") { if (confirm("Start this skill again from nothing?")) resetSkill(b.dataset.id); render(true); return; }
@@ -1778,7 +1851,7 @@ LVS.Skills = (function () {
   return {
     init: init, update: update, start: startPractice, play: startCatch, stop: function (R) { sessions.filter(function (s) { return (s.A && s.A.R === R) || (s.B && s.B.R === R); }).forEach(end); },
     open: showPanel, residentHtml: residentHtml, settingsHtml: settingsHtml, onClick: onCastClick, sessions: function () { return sessions; }, memory: mem, forget: forget, reset: resetSkill,
-    references: refIndex, keyOk: keyOk, keysOn: keysOn, ensurePickup: ensurePickup, perf: function () { return { frames: perf.n, avgMs: perf.n ? perf.ms / perf.n : 0, maxMs: perf.max }; },
+    references: refIndex, keyOk: keyOk, keyWhy: keyWhy, keysOn: keysOn, ownedKeys: ownedKeys, effortKeys: effortKeys, ensurePickup: ensurePickup, perf: function () { return { frames: perf.n, avgMs: perf.n ? perf.ms / perf.n : 0, maxMs: perf.max }; },
     DEFS: DEFS, MEASURES: MEASURES, CH: CH,
     // the parts, for tests and other modules
     _: { Body: Body, makeBall: makeBall, stepBall: stepBall, predict: predict, ThrowRun: ThrowRun, CatchRun: CatchRun, buildThrow: buildThrow, buildPickup: buildPickup, learnPickup: learnPickup,
@@ -1787,6 +1860,10 @@ LVS.Skills = (function () {
       refIndex: refIndex, refsFor: refsFor, seedThrow: seedThrow, seedPickup: seedPickup, armSwing: armSwing, describe: describe, channelsFromRig: channelsFromRig, clipRefs: clipRefs,
       remember: remember, adapt: adapt, personal: personal, personalLearn: personalLearn, skillRec: skillRec, mem: mem, saveMem: saveMem,
       reload: function () { _mem = null; _ppl = null; refCache = null; }, poor: function () { return poor(DEFS.throw); }, rngOf: rngOf, catchFrame: catchFrame, setRefBody: function (b) { refBody = b; refCache = null; },
-      BALL: BALL, AI_CAP: AI_CAP }
+      BALL: BALL, AI_CAP: AI_CAP, enc: enc, dec: dec, clean: clean, poorOf: poor, Actor: Actor, release: release, walkTo: walkTo, setPose: setPose, syncBody: syncBody, bubble: bubble,
+      openSpot: openSpot, near: near, freeR: freeR, isKid: isKid, bodyOf: bodyOf, P: P, groundAt: groundAt, aiAsk: aiAsk, aiOk: aiOk, aiOn: aiOn, aiUsed: aiUsed, aiTimes: aiTimes, savePeople: savePeople,
+      level: level, refOf: refOf, sampleUniform: sampleUniform, maxOf: maxOf, mirror: mirror, rest: rest, NEVER_RX: NEVER_RX, ADULT_RX: ADULT_RX, keysOn: keysOn, keyWhy: keyWhy,
+      wallBall: wallBall, gauss: gauss, showPanel: showPanel, render: render, viewer: viewer, people: people, refBody: function () { return refBody; },
+      state: function () { return st; }, aiSystemOf: aiSystem, bodyText: bodyText, ROUND: ROUND }
   };
 })();

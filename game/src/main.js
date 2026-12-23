@@ -64,6 +64,7 @@ import "../js/06v-ownmoves.js";
 import "../js/06w-animset.js";
 import "../js/06x-scenes.js";          // 👥 actions for many people at once (made in 🎞 Keyframe Studio)
 import "../js/06z-skills.js";          // 🎯 skills residents learn by trying (throw, catch …), remembered by the whole city
+import "../js/06za-skillkit.js";       // 🦵 kicking, jumping, lifting & carrying: learned when a day needs it; skill packs (also inside models)
 import "../js/05e-fashionstudio.js";
 import "../js/05h-inventory.js";     // 🎒 each character's inventory: their clothes, shoes, hair, accessories (wear on / off)
 import "../js/05i-saree.js";        // 🥻 sarees: the Nivi drape, and cloth that moves with her legs
