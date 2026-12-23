@@ -100,27 +100,54 @@ LVS.FashionStudio = (function () {
   // 🥻 a saree's own design (js/05i-saree.js): how it is draped, the blouse, the fabric, the colours
   function sareeControls(box, base, P, apply) {
     var D = P.design = P.design || {}, S = LVS.Saree, r = rig(), kid = !!(r && r._sareeChild);
-    var get = function (k) { return D[k] !== undefined ? D[k] : base[k] !== undefined ? base[k] : S.DEF[k]; };
+    // what she wears: the piece, your design over it, made safe (🛡 a child's is the modest form) — js/05i-saree.js options()
+    var eff = function () { var m = {}; Object.keys(base).forEach(function (k) { m[k] = base[k]; }); Object.keys(D).forEach(function (k) { m[k] = D[k]; }); if (P.tint) m.color = parseInt(String(P.tint).replace("#", ""), 16); return S.options(m, kid); };
+    var get = function (k) { return eff()[k]; };
     var NAMES = { fabric: ["Fabric", { chiffon: "Chiffon", silk: "Silk", cotton: "Cotton" }], pattern: ["Pattern", { solid: "Plain", buti: "Buti dots", border: "Border only" }],
       pallu: ["Pallu", { pleated: "Pleated", open: "Open" }], palluLen: ["Pallu length", { knee: "To the knee", long: "Long" }],
-      sleeve: ["Blouse sleeves", { none: "Sleeveless", short: "Short", elbow: "Elbow" }], neck: ["Neckline", { round: "Round", boat: "Boat", v: "V", sweetheart: "Sweetheart" }],
-      back: ["Blouse back", { closed: "Closed", deep: "Deep", backless: "Backless" }], midriff: ["Waist", { show: "Midriff showing", covered: "Covered" }] };
-    box.appendChild(sub("🥻 Saree"));
-    Object.keys(NAMES).forEach(function (k) {
-      if (kid && (k === "back" || k === "midriff")) return;        // 🛡 a child's saree is always the covered style
-      var row = el("div", "margin:2px 0;"); row.appendChild(el("span", "opacity:.85;margin-right:6px", NAMES[k][0] + ":"));
+      sleeve: ["Sleeves", { none: "Sleeveless", cap: "Cap", short: "Short", puff: "Puff", elbow: "Elbow", threequarter: "¾", full: "Full" }],
+      neck: ["Neckline", { round: "Round (U)", sweetheart: "Sweetheart", v: "V", boat: "Boat", square: "Square", high: "High / collar", halter: "Halter" }],
+      back: ["Back", { closed: "Closed", deep: "Deep U", keyhole: "Keyhole + dori", backless: "Backless + strings" }],
+      cut: ["Cut", { fitted: "Fitted (darts)", princess: "Princess", corset: "Corset" }],
+      bfabric: ["Blouse fabric", { auto: "As the saree", silk: "Silk", satin: "Satin", brocade: "Brocade", cotton: "Cotton", velvet: "Velvet" }],
+      motif: ["Blouse motif", { none: "None", buti: "Buti", zari: "Zari" }], trim: ["Trim", { border: "Zari piping", none: "None" }],
+      midriff: ["Length", { show: "Cropped (choli)", covered: "Long (covered)" }] };
+    var STYLE_NAMES = { classic: "Classic", sleeveless: "Sleeveless", puff: "Puff sleeve", elbow: "Elbow", collar: "High neck", halter: "Halter",
+      boat: "Boat neck", full: "Full sleeve", princess: "Princess cut", corset: "Corset" };
+    // 🛡 not offered for a child (options() would make them modest anyway)
+    var KID_NO = { sleeve: { none: 1 }, neck: { v: 1, sweetheart: 1, square: 1, halter: 1 }, cut: { corset: 1 }, style: { sleeveless: 1, halter: 1, corset: 1, princess: 1 } };
+    var row = function (label) { var rw = el("div", "margin:2px 0;"); rw.appendChild(el("span", "opacity:.85;margin-right:6px", label + ":")); box.appendChild(rw); return rw; };
+    var opts = function (k) {
+      var rw = row(NAMES[k][0]), cur = k === "bfabric" ? (D.bfabric !== undefined ? D.bfabric : base.bfabric || "auto") : get(k);
       S.LISTS[k].forEach(function (v) {
-        if (kid && ((k === "sleeve" && v === "none") || (k === "neck" && (v === "v" || v === "sweetheart")))) return;
-        row.appendChild(button(NAMES[k][1][v] || v, get(k) === v, function () { D[k] = v; apply(); render(); }));
+        if (kid && KID_NO[k] && KID_NO[k][v]) return;
+        rw.appendChild(button(NAMES[k][1][v] || v, cur === v, function () { D[k] = v; apply(); render(); }));
       });
-      box.appendChild(row);
+    };
+    box.appendChild(sub("🥻 Saree"));
+    ["fabric", "pattern", "pallu", "palluLen"].forEach(opts);
+    box.appendChild(sub("Blouse (choli)"));
+    // its styles: each sets sleeves, neckline, back and cut (change any of them after)
+    var o = eff(), sr = row("Style");
+    Object.keys(S.STYLES).forEach(function (nm) {
+      if (kid && KID_NO.style[nm]) return;
+      var st = S.STYLES[nm], on = S.STYLE_KEYS.every(function (k) { return S.options(st, kid)[k] === o[k]; });
+      sr.appendChild(button(STYLE_NAMES[nm] || nm, on, function () { S.STYLE_KEYS.forEach(function (k) { D[k] = st[k]; }); D.blouse = nm; apply(); render(); }));
     });
-    if (kid) box.appendChild(el("div", "opacity:.7;margin:2px 0", "🛡 For a child: always the covered style (sleeves, closed back, waist covered)."));
+    ["sleeve", "neck"].forEach(opts);
+    if (!kid) ["back", "cut"].forEach(opts);
+    ["bfabric", "motif", "trim"].forEach(opts);
+    if (!kid) opts("midriff");
+    if (kid) box.appendChild(el("div", "opacity:.7;margin:2px 0", "🛡 For a child: always the modest style (sleeves, a round, boat or high neck, closed back, waist covered)."));
     else box.appendChild((function () { var c = el("div"); c.appendChild(check("Low-cut neckline", !!get("lowcut"), function (on) { D.lowcut = on; apply(); })); return c; })());
     box.appendChild(slider("Front pleats", get("pleats"), 5, 7, 1, function (v) { D.pleats = v; }, function (v) { return v.toFixed(0); }, apply));
-    var hx = function (k) { var v = get(k); return typeof v === "number" ? hex(v) : v; };
-    box.appendChild(color("Border (zari)", hx("color2"), function (c) { D.color2 = parseInt(c.replace("#", ""), 16); apply(); }));
-    box.appendChild(color("Blouse", hx("color3"), function (c) { D.color3 = parseInt(c.replace("#", ""), 16); apply(); }));
+    box.appendChild(color("Border (zari)", hex(get("color2")), function (c) { D.color2 = parseInt(c.replace("#", ""), 16); apply(); render(); }));
+    box.appendChild(color("Blouse", hex(get("color3")), function (c) { D.color3 = parseInt(c.replace("#", ""), 16); apply(); }));
+    // quick blouse colours from the saree: its border, a deeper shade of it, the saree's own
+    var qc = row("Blouse colour"), body = get("color"), dp = function (c, f) { return (Math.round(((c >> 16) & 255) * f) << 16) | (Math.round(((c >> 8) & 255) * f) << 8) | Math.round((c & 255) * f); };
+    [["= Border", get("color2")], ["Deep shade", dp(body, 0.6)], ["= Saree", body]].forEach(function (e) {
+      qc.appendChild(button(e[0], get("color3") === e[1], function () { D.color3 = e[1]; apply(); render(); }));
+    });
   }
   function loadLook(k) { try { var L = JSON.parse(localStorage.getItem("lvs-look-" + k) || "null"); if (L && L.basePieces && !L.fill) { L.fill = L.basePieces; L.fillName = L.baseName; } if (L) { delete L.basePieces; delete L.baseName; } return L; } catch (e) { return null; } }
   function clone(o) { return JSON.parse(JSON.stringify(o === undefined ? null : o)); }

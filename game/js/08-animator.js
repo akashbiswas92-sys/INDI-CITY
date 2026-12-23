@@ -381,8 +381,11 @@ LVS.Animator = (function () {
      the lowest points of the soles went below the ground, and raise the hips
      by that much. */
   var _sv = null;
+  // how far each leg is brought in (radians): clearly wide stances (> ~9°) to ~3.4°; 🥻 a woman in a saree
+  // (js/05i-saree.js sets rig._sareeOn) stands with her feet under her hips too, so the saree falls straight
+  function stanceIn(rig, s) { return s > 0.16 ? s - 0.06 : rig._sareeOn && s > 0.07 ? s - 0.06 : 0; }
   function stanceLift(rig, restPose) {
-    if (!(rig.legSpreadL > 0.16 || rig.legSpreadR > 0.16)) return 0;   // the stance isn't touched
+    if (!(stanceIn(rig, rig.legSpreadL) || stanceIn(rig, rig.legSpreadR))) return 0;   // the stance isn't touched
     var body = LVS.Wardrobe && LVS.Wardrobe.bodyOf ? LVS.Wardrobe.bodyOf(rig) : null;
     if (!body || !body.applyBoneTransform || !rig.root || !rig.bones[0].parent) return 0;
     var pos = body.geometry.attributes.position, n = pos.count, lo = Infinity, hi = -Infinity, i, y;
@@ -408,7 +411,7 @@ LVS.Animator = (function () {
 
   function applyClipFrame(rig, f, t, mode, restPose) {
     waistReset(rig); if (rig.bones[0]) bodyReset(rig);
-    if (rig._stanceLift === undefined) { rig._stanceLift = 0; rig._stanceLift = stanceLift(rig, restPose); }
+    if (rig._stanceLift === undefined || rig._stanceKey !== !!rig._sareeOn) { rig._stanceKey = !!rig._sareeOn; rig._stanceLift = 0; rig._stanceLift = stanceLift(rig, restPose); }
     // bring the upper arms down to ~77° below horizontal, whatever the
     // model's bind pose (T-pose, A-pose): swinging an arm that still sticks
     // out sideways lifts it towards horizontal at the front of each stride
@@ -439,8 +442,9 @@ LVS.Animator = (function () {
     // models built in a wide A-stance: bring the feet under the hips, like the
     // arm drop above. Only clearly wide stances (> ~9° per leg) are touched,
     // so ordinary models, the bundled hero included, keep their own stance
-    var stL = rig.legSpreadL > 0.16 ? -(rig.legSpreadL - 0.06) : 0;
-    var stR = rig.legSpreadR > 0.16 ? (rig.legSpreadR - 0.06) : 0;
+    // (🥻 except in a saree: stanceIn above)
+    var stL = -stanceIn(rig, rig.legSpreadL);
+    var stR = stanceIn(rig, rig.legSpreadR);
     f = Object.assign({}, f, { thLZ: (f.thLZ || 0) + stL, thRZ: (f.thRZ || 0) + stR });
     applyRestAndDelta(rig, 9, f.thLX || 0, 0, f.thLZ || 0, restPose);
     applyRestAndDelta(rig, 10, Math.max(0, f.shLX || 0), 0, 0, restPose);

@@ -55,8 +55,8 @@ LVS.Wardrobe = (function () {
       { kind: "top", style: "jacket", neck: "v", vDepth: 0.16, sleeve: 1.0, hem: 0.12, fit: 0.03, color: 0x161616, color2: 0xb9bcc2, fabric: "leather" },
       { kind: "shoes", style: "boot", color: 0x161616, color2: 0x0b0b0b }] },
     { name: "Chiffon saree", pieces: [
-      { kind: "saree", fabric: "chiffon", pattern: "border", pallu: "open", palluLen: "long", sleeve: "none", neck: "sweetheart", back: "closed", pleats: 7,
-        color: 0x9fd3ea, color2: 0xdfe3ea, color3: 0xb9dcec },
+      { kind: "saree", fabric: "chiffon", pattern: "border", pallu: "open", palluLen: "long", sleeve: "none", neck: "sweetheart", back: "keyhole", pleats: 7,
+        color: 0x9fd3ea, color2: 0xdfe3ea, color3: 0x24476e, motif: "buti" },      // 🥻 its blouse: deep blue satin, silver buti and piping
       { kind: "shoes", style: "sandal", color: 0xd9d4cc, color2: 0xd9d4cc }] },
     { name: "Backless saree", pieces: [
       { kind: "saree", fabric: "silk", pattern: "buti", pallu: "open", palluLen: "knee", sleeve: "none", neck: "round", back: "backless", pleats: 7,
@@ -773,6 +773,7 @@ LVS.Wardrobe = (function () {
      garment mesh per outfit and gives each person their own colours). */
   function tintGarment(m, color, color2, color3) {
     if (m.userData.sareeU && LVS.Saree) return LVS.Saree.tint(m, color, color2);         // 🥻 (js/05i-saree.js)
+    if ((m.userData.sareeBlouseU || m.userData.sareeDori) && LVS.Saree && LVS.Saree.tintBlouse) return LVS.Saree.tintBlouse(m, color, color2, color3);   // 🥻 its blouse and dori
     if (m.userData.sareeBlouse && color3 !== undefined && color3 !== null) { color = color3; color2 = color3; }
     var u = m.userData.garment, v = {};
     if (!u) return m;
@@ -938,6 +939,7 @@ LVS.Wardrobe = (function () {
       c.geometry.dispose(); c.material.dispose();
     });
     rig._cloth = [];
+    rig._sareeOn = false;    // 🥻 (her stance: js/08-animator.js)
     rig._outfit = null;      // she wears nothing now ("None"): nothing may put the last outfit back
     if (LVS.GlbCloth) LVS.GlbCloth.clear(rig);
     // nothing hidden any more: the body, its parts and the skin pieces round it
@@ -1050,6 +1052,7 @@ LVS.Wardrobe = (function () {
     var puffed = new Float32Array(n * 3);
     for (var v = 0; v < n; v++) {
       var f = fit;
+      if (pc.fitAdd) f += pc.fitAdd(v);       // 🥻 a saree blouse's puff sleeves (js/05i-saree.js)
       if (mp.reg[v] === 2 && flare) f += flare * smooth01(0.35, 1.0, mp.along[v] / mp.legLen);
       if (pc.cuff && mp.reg[v] === 2) f *= 1 - 0.6 * smooth01(0.06, 0.0, pc.leg * mp.legLen - mp.along[v]);
       if (pc.kind === "shoes") f = (nrm.getY(v) < -0.5 ? 0.006 : 0.011) + (pc.chunky && pos.getY(v) < mp.minY + 0.05 ? 0.01 : 0);

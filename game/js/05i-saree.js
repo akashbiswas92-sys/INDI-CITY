@@ -3,13 +3,24 @@
    moves with her legs.
 
    How it is worn (built in this order, inside → out):
-   - Blouse (choli): her body surface cut to a blouse (js/05b-wardrobe.js
-     topField): sleeveless / short / elbow sleeves, round / boat / V /
-     sweetheart neck; for grown-ups also a deep back or a backless blouse with
-     a tie. Cropped just under the bust (midriff showing) or long (covered).
+   - Blouse (choli): her body surface cut to a fitted blouse (js/05b-wardrobe.js
+     shellPiece; the cut below, blouseField). Ten styles (STYLES: classic,
+     sleeveless, puff, elbow, high neck, halter, boat, full sleeve, princess
+     cut, corset), each only a preset of the options, all still adjustable:
+     sleeves (sleeveless with straps / cap / short / puff / elbow / ¾ / full),
+     neckline (round U / sweetheart / V / boat / square / high collar /
+     halter), back (closed / deep U / keyhole with dori ties and latkans /
+     backless with strings), cut (fitted with darts / princess seams / corset
+     boning). Drawn by its own shader: underbust seam, darts, hooks down the
+     front, zari piping at the neck, sleeve ends and hem in the border's
+     colour, silk / satin / brocade / cotton / velvet sheen, buti or zari
+     motifs. Cropped a band's width under the bust, or long (covered).
+     🛡 A child's blouse is always the modest one (options(): sleeves, round /
+     boat / high neck, closed back, covered; no halter, backless or corset).
    - The wrap: one closed skirt tucked at the waist, close round the hips,
-     falling straight to just above the floor with a gentle flare. Its seam is
-     at the back, under the pallu.
+     falling nearly straight to just above the floor (made from her body with
+     her legs together, so a wide stance doesn't flare it). Its seam is at the
+     back, under the pallu.
    - Front pleats: 5–7 knife pleats fanned from the navel tuck to the floor,
      real folds in the cloth, the top pleat's edge a crisp line with the zari
      border running down it.
@@ -58,27 +69,71 @@ LVS.Saree = (function () {
   var PATTERN = { solid: 0, buti: 1, border: 2 };
   var LISTS = {
     fabric: ["chiffon", "silk", "cotton"], pattern: ["solid", "buti", "border"], pallu: ["pleated", "open"],
-    palluLen: ["knee", "long"], sleeve: ["none", "short", "elbow"], neck: ["round", "boat", "v", "sweetheart"],
-    back: ["closed", "deep", "backless"], midriff: ["show", "covered"]
+    palluLen: ["knee", "long"],
+    // 🥻 the blouse (choli): sleeves, neckline, back, cut, its own fabric, a motif, its trim
+    sleeve: ["none", "cap", "short", "puff", "elbow", "threequarter", "full"],
+    neck: ["round", "sweetheart", "v", "boat", "square", "high", "halter"],
+    back: ["closed", "deep", "keyhole", "backless"], midriff: ["show", "covered"],
+    cut: ["fitted", "princess", "corset"], bfabric: ["auto", "silk", "satin", "brocade", "cotton", "velvet"],
+    motif: ["none", "buti", "zari"], trim: ["border", "none"]
   };
   var DEF = { fabric: "silk", pattern: "buti", pallu: "pleated", palluLen: "knee", sleeve: "short", neck: "round", back: "closed",
-    midriff: "show", pleats: 7, lowcut: false, color: 0xa3123a, color2: 0xd4a541, color3: 0xc9973f };
+    midriff: "show", pleats: 7, lowcut: false, color: 0xa3123a, color2: 0xd4a541, color3: null,
+    cut: "fitted", bfabric: "auto", motif: "none", trim: "border", blouse: "" };
+  /* blouse styles: each sets the options below it (the Fashion Studio's quick picks; the crowd's sarees).
+     The individual options can still be changed after. 🛡 A child gets the modest form of any of them (options()). */
+  var STYLES = {
+    classic: { sleeve: "short", neck: "round", back: "deep", cut: "fitted" },
+    sleeveless: { sleeve: "none", neck: "round", back: "keyhole", cut: "fitted" },
+    puff: { sleeve: "puff", neck: "sweetheart", back: "closed", cut: "fitted" },
+    elbow: { sleeve: "elbow", neck: "round", back: "closed", cut: "fitted" },
+    collar: { sleeve: "cap", neck: "high", back: "keyhole", cut: "fitted" },
+    halter: { sleeve: "none", neck: "halter", back: "backless", cut: "fitted" },
+    boat: { sleeve: "short", neck: "boat", back: "closed", cut: "fitted" },
+    full: { sleeve: "full", neck: "round", back: "closed", cut: "fitted" },
+    princess: { sleeve: "short", neck: "sweetheart", back: "deep", cut: "princess" },
+    corset: { sleeve: "none", neck: "sweetheart", back: "closed", cut: "corset" }
+  };
+  var STYLE_KEYS = ["sleeve", "neck", "back", "cut"];
   function hexOf(c) { return typeof c === "string" ? parseInt(c.replace("#", ""), 16) : c; }
+  // colours: how far apart two are (0..1), and a shade of one
+  function rgbOf(c) { return [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]; }
+  function cdist(a, b) { var A = rgbOf(a), B = rgbOf(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) / 1.732; }
+  function shade(c, f) { var A = rgbOf(c); return (Math.round(Math.min(1, A[0] * f) * 255) << 16) | (Math.round(Math.min(1, A[1] * f) * 255) << 8) | Math.round(Math.min(1, A[2] * f) * 255); }
+  function light(c) { var A = rgbOf(c); return 0.3 * A[0] + 0.59 * A[1] + 0.11 * A[2]; }
+  // a blouse with no colour of its own: the saree's border (zari) colour if it stands out from the saree, else a deeper shade of the saree
+  function blouseColour(o) { return cdist(o.color2, o.color) > 0.18 && light(o.color2) < 0.86 ? o.color2 : shade(o.color, light(o.color) > 0.6 ? 0.55 : 0.68); }
+  // its trim (piping, sleeve borders): the border colour, or the saree's own when the blouse is that colour already
+  function trimColour(blouse, border, body) {
+    if (cdist(blouse, border) > 0.12) return border;
+    if (cdist(blouse, body) > 0.12) return body;
+    return light(blouse) > 0.5 ? shade(blouse, 0.55) : shade(blouse, 1.6);
+  }
   // a piece's options, made safe: 🛡 a child always gets the covered style
   function options(pc, child) {
     pc = pc || {};
-    var o = {};
-    Object.keys(DEF).forEach(function (k) { var v = pc[k]; o[k] = v !== undefined && v !== null && v !== "" ? v : DEF[k]; });
+    var o = {}, st = STYLES[pc.blouse] || null;
+    Object.keys(DEF).forEach(function (k) {
+      var v = pc[k];
+      if ((v === undefined || v === null || v === "") && st && st[k] !== undefined) v = st[k];
+      o[k] = v !== undefined && v !== null && v !== "" ? v : DEF[k];
+    });
     if (pc.fabric === "satin") o.fabric = "silk";
     Object.keys(LISTS).forEach(function (k) { if (LISTS[k].indexOf(o[k]) < 0) o[k] = DEF[k]; });
     o.pleats = Math.max(5, Math.min(7, Math.round(+o.pleats || 7)));
-    ["color", "color2", "color3"].forEach(function (k) { o[k] = hexOf(o[k]); });
+    ["color", "color2"].forEach(function (k) { o[k] = hexOf(o[k]); });
+    o.color3 = o.color3 === null || o.color3 === undefined ? blouseColour(o) : hexOf(o.color3);
+    if (o.bfabric === "auto") o.bfabric = o.fabric === "cotton" ? "cotton" : o.fabric === "chiffon" ? "satin" : "silk";
+    o.blouse = STYLES[o.blouse] ? o.blouse : "";
     o.child = !!child;
     if (child) {
+      // 🛡 modest only: closed back, a round, boat or high neck, sleeves, the waist covered, no corset
       o.back = "closed"; o.midriff = "covered"; o.lowcut = false;
-      if (o.neck !== "boat") o.neck = "round";
+      if (o.neck !== "boat" && o.neck !== "high") o.neck = "round";
       if (o.sleeve === "none") o.sleeve = "short";
+      if (o.cut === "corset") o.cut = "fitted";
     }
+    o.trimC = trimColour(o.color3, o.color2, o.color);
     return o;
   }
   function isSaree(pc) { return !!(pc && pc.kind === "saree"); }
@@ -245,11 +300,13 @@ LVS.Saree = (function () {
 
   /* ------------------------------------------------------------ the wrap */
   // radius of her hull round the wrap's axis, per angle bin, in a band of heights
-  function ringHull(body, A, y, half, NA, out) {
+  // (shift: her legs as if they hung straight down, however far apart she was made standing)
+  function ringHull(body, A, y, half, NA, out, shift, mp) {
     var P = body.geometry.attributes.position, lo = band(A, y - half), hi = band(A, y + half);
     out.fill(0);
     for (var i = lo; i < hi; i++) {
       var q = A.ord[i], dx = P.getX(q) - A.cx, dz = P.getZ(q) - A.cz;
+      if (shift && mp.reg[q] === 2) dx -= shift(mp.side[q] > 0 ? 0 : 1, P.getY(q));
       if (Math.abs(dx) > 0.4 * A.S || Math.abs(dz) > 0.35 * A.S) continue;
       var r = Math.sqrt(dx * dx + dz * dz), b = Math.floor(((Math.atan2(dz, dx) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * NA) % NA;
       for (var o = -1; o <= 1; o++) { var k = (b + o + NA) % NA; if (r > out[k]) out[k] = r; }
@@ -268,9 +325,14 @@ LVS.Saree = (function () {
     var thC = Math.PI / 2 - 0.06;               // the pleats: centre front, a little to her left
     // rings: her hull, never narrowing much going down, smoothed round and down
     var rings = [], prev = null, tmp = new Float32Array(NA), dy = (yTop - yBot) / NRr;
+    // her legs as made (often apart, the feet wider than her hips): the wrap is made round them as if they hung
+    // straight, then each side moved out with its own leg (as its skinning does) — so it falls straight once she
+    // stands, instead of flaring out like a gown
+    var yS = A.crotchY, xlS = legX(A, 0, yS), xrS = legX(A, 1, yS), midS = (xlS + xrS) / 2, widS = Math.max(0.1 * S, xlS - xrS);
+    var spread = function (side, yy) { return yy >= yS ? 0 : legX(A, side, yy) - (side ? xrS : xlS); };
     for (k = 0; k <= NRr; k++) {
       var y = yTop - dy * k, R = new Float32Array(NA);
-      ringHull(body, A, y, dy * 0.5 + 0.012 * S, NA, R);
+      ringHull(body, A, y, dy * 0.5 + 0.012 * S, NA, R, spread, mp);
       for (i = 0; i < NA; i++) if (!R[i]) R[i] = prev ? prev[i] : 0;
       // gaps (between the legs): bridged from the neighbours round the ring
       for (var pass = 0; pass < 2; pass++) for (i = 0; i < NA; i++) if (!R[i]) R[i] = Math.max(R[(i + 1) % NA], R[(i + NA - 1) % NA]);
@@ -292,14 +354,15 @@ LVS.Saree = (function () {
     th.push(TH0 + Math.PI * 2); sx.push(SIM_COLS);
     var NC = th.length;
     var pos = [], skI = [], skW = [], aCut = [], aSar = [], aLeg = [], aLegR = [], aSim = [], idx = [], lg = [0, 0, 0, 0], lr = [0, 0, 0, 0];
-    var F = o.fabric === "chiffon" ? 0.2 : o.fabric === "cotton" ? 0.12 : 0.16, N = o.pleats;
+    // a Nivi saree falls nearly straight: close round her hips and thighs, the hem hardly wider (its pleats open as she walks)
+    var F = o.fabric === "chiffon" ? 0.045 : o.fabric === "cotton" ? 0.025 : 0.035, N = o.pleats;
     var kneeY = A.kneeY, waistY = A.waistY, edgeArc = [];
     for (k = 0; k <= NRr; k++) {
       var yk = yTop - dy * k, tY = k / NRr;
-      var ease = S * (0.007 + 0.010 * sm(waistY, j.hips[1] - 0.02 * S, yk) + 0.012 * sm(A.crotchY, kneeY, yk) + 0.006 * tY);
+      var ease = S * (0.006 + 0.009 * sm(waistY, j.hips[1] - 0.02 * S, yk) + 0.006 * sm(A.crotchY, kneeY, yk) + 0.002 * tY);
       var flare = 1 + F * Math.pow(sm(A.crotchY, yBot, yk), 1.4);
       var rF = sampleRing(rings[k], NA, thC) * flare + ease;
-      var half = (S * (0.045 + 0.085 * Math.pow(tY, 0.8))) / Math.max(0.05 * S, rF);     // the pleats' half width (angle)
+      var half = (S * (0.05 + 0.06 * Math.pow(tY, 0.8))) / Math.max(0.05 * S, rF);     // the pleats' half width (angle)
       var amp = S * (0.0035 + 0.011 * Math.pow(tY, 0.9));                                 // their fold depth
       for (var cI = 0; cI < NC; cI++) {
         var a = th[cI], r = sampleRing(rings[k], NA, a) * flare + ease;
@@ -317,6 +380,8 @@ LVS.Saree = (function () {
           r += S * 0.002 * (1 - (phi - 1) * N / 0.6);   // tucked under the edge
         }
         var x = A.cx + Math.cos(a) * r, zz = A.cz + Math.sin(a) * r;
+        var sL0 = clamp((x - midS) / widS + 0.5, 0, 1);
+        x += spread(0, yk) * sL0 + spread(1, yk) * (1 - sL0);
         pos.push(x, yk, zz);
         // skinned (far away): her hips at the waist, each side its own leg below the hips, the middle blended
         // (between her legs, blended across from one leg's middle to the other's: however close her legs come, the cloth keeps its order)
@@ -839,6 +904,313 @@ LVS.Saree = (function () {
     return sareeMaterial(V, m.userData.saree.legs, m.userData.saree.sheer);
   }
 
+  /* ------------------------------------------------------------ the blouse */
+  /* A saree blouse (choli), not a tee: cut from her body surface (js/05b-wardrobe.js shellPiece) by its own
+     field, fitted (6 mm off the skin, the chest's hollows bridged), cropped just under the bust with a firm band
+     (or long: covered). Sleeves fitted to the arm, each ending in a border band; necklines and backs as below;
+     piping at every edge in the saree's border (zari) colour; darts, the line under the bust, princess seams or
+     a corset's boning drawn in its shader; hooks down the front; dori ties with latkans at a keyhole, a halter
+     or a backless back (small skinned strings, js: buildDori). */
+  var SLEEVE_LEN = { none: -1, cap: 0.1, short: 0.2, puff: 0.21, elbow: 0.46, threequarter: 0.72, full: 0.97 };
+  var BFAB = { silk: 0, satin: 1, brocade: 2, cotton: 3, velvet: 4 }, BMOT = { none: 0, buti: 1, zari: 2 }, BCUT = { fitted: 0, princess: 1, corset: 2 };
+  function smooth01(a, b, x) { var t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+  // the measures the cut and the shader share
+  function blouseMeasures(o, j, mp, A) {
+    var ap = mp.apexL, ub = ap[1] - 0.07, hipsY = j.hips[1];
+    // cropped: a band's width under the bust; long: down under the saree's tuck at her waist (not to her hips, where it met the saree)
+    var hemY = o.midriff === "covered" ? Math.max(hipsY + 0.02, A.waistY - 0.03 * A.S) : hipsY + 0.02 + (ub - hipsY - 0.02) * 0.88;
+    return { ub: ub, hemY: hemY, ap: ap, sl: SLEEVE_LEN[o.sleeve] };
+  }
+  // the cut: > 0 inside the blouse (about metres from its edge), as js/05b-wardrobe.js topField
+  function blouseField(o, j, mp, G) {
+    var neckY = j.neck[1], neckZ = j.neck[2], ap = G.ap, hemY = G.hemY, shX = Math.abs(j.shL[0]), shY = (j.shL[1] + j.shR[1]) / 2;
+    var zSh = (j.shL[2] + j.shR[2]) / 2, neck = o.neck, low = !!o.lowcut && !o.child, sl = G.sl, back = o.back;
+    var depth = { round: o.child ? 0 : low ? 0.17 : 0.11, sweetheart: low ? 0.2 : 0.13, v: low ? 0.24 : 0.15, boat: 0.035, square: low ? 0.16 : 0.12, high: 0, halter: 0 }[neck];
+    var halter = neck === "halter", high = neck === "high";
+    var RX = { round: o.child ? 0.075 : 0.085, sweetheart: 0.085, v: 0.08, boat: 0.15, square: 0.1, high: 0, halter: 0 }[neck], RZ = neck === "boat" ? 0.05 : 0.07;
+    var strapHalf = sl < 0 && !halter && !high ? 1 : null;   // sleeveless: a strap over each shoulder, past the neckline
+    var yA = ap[1] + 0.02, xOut = (high ? 0.7 : 0.78) * shX;                                  // sleeveless: armholes curving in from under her arms to the shoulder
+    var corset = o.cut === "corset", hz = j.hips[2];
+    return function (i, x, y, z) {
+      var reg = mp.reg[i];
+      if (reg === 2 || reg === 3 || reg === 4 || reg === 5) return -1;
+      var front = smooth01(-0.02, 0.05, z - neckZ), bk = smooth01(zSh, zSh - 0.04, z);
+      var d = y - hemY;
+      if (corset) d = y - (hemY - 0.03 * smooth01(hz - 0.02, hz + 0.04, z) * Math.max(0, 1 - Math.abs(x) / 0.1));   // pointed at the centre front
+      // the neckline: round her neck on her shoulders (a ring: how far from her neck), dipping at the front and the back
+      var u = Math.abs(x) / 0.11, shape;
+      if (neck === "v") shape = Math.max(0, 1 - u * 0.95);
+      else if (neck === "square") shape = u < 0.95 ? 1 : Math.max(0, 1 - (u - 0.95) * 6);
+      else if (neck === "boat") { var ub = Math.abs(x) / 0.15; shape = Math.max(0, 1 - ub * ub * ub * ub); }
+      else if (neck === "sweetheart") shape = Math.max(0, 1 - u * u * 0.55) * (0.72 + 0.28 * Math.max(0, 1 - Math.abs(x) / 0.025));
+      else shape = Math.max(0, 1 - u * u);
+      var lowSides = (neck === "round" && !o.child) || neck === "square";
+      var dipF = (neck === "boat" ? 0.032 : 0.047) + depth, dipB = lowSides ? 0.097 : neck === "boat" ? 0.057 : 0.047;
+      var cutY = neckY + 0.012 - dipF * front * shape - dipB * (1 - front) * (neck === "boat" ? shape : Math.max(0, 1 - u * u));
+      if (high) cutY = neckY + 0.02 - 0.01 * front;                          // a band collar, up her neck
+      var neckD = cutY - y;
+      if (RX) { var rw = smooth01(neckY - 0.095, neckY - 0.055, y); neckD = Math.min(neckD, ((Math.hypot(x / RX, (z - neckZ) / RZ) - 1) * RX) * rw + (1 - rw)); }
+      if (halter) {
+        // a front panel narrowing from her bust to a band round her neck; shoulders and arms bare
+        var tH = smooth01(ap[1] - 0.02, neckY - 0.03, y), wH = 0.19 * (1 - tH) + 0.05 * tH, fz = smooth01(zSh - 0.01, zSh + 0.04, z);
+        var panel = y < ap[1] - 0.02 ? 1 : (wH - Math.abs(x)) * fz - (1 - fz) * 0.05;
+        var ring = 0.075 - Math.hypot(x, (z - neckZ) * 0.8);                  // (the band: round her neck only, not out on her shoulders)
+        neckD = Math.min(neckY + 0.004 - y, Math.max(panel, Math.min(y - (neckY - 0.032), ring)));
+      }
+      if (strapHalf !== null) {
+        var sxo = Math.abs(x) / shX, co = 0.6, hwo = 0.145;             // (wide enough to hide the skin under it: cut > 0.018)
+        neckD = Math.max(neckD, Math.min((hwo - Math.abs(sxo - co)) * shX, neckY + 0.02 - y));
+      }
+      if (reg === 1 && sl >= 0) {
+        // a sleeve (the neckline still cuts it where it reaches her shoulders)
+        var L = sl * mp.armLen;
+        if (o.sleeve === "cap") L -= 0.9 * Math.max(0, shY - 0.03 - y);       // a cap: shorter under the arm
+        return Math.min(L - mp.along[i], y - hemY + 0.5, neckD);
+      }
+      d = Math.min(d, neckD);
+      // the back (🛡 grown-ups only: options() keeps a child's closed)
+      if (back === "deep") { var ud = Math.abs(x) / 0.12; d = Math.min(d, (neckY - 0.035 - 0.2 * Math.max(0, 1 - ud * ud)) - y + (1 - bk) * 0.4); }
+      else if (back === "keyhole") {
+        // a drop-shaped opening under a band at the back of the neck (tied there with a dori)
+        var kr = 0.07, ky = (high ? neckY - 0.01 : neckY - 0.035 - 0.014) - kr, kx = 0.048 * (0.75 + 0.25 * smooth01(ky + kr, ky - kr, y));
+        var e = Math.hypot(x / kx, (y - ky) / kr);
+        d = Math.min(d, (e - 1) * 0.045 + (1 - bk) * 0.4);
+      } else if (back === "backless") {
+        // a band at the hem rising to the side seams; a tie across the shoulder blades (straps) or her shoulders covered (sleeves)
+        var bandTop = hemY + 0.045 + Math.max(0, Math.abs(x) - 0.085) * 2.2, tieY = ap[1] + 0.035;
+        var up = halter ? y - (neckY - 0.032) : Math.max(0.0045 - Math.abs(y - tieY), strapHalf !== null ? y - tieY : y - (ap[1] + 0.12));
+        d = Math.min(d, Math.max(bandTop - y, up) + (1 - bk) * 0.4);
+      }
+      if (sl < 0 && !halter && y > yA) {
+        var ta = clamp((y - yA) / Math.max(0.05, shY - yA), 0, 1);
+        d = Math.min(d, xOut + 0.22 * (1 - ta) * (1 - ta) - Math.abs(x));
+        // a backless one: above the tie only its straps at the back
+        if (back === "backless" && strapHalf !== null) {
+          var sx = Math.abs(x) / shX, c = 0.6, hw = 0.145;
+          d = Math.min(d, (hw - Math.abs(sx - c)) * shX + Math.max(0, ap[1] + 0.06 - y) * 2 + (1 - bk) * 0.4);
+        }
+      }
+      // sleeveless: where her arm's skin begins at the shoulder, the same armhole line (not a cut along that seam, which zigzags)
+      if (reg === 1 && sl < 0) return Math.min(d, 0.02 - mp.along[i]);
+      return d;
+    };
+  }
+  // a puff sleeve: gathered at the shoulder, full over the upper arm, fitted again in its band
+  function puffOf(o, mp, G) {
+    if (o.sleeve !== "puff") return null;
+    var L = G.sl * mp.armLen;
+    return function (v) {
+      if (mp.reg[v] !== 1) return 0;
+      var t = mp.along[v] / L; if (t <= 0 || t >= 0.86) return 0;
+      var s = Math.sin(Math.PI * t / 0.86);
+      return 0.017 * Math.pow(s, 0.7) * (mp.side[v] > 0 ? 0.75 : 1);      // (a little less on her left, under the pallu)
+    };
+  }
+
+  var BL_VERT = "attribute float aCut; attribute vec2 aBl; varying float vCut; varying vec3 vRest; varying vec3 vRestN; varying vec2 vBl;\n";
+  var BL_FRAG = [
+    "varying float vCut; varying vec3 vRest; varying vec3 vRestN; varying vec2 vBl;",
+    "uniform vec3 uBCol; uniform vec3 uBTrim; uniform float uBFab; uniform float uBMotif; uniform float uBTrimOn; uniform float uBCut;",
+    "uniform float uBUB; uniform float uBHem; uniform vec3 uBAp; uniform float uBSlv;",
+    "float bH; vec3 bCol; float bRough; float bMetal; float bSheen;",
+    "float bHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
+    "float bNoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);",
+    "  return mix(mix(mix(bHash(i), bHash(i + vec3(1,0,0)), f.x), mix(bHash(i + vec3(0,1,0)), bHash(i + vec3(1,1,0)), f.x), f.y),",
+    "             mix(mix(bHash(i + vec3(0,0,1)), bHash(i + vec3(1,0,1)), f.x), mix(bHash(i + vec3(0,1,1)), bHash(i + vec3(1,1,1)), f.x), f.y), f.z); }",
+    "float bLine(float d, float w){ float fw = max(fwidth(d), 1e-5); return 1.0 - smoothstep(w - fw, w + fw, abs(d)); }",
+    // the surface's flat coordinates (front/back: x, y; the sides: z, y)
+    "vec2 bUV(vec3 p, vec3 n){ return abs(n.x) > abs(n.z) * 1.4 ? vec2(p.z, p.y) : vec2(p.x, p.y); }",
+    // a small four-petal flower per cell (staggered rows), kept in some cells: its coverage
+    "float bMot(vec2 q, float cell, float r, float keep){ vec2 c = q / cell; c.x += 0.5 * step(0.5, fract(floor(c.y) * 0.5)); vec2 ci = floor(c); vec2 f = fract(c) - 0.5;",
+    "  float d = length(f) * cell; float fw = max(fwidth(d), 1e-5); float on = step(1.0 - keep, bHash(vec3(ci, 5.3)));",
+    "  float a = atan(f.y, f.x); float pe = r * (0.6 + 0.4 * cos(a * 4.0));",
+    "  float fl = 1.0 - smoothstep(pe - fw, pe + fw, d); float eye = 1.0 - smoothstep(r * 0.25 - fw, r * 0.25 + fw, d);",
+    "  return on * clamp(fl - eye * 0.7, 0.0, 1.0) * (1.0 - clamp(fw / r - 0.5, 0.0, 1.0)); }",
+    "void blouse(){",
+    "  vec3 p = vRest; vec3 n = normalize(vRestN); float arm = vBl.x;",
+    "  vec3 col = uBCol; float h = 0.0, rough = 0.5, metal = 0.0, sheen = 0.0;",
+    "  float nz = bNoise(p * 140.0); vec2 q = bUV(p, n);",
+    // fabric
+    "  if (uBFab < 0.5) { h = 0.12 * bNoise(p * 1300.0); rough = 0.46; sheen = 0.28; col *= 0.94 + 0.08 * nz; }",
+    "  else if (uBFab < 1.5) { h = 0.04 * bNoise(vec3(p.x * 40.0, p.y * 1100.0, p.z * 40.0)); rough = 0.32; sheen = 0.45; col *= 0.96 + 0.05 * nz; }",
+    "  else if (uBFab < 2.5) { float m = bMot(q, 0.016, 0.0055, 1.0); float tw = bNoise(p * 900.0);",
+    "    col = mix(col * (0.9 + 0.1 * tw), mix(col, uBTrim, 0.8), m); metal = 0.45 * m; rough = mix(0.45, 0.3, m); h = 0.25 * tw + 0.7 * m; sheen = 0.2; }",
+    "  else if (uBFab < 3.5) { float c = bNoise(p * 650.0); h = 0.4 * c; rough = 0.9; col *= 0.9 + 0.12 * c; }",
+    "  else { h = 0.08 * bNoise(p * 2000.0); rough = 0.7; col *= 0.8 + 0.06 * nz; sheen = -1.0; }",
+    // a motif: buti (scattered flowers) or zari (dense), in the trim's thread
+    "  if (uBMotif > 0.5) { float m = uBMotif < 1.5 ? bMot(q, 0.032, 0.0048, 0.6) : bMot(q, 0.018, 0.0036, 0.9);",
+    "    col = mix(col, uBTrim, m * 0.92); metal = max(metal, 0.5 * m); rough = mix(rough, 0.3, m); h += 0.6 * m; }",
+    // its making: the seam under the bust, darts, princess seams, a corset's boning, the opening down the front with its hooks
+    "  float fr = smoothstep(0.15, 0.45, n.z) * (1.0 - arm), fs = smoothstep(-0.25, 0.15, n.z) * (1.0 - arm);",
+    "  float ax = abs(p.x), apx = abs(uBAp.x), crop = step(uBHem + 0.008, uBUB);",
+    "  float seam = bLine(p.y - uBUB, 0.0008) * fs * crop;",
+    "  float dart = fr * step(uBUB, p.y) * step(p.y, uBAp.y - 0.024) * bLine(ax - apx * 0.92 + (p.y - uBUB) * 0.25, 0.0007);",
+    "  float sideD = fs * step(apx + 0.03, ax) * step(ax, apx + 0.1) * bLine(p.y - (uBAp.y - 0.012) + (ax - apx - 0.03) * 0.26, 0.0007);",
+    "  float prc = 0.0, bone = 0.0;",
+    "  if (uBCut > 0.5) { float t = p.y - uBAp.y; float cx = t > 0.0 ? apx + 0.055 * (t / 0.11) * (t / 0.11) : apx - 0.12 * (-t);",
+    "    prc = fs * step(p.y, uBAp.y + 0.11) * bLine(ax - cx, 0.0008); dart *= 0.0; }",
+    "  if (uBCut > 1.5) { bone = fs * step(p.y, uBAp.y - 0.035) * max(max(bLine(ax - apx * 0.42, 0.0013), bLine(ax - apx * 1.5, 0.0013)), bLine(ax - apx * 1.95, 0.0013)); }",
+    "  float cf = fr * step(p.y, uBAp.y + 0.05);",
+    "  float plk = bLine(p.x - 0.006, 0.0006) * cf;",
+    "  float hk = cf * (1.0 - smoothstep(0.0008, 0.0015, length(vec2(p.x - 0.0025, (fract((p.y - uBHem) / 0.017) - 0.5) * 0.017))));",
+    "  float lines = clamp(seam + dart + sideD + prc + plk, 0.0, 1.0);",
+    "  col *= 1.0 - 0.24 * lines - 0.12 * bone; h += 0.9 * bone - 0.9 * lines; col = mix(col, uBTrim, hk * 0.5); metal = max(metal, hk * 0.5);",
+    // the firm band under the bust (cropped): two rows of stitching; her shape shaded under the bust
+    "  float band = (1.0 - arm) * step(p.y, uBUB) * crop;",
+    "  col *= 1.0 - 0.05 * band - 0.08 * fr * (1.0 - smoothstep(0.0, 0.028, abs(p.y - uBUB - 0.012)));",
+    "  h -= band * 0.6 * (bLine(p.y - (uBUB - 0.007), 0.0005) + bLine(p.y - (uBHem + 0.017), 0.0005));",
+    // the trim: piping at every edge, a border band at the sleeve ends and along the hem, in zari
+    "  if (uBTrimOn > 0.5) {",
+    "    float pip = 1.0 - smoothstep(0.0055, 0.0072, vCut);",
+    "    float sb = arm * (1.0 - smoothstep(uBSlv - 0.001, uBSlv + 0.001, vCut));",
+    "    float he = (1.0 - arm) * (1.0 - smoothstep(uBHem + 0.011, uBHem + 0.013, p.y)) * step(vCut, 0.03);",
+    "    float zt = max(max(pip, sb), he);",
+    "    float zw = 0.78 + 0.22 * step(0.5, bNoise(p * 420.0));",
+    "    float zl = sb * (bLine(vCut - uBSlv * 0.82, 0.0006) + bLine(vCut - uBSlv * 0.22, 0.0005));",
+    "    float zm = sb * bMot(q, 0.009, 0.0027, 1.0);",
+    "    vec3 tc = mix(uBTrim * zw, uBTrim * 0.5, clamp(zl + zm * 0.7, 0.0, 1.0));",
+    "    col = mix(col, tc, zt); metal = mix(metal, 0.5, zt); rough = mix(rough, 0.32, zt); h = mix(h, 0.4 + zm * 0.6, zt);",
+    "    float ridge = bLine(vCut - 0.0064, 0.0006); h -= ridge * 0.8; col *= 1.0 - ridge * 0.25; }",
+    "  bCol = col; bH = h; bRough = rough; bMetal = metal; bSheen = sheen; }"].join("\n");
+  function blouseMaterial(U) {
+    var m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, side: THREE.DoubleSide });
+    m.extensions = { derivatives: true };
+    m.userData.sareeBlouseU = U; m.userData.sareeBlouse = true;
+    m.onBeforeCompile = function (sh) {
+      var V = this.userData.sareeBlouseU || U;
+      for (var k in V) sh.uniforms[k] = V[k];
+      sh.vertexShader = BL_VERT + sh.vertexShader
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCut = aCut; vRest = position; vRestN = objectNormal; vBl = aBl;");
+      sh.fragmentShader = BL_FRAG + "\n" + sh.fragmentShader
+        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (vCut < 0.0) discard;\nblouse();")
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = bCol;")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = bRough;")
+        .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = bMetal;")
+        .replace("#include <normal_fragment_begin>", [
+          "#include <normal_fragment_begin>",
+          "{ vec3 dpx = dFdx(-vViewPosition); vec3 dpy = dFdy(-vViewPosition);",
+          "  float hx = dFdx(bH) * 0.0012; float hy = dFdy(bH) * 0.0012;",
+          "  vec3 gR1 = cross(dpy, normal); vec3 gR2 = cross(normal, dpx); float gDet = dot(dpx, gR1);",
+          "  vec3 grad = sign(gDet) * (hx * gR1 + hy * gR2); normal = normalize(abs(gDet) * normal - grad);",
+          "  if (!gl_FrontFacing) diffuseColor.rgb *= 0.55; }"].join("\n"))
+        .replace("#include <emissivemap_fragment>", [
+          "#include <emissivemap_fragment>",
+          // silk and satin: a sheen along the folds; velvet: dark where it faces you, glowing at the edges
+          "{ float nv = abs(dot(normal, normalize(vViewPosition)));",
+          "  if (bSheen > 0.0) totalEmissiveRadiance += bCol * pow(1.0 - nv, 2.5) * 0.3 * bSheen;",
+          "  else if (bSheen < 0.0) totalEmissiveRadiance += uBCol * pow(1.0 - nv, 1.8) * 0.45; }"].join("\n"));
+    };
+    m.customProgramCacheKey = function () { return "lvs-blouse-1"; };
+    return m;
+  }
+  function blouseUniforms(o, G) {
+    return { uBCol: { value: lin(o.color3) }, uBTrim: { value: lin(o.trimC) }, uBFab: { value: BFAB[o.bfabric] }, uBMotif: { value: BMOT[o.motif] },
+      uBTrimOn: { value: o.trim === "none" ? 0 : 1 }, uBCut: { value: BCUT[o.cut] }, uBUB: { value: G.ub }, uBHem: { value: G.hemY },
+      uBAp: { value: new THREE.Vector3(G.ap[0], G.ap[1], G.ap[2]) }, uBSlv: { value: o.sleeve === "puff" ? 0.016 : o.sleeve === "cap" ? 0.012 : 0.02 } };
+  }
+  // the crowd: a copy in a person's own colours (body, border, blouse) — js/05b-wardrobe.js tintGarment
+  function tintBlouse(m, color, color2, color3) {
+    var bc = color3 !== undefined && color3 !== null ? color3 : color, tc = trimColour(hexOf(bc), hexOf(color2 !== undefined && color2 !== null ? color2 : bc), hexOf(color));
+    if (m.userData.sareeDori) { var d = m.clone(); d.userData = { sareeDori: true }; d.color.setHex(tc); return d; }
+    var U = m.userData.sareeBlouseU; if (!U) return m;
+    var V = {};
+    for (var k in U) V[k] = { value: U[k].value && U[k].value.clone ? U[k].value.clone() : U[k].value };
+    V.uBCol.value = lin(bc); V.uBTrim.value = lin(tc);
+    return blouseMaterial(V);
+  }
+
+  /* dori: two tie strings with latkans (a bead and a tassel) hanging from a knot at her back: at the top of a
+     keyhole, at a halter's neck or across a backless blouse. Small (about 300 points), each part skinned like
+     the skin nearest it (so they go with her back), lying just off it, a little to her right (the pallu hangs
+     on her left). */
+  function buildDori(body, j, mp, o, G, S) {
+    if (o.child) return null;
+    var y0;
+    if (o.neck === "halter") y0 = j.neck[1] - 0.016;
+    else if (o.back === "keyhole") y0 = (o.neck === "high" ? j.neck[1] - 0.01 : j.neck[1] - 0.035 - 0.014) + 0.002;
+    else if (o.back === "backless") y0 = G.ap[1] + 0.035;
+    else return null;
+    var P = body.geometry.attributes.position, n = P.count, cell = 0.01, Y0 = y0 - 0.32, NY = 36, NX = 9, X0 = -0.06;
+    var back = new Float32Array(NX * NY).fill(1e9);
+    for (var i = 0; i < n; i++) {
+      if (mp.reg[i] !== 0) continue;
+      var cx = Math.floor((P.getX(i) - X0) / cell), cy = Math.floor((P.getY(i) - Y0) / cell);
+      if (cx < 0 || cx >= NX || cy < 0 || cy >= NY) continue;
+      if (P.getZ(i) < back[cy * NX + cx]) back[cy * NX + cx] = P.getZ(i);
+    }
+    var zj = j.neck[2];
+    var backAt = function (x, y) {
+      var cx = clamp(Math.floor((x - X0) / cell), 0, NX - 1), cy = clamp(Math.floor((y - Y0) / cell), 0, NY - 1), best = 1e9;
+      for (var r = 0; r < 4 && best > 1e8; r++) for (var oy = -r; oy <= r; oy++) for (var ox = -r; ox <= r; ox++) {
+        var qx = cx + ox, qy = cy + oy; if (qx < 0 || qx >= NX || qy < 0 || qy >= NY) continue;
+        if (back[qy * NX + qx] < best) best = back[qy * NX + qx];
+      }
+      return best > 1e8 ? zj - 0.08 : best;
+    };
+    var near = nearSkin(body, mp, S), pos = [], nrm = [], skI = [], skW = [], idx = [];
+    var off = o.back === "backless" && o.neck !== "halter" ? 0.004 : 0.008;      // over bare skin, or over the blouse
+    var put = function (x, y, z, nx, ny, nz, W) {
+      pos.push(x, y, z); nrm.push(nx, ny, nz);
+      for (var q = 0; q < 4; q++) { skI.push(W[q] ? W[q][0] : 0); skW.push(W[q] ? W[q][1] : 0); }
+      return pos.length / 3 - 1;
+    };
+    // a ring of points round a centre (a frame: t along, a/b across)
+    var ring = function (c, t, rad, sides, W) {
+      var a = [0, 0, 1], b = [t[1] * a[2] - t[2] * a[1], t[2] * a[0] - t[0] * a[2], t[0] * a[1] - t[1] * a[0]], bl = Math.hypot(b[0], b[1], b[2]) || 1;
+      b = [b[0] / bl, b[1] / bl, b[2] / bl]; a = [t[1] * b[2] - t[2] * b[1], t[2] * b[0] - t[0] * b[2], t[0] * b[1] - t[1] * b[0]];
+      var first = pos.length / 3;
+      for (var s = 0; s < sides; s++) { var an = s / sides * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), nx = a[0] * ca + b[0] * sa, ny = a[1] * ca + b[1] * sa, nz = a[2] * ca + b[2] * sa; put(c[0] + nx * rad, c[1] + ny * rad, c[2] + nz * rad, nx, ny, nz, W); }
+      return first;
+    };
+    var join = function (r0, r1, sides) { for (var s = 0; s < sides; s++) { var s1 = (s + 1) % sides; idx.push(r0 + s, r1 + s, r0 + s1, r0 + s1, r1 + s, r1 + s1); } };
+    var lathe = function (c, prof, sides, W) {   // a solid of turning, hanging down from c: prof = [[dy, r], ...]
+      var prev = -1;
+      for (var k = 0; k < prof.length; k++) { var r0 = ring([c[0], c[1] + prof[k][0], c[2]], [0, -1, 0], Math.max(1e-4, prof[k][1]), sides, W); if (prev >= 0) join(prev, r0, sides); prev = r0; }
+    };
+    var knot = [-0.004, y0, backAt(-0.004, y0) - off - 0.004];
+    lathe([knot[0], knot[1] + 0.006, knot[2]], [[0, 0.001], [-0.003, 0.0055], [-0.006, 0.0065], [-0.009, 0.0055], [-0.012, 0.001]], 6, near(knot[0], knot[1], knot[2] + off));
+    [[-0.006, 0.17, -0.024], [-0.012, 0.2, -0.042]].forEach(function (st) {
+      var NS = 10, prev = -1, end = null, L = st[1];
+      for (var k = 0; k <= NS; k++) {
+        var f = k / NS, x = knot[0] + st[0] * 0.3 + (st[2] - st[0] * 0.3) * f, y = y0 - 0.006 - L * f, z = backAt(x, y) - off - 0.0018;
+        if (k && z > pos[(prev + 1) * 3 - 1] + 0.004) z = pos[(prev + 1) * 3 - 1] + 0.004;   // hangs over a hollow, not into it
+        var nx = st[2] - st[0] * 0.3, t = [nx / L, -1, 0], tl = Math.hypot(t[0], t[1]); t = [t[0] / tl, t[1] / tl, 0];
+        var r0 = ring([x, y, z], t, 0.0018, 4, near(x, y, z + off));
+        if (prev >= 0) join(prev, r0, 4); prev = r0; end = [x, y, z];
+      }
+      // its latkan: a bead, then a tassel flaring out
+      var W = near(end[0], end[1], end[2] + off), c = [end[0], end[1] - 0.002, end[2] - 0.004];
+      lathe(c, [[0, 0.0015], [-0.004, 0.0055], [-0.008, 0.0062], [-0.012, 0.0045], [-0.014, 0.002], [-0.018, 0.0035], [-0.032, 0.0075], [-0.036, 0.0072], [-0.037, 0.0005]], 7, W);
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skI, 4));
+    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skW, 4));
+    g.setIndex(idx);
+    return g;
+  }
+  function doriMaterial(o) {
+    var m = new THREE.MeshStandardMaterial({ color: o.trimC, roughness: 0.42, metalness: 0.35 });
+    m.userData.sareeDori = true;
+    return m;
+  }
+  // the blouse on her: its cut piece, its look, its dori
+  function blouse(rig, body, j, mp, o, pc, hideArr, W, made, S) {
+    var G = blouseMeasures(o, j, mp, analyse(body, j, mp));
+    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", _item: pc._item, fitAdd: puffOf(o, mp, G) };
+    var mb = W.shellPiece(rig, body, j, mp, bl, blouseField(o, j, mp, G), hideArr ? { arr: hideArr } : null);
+    if (!mb) return;
+    // per point: on an arm, and how far along it
+    var n = mb.geometry.attributes.position.count, ab = new Float32Array(n * 2);
+    for (var i = 0; i < n; i++) { var sv = mp.reg[i] === 1 && mp.along[i] > 0.03; ab[i * 2] = sv ? 1 : 0; ab[i * 2 + 1] = sv ? mp.along[i] / mp.armLen : 0; }   // (its sleeve border: not up on her shoulder)
+    mb.geometry.setAttribute("aBl", new THREE.BufferAttribute(ab, 2));
+    var old = mb.material; mb.material = blouseMaterial(blouseUniforms(o, G)); old.dispose();
+    mb.userData.sareeRole = "blouse"; made.push(mb);
+    var dg = buildDori(body, j, mp, o, G, S);
+    if (dg) { var md = W.addCloth(rig, body, dg, doriMaterial(o)); md.castShadow = false; md.userData.sareeRole = "dori"; made.push(md); }
+  }
+
   /* -------------------------------------------------------------- dress */
   // W: js/05b-wardrobe.js's own tools (shellPiece, topField, addCloth)
   function dress(rig, body, j, mp, pc, hideArr, W) {
@@ -846,17 +1218,7 @@ LVS.Saree = (function () {
     rig._sareeChild = child;
     var made = [];
     // 1. the blouse
-    var sl = { none: -1, short: 0.2, elbow: 0.52 }[o.sleeve];
-    var bl = { kind: "top", style: "plain", sleeve: sl, hem: o.midriff === "covered" ? 0.0 : 0.93, fit: 0.006, color: o.color3, color2: o.color2,
-      fabric: o.fabric === "cotton" ? "cotton" : "satin", back: o.back, _item: pc._item };
-    if (o.neck === "round") { bl.neck = child ? "crew" : "scoop"; }
-    else if (o.neck === "boat") bl.neck = "boat";
-    else if (o.neck === "v") { bl.neck = "v"; bl.vDepth = o.lowcut ? 0.24 : 0.15; }
-    else { bl.neck = "sweetheart"; bl.vDepth = o.lowcut ? 0.2 : 0.13; }
-    if (child && bl.neck === "scoop") bl.neck = "crew";
-    if (sl < 0) { bl.straps = o.back === "backless" ? 0.3 : 0.55; bl.strapsOver = true; }
-    var mb = W.shellPiece(rig, body, j, mp, bl, W.topField(bl, j, mp), hideArr ? { arr: hideArr } : null);
-    if (mb) { mb.material.userData.sareeBlouse = true; made.push(mb); }
+    blouse(rig, body, j, mp, o, pc, hideArr, W, made, S);
     // 2. the wrap and its pleats
     var legU = legUniforms(A), sheer = o.fabric === "chiffon";
     var WR = buildWrap(body, j, mp, A, o);
@@ -886,6 +1248,7 @@ LVS.Saree = (function () {
       m.castShadow = true;
     });
     if (rig.root) rig.root.userData.lvsSaree = 1;
+    rig._sareeOn = true;          // she stands with her feet under her hips (js/08-animator.js stanceIn): the saree falls straight
     register(mw, mr);
     if (LVS.GlbCloth && LVS.GlbCloth.onFrame) LVS.GlbCloth.onFrame(frame, body.parent || body);
     return made;
@@ -977,11 +1340,12 @@ LVS.Saree = (function () {
     });
     var N = P.length; if (!N) return null;
     var Sim = { N: N, P: P, X: new Float32Array(N * 3), Xp: new Float32Array(N * 3), Tf: new Float32Array(N * 3), Tfp: new Float32Array(N * 3), Tg: new Float32Array(N * 3), Tgp: new Float32Array(N * 3),
-      free: new Float32Array(N), hang: new Float32Array(N), hb: new Uint8Array(N), inEps: new Float32Array(N), nO: new Float32Array(N * 3), started: false, acc: 0 };
+      free: new Float32Array(N), lo: new Float32Array(N), hang: new Float32Array(N), hb: new Uint8Array(N), inEps: new Float32Array(N), nO: new Float32Array(N * 3), started: false, acc: 0 };
     var S = sd.S;
     P.forEach(function (p, k) {
       if (p.L.role === "wrap") {
         Sim.free[k] = Math.pow(clamp((sd.waistY - p.y) / Math.max(0.02, sd.waistY - sd.crotchY), 0, 1), 1.3);
+        Sim.lo[k] = sm(sd.crotchY, sd.kneeY, p.y);
         Sim.hang[k] = 0.6 * sm(sd.crotchY, sd.kneeY, p.y); Sim.hb[k] = 0;
         var rx = p.x - sd.cx, rz = p.z - sd.cz, rl = Math.hypot(rx, rz) || 1;
         Sim.nO[k * 3] = rx / rl; Sim.nO[k * 3 + 2] = rz / rl;
@@ -1123,7 +1487,7 @@ LVS.Saree = (function () {
       for (var e = 0; e < nE; e++) {
         var a = E[e * 2], b = E[e * 2 + 1], fa = fr[a], fb = fr[b]; if (fa + fb <= 0) continue;
         var ia = a * 3, ib = b * 3, dx = X[ib] - X[ia], dy = X[ib + 1] - X[ia + 1], dz = X[ib + 2] - X[ia + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9;
-        var L = rest[e] * sc, tgt = d > L * 1.03 ? L * 1.03 : d < L * 0.55 ? L * 0.55 : d; if (tgt === d) continue;
+        var L = rest[e] * sc, mx = L * (1.03 + 0.06 * (fa < fb ? fa : fb) * Sm.lo[a]), tgt = d > mx ? mx : d < L * 0.55 ? L * 0.55 : d; if (tgt === d) continue;   // (low on a close-falling wrap the weave gives a little round a stride)
         var cr = (d - tgt) / d, sa = fa / (fa + fb), sb = fb / (fa + fb);
         X[ia] += dx * cr * sa; X[ia + 1] += dy * cr * sa; X[ia + 2] += dz * cr * sa;
         X[ib] -= dx * cr * sb; X[ib + 1] -= dy * cr * sb; X[ib + 2] -= dz * cr * sb;
@@ -1301,5 +1665,6 @@ LVS.Saree = (function () {
   })(0);
 
   return { dress: dress, tint: tint, options: options, isSaree: isSaree, isChild: isChild, LISTS: LISTS, DEF: DEF,
+    STYLES: STYLES, STYLE_KEYS: STYLE_KEYS, tintBlouse: tintBlouse,
     posed: posed, instances: instances, step: step, force: force, _analyse: analyse, _opts: options };
 })();
