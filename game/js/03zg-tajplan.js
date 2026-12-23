@@ -80,7 +80,7 @@ LVS.TajPlan = (function () {
   function ways(b, k) {
     var L = [], g = k ? 0 : 1; function w(x, z, wd, h, kind, ax) { L.push({ x: x, z: z, w: wd, h: h, k: kind, ax: ax }); }
     if (b === "P") { w(47.44, 3.72, 1.14, 2.2, "lift", "x"); w(g ? 44.52 : 45.14, 3.72, g ? 1.16 : 2.3, 2.3, "shaft", "x"); if (g) { w(36.2, 10.85, 1.9, 2.4, "arch", "x"); w(56, 10.85, 1.9, 2.4, "arch", "x"); w(74, 10.85, 1.9, 2.4, "arch", "x"); w(94, 34.6, 1.7, 2.4, "arch", "z"); w(0.05, 23.75, 2.6, 2.25, "link", "z"); w(55.21, 25.3, 1.9, 2.25, "out", "x"); } }
-    else if (b === "L") { w(-30.7, 7, 1.16, 2.3, "shaft", "x"); if (k) L[0] = { x: -30.1, z: 7, w: 2.3, h: 2.3, k: "shaft", ax: "x" }; else { w(-0.3, 23.75, 2.6, 2.25, "link", "z"); w(-9.2, 45.5, 2.1, 2.25, "link", "z"); w(-19.43, 2.5, 2.6, 2.25, "out", "x"); } }
+    else if (b === "L") { w(-29.44, 7, 1.16, 2.3, "shaft", "x"); if (k) L[0] = { x: -30.1, z: 7, w: 2.3, h: 2.3, k: "shaft", ax: "x" }; else { w(-0.3, 23.75, 2.6, 2.25, "link", "z"); w(-9.2, 45.5, 2.1, 2.25, "link", "z"); w(-19.43, 2.5, 2.6, 2.25, "out", "x"); } }
     else { w(-39.05, 59.2, 1.14, 2.2, "lift", "x"); w(g ? -41.97 : -41.35, 59.2, g ? 1.16 : 2.3, 2.3, "shaft", "x"); if (g) { w(-9.5, 45.5, 2.1, 2.25, "link", "z"); w(-42.4, 36.02, 1.2, 2.25, "out", "z"); } }
     return L;
   }
@@ -151,7 +151,7 @@ LVS.TajPlan = (function () {
       // the grand staircase hall
       ch = "G"; [[G.x0, 15.6, 1], [G.x0, 20.4, 1]].forEach(function (q) { if (!k) return; put("sconce", q[0], q[1], PI / 2, 4, 1.8); lamp(q[0] + 0.3, 1.9, q[1], 0.6, 1.5); }); [15.6, 20.6].forEach(function (z) { put("sconce", G.x1, z, -PI / 2, 4, k ? 2.6 : 1.9); lamp(G.x1 - 0.35, k ? 2.7 : 2.1, z, 0.85, 2); });
       if (k) { [51.9, 55.3, 58.7].forEach(function (x) { put("spot", x, 24.2, 0, 0, CE); lamp(x, 2.7, 24.3, 0.65, 1.6); }); [15, 18.2, 21.4].forEach(function (z) { put("spot", 49.8, z, 0, 0, CE); }); put("abstract", G.x0, 18, PI / 2, 0, 1.75); if (k === 5) lamp(55.3, 6, 18.1, 2.2, 4); }
-      else { [[50.1, 14.2], [60.6, 14.2], [50.1, 21.2], [60.6, 21.2]].forEach(function (q, i) { put("palm", q[0], q[1], 0, i); post(q[0], q[1], 0.28, 1.4); }); [[49.9, 16.4, 1], [49.9, 19.4, 1]].forEach(function (q) { lamp(q[0], 2.5, q[1], 0.6, 1.8); }); put("lantern", 55.3, 24.2, 0, 1, CE); lamp(55.3, 2.2, 24.2, 1, 2); lamp(55.3, 3.4, 18, 1.3, 3.6); put("mirror", G.x0, 18, PI / 2, 3, 1.7, 1.25); }
+      else { [[50.1, 14.2], [60.6, 14.2], [50.1, 21.2], [60.6, 21.2]].forEach(function (q, i) { put("palm", q[0], q[1], 0, i); post(q[0], q[1], 0.28, 1.4); }); [[49.9, 16.4, 1], [49.9, 19.4, 1]].forEach(function (q) { lamp(q[0], 2.5, q[1], 0.6, 1.8); }); lamp(55.3, 3.4, 18, 1.3, 3.6); put("mirror", G.x0, 18, PI / 2, 3, 1.7, 1.25); }
       ch = "S"; var i, z;
       if (k) { S.br.forEach(function (q) { put("lantern", 98.15, (q[0] + q[1]) / 2, 0, 0, CE); lamp(98.15, 2.3, (q[0] + q[1]) / 2, 0.8, 1.7); }); [[98.15, 14.3], [98.15, 72.6]].forEach(function (q) { put("lantern", q[0], q[1], 0, 1, CE); lamp(q[0], 2.2, q[1], 1, 2.1); }); put("sofa", 98.15, 74.8, PI, 2); bump(97.5, 74.3, 98.8, 74.3, 0.42, 0.8); hot(98.15, 73.2, "🛋 SIT DOWN", "sit", [97.8, 74.25, PI]); [96, 100.3].forEach(function (x, j) { put("palm", x, 74.2, 0, j); post(x, 74.2, 0.26, 1.4); }); }
       else {

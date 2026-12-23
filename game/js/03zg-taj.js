@@ -61,7 +61,7 @@ LVS.Taj = (function () {
     var L = [], b = W.b, k = W.k, s = SEE[W.ch] || W.ch, add = function (b, k, ch) { if (k >= 0 && k < T.NF[b]) L.push([b, k, ch]); }, i; s.split(" ").forEach(function (c) { add(b, k, c); });
     if (b === "P") {
       if (!k) { if (W.ch === "G") add("P", 0, "C"); if (W.ch === "B" || W.ch === "A") { if (W.ch === "B") add("P", 0, "C"); if (X > 28 && X < 48) add("P", 0, "lounge"); if (X > 48 && X < 86) add("P", 0, "dining"); } if (W.ch === "S") { add("P", 0, "C"); add("P", 0, "library"); } if (W.ch === "C") { add("P", 0, "G"); add("P", 0, "B"); if (X > 70) add("P", 0, "S"); if (X < 20) add("L", 0, "arcade"); } }
-      if (W.ch === "G" || (W.ch === "A" || W.ch === "B") && X > 47 && X < 63.5) for (i = 0; i < 6; i++) if (i !== k) add("P", i, "G"); if (W.ch === "S" || W.ch === "B" && X > 92) for (i = Math.max(0, k - 2); i <= Math.min(5, k + 2); i++) if (i !== k) add("P", i, "S"); if (W.ch === "S" && k < 5) add("P", 5, "S");
+      if (W.ch === "G" || (W.ch === "A" || W.ch === "B") && X > 47 && X < 63.5) for (i = 0; i < 6; i++) if (i !== k) { add("P", i, "G"); add("P", i, "stop"); } if (W.ch === "S" || W.ch === "B" && X > 92) for (i = Math.max(0, k - 2); i <= Math.min(5, k + 2); i++) if (i !== k) add("P", i, "S"); if (W.ch === "S" && k < 5) add("P", 5, "S");
     } else if (b === "L") { if (!k && W.ch === "main" && Z > 21 && Math.abs(X - T.LS.x) < 8) add("L", 1, "tea"); if (k && Z > 22) add("L", 0, "main"); if (W.ch === "arcade" && X > -6) { add("P", 0, "C"); } if (W.ch === "arcade" && Z > 36) add("T", 0, "all"); }
     else if (!k && X > -20) add("L", 0, "arcade");
     if (W.room) L = L.slice(0, 1).concat(L.filter(function (q, i) { return i && q[1] === k && q[2] !== "S"; })); return L;
@@ -108,7 +108,7 @@ LVS.Taj = (function () {
     st = state; if (!S || !S.rec.P || !S.rec.L || !S.rec.T) return; var p = st.player, q = local(p.x, p.z), X = q[0], Z = q[1], y = p.y - S.base, d = Math.hypot(Math.max(-43 - X, 0, X - 111.5), Math.max(0 - Z, 0, Z - 75.5)); S.t += dt;
     if (S.porch) { S.turn += dt * (Math.hypot(X + 19.4, Z - 2) < 5 ? 1.5 : 0.35); S.porch.wings.rotation.y = S.turn; S.porch.wings.visible = d < 60; }
     if (d > 75 || p.y > S.rec.T.top + 30) { if (S.awake) asleep(); return; } if (d > 55 && !S.awake) return; S.awake = true; if (K.state() === 0) K.load(); if (!K.ready()) return; B.panes(!S.rec.P.glaze);
-    K.light(LVS.Climate ? LVS.Climate.night() : 0, st.renderer.toneMappingExposure || 1, st.elapsed || 0);
+    K.light(LVS.Climate ? LVS.Climate.night() : 0, st.renderer.toneMappingExposure || 1, st.elapsed || 0, S.base);
     var W = p.inVehicle ? null : locate(X, Z, y), order = [], show = [], want, shown = {}, live = LVS.Interiors.isLive(S.rec.L); if (p.y > S.rec.P.top - 0.5 && (!W || W.b !== "T")) W = null;
     if (W) want = seen(W, X, Z); else { want = []; if (Math.hypot(X + 19.4, Z - 2.4) < 60 && y < 4) want.push(["L", 0, "main"]); if (y < 4 && Math.hypot(X - 55, Z - 26) < 25) want.push(["P", 0, "G"], ["P", 0, "C"]); if (y < 4 && Math.hypot(X + 42.6, Z - 36) < 20) want.push(["T", 0, "all"]); }
     want.forEach(function (e) { var C = chunk(e[0], e[1], e[2]); order.push(C); if (C.done) show.push(C); });
