@@ -710,6 +710,8 @@ LVS.Main = (function () {
     // ⚖ heavy objects added to your body (🦴 Rig Studio → ➕ Add object): you turn and speed up a little slower (js/09b-modelparts.js)
     var LD = LVS.ModelParts ? LVS.ModelParts.load(p) : null;
     if (LD) spd = LVS.ModelParts.ramp(p, LD, spd, dt); else p._mpSpd = spd;
+    var firm = spd, SA = LVS.Sand && !p.swim && !p.ferry && !(p.lv > 0) ? LVS.Sand : null; st._sandRun = spd > 6;      // 🏖 sand under your feet: slower, and they sink in (js/03zf-sand.js)
+    if (SA) spd *= SA.pace(p.x, p.z, spd > 6);
     // in the sea: the water moves and poses you (js/03o-swim.js); on the ferry's deck: it carries you (js/03n-ferry.js)
     if (p.swim && LVS.Swim && LVS.Swim.player(st, p, dt, ix, iz, mag, sprint)) return;
     if (LVS.Climb && LVS.Climb.player(st, p, dt, ix, iz, mag)) return;            // 🧗 on a wall, a tree, over a fence (js/11e-climb.js)
@@ -731,11 +733,11 @@ LVS.Main = (function () {
       var rc = LVS.Physics.resolveCircle(p.x, p.z, 0.35, p.y - LVS.Physics.groundY(p.x, p.z, p.lv, p.y), p.lv, p.y);   // in the air you clear low things; upstairs only that storey's walls (js/03m-storeys.js)
       p.x = rc.x; p.z = rc.z;
       stepT += dt * (sprint ? 3.2 : 2.1);
-      if (stepT > 1 && p.onGround) { stepT = 0; LVS.Audio.step(); }
+      if (stepT > 1 && p.onGround) { stepT = 0; var sg = SA && SA.at(p.x, p.z); if (sg) LVS.Audio.sand(sg.wet, sprint); else LVS.Audio.step(); }
     }
 
     if (st.camMode === 4 && mag <= 0.08 && !st.focus && !st.fightLock) p.yaw = st.camYaw + Math.PI;   // 📷 first person: you face where you look
-    var gy = LVS.Physics.groundY(p.x, p.z, p.lv, p.y);
+    var gy = LVS.Physics.groundY(p.x, p.z, p.lv, p.y) - (SA ? SA.sink(p.x, p.z) : 0);
     if (aboard) { /* the deck holds you up */ }
     else if (!p.onGround || p.vy > 0) {
       p.vy -= (LVS.Climate ? LVS.Climate.gravity() : 18) * dt; p.y += p.vy * dt;
@@ -746,7 +748,7 @@ LVS.Main = (function () {
     if (st.emoteTimer > 0) st.emoteTimer -= dt;
     p.airT = p.onGround ? 0 : (p.airT || 0) + dt;      // a model's own jump clip plays from take-off
 
-    var mode = !p.onGround ? "jump" : (st.emoteTimer > 0 ? "emote" : (spd > 6 ? "sprint" : (spd > 0.3 ? "walk" : "idle")));
+    var mode = !p.onGround ? "jump" : (st.emoteTimer > 0 ? "emote" : (firm > 6 ? "sprint" : (firm > 0.3 ? "walk" : "idle")));
     if (p.root) {
       p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw;
       // never left upside down: a half-turn roll or pitch only comes from a rotation written as
@@ -907,6 +909,7 @@ LVS.Main = (function () {
     if (LVS.Quality) LVS.Quality.init(st);                // ⚙ graphics by device: shadows, resolution, draw distance (js/01b-quality.js)
     if (LVS.Islands) LVS.Islands.build(st.scene, st);      // the islands, the sea link, the outskirts
     if (LVS.Temple) LVS.Temple.build(st.scene, st);        // Shri Jagannath Mandir
+    if (LVS.Sand) LVS.Sand.init(st);                        // 🏖 the beaches (js/03zf-sand.js)
     if (LVS.Water) LVS.Water.init(st.scene, st);           // the sea, lakes and rivers (js/03f-water.js)
     if (LVS.IslandLife) LVS.IslandLife.init(st.scene, st); // the islands' trees, towns and villages (js/03g-islandlife.js)
     if (LVS.Settlements) LVS.Settlements.init(st.scene, st); // their buildings and people (js/03h-settlements.js)
@@ -1046,6 +1049,7 @@ LVS.Main = (function () {
           if (LVS.Minds) LVS.Minds.update(dt);
           if (LVS.Cast) LVS.Cast.update(dt);
           LVS.World.update(dt, st);
+          if (LVS.Sand) LVS.Sand.update(dt);           // 🏖 the waves, prints, tracks and blown sand (js/03zf-sand.js)
           if (LVS.Temple) LVS.Temple.update(dt);
           if (LVS.Water) LVS.Water.update(dt);
           if (LVS.IslandLife) LVS.IslandLife.update(dt);

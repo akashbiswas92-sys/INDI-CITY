@@ -244,12 +244,13 @@ LVS.Water = (function () {
     if (far) {
       // a hole under the mainland and the city's own sea (which has its own swell)
       var sh = new THREE.Shape([[-4000, -4500], [4500, -4500], [4500, 4000], [-4000, 4000]].map(function (q) { return new THREE.Vector2(q[0], -q[1]); }));
-      sh.holes.push(new THREE.Path([[-158.5, -470], [-158.5, 209], [218, 209], [218, -209], [56, -209], [56, -470]].map(function (q) { return new THREE.Vector2(q[0], -q[1]); })));
+      sh.holes.push(new THREE.Path([[-158.5, -470], [-158.5, 209], [218, 209], [218, -209], [90, -209], [90, -470]].map(function (q) { return new THREE.Vector2(q[0], -q[1]); })));
       var fg = new THREE.ShapeGeometry(sh); fg.rotateX(-Math.PI / 2);
       far.geometry.dispose(); far.geometry = fg;
       far.rotation.set(0, 0, 0); far.position.set(0, -0.08, 0);
       far.material = material({ chop: 1 });
       seaDepthAttr(far, function () { return 30; });
+      sc.add(LVS.Sand.shallows(far.material));                       // off the beach north of the city (js/03zf-sand.js)
     }
     function whenIslands() {
       var I = LVS.Islands;

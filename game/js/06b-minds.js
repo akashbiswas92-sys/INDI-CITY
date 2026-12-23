@@ -498,7 +498,7 @@ LVS.Minds = (function () {
     if (moving) {
       var vx = tx - p.x, vz = tz - p.z, l = Math.sqrt(vx * vx + vz * vz);
       if (l > 0.05) {
-        var s = Math.min(speed, l / Math.max(dt, 1e-3));
+        var s = Math.min(speed, l / Math.max(dt, 1e-3)) * (LVS.Sand ? LVS.Sand.pace(p.x, p.z, speed > 2.6) : 1);
         p.vx = vx / l * s; p.vz = vz / l * s;
         m.face = Math.atan2(vx, vz);
       }

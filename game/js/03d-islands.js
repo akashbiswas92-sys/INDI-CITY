@@ -132,6 +132,7 @@ LVS.Islands = (function () {
       if (x > BX1 - 30) { var iy = islandY(x, z); if (iy !== null && iy > by - 0.6) return Math.max(by, iy); }
       return by;
     }
+    if (LVS.Sand && LVS.Sand.north(x, z)) return LVS.Sand.height(x, z);        // the strip of beach north of the city (js/03zf-sand.js)
     if (x <= 56 && x >= -152 && z >= -470 && z <= NORTH + 2) {
       if (LVS.Temple && LVS.Temple.ground) { var ty = LVS.Temple.ground(x, z); if (ty !== null) return ty; }
       return 0;
@@ -148,6 +149,7 @@ LVS.Islands = (function () {
     if (onBridge(x, z) && Math.abs(z - BZ) <= BW / 2 - 0.45) return true;
     var W = LVS.World;
     if (W && W.onBeach && x > 15.9 && z > -210 && z < 210) return W.onBeach(x, z);   // the city beach, as far as wading depth
+    if (x > 18 && x < 60 && z >= -468 && z <= NORTH + 2 && LVS.Sand) return LVS.Sand.north(x, z);
     if (x <= 54 && x >= -157.6 && z >= -468 && z <= NORTH + 2) {
       return !(LVS.Temple && LVS.Temple.blocked && LVS.Temple.blocked(x, z));
     }
@@ -160,7 +162,7 @@ LVS.Islands = (function () {
   // open water you could swim in (js/03o-swim.js): the bay east of the seafront and the channels
   // between the islands; never inland, under a pier or on the sea link
   function sea(x, z) {
-    var W = LVS.World, city = W && W.shoreX && z > -210 && z < 210;
+    var W = LVS.World, city = W && W.shoreX && z > (LVS.Sand ? -468 : -210) && z < 210;
     if (x <= (city ? W.shoreX(z) + 2.5 : 54)) return false;         // the city beach: wade out a little first
     if (LVS.Ferry && LVS.Ferry.pierY && LVS.Ferry.pierY(x, z) !== null) return false;
     if (z > NORTH && x < 56) return true;
@@ -412,11 +414,7 @@ LVS.Islands = (function () {
     tl.load("assets/city/grass_diff.jpg", function (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 50); t.colorSpace = THREE.SRGBColorSpace; grassMat.map = t; grassMat.color.set(0xa9b583); grassMat.needsUpdate = true; });
     var gr = new THREE.Mesh(new THREE.PlaneGeometry(170, 262), grassMat);
     gr.rotation.x = -Math.PI / 2; gr.position.set(-67, -0.05, -339); gr.receiveShadow = true; g.add(gr);
-    var sandMat = new THREE.MeshStandardMaterial({ color: 0xdcc49a, roughness: 1 });
-    var sand = new THREE.Mesh(new THREE.PlaneGeometry(44, 262), sandMat);
-    sand.rotation.x = -Math.PI / 2; sand.position.set(40, -0.04, -339); sand.receiveShadow = true; g.add(sand);
-    tl.load("assets/world/sand_diff.jpg", function (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(11, 65); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; sandMat.map = t; sandMat.color.set(0xf2e6d2); sandMat.needsUpdate = true; });
-    tl.load("assets/world/sand_nor.jpg", function (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(11, 65); sandMat.normalMap = t; sandMat.needsUpdate = true; });
+    g.add(LVS.Sand.northMesh());                   // its beach (js/03zf-sand.js)
     // the seafront road runs on north, then west to the temple gate
     // (the city's own asphalt and lane dashes: the road doesn't change where the city ends)
     var r1 = new THREE.Mesh(new THREE.PlaneGeometry(18, 52), new THREE.MeshStandardMaterial({ color: 0x45474c, roughness: 0.94 }));

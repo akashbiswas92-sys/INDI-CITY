@@ -353,14 +353,15 @@ LVS.Skills = (function () {
     if (b.p.y > b.maxY) b.maxY = b.p.y;
     var gy = groundAt ? groundAt(b.p.x, b.p.z) : 0;
     if (b.p.y - b.r <= gy) {
-      b.p.y = gy + b.r;
+      var sd = groundAt && LVS.Sand ? LVS.Sand.loose(b._s = { x: b.p.x, y: b.p.y, z: b.p.z, vx: v.x, vz: v.z, _sx: b._s && b._s._sx, _sz: b._s && b._s._sz }, b.r, v.y) : null;      // 🏖 on sand (js/03zf-sand.js)
+      b.p.y = gy + b.r - (sd ? sd.sink : 0);
       if (v.y < 0) {
         if (!b.landed) b.landed = { x: b.p.x, z: b.p.z, t: b.t };
-        if (-v.y > 0.7) { v.y = -v.y * b.e; v.x *= 0.82; v.z *= 0.82; b.bounces++; }
+        if (-v.y > 0.7) { v.y = -v.y * b.e * (sd ? sd.e : 1); v.x *= 0.82; v.z *= 0.82; b.bounces++; }
         else v.y = 0;
       }
       if (v.y === 0) {                                              // rolling: it slows and stops
-        var hs = Math.hypot(v.x, v.z), dec = b.crr * G * h;
+        var hs = Math.hypot(v.x, v.z), dec = (b.crr * G + (sd ? sd.roll : 0)) * h;
         if (hs <= Math.max(dec, 0.03)) { v.x = v.z = 0; b.rest = true; }
         else { v.x *= (hs - dec) / hs; v.z *= (hs - dec) / hs; }
       }
