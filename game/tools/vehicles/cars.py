@@ -193,14 +193,14 @@ def details(S, D, B, q, E):
     lx, ly, lw, lh, lsk = S["lamp"]
     for s in (-1, 1):
         d = Vector((-s * 0.55, 0.05, -1)); org = lambda p, dd=d: [Vector((s * x, y, zF(y) - 0.12)) for x, y in p]
-        sheet(D, B, org(oval(lx, ly, lw, lh, n, 2.5, lsk)), d, "lampdark", 0.004, 3 if full else 1)
-        sheet(D, B, org(oval(lx - lw * 0.02, ly, lw * 0.9, lh * 0.82, n, 2.5, lsk)), d, "lamp", 0.007, 2 if full else 1)
+        sheet(D, B, org(oval(lx, ly, lw, lh, n, 2.5, lsk)), d, "lampdark", 0.006, 3 if full else 1)
+        sheet(D, B, org(oval(lx - lw * 0.02, ly, lw * 0.9, lh * 0.82, n, 2.5, lsk)), d, "lamp", 0.013, 2 if full else 1)
         if full: 
-            sheet(D, B, org(oval(lx - lw * 0.38, ly - 0.004 - lsk * lw * .38, lh * 0.62, lh * 0.6, 12, 2)), d, "silver", 0.010, 1); sheet(D, B, org(oval(lx - lw * 0.38, ly - 0.004 - lsk * lw * .38, lh * 0.46, lh * 0.45, 12, 2)), d, "bulb", 0.013, 1)
-            sheet(D, B, org(oval(lx + lw * 0.62, ly + lsk * lw * .62, lw * 0.2, lh * 0.5, 10, 2.4)), d, "amber", 0.010, 1)
+            sheet(D, B, org(oval(lx - lw * 0.38, ly - 0.004 - lsk * lw * .38, lh * 0.62, lh * 0.6, 12, 2)), d, "silver", 0.019, 1); sheet(D, B, org(oval(lx - lw * 0.38, ly - 0.004 - lsk * lw * .38, lh * 0.46, lh * 0.45, 12, 2)), d, "bulb", 0.024, 1)
+            sheet(D, B, org(oval(lx + lw * 0.62, ly + lsk * lw * .62, lw * 0.2, lh * 0.5, 10, 2.4)), d, "amber", 0.019, 1)
         tx, ty, tw_, th, tsk = S["taill"]; d2 = Vector((-s * 0.5, 0, 1)); og2 = lambda p: [Vector((s * x, y, zR(y) + 0.1)) for x, y in p]
-        sheet(D, B, og2(oval(tx, ty, tw_, th, n, 3.2, tsk)), d2, "tail", 0.005, 3 if full else 1)
-        if full: sheet(D, B, og2(oval(tx, ty - th * 0.42, tw_ * 0.72, th * 0.2, 10, 3, tsk)), d2, "clear", 0.009, 1); sheet(D, B, og2(oval(tx, ty - th * 0.02, tw_ * 0.72, th * 0.17, 10, 3, tsk)), d2, "amber", 0.009, 1)
+        sheet(D, B, og2(oval(tx, ty, tw_, th, n, 3.2, tsk)), d2, "tail", 0.010, 3 if full else 1)
+        if full: sheet(D, B, og2(oval(tx, ty - th * 0.42, tw_ * 0.72, th * 0.2, 10, 3, tsk)), d2, "clear", 0.024, 2); sheet(D, B, og2(oval(tx, ty - th * 0.02, tw_ * 0.72, th * 0.17, 10, 3, tsk)), d2, "amber", 0.024, 2)
     # grille, badge, lower mouth, fog lamps, number plates
     gx, gy, gh_ = S["grille"]; dn = Vector((0, 0, -1)); fo = lambda p: [Vector((x, y, 0)) + Vector((0, 0, 2.0)) for x, y in p]; bo = lambda p: [Vector((x, y, -2.0)) for x, y in p]
     sheet(D, B, fo(oval(0, gy, gx, gh_, 20 if full else 10, 4)), dn, "gap", 0.004, 2)
@@ -210,7 +210,7 @@ def details(S, D, B, q, E):
     mx, my, mh = S["mouth"]; sheet(D, B, fo(oval(0, my, mx, mh, 18 if full else 8, 5)), dn, "gap", 0.004, 2)
     if full:
         ribbon(D, B, [(-mx * 0.96, my, 2), (mx * 0.96, my, 2)], dn, 0.016, "plastic", 0.010, 0.12)
-        for s in (-1, 1): sheet(D, B, [Vector((s * x, y, 2)) for x, y in oval(S["fog"][0], S["fog"][1], 0.1, 0.05, 10, 3)], Vector((-s * 0.3, 0, -1)), "gap", 0.005, 1); sheet(D, B, [Vector((s * x, y, 2)) for x, y in oval(S["fog"][0], S["fog"][1], 0.04, 0.036, 10, 2)], Vector((-s * 0.3, 0, -1)), "clear", 0.010, 1)
+        for s in (-1, 1): sheet(D, B, [Vector((s * x, y, 2)) for x, y in oval(S["fog"][0], S["fog"][1], 0.1, 0.05, 10, 3)], Vector((-s * 0.3, 0, -1)), "gap", 0.010, 2); sheet(D, B, [Vector((s * x, y, 2)) for x, y in oval(S["fog"][0], S["fog"][1], 0.04, 0.036, 10, 2)], Vector((-s * 0.3, 0, -1)), "clear", 0.018, 1)
     def plate(y, back):
         z = (zR if back else zF)(y); p = B.ray_cast(Vector((0, y, -4 if back else 4)), Vector((0, 0, 1 if back else -1)))[0]; z = p.z + (-0.03 if back else 0.03)
         box(D, (0, y, z + (0.017 if back else -0.017)), (0.53, 0.135, 0.028), "plastic"); quad(D, (0, y, z), (0.25 * (-1 if back else 1), 0, 0), (0, 0.058, 0), "text", PLATE)

@@ -14,7 +14,7 @@ WHO = [  # name, body, garment, cap taken off
     ("shirt", "Police_Male_05", None, True), ("polo", "Male_Adult_01", None, False), ("kurta", "Male_Adult_07", "kurta", False), ("guard", "Police_Male_01", None, False),
     ("saree", "Female_Adult_01", "saree", False), ("kurti", "Female_Adult_04", "kurti", False), ("tee", "Female_Adult_08", None, False), ("boy", "Male_Child_01", None, False), ("girl", "Female_Child_02", None, False)]
 ORDER = [("walk", 16), ("bag", 16), ("brolly", 16), ("push", 16), ("idle", 6), ("talk", 4), ("phone", 1), ("sit", 1), ("ride", 1), ("scoot", 1), ("pillion", 1)]
-TRIS = ((2150, 1050), (850, 300), (260, 80))       # body, head
+TRIS = ((2000, 960), (820, 290), (260, 80))       # body, head
 bones = None
 
 def load(n): return json.load(open(D + "/" + n + ".json"))
