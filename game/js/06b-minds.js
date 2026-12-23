@@ -330,6 +330,8 @@ LVS.Minds = (function () {
   }
 
   /* ---------- per-walker brain, called from LVS.Pedestrians ---------- */
+  // 👁 real sight (js/06s-sight.js): they keep away from you only if they can see you (or hear you right beside them)
+  function seesYou(p) { var SG = LVS.Sight; if (!SG || !SG.on()) return true; var r = SG.canSee(p, "player", { loud: 3 }); return r.seen || r.how === "heard"; }
   function think(p, i, dt) {
     if (!ready) return false;
     var m = p.mind;
@@ -375,7 +377,7 @@ LVS.Minds = (function () {
     // wanted player nearby: civilians who don't trust you keep away
     if (role !== "police" && m.state !== "flee") {
       var fleeR = 3 + (1 - m.trust) * 7 + (st.wanted ? 6 : 0);
-      if (dPlayer < fleeR && (m.trust < 0.35 || (st.wanted && m.trust < 0.7))) { m.state = "flee"; m.fleeT = 2 + (1 - m.trust) * 2; if (!m.fledT || st.elapsed - m.fledT > 20) { m.fledT = st.elapsed; remember(m, st.wanted ? "Kept away from you — the police want you" : "Kept my distance from you"); } }
+      if (dPlayer < fleeR && (m.trust < 0.35 || (st.wanted && m.trust < 0.7)) && seesYou(p)) { m.state = "flee"; m.fleeT = 2 + (1 - m.trust) * 2; if (!m.fledT || st.elapsed - m.fledT > 20) { m.fledT = st.elapsed; remember(m, st.wanted ? "Kept away from you — the police want you" : "Kept my distance from you"); } }
     }
     // police: wanted player nearby -> pursue, and remember the hotspot
     if (role === "police" && st.wanted > 0 && dPlayer < 40) {

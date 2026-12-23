@@ -312,13 +312,21 @@ LVS.Fight = (function () {
       if (LVS.Audio.thud) LVS.Audio.thud();
     } else if (!fresh && c.mode !== "fight" && c.mode !== "down" && Math.random() < 0.15) shout(R, "Stop! Please!");
   }
-  // family steps in; bystanders shout and keep away; children run
+  /* family steps in; bystanders shout and keep away; children run.
+     👁 With real sight (js/06s-sight.js) only those who see the fight, or hear it (a fight is
+     loud: 9 m, half through a wall), take part; their faces show it. */
   function rally(V) {
-    var said = 0, kidSaid = 0;
+    var said = 0, kidSaid = 0, SG = LVS.Sight && LVS.Sight.on() ? LVS.Sight : null;
     function say(O, t, kid) { if (kid ? kidSaid++ < 1 : said++ < 3) shout(O, t); }
     P.residents().forEach(function (O) {
       if (O === V || !O.root || O.ctl || O.ride || O.bathing || O.studioAway || (O.lie && O.state === "stay")) return;
       var d = Math.hypot(O.x - V.x, O.z - V.z);
+      if (SG && d < 22) {
+        var sv = SG.canSee(O, V, { loud: 9 });
+        if (!sv.seen && sv.how !== "heard") return;
+        SG.look(O, V, 3);
+        SG.express(O, O.family === V.family && O.role === "adult" ? "anger" : "fear", 0.85);
+      }
       if (O.role === "kid") { if (d < 18) { take(O, "flee"); if (d < 10) say(O, O.family === V.family ? (V.kind === "man" ? "Papa!" : "Mummy!") : "Run!", true); } return; }
       if (O.family === V.family && d < 22 && O.role === "adult" && brave(O) > 0.45) {
         take(O, "fight"); say(O, "Hey! Leave " + V.first + " alone!"); return;

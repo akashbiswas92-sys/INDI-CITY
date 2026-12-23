@@ -589,7 +589,12 @@ LVS.Brain = (function () {
   function sleeping(R) { return (R.act === "sleep" || R.act === "nap") && R.state !== "walk"; }
   function bldg(x, z) { return LVS.City && LVS.City.buildingAt ? LVS.City.buildingAt(x, z) : null; }
   var log = [], dirty = {};
-  // something happened at x,z; brained residents near enough remember it
+  /* something happened at x,z; brained residents near enough remember it.
+     👁 With real sight (js/06s-sight.js) only those who could see it remember it as seen
+     (in front of them, in range for the light, no wall between); the rest within half the
+     range only heard it, as through a wall. o.target: who it's about ("player", a resident:
+     their storey, their spot), else o.by, else the spot. o.bare: it's about someone
+     undressed: 🛡 never noted by a child. */
   function note(kind, text, x, z, o) {
     o = o || {};
     var pp = P(); if (!st || !pp || !pp.ready || !pp.ready() || !on()) return;
@@ -598,13 +603,19 @@ LVS.Brain = (function () {
     if (text.indexOf("{you}") >= 0) text = text.split("{you}").join(playerTag());
     var at = absMin(), r = o.r || 20, speech = kind === "say", inB = bldg(x, z);
     if (!stage) { log.push({ at: at, kind: kind, t: text, x: x, z: z }); if (log.length > 80) log.shift(); }
+    var SG = LVS.Sight && LVS.Sight.on() ? LVS.Sight : null, tgt = o.target || o.by || { x: x, z: z };
     pp.all().forEach(function (R) {
       if (!R.brain || R.played || R === o.by || (o.skip && o.skip.indexOf(R) >= 0) || !R.root) return;
       if (st.away && !!R.studioAway !== stage) return;
+      if (o.bare && !adult(R)) return;                               // 🛡 a child never keeps anything about someone undressed
       var d = Math.hypot(R.x - x, R.z - z), heard = false;
       if (d > r) return;
       if (sleeping(R)) { if (speech || d > r * 0.4) return; heard = true; }
-      if (bldg(R.x, R.z) !== inB) { if (speech || d > r * 0.5) return; heard = true; }
+      else if (SG && !speech) {
+        var sv = SG.canSee(R, tgt, o.loud ? { loud: o.loud } : null);
+        if (!sv.seen) { if (d > r * 0.5 && sv.how !== "heard") return; heard = true; }
+      }
+      if (!heard && bldg(R.x, R.z) !== inB) { if (speech || d > r * 0.5) return; heard = true; }
       var b = R.brain, list = speech ? (b.heard = b.heard || []) : (b.seen = b.seen || []);
       var t = text.split(R.name).join("you");
       if (list.length && list[list.length - 1].t === t) return;
@@ -639,23 +650,28 @@ LVS.Brain = (function () {
     if (O.talk) return "talking with you";
     return O.doing || "around";
   }
+  /* 👁 with real sight (js/06s-sight.js): the people they can see (where: in front, to the left …)
+     and those right beside them or that they can hear; nobody behind a wall */
   function surroundings(R) {
-    var pp = P(), me = st.player.resident, inB = bldg(R.x, R.z), ppl = [];
+    var pp = P(), me = st.player.resident, inB = bldg(R.x, R.z), ppl = [], SG = LVS.Sight && LVS.Sight.on() ? LVS.Sight : null;
     pp.all().forEach(function (O) {
       if (O === R || O === me || !O.root || !!O.studioAway !== !!R.studioAway) return;     // (🎬 the stage and the city don't see each other)
-      var d = Math.hypot(O.x - R.x, O.z - R.z);
+      var d = Math.hypot(O.x - R.x, O.z - R.z), sv = null;
       if (d > (inB ? 12 : 20) || bldg(O.x, O.z) !== inB) return;
-      ppl.push({ O: O, d: d });
+      if (SG) { sv = SG.canSee(R, O, { loud: 5 }); if (!sv.seen && !(sv.how === "heard" && d < 5)) return; }
+      ppl.push({ O: O, d: d, sv: sv });
     });
     ppl.sort(function (a, b) { return a.d - b.d; });
     var lines = ppl.slice(0, 6).map(function (e) {
-      var O = e.O, rel = relation(R, O), lk = lookOf(O);
-      return O.name + (rel ? " (your " + rel + ")" : "") + ", " + Math.round(e.d) + " m away, " + stateOf(O) + (lk ? ", wearing " + lk : "");
+      var O = e.O, rel = relation(R, O), sv = e.sv, lk = !sv || sv.seen ? lookOf(O) : "";
+      var at = sv ? SG.where(sv) + (sv.how === "glimpse" ? " (only glimpsed)" : sv.how === "heard" ? " (you hear them, can't see them)" : "") : Math.round(e.d) + " m away";
+      return O.name + (rel ? " (your " + rel + ")" : "") + ", " + at + ", " + stateOf(O) + (lk ? ", wearing " + lk : "");
     });
     if (ppl.length > 6) lines.push((ppl.length - 6) + " more neighbours");
     if (!inB) {
-      var peds = (st.peds || []).filter(function (q) { return !q.off && Math.hypot(q.x - R.x, q.z - R.z) < 20; }).length;
-      var ko = (st.peds || []).filter(function (q) { return q.ko && Math.hypot(q.x - R.x, q.z - R.z) < 20; }).length;
+      var seeQ = function (q) { return !SG || SG.sees(R, q); };
+      var peds = (st.peds || []).filter(function (q) { return !q.off && Math.hypot(q.x - R.x, q.z - R.z) < 20 && seeQ(q); }).length;
+      var ko = (st.peds || []).filter(function (q) { return q.ko && Math.hypot(q.x - R.x, q.z - R.z) < 20 && seeQ(q); }).length;
       if (peds) lines.push(peds + " passer" + (peds > 1 ? "s" : "") + "-by");
       if (ko) lines.push(ko + " passer-by lying knocked out");
       var cars = (st.cars || []).filter(function (c) { return !c.isPlayer && c.mesh && Math.hypot(c.mesh.position.x - R.x, c.mesh.position.z - R.z) < 22; }).map(function (c) { return "a " + c.desc; });
@@ -1015,15 +1031,25 @@ LVS.Brain = (function () {
     return worldStatic() + (I.areaAt ? " Right now you are " + (inRoom ? "inside " + inRoom.name + ", " : "") + "at " + I.areaAt(R.x, R.z) + "." : "");
   }
   var REACTS = ["none", "walk_away", "run_away", "call_police", "stare"];
-  function react(R, what) {
+  /* opts.sight (js/06l-react.js with 👁 real sight, js/06s-sight.js): "what" says what they
+     actually see and where; the answer's action, face and move come from fixed lists
+     (LVS.Sight.validate checks them; anything else: the scripted reaction) */
+  function react(R, what, opts) {
     var b = R.brain; if (!b || !on()) return Promise.reject(new Error("off"));
+    var SG = opts && opts.sight && LVS.Sight ? LVS.Sight : null;
+    var answer = SG ? "\nYou only know what you can actually see or hear right now: where it is from you, and how clearly (it says below)." +
+        "\nAnswer as JSON: {\"say\": \"your words, or empty\", \"action\": one of " + JSON.stringify(SG.ACTIONS) + " (" + SG.ACTION_HELP + ")" +
+        ", \"face\": \"how it shows on your face, one of " + JSON.stringify(SG.facesFor(R)) + "\", \"intensity\": how strongly, 0 to 1" +
+        ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(SG.gestures()) + "\"" +
+        ", \"thought\": \"what you privately think, 1 sentence\""
+      : "\nAnswer as JSON: {\"say\": \"your words, or empty\", \"action\": one of " + JSON.stringify(REACTS) + ", \"thought\": \"what you privately think, 1 sentence\"" +
+      (LVS.Gestures ? ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(movesFor(R, null).solo) + ", or with someone: " + movesFor(R, null).pairs.join(", ") + ", or any other short move name (it will be learned)\"" +
+        ", \"with\": \"the name of the person (from the people around you) for a move done with someone, 'them' for the person you noticed, or empty\"" : "");
     var sys = "You are " + R.name + " in a life-simulation game set in a Mumbai bayfront neighbourhood. " + facts(R) +
       "\nPersonality: " + b.personality + " Traits: " + b.traits.join(", ") + ". How you speak: " + b.speech +
       "\nRules: " + selfRule() + " " + tone(R) + " Bravery " + b.bravery.toFixed(1) + "/1." +
       "\nYou have an open mind: react to whatever you notice however you genuinely would — greet, tease, ask, worry, gossip, scold, flirt, joke, ignore. One short line you say or call out loud (Indian English, a little Hindi is fine), or nothing if you'd just carry on." +
-      "\nAnswer as JSON: {\"say\": \"your words, or empty\", \"action\": one of " + JSON.stringify(REACTS) + ", \"thought\": \"what you privately think, 1 sentence\"" +
-      (LVS.Gestures ? ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(movesFor(R, null).solo) + ", or with someone: " + movesFor(R, null).pairs.join(", ") + ", or any other short move name (it will be learned)\"" +
-        ", \"with\": \"the name of the person (from the people around you) for a move done with someone, 'them' for the person you noticed, or empty\"" : "") +
+      answer +
       ", \"feel\": {\"who\": \"a name from the people around you, or 'them'\", \"affection\": -1 to 1, \"attraction\": 0 to 1} or null" + voiceAsk() + "}" +
       (b.goals && b.goals.length ? "\nYour goals: " + b.goals.join("; ") + "." : "") +              // what changes comes last (📱)
       (b.memory.length ? "\nYour memories: " + b.memory.join("; ") + "." : "");
@@ -1031,6 +1057,8 @@ LVS.Brain = (function () {
     return askJSON(sys, prompt, null, R.talk ? "high" : "low").then(function (o) {
       var out = { say: String(o.say || "").slice(0, 160), voice: voiceOf(o.voice, o.say), action: REACTS.indexOf(o.action) >= 0 ? o.action : "none", thought: String(o.thought || "").slice(0, 200),
         move: LVS.Gestures && o.move ? LVS.Gestures.norm(o.move) : "", with: null };
+      // 👁 as it came (LVS.Sight.validate decides): never anything but these four
+      if (SG) { out.action = typeof o.action === "string" ? o.action : ""; out.face = typeof o.face === "string" ? o.face : ""; out.intensity = o.intensity; out.move = typeof o.move === "string" ? o.move : ""; o.with = null; }
       var near = function (nm) {
         nm = String(nm || "").toLowerCase().trim(); if (!nm) return null;
         if (/^(them|you|the player)$/.test(nm)) return "player";
@@ -1039,6 +1067,7 @@ LVS.Brain = (function () {
       };
       out.with = near(o.with); out.feel = o.feel;
       guardAnswer(R, out, out.with);                                       // 🛡 CHILD-SAFETY HARD CHECK (1, 2)
+      if (out.guarded) out.face = "";
       if (out.with && out.move && !out.guarded && kidPair(R, out.with) && badAboutChild(out.move)) out.move = "";
       o.feel = out.feel;
       if (o.feel && o.feel.who) { var fw = near(o.feel.who); if (fw) setFeel(R, fw === "player" ? talkerKey() : keyOfRes(fw), fw === "player" ? (st.player.resident || "player") : fw, o.feel.affection, o.feel.attraction, fw === "player" ? playerTag() : fw.name); }
@@ -1248,7 +1277,7 @@ LVS.Brain = (function () {
   function settingsHtml(BTN) {
     load();
     var k = key(), live = on();
-    var s = '<button type="button" data-c="ai-open" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px;' + (live ? 'background:rgba(92,225,255,.16);' : '') + '">🤖 AI brains' +
+    var s = (LVS.Sight ? LVS.Sight.toggleHtml(BTN) : "") + '<button type="button" data-c="ai-open" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px;' + (live ? 'background:rgba(92,225,255,.16);' : '') + '">🤖 AI brains' +
       (live ? ' • on' + (local() ? ' (📱 this phone)' : online() ? ' (🌐 online)' : own() ? ' (🧩 your model)' : '') : online() ? (onlineOk() ? ' • off' : ' • sign in (☁️ Account)') : own() ? (ownOk() ? ' • off' : ' • add a model') : k || local() ? ' • off' : ' • add a Gemini key') + (setOpen ? ' ▴' : ' ▾') + '</button>';
     if (!setOpen) return s;
     s += '<div style="margin:0 0 8px;padding:8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">';
@@ -1394,6 +1423,7 @@ LVS.Brain = (function () {
     load();
     var redo = rerender || function () {};
     if (c === "ai-open") { setOpen = !setOpen; redo(); return true; }
+    if (c === "ai-sight" && LVS.Sight) { LVS.Sight.setOn(!LVS.Sight.on()); redo(); return true; }   // 👁 real sight (js/06s-sight.js)
     if (c === "ai-key-save") {
       var inp = panel && panel.querySelector("#ai-key"), k = inp ? inp.value.trim() : "";
       if (!k) { toast("Paste your Gemini API key first"); return true; }

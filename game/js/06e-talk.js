@@ -196,13 +196,14 @@ LVS.Talk = (function () {
     if (!st) return;
     if (!qa) { qa = new THREE.Quaternion(); ea = new THREE.Euler(); V = new THREE.Vector3(); V2 = new THREE.Vector3(); }
     // --- where to look
-    var tgt = null, lying = !!(R.lie && R.state === "stay") || (R.ctlLie || 0) > 0.5;
+    var tgt = null, sl = null, lying = !!(R.lie && R.state === "stay") || (R.ctlLie || 0) > 0.5;
     var p = st.player;
     if (!lying && !R.bathing) {
       if (R.talk || (R.ctl && R.ctl.mode === "fight")) tgt = [p.x, p.y + 1.58, p.z];
       else if (R.lookAt && R.lookUntil > now() && R.lookAt.root) {
         var O = R.lookAt; tgt = [O.x, O.y + headH(O), O.z];
-      } else if (d2 < 12 && !p.inVehicle && R.state === "stay" && (!st.away || R.studioAway)) tgt = [p.x, p.y + 1.58, p.z];   // (🎬 away in a studio: only the stage sees you)
+      } else if (LVS.Sight && (sl = LVS.Sight.lookPoint(R))) tgt = sl;     // 👁 a glance at what they've noticed (js/06s-sight.js)
+      else if (d2 < 12 && !p.inVehicle && R.state === "stay" && (!st.away || R.studioAway)) tgt = [p.x, p.y + 1.58, p.z];   // (🎬 away in a studio: only the stage sees you)
     }
     var ty = 0, tp = 0;
     if (tgt) {
@@ -213,12 +214,16 @@ LVS.Talk = (function () {
         tp = Math.max(-0.45, Math.min(0.45, -Math.atan2(tgt[1] - hy, Math.max(0.3, Math.hypot(dx, dz)))));
       }
     }
+    // 👁 looking away (embarrassed, or a child turning from something), a curious tilt of the head
+    var hx = LVS.Sight && !lying ? LVS.Sight.head(R) : null;
+    if (hx && hx.away) { ty = (ty > 0.05 ? -1 : 1) * 0.95; tp = 0.3; }
     var k = Math.min(1, dt * 5);
     R.lookY = (R.lookY || 0) + (ty - (R.lookY || 0)) * k;
     R.lookP = (R.lookP || 0) + (tp - (R.lookP || 0)) * k;
-    if (Math.abs(R.lookY) > 1e-3 || Math.abs(R.lookP) > 1e-3) {
+    R.lookR = (R.lookR || 0) + ((hx ? hx.roll : 0) - (R.lookR || 0)) * k;
+    if (Math.abs(R.lookY) > 1e-3 || Math.abs(R.lookP) > 1e-3 || Math.abs(R.lookR) > 1e-3) {
       ea.set(0, R.lookY * 0.3, 0, "YXZ"); qa.setFromEuler(ea); draw.bones[1].quaternion.multiply(qa);
-      ea.set(R.lookP, R.lookY * 0.7, 0, "YXZ"); qa.setFromEuler(ea); draw.bones[2].quaternion.multiply(qa);
+      ea.set(R.lookP, R.lookY * 0.7, R.lookR, "YXZ"); qa.setFromEuler(ea); draw.bones[2].quaternion.multiply(qa);
     }
     // --- a resident living in another character's body (👥 Cast → Swap) has that body's own
     // face: eyes, lids and lips measured on it (js/06g-face.js), not the base body's
@@ -240,17 +245,19 @@ LVS.Talk = (function () {
     if (!R.faceParts) { R.faceParts = buildFace(R, draw); if (!R.faceParts) return; faced.push(R); }
     var fp = R.faceParts;
     fp.g.visible = true; fp.frame = frameN;
-    // blinking (shut while asleep)
-    var shut = 0;
+    // blinking (shut while asleep); 👁 a reaction (js/06s-sight.js): eyes wide (no blinks), lids a little down, the mouth open
+    var shut = 0, bf = LVS.Sight ? LVS.Sight.baseFace(R) : null;
     if (lying || R.eyesShut) shut = 1;
     else {
       R.blinkT = (R.blinkT === undefined ? Math.random() * 4 : R.blinkT) - dt;
       if (R.blinkT < 0) { var ph = -R.blinkT; shut = ph < 0.06 ? ph / 0.06 : Math.max(0, 1 - (ph - 0.06) / 0.1); if (ph > 0.16) R.blinkT = 2 + Math.random() * 4.5; }
+      if (bf) { if (bf.wide) shut = 0; shut = Math.max(shut, bf.lids * 0.55); }
     }
     for (var i = 0; i < 2; i++) { fp.lids[i].visible = shut > 0.02; fp.lids[i].rotation.x = -1.3 * (1 - shut); }
     // talking
     var speaking = now() < (R.mouthUntil || 0), t = now() * 1.0 + R.seed;
     var want = speaking ? 0.2 + 0.8 * Math.abs(Math.sin(t * 11 + Math.sin(t * 4.3) * 1.8)) : 0;
+    if (bf) want = Math.max(want, bf.jaw);
     fp.open += (want - fp.open) * Math.min(1, dt * 18);
     fp.mouth.visible = fp.open > 0.05;
     fp.mouth.scale.set(1, Math.max(0.01, fp.open) * 0.36 * fp.F.mouthW, 1);

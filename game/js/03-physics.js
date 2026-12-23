@@ -208,6 +208,28 @@ LVS.Physics = (function () {
     out.sort(function (a, c) { return a.d - c.d; });
     return out;
   }
-  return { boxesNear: boxesNear, setOff: function (cat, off) { OFF[cat] = !!off; }, isOff: function (cat) { return !!OFF[cat]; }, clear: clear, remove: remove, addBox: addBox, addRect: addRect, addCircle: addCircle, circleNear: circleNear, addFloor: addFloor, addRamp: addRamp, rampAt: rampAt, levelFloor: levelFloor, resolveCircle: resolveCircle, separate: separate, groundY: groundY,
+  /* 👁 does the segment (x0, z0) → (x1, z1) on storey lv cross a solid box (js/06s-sight.js: a
+     wall between two people)? pass(b) → true for the boxes that count. A box either end is
+     inside doesn't count (someone standing in a doorway's frame). */
+  function segBox(x0, z0, x1, z1, b) {
+    if ((x0 > b.minX && x0 < b.maxX && z0 > b.minZ && z0 < b.maxZ) || (x1 > b.minX && x1 < b.maxX && z1 > b.minZ && z1 < b.maxZ)) return false;
+    var t0 = 0, t1 = 1, dx = x1 - x0, dz = z1 - z0;
+    var p = [-dx, dx, -dz, dz], q = [x0 - b.minX, b.maxX - x0, z0 - b.minZ, b.maxZ - z0];
+    for (var i = 0; i < 4; i++) {
+      if (p[i] === 0) { if (q[i] < 0) return false; continue; }
+      var r = q[i] / p[i];
+      if (p[i] < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+    }
+    return t0 < t1;
+  }
+  function segBlocked(x0, z0, x1, z1, lv, pass) {
+    var hit = false; lv = lv || 0;
+    query(grid, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), function (b) {
+      if (hit || (b.lv || 0) !== lv || (pass && !pass(b))) return;
+      if (segBox(x0, z0, x1, z1, b)) hit = true;
+    });
+    return hit;
+  }
+  return { boxesNear: boxesNear, segBlocked: segBlocked, setOff: function (cat, off) { OFF[cat] = !!off; }, isOff: function (cat) { return !!OFF[cat]; }, clear: clear, remove: remove, addBox: addBox, addRect: addRect, addCircle: addCircle, circleNear: circleNear, addFloor: addFloor, addRamp: addRamp, rampAt: rampAt, levelFloor: levelFloor, resolveCircle: resolveCircle, separate: separate, groundY: groundY,
     _counts: function () { return { boxes: boxes.length, circles: circles.length, floors: floors.length }; } };
 })();

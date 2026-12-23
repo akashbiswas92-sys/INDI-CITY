@@ -1706,9 +1706,11 @@ LVS.Face = (function () {
     // none of its keys is a face key and no clip shows keys: they are left as they are
     if (!F.ownUse && !want.keys && !(rig._fkeys && performance.now() - (rig._fkeysT || 0) < 250)) return;
     var add = function (k, v) { if (v > 0) w[k] = Math.min(1, (w[k] || 0) + v); };
+    // 👁 a reaction to what they see (want.sight, js/06s-sight.js): only keys on its face allowlist move
+    var only = want.sight && LVS.Sight ? LVS.Sight.allowKey : null;
     var put = function (s, v) {
       var S = F.slots[s], t = S && S.terms; if (!t) return;
-      for (var i = 0; i < t.length; i++) if (t[i].neg ? v < 0 : v > 0) add(t[i].k, Math.abs(v) * t[i].w);
+      for (var i = 0; i < t.length; i++) if ((t[i].neg ? v < 0 : v > 0) && (!only || only(t[i].k))) add(t[i].k, Math.abs(v) * t[i].w);
     };
     for (var i = 0; i < CH.length; i++) { var c = CH[i], v = c === "jaw" ? jaw : F.w[c]; put(c, v); if (BOTHCH[c]) put(c + "-", v); }
     // the eyes: both shut on the "both" key if there is one, the rest on each side's own
@@ -2007,10 +2009,13 @@ LVS.Face = (function () {
     p._smT = (p._smT === undefined ? 3 + Math.random() * 8 : p._smT) - dt;
     if (p._smT < 0) { p._smOn = !p._smOn; p._smT = p._smOn ? 1.5 + Math.random() * 2.5 : 5 + Math.random() * 10; }
     if (p._smOn) w.smile = 0.6;
+    // 👁 a reaction to what they see, and their eyes on it (js/06s-sight.js)
+    if (LVS.Sight && p) LVS.Sight.faceChannels(p, w);
     // they look at the camera when it comes in close, and at the player
     // when the player is near and in front of them
     var st = LVS.State.state, pl = st.player;
     if (fc.on && fc.who && fc.who.rig === rig && st.camera) w.look = st.camera.position.clone();
+    else if (w.look) { /* (what they noticed) */ }
     else if (pl && pl.rig && rig._face && rig._face.holes) {
       var hb = rig._face.hb || headBone(rig), hp = new THREE.Vector3(); hb.getWorldPosition(hp);
       if (Math.hypot(pl.x - hp.x, pl.z - hp.z) < 6) {

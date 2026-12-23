@@ -110,10 +110,11 @@ LVS.Women = (function () {
       K.vw[v] = (K.vw[v] || 0) + (tv - (K.vw[v] || 0)) * Math.min(1, dt * 22);
       if (K.vw[v] > 0.003) w[v] = Math.max(w[v] || 0, K.vw[v]);
     });
-    // the eyes glance about now and then
+    // the eyes glance about now and then (o.eye: on what they've noticed, js/06s-sight.js)
     if (!o.noGlance) {
       K.gT = (K.gT === undefined ? 1 : K.gT) - dt;
-      if (K.gT < 0) { K.gx = Math.random() < 0.5 ? 0 : (Math.random() * 2 - 1) * 0.5; K.gy = (Math.random() * 2 - 1) * 0.2; K.gT = 1.2 + Math.random() * 3; }
+      if (o.eye) { K.gx = o.eye.x; K.gy = o.eye.y; K.gT = 0.6; }
+      else if (K.gT < 0) { K.gx = Math.random() < 0.5 ? 0 : (Math.random() * 2 - 1) * 0.5; K.gy = (Math.random() * 2 - 1) * 0.2; K.gT = 1.2 + Math.random() * 3; }
       K.ex = (K.ex || 0) + ((K.gx || 0) - (K.ex || 0)) * Math.min(1, dt * 12);
       K.ey = (K.ey || 0) + ((K.gy || 0) - (K.ey || 0)) * Math.min(1, dt * 12);
       if (K.ex > 0) w.EyeLook_Left = K.ex; else w.EyeLook_Right = -K.ex;
@@ -145,8 +146,10 @@ LVS.Women = (function () {
     K.sm = (K.sm || 0) + ((R._wSmOn && !o.lying ? 0.55 : 0) - (K.sm || 0)) * Math.min(1, dt * 4);
     var w = { Happy: K.sm * 0.7, MouthSmile_L: K.sm * 0.4, MouthSmile_R: K.sm * 0.4 };
     if (R.ctl && R.ctl.mode === "fight") { w = { Angry: 0.8 }; }
+    // 👁 a reaction to what they see (js/06s-sight.js): face keys only (its allowlist), the eyes on it, breathing faster
+    var sx = LVS.Sight && !o.lying ? LVS.Sight.faceKeys(R, draw.root, w) : null;
     var held = clipKeys(draw, w);
-    life(K, dt, { w: w, shut: o.lying ? 1 : 0, talk: o.talk && !held, noGlance: o.lying || held, puffed: R.mode === "sprint" });
+    life(K, dt, { w: w, shut: o.lying ? 1 : 0, talk: o.talk && !held, noGlance: o.lying || held, puffed: R.mode === "sprint" || !!(sx && sx.puffed), eye: sx && sx.eye });
     apply(draw.root, w);
     return true;
   }

@@ -241,7 +241,9 @@ LVS.City = (function () {
       var q = Math.round(pl.yaw / (Math.PI / 2)) & 3, c = [1, 0, -1, 0][q], s = [0, 1, 0, -1][q];
       var wx = cx * c + cz * s, wz = -cx * s + cz * c;
       var ww = (q & 1) ? d : w, dd = (q & 1) ? w : d;
-      return PH.addBox(pl.x + wx, pl.z + wz, ww * 0.92, dd * 0.92, undefined, 0, pl.lv || 0);   // upstairs furniture only blocks upstairs
+      var fb = PH.addBox(pl.x + wx, pl.z + wz, ww * 0.92, dd * 0.92, undefined, 0, pl.lv || 0);   // upstairs furniture only blocks upstairs
+      fb.furn = 1;                                   // 👁 furniture and street props: you see past them (js/06s-sight.js)
+      return fb;
     }
   }
   /* 🛠 Edit (js/11b-editor.js): one piece of furniture or street prop at a time */

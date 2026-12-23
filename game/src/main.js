@@ -53,6 +53,7 @@ import "../js/06i-actions.js";
 import "../js/06j-fightpad.js";
 import "../js/06k-brain.js";
 import "../js/06l-react.js";
+import "../js/06s-sight.js";      // 👁 real sight: what each person can see and hear, their glance, their face
 import "../js/06m-gestures.js";
 import "../js/06n-actionstudio.js";
 import "../js/06o-relations.js";
