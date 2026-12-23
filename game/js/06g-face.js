@@ -253,14 +253,24 @@ LVS.Face = (function () {
     F.pivot = [cx, mouthY + 0.012 * s, nose[2] - 0.09 * s];
     // eyelid colour: the skin just above each eye
     F.lid = new THREE.Color(0.72, 0.52, 0.42);
+    if (F.lid.convertSRGBToLinear) F.lid.convertSRGBToLinear();     // (a skin tone, as the eye sees it)
     if (read && uv && (!eyeMeshes.length || lidOut)) {
       // scans (and eyes the skin covers): plain skin from the middle of the forehead (the skin right
-      // above the eye often carries eyeshadow or shadow)
-      var Pf = body.geometry.attributes.position, fc = [];
-      for (var kf = 0; kf < Pf.count; kf++) {
-        if (Math.abs(Pf.getX(kf) - cx) > 0.02 * s || Math.abs(Pf.getY(kf) - (F.browY + 0.022 * s)) > 0.008 * s || Pf.getZ(kf) < nose[2] - 0.06 * s) continue;
-        fc.push(read(uv.getX(kf), uv.getY(kf)));
-      }
+      // above the eye often carries eyeshadow or shadow). The forehead can be on another of the
+      // head's meshes than the one with the most head skin (a face mesh apart from the body).
+      var fc = [], readers = [];
+      meshes.forEach(function (fm) {
+        var Pf = fm.geometry.attributes.position, uf = fm.geometry.attributes.uv, mapF = mapOf(fm);
+        if (!uf || !mapF) return;
+        var rd = fm === body ? read : null;
+        if (!rd) { for (var ri = 0; ri < readers.length; ri++) if (readers[ri][0] === mapF) rd = readers[ri][1]; }
+        if (!rd) { rd = texReader(mapF); readers.push([mapF, rd]); }
+        if (!rd) return;
+        for (var kf = 0; kf < Pf.count; kf++) {
+          if (Math.abs(Pf.getX(kf) - cx) > 0.02 * s || Math.abs(Pf.getY(kf) - (F.browY + 0.022 * s)) > 0.008 * s || Pf.getZ(kf) < nose[2] - 0.06 * s) continue;
+          fc.push(rd(uf.getX(kf), uf.getY(kf)));
+        }
+      });
       if (fc.length > 2) {
         F.lid.setRGB(median(fc.map(function (c) { return c[0]; })) / 255 * 0.94, median(fc.map(function (c) { return c[1]; })) / 255 * 0.92, median(fc.map(function (c) { return c[2]; })) / 255 * 0.92);
         if (F.lid.convertSRGBToLinear) F.lid.convertSRGBToLinear();

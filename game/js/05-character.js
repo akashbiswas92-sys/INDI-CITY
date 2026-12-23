@@ -218,40 +218,76 @@ LVS.Character = (function () {
      with very many keys over many vertices keeps what a phone can hold:
      keys that move nothing are left out, then the most useful first (the
      body's automatic fix-up keys, js/08e-correctives.js, then the face's),
-     the rest in the file's order while there is room. */
-  var MORPH_BUDGET = 3e6;
+     the rest in the file's order while there is room. A key left out of
+     one part of a body is left out of all its parts (a glTF mesh's
+     primitives), so a slider never moves one patch of skin and not the
+     rest. */
+  var MORPH_BUDGET = 4.5e6;         // vertices × keys on one mesh (~54 MB; enough for every key of the game bodies)
   var KEY_FIX = /^(Fix_|Leg_Spread|Arm_Raise|Arm_Up|Glute_Flex|Anus_Squat|Labia_Part)/;
   var KEY_FACE = /blink|wink|jaw|mouth|smile|frown|brow|eye|lid|lip|cheek|tongue|nose|sneer|pucker|kiss|pout|squint|viseme|^v_|^fcl_|happy|sad|angry|surprise/i;
-  function keepMorphs(g, child) {
+  function morphBudget() {
+    if (LVS.morphBudget) return LVS.morphBudget;      // (a test can make it smaller)
+    var dm = navigator.deviceMemory;
+    return dm && dm < 4 ? 3e6 : MORPH_BUDGET;          // a small phone keeps less
+  }
+  function keyNames(child) {
+    var dict = child.morphTargetDictionary || {}, nameOf = [];
+    Object.keys(dict).forEach(function (k) { nameOf[dict[k]] = k; });
+    return nameOf;
+  }
+  function keyName(a, ti, nameOf) { return a.name || nameOf[ti] || ("key" + ti); }
+  // the keys a mesh can't keep (names), or null
+  function keysLeftOut(geo, child) {
+    var mp = geo.morphAttributes && geo.morphAttributes.position, BUD = morphBudget();
+    if (!mp || !mp.length || mp[0].count * mp.length <= BUD) return null;
+    var nameOf = keyNames(child), all = mp.map(function (a, ti) { return ti; });
+    var moves = function (a) { for (var i = 0; i < a.count; i++) if (a.getX(i) || a.getY(i) || a.getZ(i)) return true; return false; };
+    var rank = function (ti) { var nm = keyName(mp[ti], ti, nameOf); return KEY_FIX.test(nm) ? 0 : KEY_FACE.test(nm) ? 1 : 2; };
+    var room = Math.max(0, Math.floor(BUD / mp[0].count)), pick = all.filter(function (ti) { return rank(ti) === 0 || moves(mp[ti]); });   // (fix-up keys always: they tell which body it is)
+    pick.sort(function (x, y) { return rank(x) - rank(y) || x - y; });
+    var kept = pick.slice(0, room);
+    return all.filter(function (ti) { return kept.indexOf(ti) < 0; }).map(function (ti) { return keyName(mp[ti], ti, nameOf); });
+  }
+  // a body's parts: the meshes of one glTF mesh (one group, the same keys)
+  function keyFamily(child) {
+    var par = child.parent, ks = Object.keys(child.morphTargetDictionary || {}).sort().join("|");
+    return (par && par.isGroup && !par.isScene ? par.uuid : child.uuid) + "#" + ks;
+  }
+  // before the meshes are baked: which keys each family leaves out (a set of names), and a word to the player
+  function planMorphs(scene) {
+    var fam = {}, total = {};
+    scene.traverse(function (o) {
+      if (!o.isMesh || !o.geometry || !o.geometry.morphAttributes || !o.geometry.morphAttributes.position) return;
+      var left = keysLeftOut(o.geometry, o); if (!left) return;
+      var f = keyFamily(o), set = fam[f] || (fam[f] = {});
+      left.forEach(function (n) { set[n] = true; total[n] = true; });
+    });
+    var names = Object.keys(total);
+    if (names.length) {
+      if (window.console) console.warn("Shape keys left out to save memory (" + names.length + "):", names.join(", "));
+      if (window.showToast) window.showToast("🔑 " + names.length + " of this model's shape keys were left out to save memory (the face and fix-up keys are kept first)", 4000);
+    }
+    return fam;
+  }
+  function keepMorphs(g, child, plan) {
     var mp = g.morphAttributes && g.morphAttributes.position;
     g.morphAttributes = {};
     if (!mp || !mp.length) return;
-    var dict = child.morphTargetDictionary || {}, nameOf = [];
-    Object.keys(dict).forEach(function (k) { nameOf[dict[k]] = k; });
-    var get = ["getX", "getY", "getZ"];
-    var keyName = function (a, ti) { return a.name || nameOf[ti] || ("key" + ti); };
+    var get = ["getX", "getY", "getZ"], nameOf = keyNames(child);
+    var drop = plan ? plan[keyFamily(child)] : null;
+    if (!drop) { var lo = keysLeftOut(mp && { morphAttributes: { position: mp } }, child); if (lo) { drop = {}; lo.forEach(function (n) { drop[n] = true; }); } }
     var all = mp.map(function (a, ti) { return ti; });
-    var BUD = LVS.morphBudget || MORPH_BUDGET;     // (a test can make it smaller)
-    if (mp[0].count * mp.length > BUD) {
-      var moves = function (a) { for (var i = 0; i < a.count; i++) if (a.getX(i) || a.getY(i) || a.getZ(i)) return true; return false; };
-      var rank = function (ti) { var nm = keyName(mp[ti], ti); return KEY_FIX.test(nm) ? 0 : KEY_FACE.test(nm) ? 1 : 2; };
-      var room = Math.max(0, Math.floor(BUD / mp[0].count)), pick = all.filter(function (ti) { return rank(ti) === 0 || moves(mp[ti]); });   // (fix-up keys always: they tell which body it is)
-      pick.sort(function (x, y) { return rank(x) - rank(y) || x - y; });
-      var kept = pick.slice(0, room).sort(function (x, y) { return x - y; });
-      var left = all.filter(function (ti) { return kept.indexOf(ti) < 0 && pick.indexOf(ti) >= 0; }).map(function (ti) { return keyName(mp[ti], ti); });
-      if (left.length) {
-        g.userData.lvsKeysLeftOut = left;
-        if (window.console) console.warn("Shape keys left out to save memory (" + left.length + "):", left.join(", "));
-        if (window.showToast) window.showToast("🔑 " + left.length + " of this model's shape keys were left out to save memory (the face and fix-up keys are kept)", 4000);
-      }
-      if (!kept.length) return;
-      all = kept;
+    if (drop) {
+      var left = all.filter(function (ti) { return drop[keyName(mp[ti], ti, nameOf)]; }).map(function (ti) { return keyName(mp[ti], ti, nameOf); });
+      if (left.length) g.userData.lvsKeysLeftOut = left;
+      all = all.filter(function (ti) { return !drop[keyName(mp[ti], ti, nameOf)]; });
+      if (!all.length) return;
     }
     g.morphAttributes.position = all.map(function (ti) { var a = mp[ti];
       var n = a.count, out = new Float32Array(n * 3);
       for (var i = 0; i < n; i++) for (var c = 0; c < 3; c++) out[i * 3 + c] = a[get[c]](i);
       var b = new THREE.BufferAttribute(out, 3);
-      b.name = keyName(a, ti);
+      b.name = keyName(a, ti, nameOf);
       return b;
     });
     g.morphTargetsRelative = child.geometry.morphTargetsRelative !== false;
@@ -318,13 +354,14 @@ LVS.Character = (function () {
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
     var v = new THREE.Vector3();
 
+    var morphPlan = planMorphs(loadedScene);
     loadedScene.traverse(function (child) {
       if (!child.isMesh || !child.geometry || !child.geometry.attributes.position) return;
       // Always clone before baking the world matrix: the previous code mutated the
       // first user of a shared geometry in place, double-transforming later users.
       var g = deinterleave(child.geometry.clone());
       g.applyMatrix4(child.matrixWorld);
-      keepMorphs(g, child);
+      keepMorphs(g, child, morphPlan);
       ["skinIndex", "skinWeight", "tangent", "uv2", "uv1"].forEach(function (attr) {
         if (g.attributes[attr]) g.deleteAttribute(attr);
       });

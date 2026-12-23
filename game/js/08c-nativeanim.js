@@ -59,7 +59,7 @@ LVS.NativeAnim = (function () {
       while (par && pi < 0) { if (idx.has(par)) pi = idx.get(par); else if (par.isBone) par = par.parent; else break; }
       // the file loads in its bind pose: orientation and place in world space
       b.matrixWorld.decompose(pp, qq, ss);
-      var rec = { name: plain(b.name), raw: b.name, parent: pi, restQ: b.quaternion.clone(), bindWQ: qq.clone(),
+      var rec = { name: plain(b.name), raw: b.name, parent: pi, restQ: b.quaternion.clone(), restP: b.position.clone(), bindWQ: qq.clone(),
         bindP: [(pp.x - norm.cx) * norm.scale, (pp.y - norm.minY) * norm.scale, (pp.z - norm.cz) * norm.scale] };
       if (pi < 0 && b.parent) {
         rec.rootM = b.parent.matrixWorld.clone();
@@ -70,14 +70,15 @@ LVS.NativeAnim = (function () {
     // tracks by bone, kept per clip
     var byRaw = {}; bones.forEach(function (r, i) { byRaw[r.raw] = i; byRaw[THREE.PropertyBinding.sanitizeNodeName(r.raw)] = i; });
     var cl = clips.map(function (c) {
-      var q = [], p = null;
+      var q = [], p = null, ctl = null;
       c.tracks.forEach(function (tr) {
         var dot = tr.name.lastIndexOf("."), node = tr.name.slice(0, dot), prop = tr.name.slice(dot + 1);
         var bi = byRaw[node]; if (bi === undefined) return;
         if (prop === "quaternion") q.push([bi, tr.createInterpolant()]);
         else if (prop === "position" && bones[bi].parent < 0) p = [bi, tr.createInterpolant()];
+        else if (prop === "position" && /^ctl/i.test(bones[bi].raw)) (ctl || (ctl = [])).push([bi, tr.createInterpolant()]);   // a control bone's slide (js/08e-correctives.js reads it)
       });
-      var rec = { name: c.name, duration: c.duration || 1, q: q, p: p };
+      var rec = { name: c.name, duration: c.duration || 1, q: q, p: p, ctl: ctl };
       // the shape keys over the clip (face, eyes, breath: the women's bodies, js/06t-women.js), by name
       var seen = {};
       c.tracks.forEach(function (tr) {
@@ -417,6 +418,22 @@ LVS.NativeAnim = (function () {
     sample(nv.na, clip, tt, nv.buf);
     if (clip.morph) { rig._fkeys = {}; for (var mi = 0; mi < clip.morph.length; mi++) morphAt(rig, clip.morph[mi], tt); rig._fkeysT = performance.now(); }
     var B = nv.na.bones, wq = nv.buf.wq, map = nv.map, tgt = nv.tgt, bones = rig.bones;
+    // 🩹 the model's control bones (Ctl_*: not kept on the game's skeleton): how far the clip slides each from
+    // its rest, in its own rest frame and the file's units, and the clip's own key values; on the rig's first
+    // bone, so its copies (and js/08e-correctives.js, which only sees the skeleton) have them too
+    var ud0 = bones[0] && bones[0].userData;
+    if (ud0) {
+      var cl0 = null;
+      if (clip.ctl) {
+        cl0 = {};
+        for (var ci = 0; ci < clip.ctl.length; ci++) {
+          var cb = B[clip.ctl[ci][0]], cv = clip.ctl[ci][1].evaluate(tt), r0 = cb.restP || _v.set(0, 0, 0);
+          _v.set(cv[0] - r0.x, cv[1] - r0.y, cv[2] - r0.z).applyQuaternion(_inv.copy(cb.restQ).invert());
+          cl0[cb.raw] = [_v.x, _v.y, _v.z];
+        }
+      }
+      ud0.lvsCtl = cl0; ud0.lvsClipKeys = clip.morph ? rig._fkeys : null; ud0.lvsClipT = performance.now();
+    }
     for (var oi = 0; oi < nv.order.length; oi++) {
       var k = nv.order[oi], ni = map[k];
       if (ni === undefined) {   // follows its parent as at bind

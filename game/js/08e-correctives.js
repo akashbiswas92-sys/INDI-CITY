@@ -496,11 +496,27 @@ function evaluateCorrectiveKeys(character, getBone) {
     var l = qmul(qmul(en.A, d), qinv(en.A));
     return { q: r, loc: [l[0] * en.s, l[1] * en.s, l[2] * en.s] };
   }
-  function valuesOf(plan, prof, renderer) {
+  // what the model's own clip is doing now (js/08c-nativeanim.js apply: its control bones' slides, its key values), or null
+  function clipNow(sk) {
+    var u = sk.bones[0] && sk.bones[0].userData;
+    return u && u.lvsClipT && performance.now() - u.lvsClipT < 250 ? u : null;
+  }
+  function ctlOf(cn, N) {
+    var c = cn && cn.lvsCtl; if (!c) return null;
+    if (c[N]) return c[N];
+    var want = clean(N);
+    for (var k in c) if (clean(k) === want) return c[k];    // (GLTFLoader drops the dot: Ctl_Glute.L is Ctl_GluteL)
+    return null;
+  }
+  function valuesOf(plan, prof, renderer, sk) {
     var f = renderer && renderer.info ? renderer.info.render.frame : -2;
     if (plan.vals && plan.prof === prof && plan.r === renderer && plan.f === f && f >= 0) return plan.vals;
-    var e = plan.e;
-    plan.vals = evaluateCorrectiveKeys(prof, function (N) { return e[N] ? relOf(e[N]) : null; });
+    var e = plan.e, cn = sk ? clipNow(sk) : null;
+    plan.vals = evaluateCorrectiveKeys(prof, function (N) {
+      if (e[N]) return relOf(e[N]);
+      var l = /^Ctl_/.test(N) ? ctlOf(cn, N) : null;      // a control bone the game didn't keep: as the clip slides it
+      return l ? { q: [0, 0, 0, 1], loc: l } : null;
+    });
     plan.prof = prof; plan.r = renderer; plan.f = f;
     return plan.vals;
   }
@@ -528,13 +544,16 @@ function evaluateCorrectiveKeys(character, getBone) {
     if (!api.enabled) { if (st) release(inf, st, c.keys); return null; }
     var plan = planOf(mesh.skeleton);
     if (!plan) return null;
-    var vals = valuesOf(plan, c.prof, renderer), K = c.keys, n = K.length >> 1;
+    var vals = valuesOf(plan, c.prof, renderer, mesh.skeleton), K = c.keys, n = K.length >> 1;
+    var ck = clipNow(mesh.skeleton), clipK = ck && ck.lvsClipKeys;
     if (!st || st.last.length !== n) { st = { last: new Float64Array(n).fill(NaN), base: new Float64Array(n) }; states.set(inf, st); }
     for (var j = 0; j < n; j++) {
       var idx = K[j * 2 + 1], a = vals[K[j * 2]] || 0, v = inf[idx];
       if (v !== st.last[j]) {
         // someone else set it since: a clip's baked value is about the automatic one (use that, don't double it); else it is theirs, add to it
-        st.base[j] = c.mayBake[j] && a > 0 && Math.abs(v - a) <= 0.03 + 0.05 * a ? 0 : (v || 0);
+        // (a value the clip itself carries for this key right now is the clip's, never a hand value)
+        var fromClip = clipK && clipK["k:" + K[j * 2]] !== undefined && Math.abs(v - clipK["k:" + K[j * 2]]) < 0.01;
+        st.base[j] = fromClip || (c.mayBake[j] && a > 0 && Math.abs(v - a) <= 0.03 + 0.05 * a) ? 0 : (v || 0);
       }
       var w = st.base[j] + a;
       inf[idx] = w < 0 ? 0 : w > 1.5 ? 1.5 : w;

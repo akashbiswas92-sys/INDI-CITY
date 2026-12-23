@@ -21,6 +21,7 @@ import { explain } from "./restartwhy.js";
 const KEY = "lvs-log", LIVE = "lvs-log-live", TRAIL = "lvs-log-trail", MAX = 400, TRAIL_MAX = 40;
 let log = [];
 try { log = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(log)) log = []; } catch (e) { log = []; }
+let panel = null;      // 📋 the log panel when open (declared before add() first runs, below)
 let timer = null, busy = "", crashedLast = false, lastErr = "", glLost = false, whyText = "";
 function app() { const A = window.LVS && window.LVS.App; return A && A.inApp ? A : null; }      // 📱 inside the Android app (src/app.js)
 function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); }
@@ -215,7 +216,6 @@ function noteError(m) {
 });
 
 /* ---------- 📋 the panel ---------- */
-let panel = null;
 const ICON = { error: "❌", warning: "⚠️", crash: "💥", closed: "💤", start: "▶", info: "ℹ️" };
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 // a step of the trail as one line: "12:03:41  opened FashionStudio", memory readings in short
