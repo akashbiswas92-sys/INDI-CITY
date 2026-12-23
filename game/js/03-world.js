@@ -1,10 +1,11 @@
 /* MODULE 3: MUMBAI BAYFRONT OPEN WORLD
    A realistic Indian seaside city in bright daylight: weathered pastel
    low-rises with shop signboards in Devanagari, glass towers behind, a
-   promenade with tetrapods, turquoise sea with boats and a hazy skyline
-   across the bay, street market stalls, leafy trees and palms, birds,
+   promenade with tetrapods, the sea with boats, birds,
    crisp sun shadows, PMREM sky reflections — and every solid object
-   registered as a collider with LVS.Physics. */
+   registered as a collider with LVS.Physics. How it all looks (paving, kerbs,
+   parapet, tetrapods, palms and trees, lamps, signboards, the far skyline)
+   is js/03yd-bayfront.js's; this file says where things are and what is solid. */
 LVS.World = (function () {
   var sun = null, sunTarget = null, TETGEO = null;
   var sunOff = [55, 85, -35];
@@ -20,7 +21,7 @@ LVS.World = (function () {
   }
   function onBeach(x, z) { return x >= 15.9 && z > -210 && z < 210 && x <= shoreX(z) + 3; }
   var ocean = null, oceanBase = null;
-  var palms = [], birds = [], boats = [], oceanAmp = null;
+  var birds = [], boats = [], oceanAmp = null;
 
   /* ---------------- canvas texture helpers ---------------- */
 
@@ -338,33 +339,16 @@ LVS.World = (function () {
     scene.add(road);
     refs.road = road;
 
-    var dashMat = new THREE.MeshBasicMaterial({ color: 0xcfd2d8 });
-    var dashGeo = new THREE.PlaneGeometry(0.16, 3.2);
-    var cwGeo = new THREE.PlaneGeometry(1.3, 3.2);
-    for (var z = -190; z <= 190; z += 9) {
-      [-4.4, 4.4].forEach(function (dx) {
-        var d = new THREE.Mesh(dashGeo, dashMat);
-        d.rotation.x = -Math.PI / 2; d.position.set(dx, 0.02, z); scene.add(d);
-      });
-      if (z % 40 === 0) {
-        for (var cx = -7.2; cx <= 7.2; cx += 1.8) {
-          var cw = new THREE.Mesh(cwGeo, dashMat);
-          cw.rotation.x = -Math.PI / 2; cw.position.set(cx, 0.025, z); scene.add(cw);
-        }
-      }
-    }
+    // (Edit mode keys what you change by its place in the scene's list: empty stand-ins keep
+    // everything after them where it was — js/11b-editor.js)
+    function keepSlots(n) { for (var ks = 0; ks < n; ks++) { var ph = new THREE.Object3D(); ph.userData.noEdit = true; scene.add(ph); } }
+    // lane lines, crossings and stop lines are painted into the road (js/03yd-bayfront.js): 43 pairs of dashes and a crossing lay here
+    keepSlots(86 + 9 - 1);
 
-    // centre divider with greenery, broken at crossings (COLLIDER)
+    // the centre divider, broken at the crossings (every 40 m): what is solid of it
     var divMat = refs.divMat = new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 0.9 });
-    var divGeo = new THREE.BoxGeometry(0.9, 0.42, 1);
-    for (var dz = -188; dz <= 188; dz += 4) {
-      if (Math.abs(((dz % 40) + 40) % 40) < 4 || Math.abs((((dz % 40) + 40) % 40) - 40) < 4) continue; // gap at crossings
-      var seg = new THREE.Mesh(divGeo, divMat);
-      seg.scale.z = 3.4; seg.position.set(0, 0.21, dz);
-      seg.castShadow = true; seg.receiveShadow = true;
-      scene.add(seg);
-      PH.addBox(0, dz, 0.9, 3.4, null, 0.42);      // low: you can jump it
-    }
+    for (var dz = -188; dz <= 188; dz += 4) if (((dz % 40) + 40) % 40) keepSlots(1);
+    for (var dr = -200; dr < 200; dr += 40) { var d0 = Math.max(-189.7, dr + 2.3), d1 = Math.min(189.7, dr + 37.7); if (d1 > d0) PH.addBox(0, (d0 + d1) / 2, 0.9, d1 - d0, null, 0.42); }      // low: you can jump it
 
     /* ----- footpaths (paver blocks) + kerbs ----- */
     var paver = refs.paverMat = new THREE.MeshStandardMaterial({ map: paverTexture(), roughness: 0.95 });
@@ -377,9 +361,7 @@ LVS.World = (function () {
     });
 
     /* ----- west side: weathered Indian low-rises with shops ----- */
-    var unitBox = new THREE.BoxGeometry(1, 1, 1);
-    var plasterTints = ["#d9c49a", "#ccb4ab", "#b9c7b4", "#d4b78f", "#c0aec9", "#d8cdb9"];
-    var signDefs = [
+        var signDefs = [
       ["होटल सागर", "HOTEL SAGAR", "#1d3f8f", "#ffe9a8"],
       ["चाय स्टॉल", "TEA STALL", "#b02020", "#fff4e0"],
       ["मुंबई बाज़ार", "MUMBAI BAZAAR", "#0f7a4d", "#ffffff"],
@@ -393,40 +375,26 @@ LVS.World = (function () {
        landing, a living room, a bedroom, a kitchen), glazed windows, stairs up to the roof terrace
        and a lift in each. (Each takes the place in the scene's list of the nine pieces the painted
        box was made of: Edit mode keys things by their place.) */
-    var bi = 0, awnCols = [0xa8463a, 0x3b6a8f, 0x4d7a52];
+    var bi = 0, awnCols = [0x7a3a2e, 0x2f5478, 0x47604a];
     for (var bz = -180; bz <= 180; bz += 20) {
       var floors = 3 + (Math.abs(bz * 7) % 4);          // 3–6 floors over the shop
       var sd = signDefs[bi % signDefs.length];
-      var blk = LVS.Blocks.make({ x: -24.5, z: bz, y: 0, w: 16, d: 13, floors: floors + 1, fh: 3.1, face: "+x", paint: parseInt(plasterTints[bi % plasterTints.length].slice(1), 16),
-        trim: 0xf1ece0, ground: "shop", shop: [sd[1], sd[2], sd[3]], awning: awnCols[bi % 3], seed: bi + 1, scene: false });
+      var blk = LVS.Blocks.make({ x: -24.5, z: bz, y: 0, w: 16, d: 13, floors: floors + 1, fh: 3.1, face: "+x", deco: bi, ground: "shop", shop: [sd[1], sd[2], sd[3]], awning: awnCols[bi % 3], seed: bi + 1, scene: false });
       scene.add(blk.group);
       keepSlots(8);
       bi++;
     }
 
-    // (no stand-in tower blocks out past the city's west wall: they stood in the sea; the
-    // district's own buildings make the skyline now)
-    // (Edit mode keys what you change by its place in the scene's list: empty stand-ins keep
-    // everything after them where it was — js/11b-editor.js)
-    function keepSlots(n) { for (var ks = 0; ks < n; ks++) { var ph = new THREE.Object3D(); ph.userData.noEdit = true; scene.add(ph); } }
+    // (no stand-in tower blocks out past the city's west wall: they stood in the sea)
     keepSlots(14);
 
     /* ----- east side: promenade, sea wall, tetrapods, beach, sea ----- */
     var wallMat = refs.wallMat = new THREE.MeshStandardMaterial({ color: 0xa8a098, roughness: 0.9 });
-    // low sea wall with gaps at crossings so people (not cars) reach the sand
-    for (var wz = -190; wz <= 190; wz += 4) {
-      var inGap = Math.abs(((wz % 40) + 40) % 40) < 3;
-      if (inGap) continue;
-      var wallSeg = new THREE.Mesh(unitBox, wallMat);
-      wallSeg.scale.set(0.6, 0.85, 3.6);
-      wallSeg.position.set(15.8, 0.42, wz);
-      wallSeg.castShadow = true; wallSeg.receiveShadow = true;
-      scene.add(wallSeg);
-      PH.addBox(15.8, wz, 0.6, 3.6, "prop", 0.9);     // 0.85 m: low enough to jump (a jump clears 1.36 m)
-    }
-    // tetrapods (Marine Drive!) heaped past the wall: four tapered concrete legs from a core,
-    // thrown in every which way, half sunk in the sand
-    var tetGeo = (function () {
+    // low sea wall with gaps at crossings so people (not cars) reach the sand: 0.86 m, low enough to jump (a jump clears 1.36 m)
+    for (var wz = -190; wz <= 190; wz += 4) if (Math.abs(((wz % 40) + 40) % 40) >= 3) keepSlots(1);
+    for (var wr = -200; wr < 200; wr += 40) { var w0 = Math.max(-191.8, wr + 2.2), w1 = Math.min(191.8, wr + 37.8); if (w1 > w0) PH.addBox(15.8, (w0 + w1) / 2, 0.6, w1 - w0, "prop", 0.9); }
+    // a tetrapod (Marine Drive!): four tapered concrete legs from a core (the World Studio places them too)
+    TETGEO = (function () {
       var parts = [], dirs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
       dirs.forEach(function (d) {
         var leg = new THREE.CylinderGeometry(0.2, 0.36, 1.0, 12, 1, false); leg.translate(0, 0.5, 0);
@@ -439,22 +407,8 @@ LVS.World = (function () {
       g.computeVertexNormals();
       return g;
     })();
-    TETGEO = tetGeo;
-    var tetMat = refs.tetMat = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.95 });
-    var tets = new THREE.InstancedMesh(tetGeo, tetMat, 96), tm4 = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tn = 0;
-    var tr2 = 11; function trr() { tr2 = (tr2 * 16807) % 2147483647; return tr2 / 2147483647; }
-    for (var tp = 0; tp < 96; tp++) {
-      var tzz = -188 + tp * 3.95 + (trr() - 0.5) * 1.6;
-      if (Math.abs(((tzz % 40) + 40) % 40) < 3.5) continue;              // the gaps in the wall stay open
-      var txx = 17.0 + trr() * 2.6, ts = 0.85 + trr() * 0.35;
-      te.set(trr() * 6.3, trr() * 6.3, trr() * 6.3); tq.setFromEuler(te);
-      tm4.compose(new THREE.Vector3(txx, 0.28 + trr() * 0.15, tzz), tq, new THREE.Vector3(ts, ts, ts));
-      tets.setMatrixAt(tn++, tm4);
-      if (tp % 2 === 0) PH.addCircle(txx, tzz, 0.8 * ts, "prop", 1.1);   // you can hop over (and the tide can't take you)
-    }
-    tets.count = tn; tets.castShadow = true; tets.receiveShadow = true; tets.userData.noEdit = true;
+    refs.tetMat = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.95 });
     var slots0 = scene.children.length;
-    scene.add(tets);
 
     // past the city's west wall: a strip of path, then broken rock down into the sea
     if (LVS.Terrain && LVS.Terrain.rockGeo) {
@@ -523,178 +477,49 @@ LVS.World = (function () {
 
     // surf: broken white water lapping along the waterline, and a line of breakers further out
     var foamTex = (function () {
-      var c = makeCanvas(64, 256), g = c.getContext("2d");
-      g.clearRect(0, 0, 64, 256);
+      var c = makeCanvas(64, 512), g = c.getContext("2d");
+      g.clearRect(0, 0, 64, 512);
       var R = 7; function rr() { R = (R * 16807) % 2147483647; return R / 2147483647; }
-      for (var f = 0; f < 900; f++) {
-        var fx = rr() * 64, fy = rr() * 256, a = Math.sin(fx / 64 * Math.PI);
-        g.fillStyle = "rgba(255,255,255," + (0.15 + 0.5 * a * rr()).toFixed(2) + ")";
-        g.beginPath(); g.ellipse(fx, fy, 1 + rr() * 4 * a, 1 + rr() * 7, 0, 0, Math.PI * 2); g.fill();
+      // lace: threads of froth that thin out seaward, with holes in it (repeats every 42 m, its edges fade)
+      for (var f = 0; f < 1500; f++) {
+        var fy = rr() * 512, wob = 30 + 13 * Math.sin(fy / 512 * 12.566) + 7 * Math.sin(fy / 512 * 43.98 + 1), sp = Math.pow(rr(), 1.8) * 34 * (rr() < 0.6 ? -1 : 0.5), fx = wob + sp, a = Math.max(0, Math.sin(Math.max(0, Math.min(1, fx / 64)) * Math.PI)) * (1 - Math.abs(sp) / 42);
+        g.strokeStyle = "rgba(236,238,232," + (0.10 + 0.55 * a * rr()).toFixed(2) + ")"; g.lineWidth = 0.6 + rr() * 1.5; g.beginPath(); g.ellipse(fx, fy, 1 + rr() * 4, 2 + rr() * 9, rr() * 0.6, 0, 3 + rr() * 3.2); g.stroke();
       }
-      var t2 = new THREE.CanvasTexture(c); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.repeat.set(1, 60);
+      var t2 = new THREE.CanvasTexture(c); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.repeat.set(1, 10); t2.anisotropy = 4;
       return t2;
     })();
     function surfStrip(off, w, op) {
-      var g = new THREE.PlaneGeometry(w, 420, 1, 210); g.rotateX(-Math.PI / 2);
+      var g = new THREE.PlaneGeometry(w, 420, 4, 210); g.rotateX(-Math.PI / 2);
       var P = g.attributes.position;
-      for (var i = 0; i < P.count; i++) P.setX(i, P.getX(i) + shoreX(P.getZ(i)) + off);
+      for (var i = 0; i < P.count; i++) { P.setX(i, P.getX(i) + shoreX(P.getZ(i)) + off); P.setY(i, Math.max(-0.05, beachY(P.getX(i) - 0.7, P.getZ(i)) + 0.03)); }      // it lies on the wet sand, not in it
       var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: op, depthWrite: false }));
-      m.position.y = -0.04; m.renderOrder = 2; m.userData.noEdit = true;
+      m.renderOrder = 2; m.userData.noEdit = true;
       scene.add(m); return m;
     }
     ocean.userData.foam = surfStrip(0.6, 2.2, 0.75);
     ocean.userData.foam2 = surfStrip(5.5, 1.6, 0.4);
-    ocean.userData.foam2.position.y = 0.02;
-
-    // hazy skyline across the bay (like the reference photo)
-    var bayMat = new THREE.MeshBasicMaterial({ color: 0x8794a3 }); // hazy silhouettes across the bay
-    for (var bz2 = -160; bz2 <= 160 && false; bz2 += 18) {      // (the islands stand across the bay now)
-      var bh = 18 + (Math.abs(bz2 * 13) % 34);
-      var bb = new THREE.Mesh(unitBox, bayMat);
-      bb.scale.set(10 + (Math.abs(bz2) % 8), bh, 10);
-      bb.position.set(205 + (Math.abs(bz2 * 7) % 20), bh / 2 - 2, bz2 * 1.2);
-      scene.add(bb);
-    }
+    ocean.userData.foam2.position.y = 0.05;
 
     // small boats drifting in the bay
-    var hullMat = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.6 });
-    var hullMat2 = new THREE.MeshStandardMaterial({ color: 0x27567e, roughness: 0.6 });
     boats = [];
     for (var bt = 0; bt < 4; bt++) {
-      var boat = new THREE.Group();
-      var hull = new THREE.Mesh(unitBox, bt % 2 === 0 ? hullMat : hullMat2);
-      hull.scale.set(1.6, 0.7, 4.2); hull.position.y = 0.3; boat.add(hull);
-      var cab = new THREE.Mesh(unitBox, hullMat2);
-      cab.scale.set(1.2, 0.8, 1.4); cab.position.set(0, 0.95, -0.4); boat.add(cab);
+      var boat = LVS.Bayfront.boat(bt);
       boat.position.set(75 + bt * 22, 0, -120 + bt * 70);
       scene.add(boat);
       boats.push({ mesh: boat, spd: 1.2 + bt * 0.5, phase: bt * 2.0 });
     }
 
     /* ----- trees: palms on the sea side, leafy rain trees on the city side ----- */
-    palms = [];
-    var trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5138, roughness: 0.95 });
-    var frondMat = new THREE.MeshStandardMaterial({ color: 0x2a7a3c, roughness: 0.8, side: THREE.DoubleSide });
-    var canopyMat = new THREE.MeshStandardMaterial({ color: 0x356b2a, roughness: 0.95 });
-    var trunkGeo = new THREE.CylinderGeometry(0.13, 0.24, 6.0, 7);
-    (function () {
-      var p = trunkGeo.attributes.position;
-      for (var i = 0; i < p.count; i++) {
-        var y = p.getY(i), t = (y + 3.0) / 6.0;
-        p.setX(i, p.getX(i) + t * t * 0.5);
-      }
-      trunkGeo.computeVertexNormals();
-    })();
-    var frondGeo = new THREE.PlaneGeometry(0.46, 2.6, 1, 6);
-    (function () {
-      frondGeo.translate(0, 1.3, 0);
-      var p = frondGeo.attributes.position;
-      for (var i = 0; i < p.count; i++) {
-        var t = p.getY(i) / 2.6;
-        p.setZ(i, Math.pow(t, 1.7) * 1.35);
-        p.setY(i, p.getY(i) * (1 - t * 0.28));
-        p.setX(i, p.getX(i) * (1 - t * 0.85));
-      }
-      frondGeo.computeVertexNormals();
-    })();
+    // (drawn by js/03yd-bayfront.js; here is where their trunks are)
     for (var pz = -176; pz <= 176; pz += 16) {
-      // palm on the promenade
-      var g = new THREE.Group();
-      var tr = new THREE.Mesh(trunkGeo, trunkMat);
-      tr.position.y = 3.0; tr.castShadow = true; g.add(tr);
-      var crown = new THREE.Group();
-      crown.position.set(0.5, 6.05, 0);
-      for (var k = 0; k < 8; k++) {
-        var piv = new THREE.Group();
-        piv.rotation.y = (k / 8) * Math.PI * 2 + (k % 2) * 0.22;
-        var lf = new THREE.Mesh(frondGeo, frondMat);
-        lf.rotation.x = 1.0 + (k % 2) * 0.2;
-        lf.castShadow = true;
-        piv.add(lf);
-        crown.add(piv);
-      }
-      g.add(crown);
-      g.position.set(10.2, 0.17, pz);
-      g.rotation.y = pz * 0.37;
-      scene.add(g);
-      PH.addCircle(10.2, pz, 0.3, "tree");
-      palms.push({ crown: crown, phase: pz * 0.31, g: g });
-
-      // leafy rain tree on the city side (offset half a step)
+      keepSlots(1); PH.addCircle(10.2, pz, 0.3, "tree");
       var lz = pz + 8;
-      if (lz <= 176) {
-        var tg = new THREE.Group();
-        var tt = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 3.4, 7), trunkMat);
-        tt.position.y = 1.7; tt.castShadow = true; tg.add(tt);
-        for (var cb = 0; cb < 4; cb++) {
-          var blob = new THREE.Mesh(new THREE.SphereGeometry(1.5 - cb * 0.12, 8, 6), canopyMat);
-          blob.position.set(
-            Math.sin(cb * 2.4) * 1.1,
-            3.6 + Math.cos(cb * 1.7) * 0.5,
-            Math.cos(cb * 2.1) * 1.1
-          );
-          blob.castShadow = true;
-          tg.add(blob);
-        }
-        tg.position.set(-10.0, 0.17, lz);
-        scene.add(tg);
-        refs.cityTrees.push(tg);
-        PH.addCircle(-10.0, lz, 0.35, "tree");
-      }
+      if (lz <= 176) { keepSlots(1); PH.addCircle(-10.0, lz, 0.35, "tree"); }
     }
 
-    // once your palm and coconut models are in, they take the promenade palms' places
-    (function hook() {
-      if (!(LVS.IslandLife && LVS.IslandLife.onPlants)) { setTimeout(hook, 500); return; }
-      LVS.IslandLife.onPlants(function (P) {
-        var list = P && P.palm; if (!list || !list.length || !list[0].geo.attributes.color) return;     // (the old palms are only replaced by yours)
-        palms.forEach(function (pm, i) {
-          var r = Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1, pr = list[Math.floor(r * 997) % list.length];
-          var m = new THREE.Mesh(pr.geo, pr.mats); m.castShadow = true; m.receiveShadow = true; m.userData.noEdit = true;
-          var dm = pr.mats[pr.mats.length - 1].userData.depth; if (dm) m.customDepthMaterial = dm;
-          m.position.copy(pm.g.position); var ln = pr.lean; m.rotation.y = ln && Math.hypot(ln.x, ln.z) > 0.4 ? Math.atan2(ln.z, ln.x) + (r - 0.5) * 1.2 : r * Math.PI * 2; m.scale.setScalar(0.68 + r * 0.22);
-          pm.g.visible = false; pm.g.parent.add(m); pm.model = m;
-        });
-      });
-    })();
-
-    /* ----- street lights on the divider + bus stop ----- */
-    var poleMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.5, metalness: 0.6 });
-    var lampMat = new THREE.MeshStandardMaterial({ color: 0xf2f2e8, roughness: 0.4 });
-    var poleGeo = new THREE.CylinderGeometry(0.07, 0.1, 7.2, 7);
-    var armGeo = new THREE.BoxGeometry(2.6, 0.08, 0.08);
-    var headGeo = new THREE.BoxGeometry(0.7, 0.12, 0.26);
-    for (var lz = -160; lz <= 160; lz += 40) {
-      var lp = new THREE.Group();
-      var pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.y = 3.6; pole.castShadow = true; lp.add(pole);
-      [-1, 1].forEach(function (sgn) {
-        var arm = new THREE.Mesh(armGeo, poleMat);
-        arm.position.set(sgn * 1.25, 7.0, 0); lp.add(arm);
-        var head = new THREE.Mesh(headGeo, lampMat);
-        head.position.set(sgn * 2.4, 6.93, 0); lp.add(head);
-      });
-      lp.position.set(0, 0.2, lz + 20);
-      scene.add(lp);
-      PH.addCircle(0, lz + 20, 0.22);
-    }
-    // bus stop shelter on the east footpath
-    (function () {
-      var bs = new THREE.Group();
-      var roof = new THREE.Mesh(unitBox, new THREE.MeshStandardMaterial({ color: 0xc43a2a, roughness: 0.7 }));
-      roof.scale.set(1.8, 0.12, 6.4); roof.position.y = 2.5; roof.castShadow = true; bs.add(roof);
-      [[-2.9], [2.9]].forEach(function (zz) {
-        var bp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 6), poleMat);
-        bp.position.set(0.7, 1.25, zz[0]); bs.add(bp);
-        var bp2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 6), poleMat);
-        bp2.position.set(-0.7, 1.25, zz[0]); bs.add(bp2);
-      });
-      var bench = new THREE.Mesh(unitBox, new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.9 }));
-      bench.scale.set(0.5, 0.1, 5.4); bench.position.set(-0.45, 0.55, 0); bs.add(bench);
-      bs.position.set(12.6, 0.17, -22);
-      scene.add(bs);
-      PH.addBox(12.6, -22, 1.9, 6.6);
-    })();
+    /* ----- bus stop shelter on the east footpath (the street lamps stand along the walk: js/03yd-bayfront.js) ----- */
+    keepSlots(9);
+    var bs = LVS.Bayfront.shelter(); bs.position.set(12.6, 0.17, -22); scene.add(bs); PH.addBox(12.6, -22, 1.9, 6.6);
 
     /* ----- birds over the bay ----- */
     birds = [];
@@ -712,20 +537,17 @@ LVS.World = (function () {
       birds.push({ mesh: bird, r: 16 + bd * 5, h: 16 + (bd % 3) * 4, phase: bd * 1.3, cz: -60 + bd * 28 });
     }
 
-    /* ----- collectible rings (kept gameplay) along road & promenade ----- */
+    /* ----- the city's small bonus (st.rings): someone's dropped wallet on the walks ----- */
     st.rings = [];
-    var rGeo = new THREE.TorusGeometry(0.85, 0.14, 12, 28);
-    var rMat = new THREE.MeshStandardMaterial({
-      color: 0xffd700, emissive: 0x6a4a00, emissiveIntensity: 0.4,
-      roughness: 0.2, metalness: 1.0
-    });
+    var wal = LVS.Bayfront.wallet();
     for (var rz = -140; rz <= 120; rz += 26) {
-      var ring = new THREE.Mesh(rGeo, rMat);
-      ring.position.set((rz % 52 === 0) ? 12.3 : (rz % 26 === 0 ? 4.4 : -4.4), 1.4, rz);
-      ring.castShadow = true;
+      var ring = new THREE.Mesh(wal.geo, wal.mat), side = (rz + 140) / 26 % 2;
+      ring.position.set(side ? 13.6 : -13.9, 0.175, rz); ring.rotation.y = rz; ring.userData.noEdit = true;
       scene.add(ring);
       st.rings.push({ mesh: ring, active: true });
     }
+    // the seafront's looks (in the place of a stand-in)
+    LVS.Bayfront.build(scene, st, refs);
 
     // the city district west of the seafront (houses, shops, hospital, school...)
     if (LVS.City) LVS.City.build(scene, st);
@@ -759,7 +581,7 @@ LVS.World = (function () {
       ocean.geometry.computeVertexNormals();
       var foam = ocean.userData.foam, foam2 = ocean.userData.foam2;
       if (foam) {
-        foam.position.x = Math.sin(t * 0.55) * 1.1;              // the wash runs up the sand and back
+        foam.position.x = Math.sin(t * 0.55) * 0.7;              // the wash runs up the sand and back
         foam.material.opacity = 0.55 + Math.sin(t * 0.55) * 0.2;
         if (foam.material.map) foam.material.map.offset.y = t * 0.004;
       }
@@ -769,12 +591,7 @@ LVS.World = (function () {
       if (nm) { nm.offset.x = t * 0.011; nm.offset.y = t * 0.017; }
     }
 
-    // palms sway in the sea breeze
-    for (var p = 0; p < palms.length; p++) {
-      var pm = palms[p];
-      pm.crown.rotation.z = Math.sin(st.elapsed * 1.1 + pm.phase) * 0.045;
-      pm.crown.rotation.x = Math.cos(st.elapsed * 0.9 + pm.phase) * 0.035;
-    }
+    if (LVS.Bayfront) LVS.Bayfront.update(dt);
 
     // birds circle over the bay, boats drift
     for (var b = 0; b < birds.length; b++) {
@@ -793,19 +610,19 @@ LVS.World = (function () {
       btt.mesh.rotation.x = Math.sin(st.elapsed * 1.1 + btt.phase) * 0.03;
     }
 
-    // rings
+    // a wallet on the ground: you see it when you're near, and pick it up by walking over it
     for (var r0 = 0; r0 < st.rings.length; r0++) {
       var r = st.rings[r0];
       if (!r.active) continue;
-      r.mesh.rotation.y += dt * 2.2;
-      var dx = r.mesh.position.x - px, dz = r.mesh.position.z - pz;
-      if (dx * dx + dz * dz < 3.6) {
+      var dx = r.mesh.position.x - px, dz = r.mesh.position.z - pz, d2 = dx * dx + dz * dz;
+      r.mesh.visible = d2 < 1600;
+      if (d2 < 3.6) {
         r.active = false; r.mesh.visible = false;
         st.cash += 250;
         var cp = LVS.State.$("cash-pill"); if (cp) cp.textContent = "$" + st.cash.toLocaleString();
         LVS.Audio.ring();
-        window.showToast("+₹250 Bonus Ring!");
-        setTimeout((function (ringObj) { return function () { ringObj.active = true; ringObj.mesh.visible = true; }; })(r), 12000);
+        window.showToast("👛 You found ₹250");
+        setTimeout((function (ringObj) { return function () { ringObj.active = true; }; })(r), 12000);
       }
     }
   }

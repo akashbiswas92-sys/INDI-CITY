@@ -49,9 +49,10 @@ LVS.City = (function () {
     m("grass", { roughness: 1.0 });     TILE.grass = 3.0;
     m("plain", { roughness: 0.6 });     TILE.plain = 1;
     m("metal", { roughness: 0.35, metalness: 0.6 }); TILE.metal = 1;
-    m("glass", { roughness: 0.08, metalness: 0.5, envMapIntensity: 1.4 }); TILE.glass = 1;
+    m("glass", { roughness: 0.06, metalness: 0.5, envMapIntensity: 1.6, transparent: true, opacity: 0.4, depthWrite: false }); TILE.glass = 1;
     m("water", { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 }); TILE.water = 1;
     MAT.facade.polygonOffset = false;
+    if (LVS.Bayfront) { LVS.Bayfront.skin(MAT.facade); LVS.Bayfront.skin(MAT.concrete); MAT.facade.userData.sk = MAT.concrete.userData.sk = 1.2; MAT.glass.userData.glass = true; LVS.Bayfront.indoor(MAT.plaster); LVS.Bayfront.indoor(MAT.tiles); }      // rain streaks, soot, patches (js/03yd-bayfront.js)
     var tl = new THREE.TextureLoader();
     function tex(mat, file, nfile, aniso) {
       tl.load(file, function (t) {
@@ -148,6 +149,7 @@ LVS.City = (function () {
       g.setAttribute("normal", new THREE.Float32BufferAttribute(a.n, 3));
       g.setAttribute("uv", new THREE.Float32BufferAttribute(a.u, 2));
       g.setAttribute("color", new THREE.Float32BufferAttribute(a.c, 3));
+      if (MAT[mk] && MAT[mk].userData.sk) g.setAttribute("aSkin", new THREE.BufferAttribute(new Float32Array(a.p.length / 3).fill(MAT[mk].userData.sk), 1));
       g.computeBoundingSphere(); g.computeBoundingBox();
       out.push({ mk: mk, geo: g });
     });
@@ -249,6 +251,7 @@ LVS.City = (function () {
   /* 🛠 Edit (js/11b-editor.js): one piece of furniture or street prop at a time */
   function propOf(obj, instanceId) {
     var type = obj && obj.userData.propType, pt = type && props[type];
+    if (pt && obj.userData.ghost) return pt.gmap && pt.gmap[instanceId] !== undefined ? { type: type, i: pt.gmap[instanceId] } : null;
     if (!pt || !pt.map || instanceId === undefined || pt.map[instanceId] === undefined) return null;
     // a far-off tree is the simple stand-in (treeLo) of a real one, placed with it: edit the real tree
     if ((type === "treeLo" || type === "treeMid") && props.tree && props.tree.place[pt.map[instanceId]]) return { type: "tree", i: pt.map[instanceId] };
@@ -275,7 +278,7 @@ LVS.City = (function () {
     if (pl._col) { PH.remove(pl._col); pl._col = null; }
     var def = pt.def;
     if (def.col && pt.size) pl._col = colFor(pt, pl, Array.isArray(def.col) ? def.col[0] : pt.size[0], Array.isArray(def.col) ? def.col[1] : pt.size[2], Array.isArray(def.col) ? 0 : pt.ctr[0], Array.isArray(def.col) ? 0 : pt.ctr[2]);
-    lastRefresh.t = -1;
+    lastRefresh.t = -1; dressV++;
     return true;
   }
   function finishProto(pt, parts) {
@@ -295,7 +298,7 @@ LVS.City = (function () {
     pt.ready = true;
     propColliders(pt);
     lastRefresh.t = -1;
-    if (pt.type === "tree") midTree(parts);
+    if (pt.type === "tree" && !pt.def.make) midTree(parts);
   }
   /* 🌳 the real tree, simplified (about a fifth of its 25 k triangles): drawn from where the
      full one stops right out into the haze, so a tree looks like itself all along the street
@@ -380,6 +383,7 @@ LVS.City = (function () {
   function loadProps() {
     Object.keys(props).forEach(function (type) {
       var pt = props[type];
+      if (pt.def.make) { finishProto(pt, pt.def.make()); return; }
       if (pt.def.build) {   // procedural: build now
         var b = new Batch(); pt.def.build(b);
         finishProto(pt, b.geometries().map(function (e) { return { geo: e.geo, mat: MAT[e.mk] }; }));
@@ -389,13 +393,48 @@ LVS.City = (function () {
     LVS.ensureGLTFLoader().then(function () {
       var loader = new THREE.GLTFLoader();
       Object.keys(props).forEach(function (type) {
-        var pt = props[type]; if (pt.def.build || pt.ready || (!pt.def.url && !pt.def.file)) return;   // (treeMid is made from the tree)
+        var pt = props[type]; if (pt.def.build || pt.def.make || pt.ready || (!pt.def.url && !pt.def.file)) return;   // (treeMid is made from the tree)
         var url = pt.def.url || (P + pt.def.file + ".glb");
         loader.load(url, function (gltf) {
           try { finishProto(pt, bakeModel(gltf.scene, pt.def)); } catch (e) { /* leave it out */ }
         }, undefined, function () {});
       });
     }).catch(function () {});
+  }
+  /* 🛋 In the homes the furniture is LVS.Fittings' (js/03wb-fittings.js): the home you're in, or the one you're right
+     next to, is dressed with it, storey by storey, and undressed when you leave. The props stay for their colliders,
+     the USE button and 🛠 Edit (the editor's ray hits their invisible shapes). Without that module they are drawn as ever.
+     type: [its fitting (none: part of another piece), how far the prop's middle is from the wall behind it] */
+  var FIT = { bed: ["bed_double", 1.07], single: ["bed_single", 1.06], wardrobe: ["wardrobe", 0.27], fridge: ["fridge", 0.3], counter: ["kitchen_counter", 0.32], ksink: ["kitchen_sink", 0.32], stove: ["kitchen_hob", 0.32],
+    toilet: ["wc_western", 0.37], bsink: ["washbasin", 0.2], shower: ["shower", 0.47], bucket: ["bucket_mug", 0], mirror: [null], fan: ["ceiling_fan", 0, -0.1], sideboard: ["tv_unit", 0.3], tv: [null], sofa: ["sofa3", 0.47], armchair: ["armchair", 0.45], coffee: ["coffee_table", 0],
+    dining: ["dining4", 0], chair: [null], night: ["nightstand", 0.27], sdesk: ["study_desk", 0.42], schair: ["office_chair", 0], frame: ["picture", 0], clock: ["clock", 0], plant: ["plant", 0], microwave: [null], pot: [null], rug: ["rug", 0] };
+  var dressed = null, dressKey = "", dressV = 0, GHOST = null;
+  function isHome(b) { return b && (b.kind === "house" || b.kind === "flat"); }
+  function fits(pl, type) { return pl.bld >= 0 && FIT[type] && LVS.Fittings && LVS.Fittings.place && isHome(buildings[pl.bld]); }
+  function ghosts(pt) {
+    if (!GHOST) { GHOST = new THREE.MeshBasicMaterial(); GHOST.visible = false; }
+    pt.gh = pt.subs.map(function (im) { var g = new THREE.InstancedMesh(im.geometry, GHOST, Math.max(1, im.instanceMatrix.count)); g.count = 0; g.frustumCulled = false; g.userData.propType = pt.type; g.userData.ghost = true; propRoot.add(g); return g; });
+  }
+  function dressHome(px, pz) {
+    var F = LVS.Fittings; if (!F || !F.place) return;
+    var B = isHome(inside) ? inside : null, lv = B ? lvShown : 0, bd = 9;
+    if (!B && !inside) buildings.forEach(function (b) { if (!nearB[b.idx] || !isHome(b)) return; var d = Math.max(b.minX - px, px - b.maxX, b.minZ - pz, pz - b.maxZ); if (d < bd) { bd = d; B = b; } });
+    if (B && B.upper && lv > B.upper) lv = B.upper;
+    var key = B ? B.idx + ":" + lv + ":" + dressV : ""; if (key === dressKey) return; dressKey = key;
+    if (dressed) { root.remove(dressed); if (dressed.userData.dispose) dressed.userData.dispose(); dressed = null; }
+    if (!B) return;
+    var L = [], n = 0;
+    Object.keys(FIT).forEach(function (type) {
+      var f = FIT[type], pt = props[type]; if (!f[0] || !pt) return;
+      pt.place.forEach(function (pl) {
+        if (pl.bld !== B.idx || pl.lv !== lv || pl.del) return; n++;
+        var y = pl.m.elements[13]; if (f[0] === "picture" || f[0] === "clock") y = B.y0 + lv * WALL_H;                // (they know their height on the wall)
+        L.push({ name: f[0], x: pl.x - Math.sin(pl.yaw) * f[1], y: y + (f[2] || 0), z: pl.z - Math.cos(pl.yaw) * f[1], ry: pl.yaw, variant: B.idx * 3 + (/^(wardrobe|bed|counter|ksink|stove|night|sofa|armchair)$/.test(type) ? 0 : n % 5) });
+      });
+    });
+    L = L.concat((B.extra || []).filter(function (e) { return e.lv === lv; }));
+    try { dressed = F.place(L.filter(function (i) { return !F.NAMES || F.NAMES[i.name]; }), 0, 0); } catch (e) { if (window.console) console.warn("Homes:", e && e.message); dressed = null; }
+    if (dressed) { dressed.userData.noEdit = true; root.add(dressed); }
   }
   /* Fill each type's instanced meshes with the placements near the player. */
   var nearB = {};
@@ -409,7 +448,7 @@ LVS.City = (function () {
     }
     Object.keys(props).forEach(function (type) {
       var pt = props[type]; if (!pt.ready) return;
-      var qd = LVS.Quality ? Math.max(0.6, LVS.Quality.draw()) : 1, far = (pt.def.far || 42) * (pt.def.keepFar ? Math.max(0.85, qd) : qd), f2 = far * far, mn = (pt.def.min || 0) * qd, n = 0; pt.map = pt.map || [];   // (near and far scale together: no gaps)
+      var qd = LVS.Quality ? Math.max(0.6, LVS.Quality.draw()) : 1, far = (pt.def.far || 42) * (pt.def.keepFar ? Math.max(0.85, qd) : qd), f2 = far * far, mn = (pt.def.min || 0) * qd, n = 0, gn = 0; pt.map = pt.map || [];   // (near and far scale together: no gaps)
       for (var i = 0; i < pt.place.length; i++) {
         var pl = pt.place[i];
         if (pl.bld >= 0) { if (!nearB[pl.bld]) continue; if (pl.lv && inside && inside.idx === pl.bld && pl.lv > lvShown) continue; }   // upstairs furniture hides with its storey
@@ -418,12 +457,15 @@ LVS.City = (function () {
           if (d2 > f2 || (mn && d2 < mn * mn)) continue;
         }
         if (pl.del) continue;
+        if (fits(pl, type)) { if (!pt.gh) ghosts(pt); pt.gmap = pt.gmap || []; for (var gi = 0; gi < pt.gh.length; gi++) pt.gh[gi].setMatrixAt(gn, pl.m); pt.gmap[gn++] = i; continue; }
         for (var s = 0; s < pt.subs.length; s++) pt.subs[s].setMatrixAt(n, pl.m);
         pt.map[n] = i;
         n++;
       }
-      for (var s2 = 0; s2 < pt.subs.length; s2++) { pt.subs[s2].count = n; pt.subs[s2].instanceMatrix.needsUpdate = true; }
+      for (var s2 = 0; s2 < pt.subs.length; s2++) { pt.subs[s2].count = n; pt.subs[s2].instanceMatrix.needsUpdate = true; pt.subs[s2].boundingSphere = null; }
+      if (pt.gh) pt.gh.forEach(function (g) { g.count = gn; g.boundingSphere = null; });
     });
+    dressHome(px, pz);
   }
 
   /* ------------------------------------------------------------------ */
@@ -593,6 +635,7 @@ LVS.City = (function () {
       var m2 = new THREE.Matrix4().makeRotationX(0.62); m2.setPosition(-0.3, 0.92, 0.25); b.boxM(m2, 0.04, 0.16, 2.3, "#d0402e", "plain");
       var m3 = new THREE.Matrix4().makeRotationX(0.62); m3.setPosition(0.3, 0.92, 0.25); b.boxM(m3, 0.04, 0.16, 2.3, "#d0402e", "plain");
     } },
+    rug: { noShadow: true, build: function (b) { b.box(-1.5, 1.5, -0.01, 0.01, -1, 1, "#6d3a34", "plain"); } },
     curtain: { col: [1.2, 1.2], build: function (b) {   // changing booth
       b.box(-0.6, 0.6, 2.0, 2.04, -0.6, 0.6, "#b8bec4", "metal");
       b.box(-0.6, 0.6, 0.1, 2.0, 0.57, 0.6, "#7a2f45", "plain");
@@ -698,8 +741,8 @@ LVS.City = (function () {
       if (o.glass !== false && !o.door && !pane) seg(o.a, o.b, o.y0, o.y1, true);
       // frame
       if (!o.noFrame) {
-        seg(o.a - 0.06, o.a, 0, Math.min(H, o.y1 + 0.06), false, "#f2efe8");
-        seg(o.b, o.b + 0.06, 0, Math.min(H, o.y1 + 0.06), false, "#f2efe8");
+        var fc = o.door ? "#8a745c" : "#b9b6ab", f0 = o.door ? 0 : Math.max(0, o.y0 - 0.05), f1 = Math.min(H, o.y1 + 0.06);
+        seg(o.a - 0.06, o.a, f0, f1, false, fc); seg(o.b, o.b + 0.06, f0, f1, false, fc); seg(o.a - 0.06, o.b + 0.06, o.y1, f1, false, fc); if (o.y0 > 0.06) seg(o.a - 0.06, o.b + 0.06, f0, o.y0, false, fc);
       }
       if (o.door) { col(cs, o.a); cs = o.b; }
       u = o.b;
@@ -716,16 +759,19 @@ LVS.City = (function () {
   var openings = [];
   Bld.prototype.openings = function (b) {
     var self = this;
+    (this.doors || []).forEach(function (o) { self.opening(b, o, "door"); });
+    (this.wins || []).forEach(function (o) { self.opening(b, o, "window"); });
+  };
+  Bld.prototype.opening = function (b, o, kind, lv) {
+    var self = this;
     function dir(lx, lz) { return [lx * self.c + lz * self.s, -lx * self.s + lz * self.c]; }
-    function one(o, kind) {
+    {
       var h = o.alongZ ? self.w(o.at, o.a) : self.w(o.a, o.at), run = o.alongZ ? dir(0, 1) : dir(1, 0);
       var side = o.side || (o.at > 0 ? -1 : 1), sw = o.alongZ ? dir(side, 0) : dir(0, side);
       if (kind === "window") sw = [-sw[0], -sw[1]];                 // windows open out
       openings.push({ kind: kind, b: b, x: h[0], z: h[1], y0: self.y0 + (o.y0 || 0), h: kind === "door" ? o.h : o.y1 - o.y0, w: o.b - o.a,
-        yaw: Math.atan2(-run[1], run[0]), swing: (run[0] * sw[1] - run[1] * sw[0]) > 0 ? -1 : 1, col: o.col || "#7a4f2e", front: kind === "door" && Math.abs(Math.abs(o.at) - self.D / 2) < 0.3 });
+        yaw: Math.atan2(-run[1], run[0]), swing: (run[0] * sw[1] - run[1] * sw[0]) > 0 ? -1 : 1, col: o.col || "#7a4f2e", front: kind === "door" && Math.abs(Math.abs(o.at) - self.D / 2) < 0.3, lv: lv || 0 });
     }
-    (this.doors || []).forEach(function (o) { one(o, "door"); });
-    (this.wins || []).forEach(function (o) { one(o, "window"); });
   };
   /* Flat roof slab (+ parapet) at height h, into the roof batch. */
   Bld.prototype.roof = function (h, col, noSides) {
@@ -772,14 +818,20 @@ LVS.City = (function () {
     roofChunk(this.x, this.z).push(this.roofB);
     var dp = this.w(door[0], door[1] + 1.2), ip = this.w(door[0], door[1] - 1.5);
     var b = { idx: this.idx, chunk: chunkKey(this.x, this.z), kind: this.kind, name: this.name, label: label, minX: r[0] + 0.1, maxX: r[1] - 0.1, minZ: r[2] + 0.1, maxZ: r[3] - 0.1, roof: roof,
-      door: { x: dp[0], z: dp[1] }, inside: { x: ip[0], z: ip[1] }, rooms: this.rooms || [],
+      y0: this.y0, extra: [], door: { x: dp[0], z: dp[1] }, inside: { x: ip[0], z: ip[1] }, rooms: this.rooms || [],
       ox: this.x, oz: this.z, c: this.c, s: this.s, rot: this.rot };
     buildings.push(b);
     this.bref = b;
     this.openings(b);
+    var self = this; if (isHome(b)) (this.wins || []).forEach(function (o) { if (o.y0 < 1.5) self.curtain(b, o.alongZ, o.at, (o.a + o.b) / 2, 0); });
     places.push({ id: this.name, kind: this.kind, label: label, x: dp[0], z: dp[1], inside: b.inside, serves: serves || {}, building: b, rooms: b.rooms });
     mapRects.push({ x0: r[0], x1: r[1], z0: r[2], z1: r[3], col: this.mapCol || "#cbbfa9" });
     return b;
+  };
+  // curtains inside a window (drawn with the rest of the home, dressHome)
+  Bld.prototype.curtain = function (b, alongZ, at, mid, lv) {
+    var i = at - Math.sign(at) * 0.09, p = alongZ ? this.w(i, mid) : this.w(mid, i);
+    b.extra.push({ name: "curtain_window", lv: lv, x: p[0], y: this.y0 + lv * WALL_H + (lv ? 0.03 : 0), z: p[1], ry: this.yaw(alongZ ? (at > 0 ? -Math.PI / 2 : Math.PI / 2) : at > 0 ? Math.PI : 0), variant: b.idx + lv });
   };
   Bld.prototype.room = function (name, lx0, lx1, lz0, lz1) {
     var c = this.w((lx0 + lx1) / 2, (lz0 + lz1) / 2);
@@ -830,14 +882,53 @@ LVS.City = (function () {
           if (solid && open) { if (alongZ) sol(at - T, at + T, u0, u1, f); else sol(u0, u1, at - T, at + T, f); }
         }
         var u = lo;
-        cuts.forEach(function (g) { piece(u, g[0], 0.02, WALL_H, true); piece(g[0], g[1], 2.2, WALL_H, false); u = g[1]; });
+        wins.forEach(function (w) { cuts.push([w[0], w[1], w[2] || 0.9, w[3] || 2.25]); }); cuts.sort(function (p, q) { return p[0] - q[0]; });
+        cuts.forEach(function (g) { piece(u, g[0], 0.02, WALL_H, true); piece(g[0], g[1], g[3] || 2.2, WALL_H, false); if (g[2]) piece(g[0], g[1], 0.02, g[2], true); u = g[1]; });
         piece(u, hi, 0.02, WALL_H, true);
-        // windows: dark glass on both faces
+        // windows: tinted glass you see through, in a frame; a sun shade over it
         wins.forEach(function (w) {
-          [sg * (T + 0.02), -sg * (T + 0.02)].forEach(function (o) {
-            if (alongZ) B.box(at + o - 0.02, at + o + 0.02, y + 0.9, y + 2.25, w[0], w[1], "#4b5b66", "glass", true);
-            else B.box(w[0], w[1], y + 0.9, y + 2.25, at + o - 0.02, at + o + 0.02, "#4b5b66", "glass", true);
+          var y0 = y + (w[2] || 0.9), y1 = y + (w[3] || 2.25), sh = at + sg * T, fr = "#8d8f8c";
+          function bx(c0, c1, v0, v1, d0, d1, col, mk) { if (alongZ) B.box(d0, d1, v0, v1, c0, c1, col, mk, true, { bottom: true }); else B.box(c0, c1, v0, v1, d0, d1, col, mk, true, { bottom: true }); }
+          bx(w[0], w[1], y0, y1, at - 0.004, at + 0.004, "#4a5b60", "glass");
+          var e = 0.05, m = (w[0] + w[1]) / 2; [[w[0], w[1], y0, y0 + e], [w[0], w[1], y1 - e, y1], [w[0], w[0] + e, y0, y1], [w[1] - e, w[1], y0, y1]].concat(w[1] - w[0] > 1 ? [[m - e / 2, m + e / 2, y0, y1]] : []).forEach(function (q) { bx(q[0], q[1], q[2], q[3], at - 0.025, at + 0.025, fr, "plain"); });
+          if (!alongZ && w[1] - w[0] > 1) bx(w[0] - 0.25, w[1] + 0.25, y1 + 0.11, y1 + 0.2, Math.min(sh, sh + sg * 0.5), Math.max(sh, sh + sg * 0.5), "#c4bba9", "concrete");
+          if (open && w[1] - w[0] > 1 && !(w[2] > 1.4)) B.curtain(b, alongZ, at, m, f);
+        });
+      }
+      function Xs(a, c) { return X(a) < X(c) ? [X(a), X(c)] : [X(c), X(a)]; }
+      // a 3 BHK on each storey: living and dining, a kitchen, three bedrooms, two bathrooms (one of them the main bedroom's own)
+      function flat(f, y, land) {
+        var IX = 5.92, IZ = 6.92, H = LVS.Homes; if (!H || !H.fit) return;
+        function rc(a) { var q = Xs(a[0], a[1]); return [q[0], q[1], a[2], a[3]]; }
+        function dx(at, c, w, e) { return Object.assign({ ax: "x", at: X(at), c: c, w: w }, e || {}); }
+        function dz(at, c, w, e) { return Object.assign({ ax: "z", at: at, c: X(c), w: w }, e || {}); }
+        var P = { rooms: [["living", [-2.4, IX, 1, IZ], [-2.4, 4.7, -1, 1]], ["passage", [4.7, IX, -IZ, 1]], ["passage", [-4, -2.4, -1, 1.6]], ["bath", [-IX, -4, -1, 1.6]], ["bed", [-IX, -2.4, 1.6, IZ]], ["master", [-IX, -1.7, -IZ, -1]], ["bed", [-1.7, 1.5, -IZ, -1]], ["bath", [1.5, 4.7, -2.9, -1]], ["kitchen", [1.5, 4.7, -IZ, -2.9]]]
+            .map(function (r) { return { type: r[0], flat: 0, rects: r.slice(1).map(rc) }; }), flats: [{ bhk: 3 }], items: [],
+          doors: [dz(1, 5.3, 1.0, { open: true }), dx(-2.4, 0, 1.1, { open: true }), dz(-1, -5.0, 0.8, { bath: true }), dz(1.6, -3.2, 0.86), dz(-1, -3.2, 0.86), dz(-1, -0.1, 0.86), dx(4.7, -2.0, 0.8, { bath: true }), dx(4.7, -4.2, 0.9)] };
+        H.fit(P, { x0: -IX, x1: IX, z0: -IZ, z1: IZ, dz: 0, shell: true }, ps.seed * 7 + f, [{ ax: "z", at: IZ, c: -1.4, w: 1, front: true, lo: 0, hi: -1 }, { ax: "x", at: X(IX), c: (land[0] + land[1]) / 2, w: 1, lo: sd > 0 ? (f % 2 ? 1 : 0) : -1, hi: sd > 0 ? -1 : (f % 2 ? 1 : 0) }]);
+        var cols = P.rooms.map(function (r, i) { return r.type === "bath" ? ["#dfe6e6", "tiles"] : r.type === "kitchen" ? ["#efe8d6", "plaster"] : [ROOMS[(ps.seed + i) % ROOMS.length], "plaster"]; });
+        function part(w, a, c, v0, v1) { if (c - a < 0.01) return; [[w.lo, -0.05, 0], [w.hi, 0, 0.05]].forEach(function (k) { var cl = cols[k[0]] || cols[0]; if (w.ax === "x") B.box(w.at + k[1], w.at + k[2], y + v0, y + v1, a, c, cl[0], cl[1], true); else B.box(a, c, y + v0, y + v1, w.at + k[1], w.at + k[2], cl[0], cl[1], true); }); }
+        P.walls.forEach(function (w) {
+          var u = w.a; function so(a, c) { if (c - a < 0.02) return; if (w.ax === "x") sol(w.at - 0.05, w.at + 0.05, a, c, f); else sol(a, c, w.at - 0.05, w.at + 0.05, f); }
+          w.gaps.forEach(function (g) {
+            part(w, u, g.a, 0.02, WALL_H - 0.12); so(u, g.a); part(w, g.a, g.b, 2.15, WALL_H - 0.12);
+            [[g.a - 0.05, g.a + 0.03, 0.02, 2.2], [g.b - 0.03, g.b + 0.05, 0.02, 2.2], [g.a - 0.05, g.b + 0.05, 2.13, 2.21]].forEach(function (q) { if (w.ax === "x") B.box(w.at - 0.065, w.at + 0.065, y + q[2], y + q[3], q[0], q[1], "#7d6750", "wood", true, { bottom: true }); else B.box(q[0], q[1], y + q[2], y + q[3], w.at - 0.065, w.at + 0.065, "#7d6750", "wood", true, { bottom: true }); });
+            u = g.b;
           });
+          part(w, u, w.b, 0.02, WALL_H - 0.12); so(u, w.b);
+        });
+        P.rooms.forEach(function (r) { if (r.type !== "bath" && r.type !== "kitchen") return; var q = r.rects[0]; B.box(q[0], q[1], y + 0.03, y + 0.036, q[2], q[3], r.type === "bath" ? "#cfdadd" : "#e0d9cb", "tiles", true); });
+        P.doors.forEach(function (d) {
+          if (d.open || (d.lo === undefined)) return; var far = d.front || d === P.doors[P.doors.length - 1], o = { alongZ: d.ax === "x", at: far ? Math.sign(d.at) * (d.ax === "x" ? 6 : 7) : d.at, a: d.c - d.w / 2, b: d.c + d.w / 2, h: 2.12, y0: f * WALL_H + 0.03, col: far ? "#5a3a24" : "#9b7a58" };
+          if (!far) o.side = d.bath ? (d.hi >= 0 && P.rooms[d.hi].type === "bath" ? 1 : -1) : (d.hi >= 0 && /bed|master|kitchen/.test(P.rooms[d.hi].type) ? 1 : -1);
+          B.opening(b, o, "door", f);
+        });
+        var REV = {}; Object.keys(FIT).forEach(function (k) { if (FIT[k][0]) REV[FIT[k][0]] = k; });
+        P.items.forEach(function (i) {
+          var ty = REV[i.name], ly = f * WALL_H + 0.03, fy = i.top ? (f + 1) * WALL_H - 0.12 : ly;
+          if (ty && !i.top) { var k = FIT[ty][1]; B.prop(ty, i.x + Math.sin(i.ry) * k, i.z + Math.cos(i.ry) * k, i.ry, ly); }
+          else { var p = B.w(i.x, i.z); b.extra.push({ name: i.name, lv: f, x: p[0], y: B.y0 + fy, z: p[1], ry: B.yaw(i.ry), variant: i.variant }); }
+          if (i.box && !(ty && (PROPS[ty] || PROC[ty] || {}).col)) sol(i.box[0], i.box[1], i.box[2], i.box[3], f);
         });
       }
       var wx0 = sd < 0 ? -6.15 : -2.2, wx1 = sd < 0 ? 0.2 : 6.15;       // the front walkway, door to lift
@@ -847,29 +938,21 @@ LVS.City = (function () {
         B.box(-6.05, 6.05, y - 0.12, y + 0.02, -7.05, 7.05, "#d6cfc2", "concrete", true, { bottom: true });
         B.box(-5.9, 5.9, y + 0.02, y + 0.03, -6.9, 6.9, "#c9a27a", "wood", true);
         var land = f % 2 ? [-6.3, -5.3] : [5.3, 6.3];                      // the stair landing's end
-        wall(f, false, 7, open ? [[-1.9, -0.9]] : [], [[-5, -3.2], [3, 5]]);
-        wall(f, false, -7, [], [[-5, -3.2], [-1.5, 0.5], [3, 5]]);
-        wall(f, true, X(6), open ? [land] : [], [[-4.6, -3], [3, 4.6]]);
-        wall(f, true, X(-6), [], [[-5, -3], [3, 5]]);
+        wall(f, false, 7, open ? [[-1.9, -0.9]] : [], [Xs(-5, -3.2), Xs(2.6, 4.4)]);
+        wall(f, false, -7, [], [Xs(-5, -3.2), Xs(-1, 0.8), Xs(2.2, 4)]);
+        wall(f, true, X(6), open ? [land] : [], [[-3.8, -2.6], [2.4, 4]]);
+        wall(f, true, X(-6), [], [[-5, -3.2], [0.1, 0.7, 1.6, 2.2], [3.6, 5.2]]);
         // the front walkway (a balcony when there's no lift)
         var a0 = open ? wx0 : -2, a1 = open ? wx1 : 2;
         B.box(a0, a1, y - 0.1, y + 0.05, 7.08, 8.25, "#cfc6b8", "concrete", true);
-        B.box(a0, a1, y + 0.05, y + 1.0, 8.18, 8.25, "#5a6068", "metal", true);
+        B.box(a0, a1, y + 0.94, y + 1.0, 8.17, 8.25, "#77766f", "plain", true, { bottom: true }); for (var ri = 0, rn = Math.round((a1 - a0) / 0.24); ri <= rn; ri++) { var rx = a0 + 0.02 + (a1 - a0 - 0.04) * ri / rn; B.box(rx - 0.012, rx + 0.012, y + 0.05, y + 0.94, 8.2, 8.224, "#77766f", "plain", true, { noTop: true }); }
         if (open) {
           var cap = sd > 0 ? wx0 : wx1;
           B.box(cap - 0.04, cap + 0.04, y + 0.05, y + 1.0, 7.08, 8.25, "#5a6068", "metal", true);
           flo(-6, 6, -7, 7, FY, f);
           flo(wx0, wx1, 7.0, 8.2, FY, f);
           sol(wx0, wx1, 8.18, 8.32, f); sol(cap - 0.1, cap + 0.04 * (sd > 0 ? -1 : 1), 7.08, 8.25, f);
-          // a home upstairs: a bedroom at the back behind a half wall, a living room at the front
-          B.box(-6, 1.2, y + 0.02, y + WALL_H, -1.08, -0.92, inn.col, inn.mk, true); sol(-6, 1.2, -1.08, -0.92, f);
-          var ly = f * WALL_H + 0.02;
-          B.prop("bed", X(-3.2), -5.85, 0, ly);
-          B.prop("wardrobe", X(-5.65), -2.6, sd > 0 ? Math.PI / 2 : -Math.PI / 2, ly);
-          B.prop("sofa", X(-5.45), 3.6, sd > 0 ? Math.PI / 2 : -Math.PI / 2, ly);
-          B.prop("coffee", X(-3.9), 3.6, 0, ly);
-          B.prop("plant", X(-5.5), 6.5, 0, ly);
-          B.prop("fan", -1, 3, 0, ly + WALL_H - 0.02);
+          flat(f, y, land);
         }
         B.curLv = 0;
       }
@@ -918,7 +1001,9 @@ LVS.City = (function () {
         }
       }
       // the stairwell's cage, a canopy over it
-      B.box(X(7.95), X(8.02), g0, topY + 2.4, -6.95, 6.95, "#4d545c", "metal");
+      B.box(X(7.95), X(8.02), g0, g0 + 0.9, -6.95, 6.95, ext.col, "facade");
+      for (var ci = 0; ci <= 32; ci++) { var cz = -6.93 + 13.86 * ci / 32, cw = ci % 8 ? 0.012 : 0.05; B.box(X(7.985 - cw), X(7.985 + cw), g0 + 0.9, topY + 2.4, cz - cw, cz + cw, "#77766f", "plain", false, { noTop: true }); }
+      for (var cy = g0 + 1.9; cy < topY + 2.3; cy += WALL_H / 2) B.box(X(7.97), X(8.0), cy, cy + 0.04, -6.95, 6.95, "#77766f", "plain", false, { bottom: true });
       B.box(X(6.1), X(8.02), topY + 2.4, topY + 2.55, -6.95, 6.95, ext.col, "facade");
       // 🛗 the lift shaft at the front corner, open towards the walkway
       var sx0 = 6.15, sx1 = 7.55, sz0 = 7.05, sz1 = 8.25;
@@ -974,7 +1059,11 @@ LVS.City = (function () {
     B.doorLeaf(true, 2, 1.4, 2.4, 1);
     // kitchen backsplash, bathroom mirror line
     B.box(-6, -2, B.y0 + 0.9, B.y0 + 1.6, -6.92, -6.9, "#e9f1f3", "tiles");
-    B.box(-5, -1, FLOOR - 0.05, B.y0 + 0.01, 2.5, 5.5, ["#8d2f3c", "#2f5d8d", "#7a6a2f"][seed % 3], "plain", false, { noSides: false });
+    B.prop("rug", -3.6, 4, Math.PI / 2);
+    // sun shades and sills over the front and back windows, a band at the foot, a cornice
+    [[7, -5, -3], [7, 3.2, 5], [-7, -5, -3.2], [-7, 2.6, 4.6]].forEach(function (w) { var g = w[0] > 0 ? 1 : -1, z = w[0] + 0.08 * g; B.box(w[1] - 0.25, w[2] + 0.25, B.y0 + 2.36, B.y0 + 2.45, Math.min(z, z + 0.5 * g), Math.max(z, z + 0.5 * g), "#c4bba9", "concrete", false, { bottom: true }); B.box(w[1] - 0.08, w[2] + 0.08, B.y0 + 0.82, B.y0 + 0.9, Math.min(z, z + 0.1 * g), Math.max(z, z + 0.1 * g), "#c4bba9", "concrete", false, { bottom: true }); });
+    B.box(-2.5, -0.5, B.y0 + 2.36, B.y0 + 2.46, 7.08, 7.95, "#c4bba9", "concrete", false, { bottom: true });
+    B.box(-6.13, -2.16, FLOOR - 0.05, B.y0 + 0.45, 7.08, 7.12, "#8a7d6c", "facade"); B.box(-0.84, 6.13, FLOOR - 0.05, B.y0 + 0.45, 7.08, 7.12, "#8a7d6c", "facade");
     // living room
     B.prop("sofa", -5.45, 4, Math.PI / 2);
     B.prop("coffee", -3.9, 4, 0);
@@ -983,11 +1072,11 @@ LVS.City = (function () {
     B.prop("armchair", -3.6, 6.35, Math.PI);
     B.prop("plant", -5.6, 6.6, 0);
     B.prop("fan", -2, 4, 0, WALL_H);
-    B.prop("frame", -5.93, 4, Math.PI / 2, 1.85);
+    B.prop("frame", -5.93, 2.1, Math.PI / 2, 1.85);
     // kitchen
-    B.prop("counter", -5.5, -6.6, 0); B.prop("ksink", -4.5, -6.6, 0); B.prop("stove", -3.65, -6.62, 0); B.prop("counter", -2.85, -6.6, 0);
+    B.prop("counter", -5.5, -6.6, 0); B.prop("ksink", -4.5, -6.6, 0); B.prop("stove", -3.5, -6.6, 0); B.prop("counter", -2.5, -6.6, 0);
     B.prop("microwave", -5.5, -6.65, 0, 0.9);
-    B.prop("pot", -3.6, -6.55, 0.3, 0.9);
+    B.prop("pot", -3.45, -6.55, 0.3, 0.9);
     B.prop("fridge", -5.62, -5.3, Math.PI / 2);
     B.prop("dining", -4.0, -2.2, 0);
     B.prop("chair", -4.4, -3.0, 0); B.prop("chair", -3.6, -3.0, 0);
@@ -1004,10 +1093,10 @@ LVS.City = (function () {
     B.prop("night", 2.25, -6.65, 0); B.prop("night", 4.75, -6.65, 0);
     B.prop("wardrobe", 5.65, -2.4, -Math.PI / 2);
     B.prop("fan", 3.5, -3.5, 0, WALL_H);
-    B.prop("frame", 3.5, -6.93, 0, 1.9);
+    B.prop("frame", 1.08, -4.4, Math.PI / 2, 1.9);
     // kids' room
-    B.prop("single", 5.45, 4.6, Math.PI);
-    B.prop("single", 2.6, 4.9, Math.PI);
+    B.prop("single", 5.4, 5.84, Math.PI);
+    B.prop("single", 2.62, 5.84, Math.PI);
     B.prop("sdesk", 4.3, 1.42, 0); B.prop("schair", 4.3, 1.95, Math.PI);
     B.prop("crate", 4.0, 6.6, 0);
     // roof or upper floors
@@ -1485,6 +1574,7 @@ LVS.City = (function () {
   function build(scene, state) {
     st = state; PH = LVS.Physics;
     makeMaterials();
+    if (LVS.Bayfront) PROPS.tree = { make: LVS.Bayfront.cityTree, far: 640, keepFar: true, noShadow: false, col: [0.6, 0.6] };      // the seafront's own trees, light enough to be drawn right out to the haze
     root = new THREE.Group(); root.name = "city"; root.userData.noEdit = true;
     propRoot = new THREE.Group(); propRoot.userData.noEdit = true; root.add(propRoot);
     scene.add(root);
@@ -1507,6 +1597,8 @@ LVS.City = (function () {
     st.city = { buildings: buildings, places: places };
   }
 
+  var shutB = null;
+  function hideUp(b, lv) { if (LVS.Doors && LVS.Doors.hide) LVS.Doors.hide(b && b.upper && !b.shut ? function (o) { return o.b === b && o.lv > lv; } : null); }
   function buildingAt(x, z) {
     for (var i = 0; i < buildings.length; i++) {
       var b = buildings[i];
@@ -1526,11 +1618,12 @@ LVS.City = (function () {
     if (b !== inside || lvNow !== lvShown) {
       // 🏢 upstairs: the storeys up to the one you're on are drawn, the rest lift away with the roof
       if (inside && inside.levels) inside.levels.forEach(function (g) { if (g) g.visible = false; });
-      if (b && b.levels) b.levels.forEach(function (g, f) { if (g) g.visible = f <= lvNow; });
+      if (b) b.shut = false; if (b && b.levels) b.levels.forEach(function (g, f) { if (g) g.visible = f <= lvNow; });
       if (b === inside) { lvShown = lvNow; lastRefresh.t = -1; }
+      hideUp(b, lvNow);
     }
     // up on the roof terrace: its roof is the floor under your feet
-    if (b && b.upper && b.roof && b === inside) b.roof.visible = lvNow > b.upper;
+    if (b && b.upper && b.roof && b === inside) b.roof.visible = b.shut || lvNow > b.upper;
     if (b !== inside) {
       lvShown = lvNow;
       // the chunk's merged roofs give way to each building's own roof,
@@ -1547,6 +1640,12 @@ LVS.City = (function () {
       lastRefresh.t = -1;
       if (b && !fc) window.showToast && window.showToast("🏠 " + b.label, 1400);
     }
+    // 🏠 the ceiling is over you while the camera is in the room too; from outside or above the roof lifts away
+    if (b && b === inside && b.roof) {
+      var cam = state.camera && state.camera.position, ceil = b.y0 + (Math.min(lvNow, b.upper || 0) + 1) * WALL_H - 0.15;
+      var shut = !!cam && lvNow <= (b.upper || 0) && cam.y < ceil && cam.x > b.minX && cam.x < b.maxX && cam.z > b.minZ && cam.z < b.maxZ;
+      if (shut !== !!b.shut) { b.shut = shut; b.roof.visible = shut || lvNow > (b.upper || 0); if (b.levels) b.levels.forEach(function (g, f) { if (g) g.visible = !shut && f <= lvNow; }); if (shutB && shutB !== b) shutB.shut = false; shutB = b; hideUp(b, lvNow); }
+    } else if (shutB) { shutB.shut = false; shutB = null; }
     // props near the player
     var dx = px - lastRefresh.x, dz = pz - lastRefresh.z;
     if (lastRefresh.t < 0 || dx * dx + dz * dz > 9 || state.elapsed - lastRefresh.t > 2) {

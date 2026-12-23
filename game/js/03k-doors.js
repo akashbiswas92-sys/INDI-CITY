@@ -22,7 +22,7 @@ LVS.Doors = (function () {
   function place(o) {
     var mesh = o.kind === "door" ? doorMesh : winMesh;
     q.setFromAxisAngle(Y, o.yaw + o.swing * o.ang);
-    v.set(o.x, o.y0, o.z); sc.set(o.w, o.h, 1);
+    v.set(o.x, o.y0, o.z); sc.set(o.w, o.h, 1); if (o.hid) sc.set(0, 0, 0);
     m4.compose(v, q, sc);
     mesh.setMatrixAt(o.i, m4);
     mesh.instanceMatrix.needsUpdate = true;
@@ -39,6 +39,9 @@ LVS.Doors = (function () {
   // doors of buildings made later (js/03t-blocks.js): added to the list, the meshes made again
   var extra = [], dirty = false;
   function add(arr) { if (!arr || !arr.length) return; extra.push.apply(extra, arr); if (ready) dirty = true; }
+  // the leaves on storeys lifted away with the roof (js/03b-city.js): test(o) says which
+  var test = null;
+  function hide(t) { test = t; list.forEach(function (o) { var h = !!(test && test(o)); if (h !== !!o.hid) { o.hid = h; place(o); } }); }
   function removeBlock(id) { var n0 = extra.length; extra = extra.filter(function (o) { return o.block !== id; }); if (extra.length !== n0 && ready) dirty = true; }
   function rebuild() {
     dirty = false;
@@ -46,6 +49,14 @@ LVS.Doors = (function () {
     list.forEach(function (o) { if (o.col && typeof o.col !== "string") { LVS.Physics.remove(o.col); o.col = null; } });
     list = []; cells = {}; near = null; ready = false;
     build(); syncHud();
+  }
+  // a panelled leaf: rails and stiles, four sunk panels, the grain, a brass handle and bolt (each door's own colour over it)
+  function leafTex() {
+    var c = document.createElement("canvas"); c.width = 128; c.height = 256; var g = c.getContext("2d"), s = 5; function R() { s = (s * 16807) % 2147483647; return s / 2147483647; }
+    g.fillStyle = "#dcdcdc"; g.fillRect(0, 0, 128, 256); for (var i = 0; i < 420; i++) { g.fillStyle = "rgba(" + (R() < 0.5 ? "0,0,0," : "255,255,255,") + (0.03 + R() * 0.07) + ")"; g.fillRect(R() * 128, R() * 256, 1, 20 + R() * 90); }
+    [[14, 16, 44, 92], [70, 16, 44, 92], [14, 136, 44, 100], [70, 136, 44, 100]].forEach(function (p) { g.fillStyle = "rgba(0,0,0,0.42)"; g.fillRect(p[0], p[1], p[2], p[3]); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(p[0], p[1] + p[3] - 3, p[2], 3); g.fillRect(p[0] + p[2] - 2, p[1], 2, p[3]); g.fillStyle = "#c9c9c9"; g.fillRect(p[0] + 5, p[1] + 5, p[2] - 10, p[3] - 10); g.fillStyle = "rgba(255,255,255,0.4)"; g.fillRect(p[0] + 5, p[1] + 5, p[2] - 10, 2); });
+    g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(0, 238, 128, 18); g.fillStyle = "#fff6d0"; g.fillRect(114, 116, 6, 26); g.fillRect(104, 124, 14, 5);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   function build() {
     var all = LVS.City && LVS.City.openings ? LVS.City.openings().concat(extra) : extra.slice();
@@ -55,8 +66,8 @@ LVS.Doors = (function () {
     all.forEach(function (o) { o.i = o.kind === "door" ? nd++ : nw++; });
     var dg = new THREE.BoxGeometry(1, 1, 0.045); dg.translate(0.5, 0.5, 0);
     var wg = new THREE.BoxGeometry(1, 1, 0.025); wg.translate(0.5, 0.5, 0);
-    doorMesh = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 }), Math.max(1, nd));
-    winMesh = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ color: 0x9fb9c8, roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.42, envMapIntensity: 1.4, depthWrite: false }), Math.max(1, nw));
+    doorMesh = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, map: leafTex() }), Math.max(1, nd));
+    winMesh = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ color: 0x3d4c50, roughness: 0.05, metalness: 0.55, transparent: true, opacity: 0.5, envMapIntensity: 1.8, depthWrite: false }), Math.max(1, nw));
     winMesh.userData.glass = true;            // 🪞 reflections (js/11d-worldstudio.js)
     [doorMesh, winMesh].forEach(function (m) { m.frustumCulled = false; m.userData.noEdit = true; m.castShadow = m === doorMesh; m.receiveShadow = true; st.scene.add(m); });
     var col = new THREE.Color();
@@ -64,8 +75,8 @@ LVS.Doors = (function () {
       if (typeof o.col === "string") { o.colr = o.col; o.col = null; }       // its colour (o.col is its collider when it's locked)
       o.ang = o.kind === "door" ? (o.front ? 0 : OPEN) : 0;     // front doors start shut, inner doors stand open
       o.want = o.ang; o.locked = false; o.shutAt = 0;
-      if (o.kind === "door") { col.set(o.colr || "#7a4f2e"); doorMesh.setColorAt(o.i, col); }
-      place(o);
+      if (o.kind === "door") { col.set(o.colr || "#7a4f2e"); col.setRGB(Math.pow(col.r, 1.6), Math.pow(col.g, 1.6), Math.pow(col.b, 1.6)); doorMesh.setColorAt(o.i, col); }
+      o.hid = !!(test && test(o)); place(o);
       var c = mid(o), k = cellKey(c.x, c.z);
       (cells[k] = cells[k] || []).push(o);
       list.push(o);
@@ -198,5 +209,5 @@ LVS.Doors = (function () {
       if (e.code === "KeyL") lock();
     });
   }
-  return { add: add, remove: removeBlock, init: init, update: update, toggle: toggle, lock: lock, occupy: occupy, vacate: vacate, shut: function (o) { return !!o && o.ang < 0.15; }, list: function () { return list; }, near: function () { return near; }, meshes: function () { return [doorMesh, winMesh]; } };
+  return { hide: hide, add: add, remove: removeBlock, init: init, update: update, toggle: toggle, lock: lock, occupy: occupy, vacate: vacate, shut: function (o) { return !!o && o.ang < 0.15; }, list: function () { return list; }, near: function () { return near; }, meshes: function () { return [doorMesh, winMesh]; } };
 })();

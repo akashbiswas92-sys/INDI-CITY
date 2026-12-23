@@ -232,11 +232,11 @@ LVS.Water = (function () {
     sc.traverse(function (o) { if (o.isDirectionalLight && o.castShadow && !sun) sun = o; });
     if (sun) baseSun = sun.intensity || baseSun;
     var refs = st.worldRefs || {};
-    // the city's sea: deeper away from the beach (it shelves from the waterline at x ≈ 51)
+    // the city's sea, Bombay's grey-green with its silt: deeper away from the beach (it shelves from the waterline at x ≈ 51)
     var ocean = refs.ocean;
     if (ocean) {
       seaDepthAttr(ocean, function (x, z) { return Math.max(0, (x - LVS.World.shoreX(z)) * 0.3); });     // (the beach: js/03-world.js)
-      var old = ocean.material; ocean.material = material({ chop: 1 }); ocean.userData.water = true;
+      var old = ocean.material; ocean.material = material({ chop: 1, deep: 0x2c5058, shallow: 0x6f9a8c }); ocean.userData.water = true;
       if (old && old.dispose) old.dispose();
     }
     // the open sea round the islands
@@ -248,7 +248,7 @@ LVS.Water = (function () {
       var fg = new THREE.ShapeGeometry(sh); fg.rotateX(-Math.PI / 2);
       far.geometry.dispose(); far.geometry = fg;
       far.rotation.set(0, 0, 0); far.position.set(0, -0.08, 0);
-      far.material = material({ chop: 1 });
+      far.material = material({ chop: 1, deep: 0x2c5058, shallow: 0x6f9a8c });
       seaDepthAttr(far, function () { return 30; });
     }
     function whenIslands() {
