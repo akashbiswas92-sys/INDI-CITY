@@ -72,14 +72,14 @@ LVS.LocalsDraw = (function () {
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) continue; var body = !!(R.root && R.root.parent), was = R.lod; if (!R.hidden && R._hid) { R.freshT = now; was = "ghost"; } R._hid = R.hidden;
       if (R.hidden) R.lod = "ghost"; else if (body) { if (was !== "body" && change(R, now)) R.lod = "body"; } else R.lod = was === "stand" || change(R, now) || was === "body" ? R.lie || R.seatH ? "ghost" : "stand" : "ghost";
-      if (R.lod === "body") { n++; B.push(R); } else { if (R.root) R.root.visible = false; if (R.faceParts) R.faceParts.g.visible = false; R.y = R.floorY; }
+      R.vis = false; if (R.lod === "body") { n++; B.push(R); } else { if (R.root) R.root.visible = false; if (R.faceParts) R.faceParts.g.visible = false; R.y = R.floorY; }
       if (R.lod === "stand" && R.v > 0) R.step = (R.step || 0) + R.v * dt / LVS.StreetPeople.stride(kind(R).kind, "walk");
     }
-    B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4; R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
+    B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4; R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; R.vis = vis; try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
   }
   function may(R) { return R.lod !== "stand" || R._d >= FAR || !R.sees; }
   // may they be drawn another way just now?
-  function change(R, now) { return R._d >= FAR || !R.sees && now - R.seenT > 0.3 || now - (R.freshT || -9) < 0.8 && R.lod !== "stand"; }
+  function change(R, now) { return R._d >= FAR || !R.sees && now - R.seenT > 0.3 && !LVS.Locals._sight(R) || now - (R.freshT || -9) < 0.8 && R.lod !== "stand"; }
   // can their body go (without them being missed)?
   function loose(R, now) { return !R.talk && !R.ctl && !R.gest && (R.hidden || R.lod !== "body" || R._d >= FAR || now - R.seenT > 3 && R._d > 25 || !R.sees && R._p > 1e8); }
 
