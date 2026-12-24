@@ -123,7 +123,7 @@ LVS.Interiors = (function () {
         var n = Math.round(l / 3.2), dHere = R.doors.some(function (d) { return (d.k || 0) === k && segD(a[0], a[1], q[0], q[1], d.x, d.z).d2 < 0.02; });
         if (!seen && !(R.shop && k === 0) && R.kind !== 2 && !R.temple) for (var w = 0; w < n; w++) { var c0 = (w + 0.5) * l / n; if (dHere && R.doors.some(function (d) { var e = F(0, c0); return Math.hypot(e[0] - d.x, e[1] - d.z) < 1.5; })) continue; box(b, F, inn * 0.06, inn * 0.1, y + 0.92, y + 2.18, c0 - 0.62, c0 + 0.62, wood); var pq = [F(inn * 0.105, c0 - 0.54), F(inn * 0.105, c0 + 0.54)]; face(win, [[pq[0][0], y + 1, pq[0][1]], [pq[1][0], y + 1, pq[1][1]], [pq[1][0], y + 2.1, pq[1][1]], [pq[0][0], y + 2.1, pq[0][1]]], [0, 1, 0], C(0xd6e6f2)); box(b, F, inn * 0.1, inn * 0.12, y + 1, y + 2.1, c0 - 0.03, c0 + 0.03, wood); }
       } });
-      R.parts.forEach(function (q) { var F = frame(q[0], q[1], Math.atan2(q[3] - q[1], q[2] - q[0])), l = Math.hypot(q[2] - q[0], q[3] - q[1]); box(b, F, -0.06, 0.06, y, yt, 0, l, walls); });
+      R.parts.forEach(function (q) { var F = frame(q[0], q[1], Math.atan2(q[3] - q[1], q[2] - q[0])), l = Math.hypot(q[2] - q[0], q[3] - q[1]); box(b, F, -0.06, 0.06, y, yt, 0.08, l - 0.08, walls); });      // (its ends stop short of the front, or they show outside as thin light lines)
       if (!(R.use && LVS.Daily.furnish(R, k, kit(R, k, y, ring)))) furnish(R, k, y, ring, b, rnd);
       if (R.temple) hall(R, k, y, ring);
       // ceiling lights (lamps and chandeliers light the houses of worship)
