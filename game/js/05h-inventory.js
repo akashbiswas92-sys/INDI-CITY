@@ -153,7 +153,7 @@ LVS.Inventory = (function () {
   /* ---------------- who is who ---------------- */
   function modelIdOf(src) { try { return LVS.ModelInfo && src ? LVS.ModelInfo.body(src).id : null; } catch (e) { return null; } }
   function charId(src, person) { if (person && person.id !== undefined) return "res:" + person.id; return modelIdOf(src); }
-  function residentOf(id) { var P = LVS.Population, m = /^res:(.+)$/.exec(id || ""); if (!P || !P.all || !m) return null; var L = P.all(); for (var i = 0; i < L.length; i++) if (String(L[i].id) === m[1]) return L[i]; return null; }
+  function residentOf(id) { var P = LVS.Population, m = /^res:(.+)$/.exec(id || ""); if (!P || !P.all || !m) return null; var L = P.all().concat(LVS.Locals ? LVS.Locals.people() : []); for (var i = 0; i < L.length; i++) if (String(L[i].id) === m[1]) return L[i]; return null; }
   // every character the game has right now: {rig, src, joints, person, id, name, kind}
   function people() {
     var s = S(), out = []; if (!s) return out;
@@ -167,7 +167,7 @@ LVS.Inventory = (function () {
       var id = charId(cu.customSrc, null); if (id) out.push({ rig: cu.rig, src: cu.customSrc, joints: cu.joints, person: null, id: id, kind: "cast", name: q.castName || nameOfModel(cu.customSrc) });
     });
     var P = LVS.Population;
-    if (P && P.ready && P.ready() && P.all) P.all().forEach(function (R) {
+    if (P && P.ready && P.ready() && P.all) P.all().concat(LVS.Locals ? LVS.Locals.people() : []).forEach(function (R) {
       var o = R.personal; if (!o || !o.rig || R.played || R.bodyOf || !o.root || (p && o.rig === p.rig)) return;
       out.push({ rig: o.rig, src: o.customSrc, joints: o.joints, person: R, id: "res:" + R.id, kind: "res", name: R.first || R.name });
     });

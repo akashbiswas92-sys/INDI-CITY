@@ -1366,7 +1366,7 @@ LVS.HairPhysics = (function () {
     if (p && p.rig) add(p.rig, playerKey(), p.rig.root, true);
     if (LVS.Cast && LVS.Cast.recs) Object.keys(LVS.Cast.recs).forEach(function (id) { var pe = LVS.Cast.recs[id].ped; if (pe && !pe.off && pe.cust && pe.cust.rig) add(pe.cust.rig, "cast:" + id, pe.cust.rig.root); });
     var POP = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
-    if (POP && POP.residents) POP.residents().forEach(function (R) { if (R.rig && R.root) add(R.rig, null, R.root); });
+    if (POP && POP.near) POP.near().forEach(function (R) { if (R.rig && R.root) add(R.rig, null, R.root); });
     extra.forEach(function (r) { add(r, null, r.root); });
     out.sort(function (a, b) { return a.d - b.d; });
     return out.slice(0, MAXRIGS);

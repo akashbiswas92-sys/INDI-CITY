@@ -184,7 +184,7 @@ LVS.Doors = (function () {
     if (tick > 0.2) {
       tick = 0;
       var P = LVS.Population;
-      if (P && P.residents) P.residents().forEach(function (R) { if (R.root && R.root.visible && Math.abs(R.x - px) < 40 && Math.abs(R.z - pz) < 40) bump(R.x, R.z, false, t, R.y); });
+      if (P && P.near) P.near().forEach(function (R) { if (R.root && R.root.visible && Math.abs(R.x - px) < 40 && Math.abs(R.z - pz) < 40) bump(R.x, R.z, false, t, R.y); });
       var nb = p.inVehicle ? null : nearest(px, pz, 1.8, p.y);
       if (nb !== near) { near = nb; syncHud(); }
     }

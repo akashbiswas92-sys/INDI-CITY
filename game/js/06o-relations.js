@@ -92,8 +92,8 @@ LVS.Relations = (function () {
   function felt(R, stat, reach) {
     var pp = P(); if (!R || !pp || SK.indexOf(stat) < 0) return 0;
     var best = 0, rr = reach || 8;
-    pp.all().forEach(function (O) {
-      if (O === R || !O.root || Math.abs(O.x - R.x) > rr || Math.abs(O.z - R.z) > rr || Math.hypot(O.x - R.x, O.z - R.z) > rr) return;
+    pp.folk().forEach(function (O) {
+      if (O === R || !O.root || !LVS.Where.level(O, R) || Math.abs(O.x - R.x) > rr || Math.abs(O.z - R.z) > rr || Math.hypot(O.x - R.x, O.z - R.z) > rr) return;
       var s = data && data[key(R, O)]; if (!s) return;
       var v = s[stat] / 100;
       if (v > best) best = v;
@@ -154,12 +154,14 @@ LVS.Relations = (function () {
   function hurt(victim, by) { if (victim && by && victim !== by) { bump(victim, by, { anger: 25, fear: 15, trust: -20, happy: -15 }); bump(by, victim, { anger: 5 }); } }
 
   /* ---------------- life: time together, and the rules ---------------- */
+  // people of a real place mind the ones they share a home or a workplace with, on the same storey (at home: everybody, as ever)
+  function known(A, O) { return !A.loc && !O.loc || A.loc === O.loc && LVS.Where.level(A, O) && (A.family === O.family || !!(A.job && O.job && A.job.key === O.job.key)); }
   function nearPairs(maxD) {
     var pp = P(); if (!pp) return [];
-    var p = st.player, list = pp.all().filter(function (R) { return R.root && Math.hypot(R.x - p.x, R.z - p.z) < 70; }), out = [];
+    var p = st.player, list = pp.folk().filter(function (R) { return R.root && Math.hypot(R.x - p.x, R.z - p.z) < 70; }), out = [];
     for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) {
       var A = list[i], O = list[j], d = Math.hypot(A.x - O.x, A.z - O.z);
-      if (d < maxD) out.push([A, O, d]);
+      if (d < maxD && known(A, O)) out.push([A, O, d]);
     }
     return out;
   }
@@ -179,11 +181,11 @@ LVS.Relations = (function () {
       }
     });
     var pp = P(); if (!pp || !rules.length) return;
-    var byId = {}; pp.all().forEach(function (R) { byId[R.id] = R; });
+    var byId = {}; pp.folk().forEach(function (R) { byId[R.id] = R; });
     rules.forEach(function (r, i) {
       if (r.off) return;
       var A = byId[r.a], O = byId[r.b]; if (!A || !O || !A.root || !O.root) return;
-      if (Math.hypot(A.x - O.x, A.z - O.z) > (r.near || 3)) return;
+      if (Math.hypot(A.x - O.x, A.z - O.z) > (r.near || 3) || !LVS.Where.level(A, O)) return;
       var rk = "r" + i + (r.made || ""); if (ruleCd[rk] && now - ruleCd[rk] < (r.cd || 45)) return;
       var from = r.dir === "ba" ? [O, A] : [A, O];
       function hits(X, Y) { var v = get(X, Y)[r.stat]; return r.op === "<" ? v < r.val : v > r.val; }
@@ -208,14 +210,14 @@ LVS.Relations = (function () {
   var open = false, host = null, selA = null, selB = null, ruleForm = null;
   var ICON = { man: "👨", woman: "👩", boy: "👦", girl: "👧" };
   function face(R) { return R.role === "elder" ? (R.kind === "man" ? "👴" : "👵") : ICON[R.kind] || "🙂"; }
-  function byId(id) { var pp = P(); return pp ? pp.all().filter(function (R) { return R.id === id; })[0] || null : null; }
+  function byId(id) { var pp = P(); return pp ? pp.everyone().filter(function (R) { return R.id === id; })[0] || null : null; }
   var BTN = "padding:4px 9px;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);color:#fff;font:600 11px system-ui;cursor:pointer;";
   function picker(side, cur, other) {
     var pp = P(); if (!pp) return "";
     var h = '<select data-rel="pick' + side + '" style="width:100%;padding:4px;border-radius:8px;font:12px system-ui;background:#2a2438;color:#fff;border:1px solid rgba(255,255,255,.25)">';
     h += '<option value="">— pick someone —</option>';
-    pp.families().forEach(function (f) {
-      h += '<optgroup label="The ' + esc(f.surname) + ' family">';
+    pp.everyFamily().forEach(function (f) {
+      h += '<optgroup label="The ' + esc(f.surname) + ' family' + (f.loc ? ', ' + esc(f.loc.title) : '') + '">';
       f.members.forEach(function (R) {
         h += '<option value="' + R.id + '"' + (cur === R ? " selected" : "") + (other === R ? " disabled" : "") + '>' + face(R) + " " + esc(R.first) + (R.played ? " (you)" : "") + "</option>";
       });
@@ -244,6 +246,7 @@ LVS.Relations = (function () {
     });
     return h;
   }
+  function apart(A, O) { return (A.plKey || "home") !== (O.plKey || "home") ? "in different parts of the city" : Math.round(Math.hypot(A.x - O.x, A.z - O.z)) + " m apart"; }
   function relWord(A, O) {
     return "Residents";
   }
@@ -271,7 +274,7 @@ LVS.Relations = (function () {
     if (!A || !O) return h;
     if (editing) h += '<div style="font-size:11px;opacity:.75;margin:6px 0 2px">Or make something happen between them:</div><div style="display:flex;gap:4px;flex-wrap:wrap">' +
       MOMENTS.map(function (m, i) { return '<button type="button" data-rel="moment" data-i="' + i + '" style="' + BTN + '" title="' + esc(m.tip(A, O)) + '">' + m.label + "</button>"; }).join("") + "</div>";
-    h += '<div style="font-size:11px;opacity:.75;margin:6px 0 2px">' + relWord(A, O) + " · " + Math.round(Math.hypot(A.x - O.x, A.z - O.z)) + " m apart</div>";
+    h += '<div style="font-size:11px;opacity:.75;margin:6px 0 2px">' + relWord(A, O) + " · " + apart(A, O) + "</div>";
     var pr = predict(A, O).slice(0, 5);
     h += '<div style="font-weight:700;margin:8px 0 3px">🔮 What they\'ll likely do</div>';
     h += pr.length ? pr.map(function (x) {
@@ -371,7 +374,7 @@ LVS.Relations = (function () {
     }
     if (!selA || !selB) {
       var pp = P(); if (pp) {
-        var p = st.player, near = pp.all().filter(function (R) { return R.root; }).sort(function (x, y) { return Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z); });
+        var p = st.player, near = pp.folk().filter(function (R) { return R.root; }).sort(function (x, y) { return Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z); });
         if (!selA && near[0]) selA = near[0].id; if (!selB && near[1]) selB = near[1].id;
       }
     }

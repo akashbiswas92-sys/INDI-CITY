@@ -111,14 +111,15 @@ LVS.Scenes = (function () {
     var r = A.ref;
     if (A.kind === "player") { var p = st.player; return !!(p.rig && !p.rig.isProcedural && !p.inVehicle); }
     if (A.kind === "ped") return !!(r.cust && r.cust.rig && !r.off && r.mesh && (r.mesh.visible || r.mesh.userData.ksHid) && !r.bareGo && (!r.scene || r.scene === mine));
-    var C = LVS.City, here = C && C.indoor ? C.indoor() : null, inB = r.inside && C && C.buildingAt ? C.buildingAt(r.x, r.z) : null;   // (not someone inside another building)
+    var C = LVS.City, here = C && C.indoor ? C.indoor() : null, inB = r.inside && !r.loc && C && C.buildingAt ? C.buildingAt(r.x, r.z) : null;   // (not someone inside another building)
+    if (r.loc && (r.hidden || !LVS.Where.same(r, "player"))) return false;                              // (a real place: in the room or the street you are in)
     return !!(r.root && r.rig && (!inB || inB === here) && !r.played && !r.inCar && !r.driving && !r.ride && r.state !== "ride" && !(r.lie && r.state === "stay") &&
       !r.bathing && !r.ctl && !r.grabbed && !r.gone && !r.swim && !r.seatH && (!(r.gest && r.gest.ext) || r.gest.ext === mine));
   }
   function people(x, z, rad, o) {
     o = o || {};
     var out = [], P = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
-    if (P) P.residents().forEach(function (R) {
+    if (P) P.near().forEach(function (R) {
       var A = actor(R); if (!A || !free(A, o.mine)) return;
       var d = Math.hypot(R.x - x, R.z - z); if (d <= rad) { A.d = d; out.push(A); }
     });
@@ -133,7 +134,7 @@ LVS.Scenes = (function () {
     if (!id) return null;
     if (id === "player") return actor("player");
     var m = /^r:(.+)$/.exec(id), c = /^c:(.+)$/.exec(id);
-    if (m && LVS.Population && LVS.Population.all) { var R = LVS.Population.all().filter(function (q) { return String(q.id) === m[1]; })[0]; return R ? actor(R) : null; }
+    if (m && LVS.Population && LVS.Population.everyone) { var R = LVS.Population.everyone().filter(function (q) { return String(q.id) === m[1]; })[0]; return R ? actor(R) : null; }
     if (c) { var q = (st.peds || []).filter(function (p) { return p.cast === c[1] && p.cust; })[0]; return q ? actor(q) : null; }
     return null;
   }
@@ -164,7 +165,8 @@ LVS.Scenes = (function () {
       var A = actor(q); if (!free(A)) return null;
       var a = (p.yaw || 0) + (side === undefined ? 0.9 : side), d = 1.8;
       q.x = p.x + Math.sin(a) * d; q.z = p.z + Math.cos(a) * d; q.vx = q.vz = 0; q.wd = null;
-      if (q.mesh) { q.mesh.position.set(q.x, LVS.Physics.groundY(q.x, q.z), q.z); q.mesh.rotation.y = Math.atan2(p.x - q.x, p.z - q.z); }
+      if (C.world) q.plKey = C.world() === "home" ? null : C.world();       // (brought along: they go home when that place does)
+      if (q.mesh) { q.mesh.position.set(q.x, LVS.Where.place() ? p.y : LVS.Physics.groundY(q.x, q.z), q.z); q.mesh.rotation.y = Math.atan2(p.x - q.x, p.z - q.z); }
       return A;
     }
     if (C.recs[castId]) return Promise.resolve(bring());
@@ -177,7 +179,7 @@ LVS.Scenes = (function () {
     var cam = st.camera; if (!cam) return null;
     var v = new THREE.Vector3(), best = null, bd = rad || 60, w = window.innerWidth, h = window.innerHeight, p = st.player;
     people(p.x, p.z, 40).forEach(function (A) {
-      var P0 = pos(A); v.set(P0.x, LVS.Physics.groundY(P0.x, P0.z) + 1.0, P0.z).project(cam);
+      var P0 = pos(A); v.set(P0.x, (A.ref.loc ? A.ref.y : LVS.Physics.groundY(P0.x, P0.z)) + 1.0, P0.z).project(cam);
       if (v.z > 1) return;
       var sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h, d = Math.hypot(sx - cx, sy - cy);
       if (d < bd) { bd = d; best = A; }
@@ -282,6 +284,7 @@ LVS.Scenes = (function () {
       m: m,
       step: function (R, dt) {
         var o = m.now; if (!o) return true;
+        if (R.loc) o = Object.assign({}, o, LVS.Locals.step(R, o.x, o.z));      // (along their floor)
         R.x = o.x; R.z = o.z; R.face = o.yaw; R.vx = R.vz = 0;
         if (!o.moving && !o.turn) R.yaw = o.yaw;
         if (A.kind === "ped") { R.wface = o.yaw; if (!o.moving && R.mesh) R.mesh.rotation.y = o.yaw; }

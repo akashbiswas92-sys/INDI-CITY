@@ -295,7 +295,7 @@ LVS.Citizens = (function () {
   }
   // the 3D character whose body a resident was given (their 🎞 animations and 🎮 fight pad come from it)
   function baseCastOf(resId) {
-    var p = LVS.Population, Rs = p && p.all ? p.all() : [], R = null;
+    var p = LVS.Population, Rs = p && p.all ? p.all().concat(LVS.Locals ? LVS.Locals.people() : []) : [], R = null;
     for (var i = 0; i < Rs.length; i++) if (String(Rs[i].id) === String(resId)) { R = Rs[i]; break; }
     if (!R || isKid(R) || R.bodyOf) return null;
     return castOfForm(R.form);
@@ -311,7 +311,7 @@ LVS.Citizens = (function () {
     var p = P();
     if (p) {
       var pl = S() && S().player;
-      todo = p.all().slice().sort(function (a, b) { return pl ? Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z) : 0; });
+      todo = p.everyone().slice().sort(function (a, b) { return pl ? Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z) : 0; });
       loadCasts();
     }
     gcAt = 0;
@@ -327,7 +327,7 @@ LVS.Citizens = (function () {
     Object.keys(want).forEach(function (f) {
       if (p.kindOf(f) || loading[f] || !(LVS.Cast && LVS.Cast.srcOf && LVS.Cast.srcOf(want[f]))) return;
       loading[f] = true;
-      p.loadBody(f).then(function () { todo = p.all().slice(); }).catch(function (e) { if (window.console) console.warn("Citizens: " + f + ":", e && e.message ? e.message : e); })
+      p.loadBody(f).then(function () { todo = p.everyone().slice(); }).catch(function (e) { if (window.console) console.warn("Citizens: " + f + ":", e && e.message ? e.message : e); })
         .then(function () { delete loading[f]; });
     });
   }
@@ -669,7 +669,7 @@ LVS.Citizens = (function () {
   /* ---------------- the panel ---------------- */
   var SEXES = [["woman", "👩 Women"], ["man", "👨 Men"], ["girl", "👧 Girls"], ["boy", "👦 Boys"]];
   var TABS = [["bodies", "🧍 Bodies"], ["looks", "🎲 Looks"], ["things", "🎒 Things"], ["person", "👤 One person"]];
-  function peopleIn(catId) { var p = P(); return p ? p.all().filter(function (R) { var c = catOfR(R); return c && c.id === catId && !R.gone; }) : []; }
+  function peopleIn(catId) { var p = P(); return p ? p.everyone().filter(function (R) { var c = catOfR(R); return c && c.id === catId && !R.gone; }) : []; }
   function sharesOf(g) { var L = g.bases && g.bases.length ? g.bases : [{ id: "default", share: 100 }], tot = 0; L.forEach(function (e) { tot += e.share; }); return { L: L, tot: tot || 1 }; }
   function bodyRow(e, catId, tot, i) {
     var th = thumbFor(e.id, catId), pct = Math.round(e.share / tot * 100);

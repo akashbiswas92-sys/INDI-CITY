@@ -69,7 +69,7 @@
      eye() → { x, y, z } | null   where the watched local really is; null when not watching one. Ask LVS.Bharat.eye()
      viewOf(R) → { x, y, z, wait }  what a camera on R looks at: R, or their street door while they can't be shown (wait: true,
                               "going in ...")
-     goal(R, p) → { x, y, z, leg }  the next point for p on the way to R; leg true: only a way point (door, stairs, landing).
+     goal(R, p) → { x, y, z, leg } | null  the next point for p on the way to R; leg true: only a way point (door, stairs, landing).
                               Arrived = no leg and |dy| < 1.2
      step(R, x, z) → { x, z } the nearest place to (x, z) that R may be moved to from where they are: along the floor they are
                               on, never through a wall, never out of the building. Fight, ActionStudio, Gestures and Collide
@@ -128,6 +128,19 @@
      { x, z, y, yaw, sit, k, kind }: sit true: a chair; kind: the piece, "counter", "desk2" ... Same object = same post:
      R.post = q takes it, R.post = null gives it back. Not kept after the building closes
 
+   ---- ADDED BY PART D (nothing above changes its meaning)
+     A local you PLAY (R.played): begin(R, act) only sets R.act and picks the place, they are never moved; goal(R, p) for them
+                              is the next point on the way to where they should be for R.act (null: not known); arrive(R) puts
+                              them in the pose on the spot (x, z, face, floorY, pose, lie, seatH)
+     A local let go AWAY from their place (you took the train home as them, then became somebody else): R.played false,
+                              R.hidden true and the root invisible. C puts the body away and their clock runs on as "away"
+     A local moved by others: Sight and Gestures walk them with R.path = loc.approachPath(x, z, R), R.state "walk", R.then
+                              { act, face }; Fight (R.ctl) and Gestures (R.gest) move them only through step(R, x, z)
+     LVS.Where also has place() (in a real place with residents?), level(A, B) (heights less than 1.6 apart) and open(A, B) (level,
+                              and no wall between them). Somebody of home is asked City.buildingAt wherever YOU are
+     LVS.Cast.world() → "home" | "mumbai" ..., worldOf(R or family), homeSpot() → where you last stood at home, pending()
+     R._acct, R._needs        their purse and hunger for the instructor's card, never saved
+
    Saves: nothing of theirs is saved except by the modules you meet them through (talk, brain, looks), by R.id.
 
    ---- ADDED BY PART C (nothing above changes its meaning)
@@ -135,8 +148,9 @@
      R.vis    drawn just now, but for whether the camera looks their way
      R.sees   in view of the camera just now (looked at every few frames)      R.v   how fast they are walking
      trip2.pts are the points of the stretch being walked (stairs and rooms are worked out as they get there)
-     R.dest   { x, y, z }: where R.act happens. For the local you play begin() sets only this, and act, T, doing
-     goal(R)  for the one you play (R.played): the way to R.dest
+     T.spot.pts   from the floor beside it to the very spot (a bed, behind a counter)      R.exit   the same, back to the floor
+     T.to     { x, y, z }: for the local you play, where R.act happens: begin() sets it, goal() leads there
+     R.path   set by others while R stands (Sight): walked along, then R stands there up to 20 minutes, or until their day goes on
      mayHurry also when the clock runs faster than x5 and they are out of view. A clock set ahead or back by more than 20
               minutes puts everybody where their day has them
      eye()    also while bring() waits for somebody's storey: the stairs of it, so that it is opened and laid out
@@ -320,11 +334,11 @@ LVS.Locals = (function () {
   function basin(c, flat) { var L = (c.P && c.P.items || []).filter(function (q) { return q.flat === flat && q.name === "washbasin" && !q.hide; })[0]; if (!L) return null; var x = L.x + Math.sin(L.ry) * 0.72, z = L.z + Math.cos(L.ry) * 0.72, n = c.S.near({ x: x, z: z }); return n && hyp(n.x - x, n.z - z) < 0.3 ? { x: n.x, z: n.z, yaw: L.ry + Math.PI, key: "basin" } : null; }
   var SEATED = { tv: 1, eat: 1, study: 1 };
   function fix(R, T, c) {
-    if (T.spot && T.c === c) return T.spot; var rec = c.rec, S = c.S, s = null, L, i, tk = T.token, F = T.fam, act = T.act; T.c = c; T.spot = null; unhold(R);
+    if (T.spot && (T.c === c || T.put)) return T.spot; var rec = c.rec, S = c.S, s = null, q, L, i, tk = T.token, F = T.fam, act = T.act; T.c = c; T.spot = null; unhold(R);
     if (F) {
       var id = F.members[0].flat, H = id === null || id === undefined ? null : S.spots(id), try1 = function (L, n) { for (var i = 0; L && i < L.length; i++) { var q = L[(i + (n || 0)) % L.length]; if (mine(R, tk, q)) return q; } return null; };
       if (H) {
-        if (act === "sleep" || act === "nap") { s = F === R.family ? beds(F, H.bed || [])[R.id] : null; if (s && !mine(R, tk, s)) s = null; if (!s) s = try1((H.sofa || []).filter(function (q) { return R.role === "kid" || !F.members.some(function (o) { return o !== R && o.role === "kid" && o.spotTok === tk && o.pose === "sleep"; }); })); if (s) s = Object.assign({}, s, { lie: s.lie || s.seat || 0.42, seat: 0 }); }
+        if (act === "sleep" || act === "nap") { s = F === R.family ? beds(F, H.bed || [])[R.id] : null; if (s && !mine(R, tk, s)) s = null; if (!s) s = try1((H.sofa || []).filter(function (q) { return R.role === "kid" || !F.members.some(function (o) { return o !== R && o.role === "kid" && o.spotTok === tk && o.pose === "sleep"; }); })); if (s && s.head) { q = nav().lay(s, Pop.KINDS[Pop.formOf(R)].h * R.height); s = Object.assign({}, s, { x: q.x, z: q.z }); } else if (s) s = Object.assign({}, s, { lie: s.lie || s.seat || 0.42, seat: 0 }); }
         else if (act === "eat") s = try1(H.eat, R.order) || try1(H.sofa); else if (act === "tv" || act === "visit") s = try1(H.sofa) || try1(H.eat); else if (act === "study") s = try1(H.desk) || try1(H.eat); else if (act === "cook") s = try1(H.cook); else if (act === "wash") { s = basin(c, id); if (s && !mine(R, tk, s)) s = null; if (!s) s = try1(H.wash); }
         if (!s) s = try1(H.idle, R.seed % 5);
       }
@@ -332,18 +346,18 @@ LVS.Locals = (function () {
     } else {
       L = (T.act === "school" ? (rec.seats || []) : []).concat(T.act === "work" ? (rec.posts || []).slice().sort(function (a, b) { return fits(R, b) - fits(R, a); }) : NONE, rec.staffAt || NONE).filter(function (q, i, A) { return A.indexOf(q) === i && (q.k || 0) === c.k && Math.abs(q.y - rec.base - c.k * rec.fh) < 1; });
       if (T.act === "school") L = L.map(function (q, i) { return [(i * 7 + R.seed) % 97, q]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (q) { return q[1]; }); var from = S.near(c.k ? mouth(rec, c.k, true) : doorIn(rec)), n = T.act === "work" ? R.job.n || 0 : 0;
-      for (i = 0; i < Math.min(L.length, 16); i++) { var q = L[i], g = S.near(q); if (holder(q) && holder(q) !== R || !g || hyp(g.x - q.x, g.z - q.z) > (q.sit ? 1.3 : 0.7) || !S.path(from, g)) continue; if (n-- > 0) { s = s || q; continue; } s = q; break; }
-      if (s) { T.post = s; s = { x: s.x, z: s.z, yaw: s.yaw, seat: s.sit ? 0.45 : 0, key: "p" + s.x.toFixed(2) + "_" + s.z.toFixed(2), at: s.kind }; }
+      L = L.slice(0, 24).map(function (q) { var B = holder(q) && holder(q) !== R ? null : S.behind ? S.behind(q) : { pts: [q], tight: 0 }, g = B && S.near(B.pts[0]); return g && S.path(from, g) ? { q: q, pts: B.pts, tight: B.tight, fit: act === "work" ? fits(R, q) : 0 } : null; }).filter(Boolean).sort(function (a, b) { return b.fit - a.fit || (a.tight > 0.15) - (b.tight > 0.15); });
+      if (L.length) { q = L[Math.min(n, L.length - 1)]; T.post = q.q; s = { x: T.post.x, z: T.post.z, yaw: T.post.yaw, seat: T.post.sit ? 0.45 : 0, key: "p" + T.post.x.toFixed(2) + "_" + T.post.z.toFixed(2), pts: q.pts }; }
       else for (i = 0; i < 24 && !s; i++) { var b = rec.box, u = rngs(R.seed * 3 + i * 17), v = rngs(R.seed * 5 + i * 29), p = S.near({ x: b[0] + (b[1] - b[0]) * u, z: b[2] + (b[3] - b[2]) * v }); if (p && LVS.Interiors.has(rec.rings[0], p.x, p.z) && !V.L.people.some(function (o) { return o !== R && o.T && o.T.spot && o.T.rec === T.rec && o.T.k === T.k && hyp(o.T.spot.x - p.x, o.T.spot.z - p.z) < 0.9; }) && S.path(from, p)) s = { x: p.x, z: p.z, yaw: u * 6.28, key: "s" + R.id }; }
     }
-    if (!s) return null; s = T.spot = { x: s.x, z: s.z, yaw: s.yaw, lie: s.lie || 0, seat: s.seat || 0, key: s.key, pose: null };
+    if (!s) return null; s = T.spot = { x: s.x, z: s.z, yaw: s.yaw, lie: s.lie || 0, seat: s.seat || 0, key: s.key, pose: null, pts: (s.pts || (s.from ? [s.from] : [])).concat([{ x: s.x, z: s.z }]) };
     s.pose = s.lie ? "sleep" : act === "work" || act === "school" ? s.seat ? "study" : R.job && /teach/i.test(R.job.what) ? "teach" : "counter" : act === "visit" ? s.seat ? "tv" : null : SEATED[act] ? s.seat ? act : null : act === "cook" || act === "wash" ? act : s.seat ? "tv" : null; if (act === "wash" && s.key !== "basin") s.pose = null;
     keep(R, tk, s.key); if (T.post) R.post = T.post; return s;
   }
   function rngs(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function fits(R, q) { var w = R.job.what + " " + R.job.kind, k = q.kind || ""; return /teach/i.test(w) && k === "board" ? 4 : /cook|chef|kitchen|chai/i.test(w) && k === "stove" ? 3 : /office|clinic|doctor|account|clerk|teach/i.test(w) && /desk|office/.test(k) ? 2 : /counter|teller|display/.test(k) ? 1 : 0; }
   function holder(q) { for (var L = V ? V.L.people : NONE, i = 0; i < L.length; i++) if (L[i].post === q) return L[i]; return null; }
-  function unhold(R) { if (R.spotTok && R.spotTok.occ[R.spotKey] === R) delete R.spotTok.occ[R.spotKey]; R.spotTok = null; R.spotKey = null; R.post = null; if (R.bench) { R.bench.held = false; R.bench = null; } }
+  function unhold(R) { if (R.spotTok && R.spotTok.occ[R.spotKey] === R) delete R.spotTok.occ[R.spotKey]; R.spotTok = null; R.spotKey = null; R.post = null; }
 
   /* ================= setting out ================= */
   function release(R) { unhold(R); R.pose = null; R.lie = 0; R.seatH = 0; R.group = null; R.trip2 = null; R.wander = false; R.crossing = false; }
@@ -362,12 +376,12 @@ LVS.Locals = (function () {
   }
   // they are there: how they sit, stand or lie, and how long they stay
   function there(R) {
-    var T = R.T, s = T.spot || T; R.trip2 = null; R.state = "stay"; R.v = R.vx = R.vz = 0; R.crossing = false; R.pose = s.pose || null; R.lie = s.lie || 0; R.seatH = s.seat || 0; R.wander = !!T.wander; R.timer = T.wander ? 8 + R.rnd() * 14 : 0; if (s.yaw !== null && s.yaw !== undefined) R.face = s.yaw; if (R.lie || R.seatH) R.yaw = R.face; if (T.out || T.friend) R.stayTo = Math.max(R.stayTo, Pop.gameNow() + STAY); R.doing = doingText(R);
+    var T = R.T, s = T.spot || T; R.trip2 = null; R.exit = T.spot ? T.spot.pts : null; R.state = "stay"; R.v = R.vx = R.vz = 0; R.crossing = false; R.pose = s.pose || null; R.lie = s.lie || 0; R.seatH = s.seat || 0; R.wander = !!T.wander; R.timer = T.wander ? 8 + R.rnd() * 14 : 0; if (s.yaw !== null && s.yaw !== undefined) R.face = s.yaw; if (R.lie || R.seatH) R.yaw = R.face; if (T.out || T.friend) R.stayTo = Math.max(R.stayTo, Pop.gameNow() + STAY); R.doing = doingText(R);
   }
   function arrived(R) {                                   // (you, living their day, have got there: js/06c-cast.js)
-    if (!R.T) return; if (!R.played) { put(R); return; } there(R); if (R.T.spot) { R.x = R.T.spot.x; R.z = R.T.spot.z; } else if (R.T.out) { R.x = R.T.x; R.z = R.T.z; }
+    if (!R.T) return; if (!R.played) { put(R); return; } there(R); if (R.T.spot) { R.x = R.T.spot.x; R.z = R.T.spot.z; } else if (R.T.out) { R.x = R.T.x; R.z = R.T.z; } if (R.T.to) R.floorY = R.y = R.T.to.y;
   }
-  function aim(R) { var T = R.T, rec = recOf(T.rec), c = rec ? floorOf(rec, T.k) : null, s = c && c.s === "ok" ? fix(R, T, c) : null; R.dest = s ? { x: s.x, y: rec.base + T.k * rec.fh, z: s.z } : { x: T.x, y: rec ? T.k ? rec.base + T.k * rec.fh : rec.base : cur ? land(T.x, T.z) : 0, z: T.z }; if (rec && !s && T.k) { s = mouth(rec, T.k, true); R.dest.x = s.x; R.dest.z = s.z; } }
+  function aim(R) { var T = R.T, rec = recOf(T.rec), c = rec ? floorOf(rec, T.k) : null, s = c && c.s === "ok" ? fix(R, T, c) : null; T.to = s ? { x: s.x, y: rec.base + T.k * rec.fh, z: s.z } : { x: T.x, y: rec ? T.k ? rec.base + T.k * rec.fh : rec.base : cur ? land(T.x, T.z) : 0, z: T.z }; if (rec && !s && T.k) { s = mouth(rec, T.k, true); T.to.x = s.x; T.to.z = s.z; } }
   // back to their day, from wherever they stand now
   function resume(R) { R.state = "stay"; locate(R); release(R); if (!cur || R.plKey !== cur.key) begin(R, wanted(R, Pop.hourNow()), true); else { R.hidden = false; begin(R, wanted(R, Pop.hourNow()), false, Pop.gameNow()); } }
   function locate(R) { if (!cur || R.plKey !== cur.key) return; var tk = roomOf(R.x, R.y || R.floorY, R.z); R.inside = tk; R.rec = tk ? tk.rec : null; R.k = tk ? tk.k : 0; }
@@ -392,7 +406,7 @@ LVS.Locals = (function () {
   function chart(R, g) {
     var p = null, a, b, c, P = cur, o = P ? { ox: P.ox, oz: P.oz } : null;
     if (g.t === "in") {
-      c = floorOf(g.rec, g.k); if (c.s !== "ok") return c.s; if (g.b === "end" && !fix(R, R.T, c)) return "none"; a = spotOf(R, g, g.a); b = spotOf(R, g, g.b); var na = c.S.near(a), nb = c.S.near(b); if (!na || !nb) return "none"; p = c.S.path(na, nb); if (!p) return "none"; p = [a].concat(p, [b]); if (g.b === "door") p.push({ x: g.rec.doors[0].x, z: g.rec.doors[0].z }); if (g.a === "door") p.unshift({ x: g.rec.doors[0].x, z: g.rec.doors[0].z }); g.c = c;
+      c = floorOf(g.rec, g.k); if (c.s !== "ok") return c.s; if (g.b === "end" && !fix(R, R.T, c)) return "none"; a = [spotOf(R, g, g.a)]; b = g.b === "end" ? R.T.spot.pts : [spotOf(R, g, g.b)]; if (g.a === "me" && R.exit && hyp(R.exit[R.exit.length - 1].x - R.x, R.exit[R.exit.length - 1].z - R.z) < 0.6) a = a.concat(R.exit.slice(0, -1).reverse()); var na = c.S.near(a[a.length - 1]), nb = c.S.near(b[0]); if (!na || !nb) return "none"; p = c.S.path(na, nb); if (!p) return "none"; p = a.concat(p, b); if (g.b === "door") p.push({ x: g.rec.doors[0].x, z: g.rec.doors[0].z }); if (g.a === "door") p.unshift({ x: g.rec.doors[0].x, z: g.rec.doors[0].z }); g.c = c;
     } else if (g.t === "up") { if (!open(g.rec)) return "shut"; p = nav().stairs(g.rec, g.k, g.k1); if (!p) return "none"; }
     else if (g.t === "free") { a = { x: R.x, z: R.z }; b = { x: R.T.x, z: R.T.z }; p = [a, b]; }
     else {
@@ -492,7 +506,7 @@ LVS.Locals = (function () {
   /* ================= staying ================= */
   function stay(R, dt) {
     var T = R.T, s = T, rec = null, c = null; R.vx = R.vz = 0; R.v = 0;
-    if (R.path.length && !R.hidden) { var p = R.path[R.path.length - 1]; R.path = []; stroll(R, p.x, p.z, R.then && R.then.face); return; }      // (another module sends them a step aside)
+    if (R.path.length) { if (!R.hidden) sent(R); R.path = []; return; } if (T.put && Pop.gameNow() > T.put) { begin(R, R.act, false); return; }
     if (T.rec) {
       rec = recOf(T.rec); c = rec ? floorOf(rec, T.k) : SHUT; if (c.s !== "ok") { if (!R.hidden && (!open(rec) || !R.sees)) hide(R); return; }
       if (T.c !== c || !T.spot) { s = fix(R, T, c); if (!s) { if (!R.hidden && !R.sees) hide(R); return; } there(R); } s = T.spot;
@@ -501,6 +515,13 @@ LVS.Locals = (function () {
     var dx = s.x - R.x, dz = s.z - R.z, l = hyp(dx, dz); if (l > 1.1) { if (T.rec) back(R); else stroll(R, T.x, T.z); return; }
     if (l > 0.03) { var m = Math.min(l, 0.8 * dt), nx = R.x + dx / l * m, nz = R.z + dz / l * m, q = st.player; if (!bumps(R, nx, nz) && (R.lie || R.seatH || q.inVehicle || hyp(q.x - nx, q.z - nz) > 0.55 || hyp(q.x - nx, q.z - nz) > hyp(q.x - R.x, q.z - R.z))) set(R, nx, nz); }
     if (T.wander && !R.lie && (R.timer -= dt) < 0) { R.timer = 9 + R.rnd() * 16; var w = roomy(R, T.bx === undefined ? T.x + (R.rnd() - 0.5) * 7 : T.bx + (R.rnd() - 0.5) * (R.role === "kid" ? 6 : 9), T.bz === undefined ? T.z + (R.rnd() - 0.5) * 7 : T.bz + (R.rnd() - 0.5) * (R.role === "kid" ? 6 : 9), 2); if (T.bx === undefined) { T.bx = T.x; T.bz = T.z; } if (!R.sees && !LVS.LocalsDraw.has(R)) return; if (clear(R.x, R.z, w.x, w.z) && hyp(w.x - R.x, w.z - R.z) > 1.2) stroll(R, w.x, w.z); else if (R.rnd() < 0.5) R.face = R.yaw + (R.rnd() - 0.5) * 2; }
+  }
+  // another module (js/06s-sight.js) sends them along a path: they walk it and stand there
+  function sent(R) {
+    var p = R.path.map(function (q) { return { x: q.x, z: q.z, y: q.y }; }), a = p[0], b = p[p.length - 1], f = R.then ? R.then.face : null, T = R.T, rec = recOf(R.rec); if (hyp(b.x - R.x, b.z - R.z) < hyp(a.x - R.x, a.z - R.z)) p.reverse(); b = p[p.length - 1]; p.unshift({ x: R.x, z: R.z, y: p[0].y === undefined ? undefined : R.floorY });
+    unhold(R); R.exit = null; R.pose = null; R.lie = 0; R.seatH = 0; f = f === undefined ? null : f; R.T = { act: R.act, token: R.inside, rec: R.rec, k: R.k, x: b.x, z: b.z, yaw: f, out: !R.rec, label: T ? T.label : "", friend: null, fam: null, run: false, wander: false, put: Pop.gameNow() + 20, spot: rec ? { x: b.x, z: b.z, yaw: f, lie: 0, seat: 0, key: "put" + R.id, pose: null, pts: [{ x: b.x, z: b.z }] } : null, c: rec ? floorOf(rec, R.k) : null };
+    var g = leg("free", null, 0, "me", "end", 0), S = [0], Q = [p[0]]; if (rec) { g.t = "in"; g.rec = rec; g.k = R.k; g.c = R.T.c; } p.forEach(function (q) { var l = hyp(q.x - Q[Q.length - 1].x, q.z - Q[Q.length - 1].z); if (l > 0.03) { S.push(S[S.length - 1] + l); Q.push(q); } }); if (Q.length < 2) { there(R); return; } g.pts = Q; g.S = S; g.len = S[S.length - 1]; g.i = 0;
+    R.trip2 = { act: R.act, legs: [g], i: 0, pts: Q, len: g.len, s: 0, t0: Pop.gameNow(), due: 0, from: R.inside, to: R.inside, wait: 0 }; R.state = "walk";
   }
   // over open ground, straight there (and then as before)
   function stroll(R, x, z, face) { var T = R.T; T.x = x; T.z = z; T.yaw = face === undefined || face === null ? null : face; R.pose = null; R.trip2 = { act: R.act, legs: [leg("free", null, 0, "me", "end", hyp(x - R.x, z - R.z))], i: 0, pts: [], len: 0, s: 0, t0: Pop.gameNow(), due: 0, from: R.inside, to: T.token, wait: 0 }; R.state = "walk"; if (T.rec) { R.trip2.legs = [leg("in", recOf(T.rec), T.k, "me", "end", 3)]; } }
@@ -561,7 +582,7 @@ LVS.Locals = (function () {
   function update(dt) {
     if (!st) return; var t0 = performance.now(), h = Pop.hourNow(), now = Pop.gameNow(), i, R, L, p = st.player, jump = was !== null && Math.abs(now - was) > 20 + dt * Pop.clock.speed * 2; was = now;
     if (!cur || !V) {                                     // only their clock, one person a frame
-      R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); } if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
+      R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); } if (R && !R.played && R.root && R.root.parent) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; } if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
     }
     L = V.L.people; V.dt = dt; frameV(); if (jump) L.forEach(function (R) { if (!R.played && !R.talk && !R.ctl && !R.gest) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); dig();
     for (i = 0; i < L.length; i++) if (L[i].played) mirror(L[i], p); V.shown = L.filter(function (R) { return !R.hidden && !R.played; });
@@ -601,7 +622,7 @@ LVS.Locals = (function () {
     if (!T.rec || g && (g.t === "out" || g.t === "free")) { if (R.hidden && !g) set(R, T.x, T.z, land(T.x, T.z)); R.hidden = false; q = LVS.Physics.resolveCircle(R.x, R.z, 0.3); return { x: q.x, y: land(q.x, q.z), z: q.z, yaw: R.yaw }; }
     rec = g ? g.rec : recOf(T.rec); var k = g ? g.t === "up" ? R.k : g.k : T.k; if (!rec) return null; if (!rec.shaft && k) k = 0; LVS.Interiors.open(rec); q = mouth(rec, k, k > 0); y = rec.base + k * rec.fh; if (!rec.shaft) q = doorIn(rec); W.look = { x: q.x, y: y, z: q.z };
     try { while (V === W && R.hidden && performance.now() - t < 4000) { var c = floorOf(rec, k); if (c.s === "none") break; if (c.s === "ok" && !g) { stay(R, 0); if (T.spot) R.hidden = false; break; } await wait(40); } } finally { W.look = null; } if (V !== W) return null;
-    if (!R.hidden) { c = floorOf(rec, k); var n = c.s === "ok" && (R.lie || R.seatH || T.spot) ? c.S.near({ x: R.x, z: R.z }) : null; return { x: n ? n.x : R.x, y: R.floorY, z: n ? n.z : R.z, yaw: R.yaw }; }
+    if (!R.hidden) { c = floorOf(rec, k); var n = T.spot && !g ? T.spot.pts[0] : null; return { x: n ? n.x : R.x, y: R.floorY, z: n ? n.z : R.z, yaw: R.yaw }; }
     c = floorOf(rec, k); if (c.s === "none" || !rec.shaft && c.s !== "ok" && k) { q = doorOut(rec); return { x: q.x, y: land(q.x, q.z), z: q.z, yaw: Math.atan2(rec.doors[0].nx, rec.doors[0].nz) }; }
     R.hidden = false; late = { R: R, rec: rec, k: k, t: st.elapsed, x: q.x, z: q.z }; return { x: q.x, y: y, z: q.z, yaw: R.yaw };
   }
@@ -625,8 +646,8 @@ LVS.Locals = (function () {
   }
   // the way for somebody (you) at p to R, or to where R is going when you are R: { pts: [{ x, y, z, leg }] }
   function wayTo(R, p) {
-    var to = R.played ? { x: R.dest.x, y: R.dest.y, z: R.dest.z, rec: R.T.rec, k: R.T.k } : { x: R.x, y: R.floorY, z: R.z, rec: R.rec, k: R.k }, A = within(p.x, p.y, p.z), ka = A ? storeyAt(A, p.y) : 0, B = recOf(to.rec), out = [], o = cur;
-    function add(x, y, z, l) { out.push({ x: x, y: y, z: z, leg: l !== false }); } function across(rec, k, a, b) { var c = floorOf(rec, k), y = rec.base + k * rec.fh, q; if (c.s === "ok" && (q = c.S.path(c.S.near(a) || a, c.S.near(b) || b))) q.forEach(function (e) { add(e.x, y, e.z); }); add(b.x, y, b.z); } function climb(rec, a, b) { var q = open(rec) ? nav().stairs(rec, a, b) : null; if (q) q.forEach(function (e) { add(e.x, e.y, e.z); }); else { q = mouth(rec, b, a < b); add(q.x, rec.base + b * rec.fh, q.z); } }
+    var P1 = R.T && R.T.spot && (R.played || !R.trip2) ? R.T.spot.pts : null, D = R.T && R.T.to, to = R.played ? { x: D.x, y: D.y, z: D.z, rec: R.T.rec, k: R.T.k } : { x: R.x, y: R.floorY, z: R.z, rec: R.rec, k: R.k }, A = within(p.x, p.y, p.z), ka = A ? storeyAt(A, p.y) : 0, B = recOf(to.rec), out = [], o = cur;
+    function add(x, y, z, l) { out.push({ x: x, y: y, z: z, leg: l !== false }); } function across(rec, k, a, b) { var c = floorOf(rec, k), y = rec.base + k * rec.fh, q; if (b === to && P1) b = P1[0]; if (c.s === "ok" && (q = c.S.path(c.S.near(a) || a, c.S.near(b) || b))) q.forEach(function (e) { add(e.x, y, e.z); }); add(b.x, y, b.z); } function climb(rec, a, b) { var q = open(rec) ? nav().stairs(rec, a, b) : null; if (q) q.forEach(function (e) { add(e.x, e.y, e.z); }); else { q = mouth(rec, b, a < b); add(q.x, rec.base + b * rec.fh, q.z); } }
     if (R.hidden && !R.played && B) { var d0 = to.k ? mouth(B, to.k, true) : doorIn(B); to = { x: d0.x, y: B.base + to.k * B.fh, z: d0.z, rec: to.rec, k: to.k }; }      // (not to be seen yet: as far as the stairs of their storey, which lays it out)
     if (A && A === B) { if (ka !== to.k) { across(A, ka, p, mouth(A, ka, ka > to.k)); climb(A, ka, to.k); across(A, to.k, mouth(A, to.k, ka < to.k), to); } else across(A, ka, p, to); }
     else {
@@ -634,11 +655,11 @@ LVS.Locals = (function () {
       var r = nav().route(A ? { rec: A.id } : { x: p.x - o.ox, z: p.z - o.oz }, B ? { rec: B.id } : { x: to.x - o.ox, z: to.z - o.oz }); if (r) r.pts.forEach(function (e) { add(e.x + o.ox, land(e.x + o.ox, e.z + o.oz), e.z + o.oz); });
       if (B) { var e = doorOut(B), f = doorIn(B); add(e.x, land(e.x, e.z), e.z); add(f.x, B.base, f.z); if (to.k) { across(B, 0, f, mouth(B, 0, false)); climb(B, 0, to.k); across(B, to.k, mouth(B, to.k, true), to); } else across(B, 0, f, to); }
     }
-    add(to.x, to.y, to.z, false); return out;
+    if (P1 && !R.hidden) P1.forEach(function (e) { add(e.x, to.y, e.z); }); add(to.x, to.y, to.z, false); return out;
   }
   var trail = null;
   function goal(R, p) {
-    if (!cur || !V || R.plKey !== cur.key || R.played && !R.dest) { var q = viewOf(R); return { x: q.x, y: q.y, z: q.z, leg: q.wait }; } var py = p.y || 0, to = R.played ? R.dest : R, key = R.id + (R.T ? R.T.act : "") + (R.played ? 1 : 0) + R.hidden + (V.eye.rec ? V.eye.rec.id : ""), W = trail, i, b, bd, d;
+    if (!cur || !V || R.plKey !== cur.key || R.played && !(R.T && R.T.to)) { if (R.played) return null; var q = viewOf(R); return { x: q.x, y: q.y, z: q.z, leg: q.wait }; } var py = p.y || 0, to = R.played ? R.T.to : R, key = R.id + (R.T ? R.T.act : "") + (R.played ? 1 : 0) + R.hidden + (V.eye.rec ? V.eye.rec.id : ""), W = trail, i, b, bd, d;
     if (!W || W.key !== key || W.V !== V || hyp(W.x - to.x, W.z - to.z) > 1.5 || st.elapsed - W.t > 4 || W.lost) W = trail = { key: key, V: V, x: to.x, z: to.z, t: st.elapsed, i: 0, pts: wayTo(R, p), lost: false };
     b = W.i; bd = 1e9; for (i = W.i; i < Math.min(W.pts.length, W.i + 25); i++) { d = hyp(W.pts[i].x - p.x, W.pts[i].z - p.z) + Math.abs((W.pts[i].y || 0) - py) * 2; if (d < bd) { bd = d; b = i; } } if (bd > 9 && W.i > 0) W.lost = true; W.i = b; while (W.i < W.pts.length - 1 && hyp(W.pts[W.i].x - p.x, W.pts[W.i].z - p.z) < 0.7 && Math.abs(W.pts[W.i].y - py) < 1.2) W.i++; q = W.pts[W.i]; return { x: q.x, y: q.y, z: q.z, leg: q.leg || R.hidden && !R.played };
   }
