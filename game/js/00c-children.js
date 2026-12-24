@@ -41,9 +41,10 @@
        swapped into a resident's life; that swap keeps its own checks there
        (a known gap, kept on purpose).
      - js/05i-saree.js isChild: who wears a saree (a child's rig, you playing a
-       child, else the body's shape) stays there, untouched, while a question
-       about its shape fallback waits on the game's owner (see section 1).
-       What a child's saree is (modestSaree) is here.
+       child, a child resident in that body, else the body's shape) stays there;
+       before the shape decides, it asks sareeGrownUp here (section 5), so a
+       grown-up known to be one, in a body known to be a grown-up's, gets the
+       grown-up's saree. What a child's saree is (modestSaree) is here.
      - Where a check is made stays with the code that makes it: each module
        keeps a one-line call (its own name for it, such as isChild, kid, kidR,
        adult) with a comment pointing here, and passes in what only it knows
@@ -110,13 +111,15 @@ window.LVS = window.LVS || {};
      (childModel, refusedFor, actorIsChild, childForLook, and js/05i-saree.js
      isChild) see the model wherever it is.
      ⚠ The saree's own check (js/05i-saree.js isChild: a child's rig kind, you
-     playing a child or a child's model, else the body's shape: a head taller
-     than 0.165 of the body's height) stays in js/05i-saree.js, untouched. Its
-     shape fallback is known to read some grown-up 3D characters (Anya, Naina,
-     Zara) as children, which only gives them the covered child's saree style;
-     whether to change that is waiting on the game's owner, so it is kept
-     exactly as it was, where it was. What a child's saree is (modestSaree) is
-     here, in section 5.
+     playing a child or a child's model, a child resident in that body
+     (rigWornByChild), else the body's shape: a head taller than 0.165 of the
+     body's height) stays in js/05i-saree.js. The shape read some grown-up 3D
+     characters (Anya, Naina, Zara) as children; the game's owner asked that
+     they have the grown-up's saree, so before the shape decides, the saree
+     asks sareeGrownUp (section 5): only a wearer known to be grown up, in a
+     body known to be a grown-up's, skips the shape. Everyone else is judged
+     by the shape, as before. What a child's saree is (modestSaree) is here,
+     in section 5.
      =================================================================== */
   var ADULT_AGE = 18;                           // a grown-up from their 18th birthday
   var KID_ROLE = "kid";                         // js/06d-population.js role of a child
@@ -450,6 +453,93 @@ window.LVS = window.LVS || {};
   // 👠 Fashion Studio's saree choices never offered for a child (js/05e-fashionstudio.js; modestSaree would change them anyway)
   var SAREE_KID_NO = { sleeve: { none: 1 }, neck: { v: 1, sweetheart: 1, square: 1, halter: 1 }, cut: { corset: 1 }, style: { sleeveless: 1, halter: 1, corset: 1, princess: 1 } };
   var SAREE_KID_HIDDEN = ["back", "cut", "midriff"];        // the rows a child doesn't see at all (and no Low-cut box)
+
+  /* 🥻 who wears this rig (js/05i-saree.js isChild): the residents living in it (their own body,
+     or a 3D character's under a 🔁 Swap), the 3D character (👥 Cast) it belongs to (rig._charId,
+     or rig._castDef while js/06c-cast.js is still loading and dressing it), and you if you play
+     it. → { res: [residents], castId, src (the model), player: true/false }
+     The saree is made when the body is dressed. A child who moves into the body later (🔁 Swap,
+     js/06d-population.js setBody) has it made again, so rigWornByChild decides then. */
+  function rigWearers(rig, st) {
+    var P = LVS.Population, Cast = LVS.Cast, p = st && st.player, out = { res: [], castId: null, src: null, player: !!(p && p.rig === rig) };
+    if (P && P.all) P.all().forEach(function (R) { if (R && (R.rig === rig || (R.body && R.body.rig === rig))) out.res.push(R); });
+    if (out.player && p.resident && out.res.indexOf(p.resident) < 0) out.res.push(p.resident);
+    if (Cast && Cast.recs) {
+      if (rig._charId && Cast.recs[rig._charId]) out.castId = rig._charId;
+      else if (rig._castDef && rig._castDef.id) out.castId = rig._castDef.id;        // being loaded (js/06c-cast.js load: dressed before it is in the cast)
+      else if (Cast.rigOf) Object.keys(Cast.recs).forEach(function (id) { if (!out.castId && Cast.rigOf(id) === rig) out.castId = id; });
+      if (out.castId && Cast.srcOf) out.src = Cast.srcOf(out.castId);
+      var rec = out.castId && Cast.recs[out.castId];
+      if (rec && rec.inResident && out.res.indexOf(rec.inResident) < 0) out.res.push(rec.inResident);   // who lives in it under a swap
+    }
+    if (!out.src && out.player) out.src = p.customSrc || null;
+    if (!out.src && out.res.length && out.res[0].body) out.src = out.res[0].body.customSrc || null;
+    return out;
+  }
+  function grownPerson(R, st) { return !!R && !childForScenes(R) && adult(R, st); }
+  /* 🥻 is a child living in this rig? (a resident in it, or the one a 3D character's body is
+     swapped to, is a child). The saree is then a child's, whatever the body's shape. Any error: yes. */
+  function rigWornByChild(rig) {
+    if (!rig) return false;
+    try {
+      var st = LVS.State && LVS.State.state, w = rigWearers(rig, st);
+      return w.res.some(function (R) { return !grownPerson(R, st); }) || (w.player && playerIsChild(st));
+    } catch (e) { return true; }
+  }
+  // 👥 the game's own grown-up 3D characters (js/06c-cast.js DEFS, and the hero), by their id and file
+  var GROWN_CAST = Object.freeze({ hero: "", zia: "assets/zia.glb", ria: "assets/ria.glb", anya: "assets/anya.glb",
+    naina: "assets/people/women/naina.glb", zara: "assets/people/women/zara.glb" });
+  /* 🥻 may this rig have the grown-up's saree whatever its shape says (js/05i-saree.js isChild,
+     asked after its own child checks, before the shape)? The shape (a head big for the height)
+     reads some grown-up 3D characters as children, so the shape is skipped only when BOTH:
+     (a) whoever wears it is known to be a grown-up:
+         - you, playing it, with no child resident and not a child's model (playerIsChild); or
+         - a 3D character (👥 Cast) that no child lives in, under a swap or by bodyOf, and whose
+           model isn't a child's (childModel, a child's file name); or
+         - a resident whose body it is, grown up by every person check (childForScenes, adult);
+         and no one wearing it is a child (rigWornByChild);
+     (b) the body is positively a grown-up's:
+         - it has adult anatomy (hasAdultAnatomy, its materials); or
+         - its face and body keys are one of the grown-up bodies of js/08e-correctives.js
+           (Naina, Zara, Carol, Male); or
+         - it is one of the game's own grown-up 3D characters (GROWN_CAST: Anya, Zia, Ria, Naina,
+           Zara, the hero), from the game's own file.
+     Anything not known → false (the shape decides, as before). Any error → false. */
+  function sareeGrownUp(rig) {
+    if (!rig) return false;
+    try {
+      var st = LVS.State && LVS.State.state, p = st && st.player, w = rigWearers(rig, st), MP = LVS.ModelParts, Cast = LVS.Cast;
+      // (a) who
+      if (rigWornByChild(rig)) return false;
+      var src = w.src, ud = (src && src.userData) || {};
+      if (childFileNamed(ud.fileName) || childFileNamed(ud.srcUrl)) return false;
+      var known = false;
+      if (w.player) { if (playerIsChild(st) || (p.resident && !grownPerson(p.resident, st))) return false; known = true; }
+      if (w.castId) {
+        var P = LVS.Population, cid = w.castId, cdef = (Cast.recs[cid] && Cast.recs[cid].def) || rig._castDef || null;
+        if (cdef && (childFileNamed(cdef.fileName) || childFileNamed(cdef.file))) return false;     // its file says a child's (also while it is loaded)
+        if (!src && cdef) src = { userData: { charId: cid, fileName: cdef.fileName, srcUrl: cdef.file } };
+        if (P && P.all && P.all().some(function (R) { return R && R.bodyOf === cid && !grownPerson(R, st); })) return false;
+        if (!MP || !MP.childModel || MP.childModel("cast:" + cid, src)) return false;
+        known = true;
+      }
+      if (w.res.length) known = known || w.res.every(function (R) { return grownPerson(R, st); });
+      if (!known) return false;
+      // (b) the body
+      if ((rig.root && hasAdultAnatomy(rig.root)) || (src && src.traverse && hasAdultAnatomy(src))) return true;
+      var CK = LVS.Correctives;
+      if (CK && CK.VARS) {
+        if (rig.correctives && CK.VARS[rig.correctives.profile]) return true;
+        if (CK.profileOf && (rig.skinnedMeshes || []).some(function (m) { return !!CK.profileOf(m.morphTargetDictionary); })) return true;
+      }
+      if (w.castId && GROWN_CAST.hasOwnProperty(w.castId) && Cast && Cast.recs) {
+        var rec = Cast.recs[w.castId], def = rec ? rec.def : rig._castDef;
+        if (w.castId === "hero") return !!rec && !rec.def && !!ud.baseBody && !ud.charId && !ud.bodyKind;   // the game's hero (assets/hero.glb)
+        return !!def && def.id === w.castId && !def.added && !def.buf && !def.src && def.file === GROWN_CAST[w.castId];   // the game's own file, not one you loaded
+      }
+      return false;
+    } catch (e) { return false; }
+  }
   // 👠 the Fashion Studio is for grown-ups: playing a child, it doesn't open
   function fashionStudioRefused(resident) { return !!resident && resident.role === KID_ROLE; }
   // 👗 playing a child: no bare outfit (no outfit, or underwear only: bare(o), js/06k-brain.js bareOutfit) (js/12-main.js)
@@ -766,7 +856,7 @@ window.LVS = window.LVS || {};
     CITIZEN_KID_RND: CITIZEN_KID_RND, CITIZEN_KID_MAX: CITIZEN_KID_MAX, childShape: childShape,
     // 5. clothes and modesty
     ADULT_ITEM: ADULT_ITEM, adultKind: adultKind, kidNoKind: kidNoKind, adultOnlyItem: adultOnlyItem, refusedForChild: refusedForChild,
-    kindRefusedForChild: kindRefusedForChild, startingItemForChild: startingItemForChild, mustStayOn: mustStayOn, modestSaree: modestSaree,
+    kindRefusedForChild: kindRefusedForChild, startingItemForChild: startingItemForChild, mustStayOn: mustStayOn, modestSaree: modestSaree, sareeGrownUp: sareeGrownUp, rigWornByChild: rigWornByChild, GROWN_CAST: GROWN_CAST,
     SAREE_KID_NO: SAREE_KID_NO, SAREE_KID_HIDDEN: SAREE_KID_HIDDEN, fashionStudioRefused: fashionStudioRefused, outfitRefused: outfitRefused,
     bathAct: bathAct, mayBathe: mayBathe, softPartsRefused: softPartsRefused,
     // 6. shape keys

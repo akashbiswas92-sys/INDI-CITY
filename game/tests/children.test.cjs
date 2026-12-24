@@ -511,6 +511,88 @@ if (C) {
     ok(!miss.length, "the player's own checks ask playerIsChild too (fashion, outfits, swim, police, soft parts, animations, reactions; the Brain through adult(\"player\"))", miss);
   })();
 
+  /* ---------------- 2c. 🥻 the grown-up's saree (sareeGrownUp, rigWornByChild) ----------------
+     Every body here has a child's shape (a head big for the height), so the saree's shape alone
+     would say "a child": only a grown-up known to be one, in a body known to be a grown-up's, gets
+     the grown-up's saree. 👥 Cast as js/06c-cast.js keeps it (recs, rigOf, srcOf). */
+  (function () {
+    if (!LVS.Correctives) load("08e-correctives.js");
+    var geo = function (hy) { var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, hy, 0], 3)); return { geometry: g }; };
+    var bigHead = function (rig) { return LVS.Saree.isChild(rig, geo(1.2), { neck: [0, 0.98, 0] }, { minY: 0 }); };
+    var grownShape = function (rig) { return LVS.Saree.isChild(rig, geo(1.7), { neck: [0, 1.45, 0] }, { minY: 0 }); };
+    var mats = function (names) { return { traverse: function (f) { names.forEach(function (n) { f({ material: { name: n } }); }); } }; };
+    var wasCast = LVS.Cast, wasP = { rig: st.player.rig, src: st.player.customSrc, res: st.player.resident };
+    var DEF = { anya: "assets/anya.glb", zia: "assets/zia.glb", ria: "assets/ria.glb", naina: "assets/people/women/naina.glb", zara: "assets/people/women/zara.glb" };
+    var recs = {}, active = "hero";
+    function cast(id, o) {
+      o = o || {};
+      var rig = { _charId: id, root: mats(o.mats || ["Skin", "Hair"]), skinnedMeshes: [], correctives: o.prof ? { profile: o.prof } : undefined };
+      var src = { userData: Object.assign({ charId: id }, o.ud || {}), traverse: mats([]).traverse };
+      recs[id] = { id: id, name: id, def: o.noDef ? undefined : { id: id, file: o.file !== undefined ? o.file : DEF[id], added: !!o.added }, ped: { cust: { rig: rig, customSrc: src } } };
+      return rig;
+    }
+    LVS.Cast = { recs: recs, active: function () { return active; },
+      rigOf: function (id) { var r = recs[id]; if (!r) return null; if (id === active && !st.player.resident) return st.player.rig; return r.ped && r.ped.cust ? r.ped.cust.rig : r.inResident && r.inResident.rig || null; },
+      srcOf: function (id) { var r = recs[id]; if (!r) return null; if (id === active && !st.player.resident) return st.player.customSrc; return r.ped && r.ped.cust ? r.ped.cust.customSrc : null; } };
+    function play(id, R) { var r = recs[id]; st.player.rig = r.ped.cust.rig; st.player.customSrc = r.ped.cust.customSrc; st.player.resident = R || null; active = id; r.ped = null; }
+    function reset() { Object.keys(recs).forEach(function (k) { delete recs[k]; }); active = "hero"; st.player.rig = wasP.rig; st.player.customSrc = wasP.src; st.player.resident = wasP.res;
+      everyone.forEach(function (R) { delete R.rig; delete R.bodyOf; }); }
+    function t(fn) { try { return fn(); } finally { reset(); } }
+    var R = [];
+    try {
+      // grown-ups: the grown-up's saree (isChild false) though the shape says a child
+      ["anya", "zia", "ria"].forEach(function (id) { R.push(["the cast's " + id + " (by id, the game's file)", t(function () { return bigHead(cast(id)); }), false]); });
+      R.push(["Naina (Correctives profile)", t(function () { return bigHead(cast("naina", { prof: "Naina" })); }), false]);
+      R.push(["Zara (Correctives profile)", t(function () { return bigHead(cast("zara", { prof: "Zara" })); }), false]);
+      ["anya", "naina", "zara"].forEach(function (id) { R.push(["you play " + id, t(function () { cast(id, { prof: id === "anya" ? undefined : id[0].toUpperCase() + id.slice(1) }); play(id); return bigHead(st.player.rig); }), false]); });
+      R.push(["a grown-up resident (Anya's body under a swap)", t(function () { var rig = cast("anya"); recs.anya.ped = null; recs.anya.inResident = PEOPLE.woman25; PEOPLE.woman25.rig = rig; PEOPLE.woman25.bodyOf = "anya"; return bigHead(rig); }), false]);
+      R.push(["a grown-up resident in their own body with adult anatomy", t(function () { var rig = { root: mats(["Skin", "Genitals"]) }; PEOPLE.man30.rig = rig; return bigHead(rig); }), false]);
+      R.push(["you, a grown-up resident, in Naina's body", t(function () { var rig = cast("naina", { prof: "Naina" }); recs.naina.ped = null; recs.naina.inResident = PEOPLE.woman25; PEOPLE.woman25.rig = rig; st.player.rig = rig; st.player.resident = PEOPLE.woman25; return bigHead(rig); }), false]);
+      // children: still a child's saree
+      R.push(["a child resident in Anya's body (swap)", t(function () { var rig = cast("anya"); recs.anya.ped = null; recs.anya.inResident = PEOPLE.girl15; PEOPLE.girl15.rig = rig; PEOPLE.girl15.bodyOf = "anya"; return bigHead(rig) && grownShape(rig); }), true]);
+      R.push(["a child living Naina's life (bodyOf)", t(function () { var rig = cast("naina", { prof: "Naina" }); PEOPLE.girl15.bodyOf = "naina"; return bigHead(rig); }), true]);
+      R.push(["a child resident, adult anatomy and a grown-up's shape", t(function () { var rig = { root: mats(["Genitals"]), correctives: { profile: "Carol" } }; PEOPLE.boy9.rig = rig; return grownShape(rig); }), true]);
+      ["adult17", "baby", "formGirl", "societyKid", "kindRey"].forEach(function (k) { R.push(["a child resident (" + k + ") in a grown-up's body", t(function () { var rig = { root: mats(["Breast"]) }; PEOPLE[k].rig = rig; return grownShape(rig) && bigHead(rig); }), true]); });
+      R.push(["you play a child (boy9) in Anya's body", t(function () { cast("anya"); play("anya", PEOPLE.boy9); return bigHead(st.player.rig) && grownShape(st.player.rig); }), true]);
+      R.push(["you play boy.glb (Load 3D), a grown-up's shape", t(function () { cast("c2", { file: "", added: true, ud: { fileName: "boy.glb", baseBody: true } }); play("c2"); return grownShape(st.player.rig); }), true]);
+      R.push(["girl.glb as a cast character, adult anatomy", t(function () { return bigHead(cast("c3", { added: true, file: "", mats: ["Genitals"], ud: { fileName: "girl.glb" } })); }), true]);
+      R.push(["a kids/ model as a cast character, a profile", t(function () { return bigHead(cast("c4", { added: true, file: "", prof: "Naina", ud: { srcUrl: "assets/people/kids/sam.glb" } })); }), true]);
+      R.push(["an unknown body (nobody wears it)", t(function () { return bigHead({}); }), true]);
+      R.push(["an unknown body with adult anatomy, nobody known in it", t(function () { return bigHead({ root: mats(["Genitals"]) }); }), true]);
+      R.push(["your own Rina.glb (Load 3D), no grown-up body sign", t(function () { cast("c5", { added: true, file: "", ud: { fileName: "Rina.glb" } }); play("c5"); return bigHead(st.player.rig); }), true]);
+      R.push(["a grown-up resident in a body with no grown-up sign", t(function () { var rig = { root: mats(["Skin"]) }; PEOPLE.man30.rig = rig; return bigHead(rig); }), true]);
+      R.push(["'anya' that isn't the game's file", t(function () { return bigHead(cast("anya", { file: "assets/other.glb" })); }), true]);
+      R.push(["a loaded model given the id 'zia' (added)", t(function () { return bigHead(cast("zia", { added: true })); }), true]);
+      R.push(["Anya while she is loaded and dressed (rig._castDef, not in the cast yet)", t(function () { var rig = { _castDef: { id: "anya", file: DEF.anya }, root: mats(["Skin"]) }; return bigHead(rig); }), false]);
+      R.push(["a model you load, being dressed, with the id 'anya' (added)", t(function () { var rig = { _castDef: { id: "anya", file: DEF.anya, added: true, buf: {} }, root: mats(["Skin"]) }; return bigHead(rig); }), true]);
+      R.push(["a model being loaded, called boy.glb, adult anatomy", t(function () { var rig = { _castDef: { id: "c8", added: true, fileName: "boy.glb" }, root: mats(["Genitals"]) }; return bigHead(rig); }), true]);
+      R.push(["something fails (the city can't be read)", t(function () { var all = LVS.Population.all; LVS.Population.all = function () { throw new Error("x"); }; try { return bigHead(cast("anya")); } finally { LVS.Population.all = all; } }), true]);
+    } finally { LVS.Cast = wasCast; reset(); }
+    R.forEach(function (r) { ok(r[1] === r[2], (r[2] ? "🥻 a child's saree: " : "🥻 the grown-up's saree: ") + r[0], r[1]); });
+    // 🔁 a child who moves into a body later (a swap: js/06d-population.js setBody) has its grown-up saree made again, a child's
+    (function () {
+      var setBody = LVS.Population.setBody, W = LVS.Wardrobe, scene = st.scene, made = [];
+      peek("06d-population.js", "st = LVS.State.state");
+      st.scene = { add: function () {} };
+      LVS.Wardrobe = { dress: function (rig, j, o) { made.push(o && o.name); rig._sareeChild = LVS.Saree.isChild(rig, geo(1.7), { neck: [0, 1.45, 0] }, { minY: 0 }); } };
+      var out = [];
+      try {
+        ["girl15", "woman25"].forEach(function (k) {
+          made.length = 0;
+          var rig = cast("anya"); rig._sareeChild = false; rig._outfit = { name: "Silk saree" };
+          var snap = { rig: rig, root: { traverse: function () {}, visible: false }, joints: {} }, R0 = PEOPLE[k];
+          recs.anya.ped = null; recs.anya.inResident = R0; R0.bodyOf = "anya";
+          setBody(R0, snap);
+          out.push([k, made.slice(), rig._sareeChild]);
+          delete R0.body; delete R0.own; delete R0.root; delete R0.meshes; delete R0.clips; delete R0.shadow; reset();
+        });
+      } finally { LVS.Wardrobe = W; st.scene = scene; LVS.Cast = wasCast; reset(); }
+      ok(JSON.stringify(out) === JSON.stringify([["girl15", ["Silk saree"], true], ["woman25", [], false]]),
+        "🥻 a child swapped into Anya's body gets the saree made again, a child's; a grown-up keeps the grown-up's", out);
+    })();
+    ok(Object.isFrozen(C.GROWN_CAST) && !C.sareeGrownUp(null) && !C.rigWornByChild(null), "the grown-up cast list is frozen; no rig is no grown-up");
+  })();
+
   /* ---------------- 3. frozen ---------------- */
   (function () {
     "use strict";
