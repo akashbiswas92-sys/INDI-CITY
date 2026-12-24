@@ -17,3 +17,9 @@ Textures (assets/city/):
   plaster = painted_plaster_wall, grass = sparse_grass
   surfaces = patches of the above textures and of rock_face_03, concrete and the models' own textures, evened out
   (tools/bharat/surfaces.mjs)
+
+Vehicles of the real streets (vehicles-*.bin): our own work, modelled in numbers (tools/vehicles/); invented makes,
+  number plates, bus company, school and tea.
+People of the real streets (people.bin, people-moves.bin, people-body.webp, people-head.webp): the RocketBox bodies and
+  walks of assets/people/ (see the credit there), thinned out, recoloured, with kurtas, sarees, bags, umbrellas and
+  helmets of our own (tools/people/)
