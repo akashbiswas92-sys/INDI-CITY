@@ -630,7 +630,7 @@ LVS.Locals = (function () {
   function lateDoor() { var Q = late, p = st.player; if (!Q) return; if (st.elapsed - Q.t > 1 && p.resident !== Q.R || floorOf(Q.rec, Q.k).s === "ok" || hyp(p.x - Q.x, p.z - Q.z) > 1) { late = null; return; } if (st.elapsed - Q.t < 8 && floorOf(Q.rec, Q.k).s !== "none") return; late = null; var q = doorOut(Q.rec); p.x = q.x; p.z = q.z; p.y = land(q.x, q.z); LVS.Interiors.note(); }
 
   /* ================= asked by others ================= */
-  function near() { if (!cur || !V) return NONE; var y = LVS.Bharat.eye().y; return V.L.people.filter(function (R) { return R.lod === "body" && R.root && R.vis && !R.hidden && !R.played && Math.abs(R.floorY - y) < 1.6; }); }
+  function near() { if (!cur || !V) return NONE; var y = LVS.Bharat.eye().y; return V.L.people.filter(function (R) { return R.lod === "body" && R.root && (R.vis || R.root.visible) && !R.hidden && !R.played && Math.abs(R.floorY - y) < 1.6; }); }
   function folk() { var L = near(), me = st && st.player.resident; return cur && me && me.loc && me.plKey === cur.key ? L.concat(me) : L; }
   function watched() { var R = st && st.watch; return cur && R && R.loc && R.plKey === cur.key ? R : null; }
   function eye() { var R = watched(); if (!R) return V && V.look ? V.look : null; EYE.x = R.x; EYE.y = R.floorY; EYE.z = R.z; return EYE; }
@@ -685,5 +685,5 @@ LVS.Locals = (function () {
     byId: function (id) { return find(folks, id); }, familyById: function (id) { return find(fams, id); }, near: near, folk: folk, travel: travel, bring: bring,
     touch: touch, watched: watched, eye: eye, viewOf: viewOf, goal: goal, step: step, floor: floor, roomOf: roomOf,
     placesFor: placesFor, place: placeFor, holds: holds, outdoor: function () { return V ? V.outs : NONE; }, draw: function (C, ox, oz) { if (V) LVS.LocalsDraw.draw(C, ox, oz, V.L.people); }, plates: plates, mayHurry: mayHurry, cost: function () { return spent; },
-    _: function () { return V; }, _sight: function (R) { return look(R); }, _floor: floorOf };
+    _: function () { return V; }, _sight: function (R) { return look(R); }, _floor: floorOf, _me: function () { var p = st.player; if (p.resident && p.resident.loc) mirror(p.resident, p); } };
 })();
