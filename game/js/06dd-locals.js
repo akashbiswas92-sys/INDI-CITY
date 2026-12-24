@@ -228,5 +228,5 @@ LVS.Locals = (function () {
   return { init: init, update: update, arrive: arrive, leave: leave, present: present, people: function () { return folks; }, families: function () { return fams; },
     byId: function (id) { return find(folks, id); }, familyById: function (id) { return find(fams, id); }, near: near, folk: folk, travel: travel, bring: bring,
     touch: function (R) { if (R && R.loc) R.touchT = st.elapsed; }, watched: watched, eye: eye, viewOf: viewOf, goal: goal, step: step, floor: floor, roomOf: roomOf,
-    placesFor: placesFor, place: place, holds: holds, outdoor: function () { return NONE; }, draw: function () {}, plates: function () { return NONE; }, mayHurry: mayHurry, cost: function () { return spent; } };
+    placesFor: placesFor, place: place, holds: holds, outdoor: function () { return NONE; }, draw: function () {}, plates: function (rec, k) { return LVS.LocalsNav.plates(rec, k, fams.filter(function (f) { return f.home.building.rec === rec.id && f.home.k === k; })); }, mayHurry: mayHurry, cost: function () { return spent; } };
 })();

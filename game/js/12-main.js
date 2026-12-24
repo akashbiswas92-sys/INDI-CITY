@@ -824,8 +824,8 @@ LVS.Main = (function () {
       return;
     }
     // in the rooms of a home (js/03wc-flatdraw.js) it follows close behind your shoulder and never leaves the room
-    var RC = !st.focus && !p.inVehicle && (M === 0 || M === 1) && LVS.FlatDraw && LVS.FlatDraw.camera ? LVS.FlatDraw.camera(st.camera, ang, tilt, zoom) : null;
-    if (RC) { st.camIndoor = 0; if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), 0.016)) return; st.camera.lookAt(RC.x, RC.y, RC.z); return; }
+    var look = st.focus && LVS.Bharat ? LVS.Bharat.eye() : p, RC = (st.focus ? look !== p : !p.inVehicle) && (M === 0 || M === 1) && LVS.FlatDraw && LVS.FlatDraw.camera ? LVS.FlatDraw.camera(st.camera, ang, tilt, zoom) : null;
+    if (RC) { st.camIndoor = 0; if (!st.focus && LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), 0.016)) return; st.camera.lookAt(RC.x, RC.y, RC.z); return; }
     if (st.camera.fov === 66) { st.camera.fov = 60; st.camera.updateProjectionMatrix(); }
     // 📷 Top: straight down from above (indoors that's the roof lifted off)
     var topT = M === 3 ? 1 : 0;
