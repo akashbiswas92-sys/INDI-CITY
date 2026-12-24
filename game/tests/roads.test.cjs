@@ -1,7 +1,7 @@
 /* 🚗 The road side of the BUILT game, at home and in a real place: a crash leaves a dent, a garage takes it out again, the
    108 ambulance fetches somebody run down and puts them on the ward, and in Colaba a car knocks a grown-up over (they get
    up again and go on with their day) but never a child.
-     SMOKE_URL=http://localhost:4173/ node tests/roads.test.cjs [folder for pictures]
+     SMOKE_URL=http://localhost:4173/ node tests/roads.test.cjs [folder for pictures] [colaba]
    The game runs by the test's own clock (20 frames a second of game time), as in tests/locals.test.cjs. */
 "use strict";
 const { chromium } = require("playwright");
@@ -31,8 +31,9 @@ let bad = 0; const ok = (v, t, x) => { if (!v) bad++; console.log((v ? "  ok   "
   });
   const play = (f, a) => page.evaluate(f, a), pic = async (n, c, t) => { if (!DIR) return; await play(([c, t]) => T.look(c, t), [c, t]); await page.screenshot({ path: DIR + "/" + n + ".png" }); };
 
+  let r; if (process.argv[3] !== "colaba") {      // (the third word "colaba": only that part)
   console.log("a crash");
-  let r = await play(async () => {
+  r = await play(async () => {
     const st = LVS.State.state, G = LVS.Garage.list()[0], own = st.cars.filter(c => c.enterable && !c.traffic && !c.auto && !c.sunk && c.mesh.userData.vehicle && c.mesh.userData.vehicle.kind === "car" && c.mesh.visible), A = own[0], B = own[1], o = { cars: own.length }; T.A = A; T.B = B; o.in = await T.into(A);
     T.put(B, -35, 118, 0); T.put(A, -35, 104, 0); st.cars.forEach(c => { if (c !== A && c !== B && Math.abs(c.mesh.position.x + 35) < 3 && c.mesh.position.z > 90 && c.mesh.position.z < 130) c.mesh.position.z += 60; }); o.names = [A.desc, B.desc]; const n0 = (A.dents || []).length; o.t = await T.ram(A, 16, 4, () => (A.dents || []).length > n0); await T.go(1.5); st.keys.Space = false;
     o.a = (A.dents || []).length; o.b = (B.dents || []).length; o.damage = [A.damage, B.damage]; const p = A.mesh.position; o.p = [p.x, p.y, p.z]; o.yaw = A.yaw; return o;
@@ -64,6 +65,7 @@ let bad = 0; const ok = (v, t, x) => { if (!v) bad++; console.log((v ? "  ok   "
   r = await play(async () => { const o = {}, R = T.R, f = () => LVS.Emergency.cases().filter(k => k.w === R)[0]; o.t = await T.go(300, () => { const k = f(); return !!k && k.stage !== "treated"; }); o.stage = f() && f().stage; o.p = [R.x, R.z]; const k = f(); o.y = k && k.y; o.t3 = await T.go(400, () => !!f()); o.left = !!f(); o.ctl = R.ctl && R.ctl.mode; await T.go(5); o.state = R.state; return o; });
   ok(r.stage === "treated" && r.p[0] > -68 && r.p[0] < -47 && r.p[1] > 16 && r.p[1] < 58, "taken to a bed at City Hospital", { after: r.t, at: r.p }); ok(!r.left && !r.ctl, "well again, and back to their day", { after: r.t3, state: r.state });
 
+  }
   console.log("in Colaba");
   r = await play(async () => {
     const st = LVS.State.state, L = LVS.Locals, C = LVS.Children, o = {}; o.go = await (async () => { const q = L.travel("mumbai"); let d = false, v; q.then(x => { d = true; v = x; }); while (!d) { if (window._cb) T.one(); await T.wait(5); } return v; })(); LVS.Population.clock.min = 16 * 60; const D = LVS.Bharat._cur();
@@ -74,14 +76,21 @@ let bad = 0; const ok = (v, t, x) => { if (!v) bad++; console.log((v ? "  ok   "
     const back = [st.player.x, st.player.y, st.player.z]; st.player.x = four.x + D.ox + 2; st.player.z = four.z + D.oz; st.player.y = LVS.Physics.groundY(st.player.x, st.player.z); for (let i = 0; i < 12; i++) T.one(); T.V = four.car; o.desc = T.V && T.V.desc; if (!T.V) return o; const yaw = T.V.yaw, m = T.V.mesh.position; T.home0 = [m.x, m.z, yaw]; o.in = await T.into(T.V);
     T.put(T.V, back[0], back[2], 0); st.player.x = back[0]; st.player.z = back[2]; await T.go(2); return o;
   });
-  ok(r.go && r.in, "in a parked car of a street in Colaba", { cars: r.cars, desc: r.desc }); ok(r.who && r.who[0] && r.who[1], "people of the place are out", r);
+  ok(r.go && r.in, "in a parked car of a street in Colaba", { cars: r.cars, desc: r.desc }); ok(r.out > 0 && r.who[1], "children of the place are out", r);
   const hit = k => play(async k => {
-    const st = LVS.State.state, L = LVS.Locals, V = T.V, R = T[k], o = { from: [R.x, R.z] }, a0 = R.act; let best = null;
-    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; let free = true; for (let d = 1; d < 13; d += 1) { const x = R.x - Math.sin(a) * d, z = R.z - Math.cos(a) * d; if (LVS.Physics.resolveCircle(x, z, 1.1, 0, 0).hit || Math.abs((LVS.Bharat.ground(x, z, R.floorY + 1) || 0) - R.floorY) > 0.6 || L.people().some(q => q !== R && !q.hidden && Math.hypot(q.x - x, q.z - z) < 1.6)) { free = false; break; } } if (free) { best = a; break; } }
-    o.a = best; if (best === null) return o; T.put(V, R.x - Math.sin(best) * 10, R.z - Math.cos(best) * 10, best); st.player.x = V.mesh.position.x; st.player.z = V.mesh.position.z; let down = false; o.t = await T.ram(V, 13, 2, () => { if (R.ctl) down = true; return down; }); o.down = down; o.mode = R.ctl && R.ctl.mode; o.dy = Math.abs(R.y - R.floorY); await T.go(1.2); o.moved = Math.hypot(R.x - o.from[0], R.z - o.from[1]); o.p = [R.x, R.floorY, R.z]; o.cases = LVS.Emergency.cases().length; o.act = a0; return o;
+    const st = LVS.State.state, L = LVS.Locals, V = T.V; let best = null, run = 0, R = T[k]; const all = k === "K" ? [R].concat(L.people().filter(q => q.role === "kid" && q !== R && !q.rec && !q.hidden && q.lod === "body")) : [R];
+    // from where the car has a free run at them: 10 m, or failing that 6
+    for (run of [10, 6]) { for (R of all) { for (let i = 0; i < 16 && best === null; i++) { const a = i * Math.PI / 8; let free = true; for (let d = 1; d < run + 3; d += 1) { const x = R.x - Math.sin(a) * d, z = R.z - Math.cos(a) * d; if (LVS.Physics.resolveCircle(x, z, 1.1, 0, 0).hit || Math.abs((LVS.Bharat.ground(x, z, R.floorY + 1) || 0) - R.floorY) > 0.6 || L.people().some(q => q !== R && !q.hidden && Math.hypot(q.x - x, q.z - z) < (run > 6 ? 1.6 : 1.2))) { free = false; break; } } if (free) best = a; } if (best !== null) break; } if (best !== null) break; }
+    const o = { who: R.first, role: R.role, run, from: [R.x, R.z] }, a0 = R.act; o.a = best; if (best === null) return o; T.put(V, R.x - Math.sin(best) * run, R.z - Math.cos(best) * run, best); st.player.x = V.mesh.position.x; st.player.z = V.mesh.position.z; let down = false, near = 99; o.t = await T.ram(V, 13, 2, () => { if (R.ctl) down = true; const p = V.mesh.position; near = Math.min(near, Math.hypot(p.x - R.x, p.z - R.z)); return down; }); o.near = +near.toFixed(2); o.blood = !!(LVS.Children.mayBleed(R)); o.down = down; o.mode = R.ctl && R.ctl.mode; o.dy = Math.abs(R.y - R.floorY); await T.go(1.2); o.moved = Math.hypot(R.x - o.from[0], R.z - o.from[1]); o.p = [R.x, R.floorY, R.z]; o.cases = LVS.Emergency.cases().length; o.act = a0; return o;
   }, k);
-  r = await hit("K"); ok(r.a !== null && r.t && !r.down && r.moved < 6, "a child is moved aside, never knocked down", r);
-  r = await hit("G"); ok(r.down, "a grown-up is knocked over", r); ok(r.cases === 0, "no ambulance is sent to a place it can't reach");
+  r = await hit("K"); ok(r.a !== null && r.role === "kid" && r.near < 3.2 && !r.down && !r.blood && r.moved < 6, "a child is moved aside, never knocked down", r);
+  for (let n = 0; n < 6; n++) {      // (one behind a stall is out of the car's reach: the next, then)
+  await play(async () => {      // a grown-up who stands outdoors (a stall, a gate), wherever that is
+    const st = LVS.State.state, L = LVS.Locals, up = () => L.people().filter(q => LVS.Children.carHurts(q) && !q.rec && !q.trip2 && !q.ctl && !(T.tried = T.tried || []).includes(q)); T.out(); const me = st.player, near = up().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)); T.G = near[0];
+    for (const R of near.slice(0, 6)) { me.x = R.x + 3; me.z = R.z + 3; me.y = R.floorY; T.put(T.V, R.x + 8, R.z + 8, 0);      // (a car left 170 m behind is gone)
+      for (let i = 0; i < 3; i++) { await T.go(2); await T.wait(200); } if (R.lod === "body" && !R.trip2 && !R.rec) { T.G = R; break; } }
+    st.player.inVehicle = null; T.put(T.V, me.x, me.z, 0); await T.into(T.V); T.V = st.player.inVehicle; if (!T.V) throw new Error("not in a car");      /* (the nearest one) */ await T.go(0.1); });
+  r = await hit("G"); if (r.down || r.a !== null && r.near < 1.7) break; await play(() => { T.tried.push(T.G); }); } ok(r.down, "a grown-up is knocked over", r); ok(r.cases === 0, "no ambulance is sent to a place it can't reach");
   await pic("colaba-hit", [r.p[0] + 4, r.p[1] + 2.2, r.p[2] + 4], [r.p[0], r.p[1] + 0.4, r.p[2]]);
   r = await play(async () => { const o = {}, R = T.G; T.put(T.V, ...T.home0); T.out(); o.t = await T.go(90, () => !!R.ctl); o.ctl = R.ctl && R.ctl.mode; await T.go(12); o.lie = R.lie || R.ctlLie || 0; o.act = R.act; o.state = R.state; o.trip = !!R.trip2; o.ground = LVS.Bharat.ground(R.x, R.z, R.floorY + 0.4); return o; });
   ok(!r.ctl, "they get up again and go on with their day", r);
