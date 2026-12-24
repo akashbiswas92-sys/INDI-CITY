@@ -18,37 +18,17 @@
              post   [x, z] near a stall's place (the nearest of P.posts is taken)
              at     [x, z, yaw] a spot in the open
              A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
-             A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
-             A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
-             A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
-             A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
-             A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
    spots   key: { kind: "sea" | "market" | "park", label, at: [[x, z, yaw], ...] }   places to spend an hour
    families, each:
      n "04"  surname  skin (0.62 to 1)  home (a key of homes)  k (storey, 1 or higher)  bhk (the flat they'd like)
      off     minutes the whole family is early (-) or late (+): -25 to 25
      sea, market   the keys of THEIR spots, near enough for all of them
      play    (families with children) the key of the spot where they play after school
-     play    (families with children) the key of the spot where they play after school
-     play    (families with children) the key of the spot where they play after school
-     play    (families with children) the key of the spot where they play after school
-     play    (families with children) the key of the spot where they play after school
-     play    (families with children) the key of the spot where they play after school
      out     0 or 1: go out on even or odd evenings
-     pair    ["a", "b"]: the couple who share a bed. Left out: nobody does (brother and sister, a widow)
-     pair    ["a", "b"]: the couple who share a bed. Left out: nobody does (brother and sister, a widow)
-     pair    ["a", "b"]: the couple who share a bed. Left out: nobody does (brother and sister, a widow)
-     pair    ["a", "b"]: the couple who share a bed. Left out: nobody does (brother and sister, a widow)
-     pair    ["a", "b"]: the couple who share a bed. Left out: nobody does (brother and sister, a widow)
      pair    ["a", "b"]: the couple who share a bed. Left out: nobody does (brother and sister, a widow)
      who     c: a letter · first · kind man|woman|boy|girl · role adult|elder|kid · age · seed (never twice)
              outfit  a name from Population.OUTFITS[kind]
              off     their own minutes: -8 to 8
-             sea     (elders) the key of a spot nearer than the family's, for their own walks: 80 m at most
-             sea     (elders) the key of a spot nearer than the family's, for their own walks: 80 m at most
-             sea     (elders) the key of a spot nearer than the family's, for their own walks: 80 m at most
-             sea     (elders) the key of a spot nearer than the family's, for their own walks: 80 m at most
-             sea     (elders) the key of a spot nearer than the family's, for their own walks: 80 m at most
              sea     (elders) the key of a spot nearer than the family's, for their own walks: 80 m at most
              job     { at: a key of places, what: "minding the shop", from, to (hours), post: which of its posts (0, 1 ...) }
              late    true: works or stays out late, bed an hour later
@@ -99,9 +79,9 @@ LVS.LocalsData = {
     spots: {
       mid: { kind: "sea", label: "the seafront", at: [[52.3, 229.5, 1.17], [52.1, 230.9, 1.17], [51.3, 231.9, 1.17], [51.1, 233.3, 1.17], [50.3, 234.3, 1.17], [50, 235.7, 1.17], [49.3, 236.7, 1.17], [49, 238, 1.17], [48.3, 239.1, 1.17], [48, 240.4, 1.17]] },
       south: { kind: "sea", label: "the seafront", at: [[30.6, 281.6, 1.17], [29.8, 282.7, 1.17], [29.6, 284, 1.17], [28.8, 285.1, 1.17], [28.6, 286.4, 1.17], [27.8, 287.5, 1.17], [27.6, 288.8, 1.17], [26.8, 289.9, 1.17], [26.6, 291.2, 1.17], [25.8, 292.3, 1.17], [25.6, 293.6, 1.17], [24.8, 294.7, 1.17], [24.6, 296, 1.17], [23.8, 297.1, 1.17]] },
-      corner: { kind: "market", label: "the stalls", at: [[-42, 188, -1.57], [-43.5, 190.6, -2.62], [-41.7, 189.2, -1.92], [-45.5, 191, 2.96], [-40.5, 188, -1.57], [-41.2, 186.7, -1.24]] },
-      crossing: { kind: "market", label: "the stalls", at: [[-75.5, 262, -1.57], [-76.6, 260, -0.19], [-74, 262, -1.57], [-77.5, 265, 2.96], [-75.3, 265, -2.62], [-73.2, 260.7, -1.24]] },
-      bend: { kind: "park", label: "the bend of the lane", at: [[-18.5, 245, -1.57], [-19.3, 246.3, -2.62], [-20.8, 246.3, 2.61], [-21.5, 245, 1.56]] },
+      corner: { kind: "market", label: "the stalls", at: [[-43.5, 188, -1.57], [-43.5, 189.3, -2.27], [-42, 188, -1.57], [-43.5, 190.6, -2.62], [-45.5, 191, 2.96], [-41.7, 189.2, -1.92], [-42.3, 190.3, -2.27], [-44.3, 191.9, -2.97], [-41.2, 186.7, -1.24], [-40.5, 188, -1.57]] },
+      crossing: { kind: "market", label: "the stalls", at: [[-75.5, 262, -1.57], [-76.6, 260, -0.19], [-74, 262, -1.57], [-77.5, 265, 2.96], [-75.5, 259.4, -0.54], [-73.7, 263.2, -1.92], [-74.3, 264.3, -2.27], [-75.3, 265, -2.62], [-73.2, 260.7, -1.24], [-72.5, 262, -1.57]] },
+      bend: { kind: "park", label: "the bend of the lane", at: [[-18.5, 245, -1.57], [-19.3, 246.3, -2.62], [-20.8, 246.3, 2.61], [-21.5, 245, 1.56], [-20.7, 243.7, 0.51], [-19.2, 243.7, -0.54], [-17.7, 245.9, -1.92], [-20.4, 247.5, 2.96], [-20.4, 242.5, 0.16], [-18.5, 247.6, -2.62]] },
       lane: { kind: "park", label: "the quiet lane", at: [[2, 190, -1.57], [1.5, 191.3, -2.27], [2.8, 191, -1.92], [1.5, 192.6, -2.62], [-3, 190, 1.56], [-2.3, 188, 0.86], [2.8, 189, -1.24], [3.5, 190, -1.57], [2.7, 192.3, -2.27], [-3.3, 191.2, 1.91]] }
     },
     families: [
