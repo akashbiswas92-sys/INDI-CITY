@@ -2500,6 +2500,20 @@ new shape: a taller body or a bigger head carries its horns and tail along.)
 - `sw.js` caches models and textures on the device (refreshed in the
   background) and the pinned three.js builds, so a second visit is instant.
 - A "Loading city n/N" pill shows progress and hides itself when done.
+- ⏳ **Loading pace** (`js/12-main.js`): while the city is still being put
+  together (the residents, the islands' woods, the temple), a device where one
+  picture of the city costs more than 70 ms (a weak phone, or a computer
+  drawing without a graphics card, as the CI's headless browser does) draws a
+  picture at most a third of the time, and the rest of the time goes to
+  building. Before each of those pictures the shaders and textures of what is
+  shown are handed to the graphics side first, so they are made beside the
+  building instead of freezing the picture. Everything still moves every
+  frame; once the city is in, every frame is drawn again. Where pictures are
+  cheap nothing changes. The city looks the same once it's in; while it loads
+  on a slow device the picture is updated a few times a second (or, without a
+  graphics card, every few seconds).
+- The apartment blocks (`js/03t-blocks.js`) build their storeys with less
+  copying (the same geometry, about a quarter faster).
 
 ### Asset credits
 

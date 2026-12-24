@@ -1062,6 +1062,9 @@ LVS.Main = (function () {
     var lastT = performance.now(), lastMode = st.appMode;
     function animate(now) {
       requestAnimationFrame(animate);
+      // ⏳ while the city is still being put together on a slow device, not every frame is drawn (loadPace, below)
+      var draw = loadPace.draw(now); st.noDraw = !draw;
+      if (draw) loadPace.begin();
       var dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
       st.elapsed += dt;
@@ -1124,19 +1127,117 @@ LVS.Main = (function () {
           if (LVS.Bharat) LVS.Bharat.update(dt);
           updateCamera();
           if (LVS.Climate) { LVS.Climate.update(dt); LVS.Props.update(dt); }
-          if (LVS.Gloss) LVS.Gloss.update();                // 🪞 the ground's mirror image, once everything has moved (js/03x-gloss.js)
-          LVS.Controls.renderMinimap();
+          if (LVS.Gloss && draw) LVS.Gloss.update();        // 🪞 the ground's mirror image, once everything has moved (js/03x-gloss.js)
+          if (draw) LVS.Controls.renderMinimap();
         } else {
           st.camera.position.set(Math.sin(st.elapsed * 0.15) * 14, 7, Math.cos(st.elapsed * 0.15) * 22);
           st.camera.lookAt(0, 3, 0);
         }
-        st.renderer.render(st.scene, st.camera);
+        if (draw) { st.renderer.render(st.scene, st.camera); loadPace.end(); } else loadPace.prepare(st);
       }
     }
     requestAnimationFrame(animate);
   }
 
-  return { boot: boot, enterGame: enterGame, loadCharFile: loadCharFile, loadCharFromUrl: loadCharFromUrl, openMoCap: openMoCap, upgradeHero: upgradeHero,
+  /* ⏳ Loading pace. While the city is still being put together (the residents, the islands' woods,
+     the temple… until the title screen's ▶ ENTER and everything it waited for are in), on a device
+     where one picture of the city costs more than SLOW ms (a weak phone, a computer drawing without
+     a graphics card) a picture is drawn at most a third of the time (SHARE): the rest of the time goes
+     to building. Everything still moves every frame; only the drawing waits. Where a picture is cheap
+     nothing changes, and once the city is in, every frame is drawn again, for good.
+     A picture's cost is measured from the start of its frame to the first moment after the browser
+     has shown it (a message posted at the end of the frame arrives after that).
+     🎨 When the next picture is due, the shaders and textures of what is shown now are first handed to
+     the graphics side to be made ready (prepare), and the picture waits a little for them (HOLD a new
+     shader, HOLD_TEX a new texture, at most HOLD_MAX; with KHR_parallel_shader_compile and no new
+     texture, until the shaders are ready): that work then runs beside the building instead of
+     freezing the picture for seconds. Only what the next picture shows (in front of the camera) is
+     prepared: the same shaders and textures that picture itself would have made. */
+  var loadPace = (function () {
+    var SLOW = 70, SHARE = 2, HOLD = 250, HOLD_TEX = 30, HOLD_MAX = 4000;
+    var cost = 0, shownAt = 0, waiting = false, settled = false, worldAt = 0, t0 = 0, ch = null, prepAt = -1, holdTo = 0, texTo = 0, needPrep = false;
+    function loading() {
+      if (settled) return false;
+      var st = LVS.State.state, now = performance.now();
+      if (st.appMode !== "game" && st.appMode !== "title") return false;       // the studios draw every frame
+      if (window._worldReady && !worldAt) worldAt = now;
+      // (on the title screen the temple and the islands' woods don't load yet: they come once you're in the city)
+      var all = window._worldReady && (!LVS.Population || LVS.Population.ready()) &&
+        (st.appMode === "title" || ((!LVS.Temple || LVS.Temple.ready()) && (!LVS.IslandLife || LVS.IslandLife.ready())));
+      if (all || (worldAt && now - worldAt > 30000)) settled = true;          // (never held back for ever)
+      return !settled;
+    }
+    function begin() { t0 = performance.now(); }
+    function end() {
+      if (settled || waiting) return;
+      if (!ch) {
+        ch = new MessageChannel();
+        ch.port1.onmessage = function () { var c = performance.now() - t0; cost = cost ? cost * 0.5 + c * 0.5 : c; shownAt = performance.now(); waiting = false; };
+      }
+      waiting = true; ch.port2.postMessage(0);
+    }
+    function compiled() {                                    // every shader made (only known with KHR_parallel_shader_compile)
+      var R = LVS.State.state.renderer, ps = R.info.programs || [];
+      if (!R.extensions.has("KHR_parallel_shader_compile")) return false;
+      for (var i = 0; i < ps.length; i++) if (!ps[i].isReady()) return false;
+      return true;
+    }
+    function draw(now) {
+      if (!loading()) return true;
+      if (waiting) return false;                                                  // the last picture is still on its way
+      if (!(cost > SLOW)) return true;                                            // pictures are cheap here: every frame
+      if (now - shownAt < cost * SHARE) return false;
+      if (prepAt < shownAt) { needPrep = true; return false; }                    // its shaders and textures first
+      return now >= texTo && (now >= holdTo || compiled());
+    }
+    function prepare(st) {
+      if (!needPrep || !loading()) return;
+      needPrep = false; prepAt = performance.now();
+      var R = st.renderer, n0 = (R.info.programs || []).length, nt = 0;
+      try {
+        var list = inView(st);
+        // WebGLRenderer.compile(scene, camera, targetScene) takes the materials from scene.traverse() and the lights
+        // from targetScene: given this stand-in, only the objects in the picture are gone through (three r187)
+        R.compile({ traverse: function (f) { list.forEach(f); }, traverseVisible: function () {} }, st.camera, st.scene);
+        nt = upload(R, list);
+        R.getContext().flush();
+      } catch (e) { if (window.console) console.warn("loadPace.prepare:", e.message); }
+      holdTo = prepAt + Math.min(HOLD_MAX, ((R.info.programs || []).length - n0) * HOLD + nt * HOLD_TEX); texTo = prepAt + Math.min(HOLD_MAX, nt * HOLD_TEX);
+    }
+    // what the next picture will draw: shown, and in front of the camera (as the renderer itself picks them)
+    var fr = null, pm = null;
+    function inView(st) {
+      if (!fr) { fr = new THREE.Frustum(); pm = new THREE.Matrix4(); }
+      var cam = st.camera; cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
+      var out = [];
+      st.scene.traverseVisible(function (o) {
+        if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material || !o.layers.test(cam.layers)) return;
+        if (o.frustumCulled === false || (o.isSprite ? fr.intersectsSprite(o) : fr.intersectsObject(o))) out.push(o);
+      });
+      return out;
+    }
+    // the textures of those the graphics card hasn't been given yet: given now (as the next picture would)
+    function upload(R, list) {
+      var n = 0, seen = new Set();
+      function tex(t) {
+        if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isVideoTexture || !(t.version > 0)) return;
+        seen.add(t);
+        var img = t.image; if (!img || img.complete === false) return;
+        if (R.properties.get(t).__version === t.version) return;
+        R.initTexture(t); n++;
+      }
+      function mat(m) {
+        if (!m || seen.has(m)) return; seen.add(m);
+        for (var k in m) { var v = m[k]; if (v && v.isTexture) tex(v); }
+        if (m.uniforms) for (var u in m.uniforms) { var w = m.uniforms[u] && m.uniforms[u].value; if (w && w.isTexture) tex(w); }
+      }
+      list.forEach(function (o) { var m = o.material; if (Array.isArray(m)) m.forEach(mat); else mat(m); });
+      return n;
+    }
+    return { draw: draw, begin: begin, end: end, prepare: prepare, active: function () { return !settled && cost > SLOW && loading(); } };
+  })();
+
+  return { boot: boot, enterGame: enterGame, pacing: function () { return loadPace.active(); }, loadCharFile: loadCharFile, loadCharFromUrl: loadCharFromUrl, openMoCap: openMoCap, upgradeHero: upgradeHero,
     wearOutfit: wearOutfit, currentOutfit: currentOutfit, redressBody: redressBody, dressSnap: dressSnap, anyOutfit: anyOutfit, prepCustomRig: prepCustomRig, buildSavedRig: buildSavedRig, fixLegWeights: fixLegWeights, prepShadows: prepShadows, playerChanged: playerChanged, loadRig: loadRig, saveRig: saveRig };
 })();
 
