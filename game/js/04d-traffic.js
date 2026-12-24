@@ -45,6 +45,9 @@ LVS.Traffic = (function () {
     var u = v.c.mesh.userData;
     return u.driverSeat || (v.kind === "bus" ? { x: -0.65, y: 1.0, z: 3.8 } : { x: -0.38, y: 0.5, z: -0.1 });
   }
+  // how they sit: on a bench, low in a car seat with the feet forward, or astride a two-wheeler (js/06d-population.js)
+  function poseOf(v, s, what) { return s.bike ? "bike:" + v.c.mesh.userData.fleet.id + ":" + what : (s.f !== undefined ? "car" : "") + what; }
+  function floorOf(s) { return s.bike ? 0 : s.f || 0; }
   function seatsOf(v) { return v.c.mesh.userData.seats || []; }
   function world(v, s) {
     var c = v.c, m = c.mesh.position, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
@@ -81,9 +84,11 @@ LVS.Traffic = (function () {
     var dx = nb.x - n.x, dz = nb.z - n.z, l = Math.hypot(dx, dz) || 1, yaw = Math.atan2(dx, dz);
     placeAt(v, n.x - dz / l * v.lane, n.z + dx / l * v.lane, yaw);
   }
+  var signs = [];
   function stopSign(key) {
     var id = stopNode(key); if (id === undefined || id < 0) return;
     var n = I().nodes()[id], x = n.x + (n.z > -212 && n.x < 30 ? -9.6 : 4.5), z = n.z + 2;
+    signs.push({ x: n.x < 30 && n.z > -212 ? -8.45 : x, z: n.z, r: 7 });
     var g = new THREE.Group();
     var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0x444444 }));
     pole.position.y = 1.3; g.add(pole);
@@ -166,13 +171,14 @@ LVS.Traffic = (function () {
       var q = v.path[0], r = v.path[1];
       if ((q.x - p.x) * (r.x - q.x) + (q.z - p.z) * (r.z - q.z) < 0 && Math.hypot(q.x - p.x, q.z - p.z) < 25) v.pi = 1;
     }
+    v.path = LVS.Crash.viaGaps(v.c, v.path.slice(v.pi)); v.pi = 0;
   }
   function blockedAhead(v, look) {
     var c = v.c, m = c.mesh.position, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), half = v.kind === "bus" ? 1.3 : 1.0;
     function test(x, z, r) { var dx = x - m.x, dz = z - m.z, f = dx * fx + dz * fz; if (f < 0.5 || f > look) return false; return Math.abs(dx * fz - dz * fx) < half + r; }
     var p = st.player;
     if (!st.instructor && !st.away && !p.inVehicle && !p.swim && !p.ferry && test(p.x, p.z, 0.35)) return "player";   // (🎬 away in a studio: not there)
-    for (var i = 0; i < st.cars.length; i++) { var o = st.cars[i]; if (o !== c && !o.onFerry && test(o.mesh.position.x, o.mesh.position.z, 0.9)) return "car"; }
+    var veh = LVS.Crash.ahead(c, 1.3 + Math.abs(c.speed) * 0.9, st.cars.concat(st.police || [])); if (veh) { v.round = veh.side; return "car"; }      // bumper to bumper (js/04i-crash.js)
     if (st.peds) for (var j = 0; j < st.peds.length; j++) { var q = st.peds[j]; if (!q.off && !q.studioAway && test(q.x, q.z, 0.3)) return "ped"; }
     var R = st.residents || [];
     for (var k = 0; k < R.length; k++) { var r = R[k]; if (!r.ride && !r.inside && !r.studioAway && test(r.x, r.z, 0.3)) return "ped"; }
@@ -182,25 +188,27 @@ LVS.Traffic = (function () {
     var c = v.c, m = c.mesh.position, tgt = v.path[v.pi], spd = 0, err = 0;
     if (tgt) {
       var dx = tgt.x - m.x, dz = tgt.z - m.z, d = Math.hypot(dx, dz), last = v.pi >= v.path.length - 1;
-      if (d < (last ? 1.5 : v.kind === "bus" ? 4.5 : 3.2)) {
+      if (d < (tgt.r || (last ? 1.5 : v.kind === "bus" ? 4.5 : 3.2))) {
         v.pi++;
         if (v.pi >= v.path.length) { v.path = []; var th = v.then; v.then = null; c.speed *= 0.3; if (th) th(); return; }
         tgt = v.path[v.pi]; dx = tgt.x - m.x; dz = tgt.z - m.z; d = Math.hypot(dx, dz);
       }
-      var want = Math.atan2(dx, dz); err = Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw));
+      var want = Math.atan2(dx, dz) + (v.nudgeT > 0 && v.round ? v.round * 0.55 : 0); err = Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw));
       var cruise = (tgt.kind === "track" ? 7 : 10) * (v.kind === "bus" ? 0.75 : v.kind === "police" ? 1.1 : 1);
       var rem = d; for (var k = v.pi + 1; k < v.path.length && rem < 40; k++) rem += Math.hypot(v.path[k].x - v.path[k - 1].x, v.path[k].z - v.path[k - 1].z);
       spd = Math.min(cruise, 1.5 + rem * 0.5) * Math.max(0.25, 1 - Math.abs(err) / 1.6);
-      if (Math.abs(err) > 2.3) spd = 1.6;
+      if (Math.abs(err) > 2.3) spd = 1.6; if (tgt.slow) spd = Math.min(spd, tgt.slow + Math.max(0, d - 4) * 0.5);
       var look = (v.kind === "bus" ? 7.5 : 3.5) + Math.abs(c.speed) * 0.9, bl = blockedAhead(v, look);
-      if (bl && bl !== "player") { v.blockT += dt; if (v.blockT > 4) { v.nudgeT = 2.5; v.blockT = 0; } } else if (!bl) v.blockT = 0;
-      if (v.nudgeT > 0) { v.nudgeT -= dt; if (bl !== "player") { spd = Math.min(spd, 1.4); bl = false; } }
+      if (bl && bl !== "player") { v.blockT += dt; if (v.blockT > 4) { v.nudgeT = 3.5; v.blockT = 0; } } else if (!bl) v.blockT = 0;
+      if (v.nudgeT > 0) { v.nudgeT -= dt; if (bl !== "player") { spd = Math.min(spd, 1.8); bl = false; } }
+      c.why = bl;
       if (bl === "car" && last && d < 14 && Math.abs(c.speed) < 0.5) { v.path = []; var th2 = v.then; v.then = null; c.speed = 0; if (th2) th2(); return; }
       if (bl) {
         spd = 0; v.horn += dt;
         if (bl === "player" && v.horn > 1.6) { v.horn = 0; if (Math.hypot(st.player.x - m.x, st.player.z - m.z) < 30 && LVS.Audio.horn) LVS.Audio.horn(); }
       } else v.horn = 0;
       var rate = (v.kind === "bus" ? 1.1 : 1.7) * Math.min(1, 0.35 + Math.abs(c.speed) / 5);
+      if (c.backT > 0) { spd = -1.8; err = -err; }                // wedged: backing off (js/04i-crash.js)
       c.yaw += Math.max(-rate * dt, Math.min(rate * dt, err * Math.min(1, dt * 4) * 3));
     }
     c.speed += (spd - c.speed) * Math.min(1, dt * (spd < c.speed ? 3.2 : 1.4));
@@ -213,7 +221,7 @@ LVS.Traffic = (function () {
     if (v.offDuty) {
       v.state = "home";
       driveTo(v, I().nearestNode(v.park.x, v.park.z), function () {
-        v.path = [{ x: v.park.x, z: v.park.z + 6, kind: "road" }, { x: v.park.x, z: v.park.z, kind: "road" }]; v.pi = 0;
+        v.path = [{ x: v.park.x, z: v.park.z + 6, kind: "road" }, { x: v.park.x, z: v.park.z, kind: "road" }]; v.path = LVS.Crash.viaGaps(v.c, v.path); v.pi = 0;
         v.then = function () { parkAndLeave(v); };
       });
       return;
@@ -235,7 +243,7 @@ LVS.Traffic = (function () {
 
   /* ---------------- 🚌 at a stop ---------------- */
   function aheadOf(v) { var S = v.line.stops, out = []; for (var k = v.stop + v.dir; k >= 0 && k < S.length; k += v.dir) out.push(S[k]); return out; }
-  function doorWorld(v) { var w = v.kind === "bus" ? { x: -1.9, z: 3.4 } : { x: -1.6, z: 0 }; return world(v, w); }
+  function doorWorld(v) { var w = v.c.mesh.userData.door || (v.kind === "bus" ? { x: -1.9, z: 3.4 } : { x: -1.6, z: 0 }); return world(v, w); }
   function freeSeat(v) {
     var S = seatsOf(v);
     for (var k = 0; k < S.length; k++) if (!v.pax[k] && !(st.player.bus && st.player.bus.v === v && st.player.bus.k === k)) return k;
@@ -284,7 +292,7 @@ LVS.Traffic = (function () {
     var c = v.c;
     if (v.driver) {
       var s = seatOf(v), w = world(v, s), R = v.driver;
-      R.x = w.x; R.z = w.z; R.yaw = R.face = c.yaw; R.rideY = w.y + (s.f || 0); R.seatH = s.y - (s.f || 0); R.pose = s.f !== undefined ? "cardrive" : "drive"; R.state = "ride";
+      R.x = w.x; R.z = w.z; R.yaw = R.face = c.yaw; R.rideY = w.y + floorOf(s); R.seatH = s.y - floorOf(s); R.pose = poseOf(v, s, "drive"); R.state = "ride";
     }
     var S = seatsOf(v);
     v.pax.forEach(function (q, k) {
@@ -300,7 +308,7 @@ LVS.Traffic = (function () {
         R.doing = "on the bus to " + stopName(q.dest);
       }
       var s2 = S[k] || { x: 0, y: 1.0, z: 0 }, w2 = world(v, s2);
-      R.x = w2.x; R.z = w2.z; R.yaw = R.face = c.yaw; R.rideY = w2.y + (s2.f || 0); R.seatH = s2.y - (s2.f || 0); R.pose = s2.f !== undefined ? "carride" : "ride"; R.state = "ride";
+      R.x = w2.x; R.z = w2.z; R.yaw = R.face = c.yaw; R.rideY = w2.y + floorOf(s2); R.seatH = s2.y - floorOf(s2); R.pose = poseOf(v, s2, "ride"); R.state = "ride";
     });
   }
 
@@ -352,9 +360,9 @@ LVS.Traffic = (function () {
     if (!p.root) return;
     if (p.humanRig) { p.root.visible = false; return; }
     p.root.visible = !st.instructor;
-    p.root.position.set(w.x, w.y + (s.f || 0), w.z); p.root.rotation.set(0, v.c.yaw, 0);
+    p.root.position.set(w.x, w.y + floorOf(s), w.z); p.root.rotation.order = "YXZ"; p.root.rotation.set(0, v.c.yaw, s.bike ? v.c.lean || 0 : 0);
     if (p.rig && P() && P().rideClip) {
-      var clips = P().rideClip(p.rig, p.root.scale.y, (s.f !== undefined ? "car" : "") + pose, s.y - (s.f || 0));
+      var clips = P().rideClip(p.rig, p.root.scale.y, poseOf(v, s, pose), s.y - floorOf(s));
       if (clips) LVS.Animator.update(p.rig, "pose", st.elapsed, p.restPose, clips);
     }
   }
@@ -519,5 +527,8 @@ LVS.Traffic = (function () {
 
   return { init: init, update: update, slots: slots, own: own, mine: mine, vehOf: vehOf, driverSpot: driverSpot, boardDriver: boardDriver,
     endShift: endShift, jobText: jobText, tryBus: tryBus, busNear: busNear, leaving: leaving, jack: jack, lines: function () { return LINES; },
-    list: function () { return V; }, BUS_FARE: BUS_FARE, _next: next, _atStop: atStop };
+    list: function () { return V; }, BUS_FARE: BUS_FARE, _next: next, _atStop: atStop,
+    // you at the wheel of any vehicle of LVS.Fleet; where the kerb is spoken for (parked owners, stops)
+    placeDriver: function (c) { var v = { c: c, kind: "car" }; placePlayer(v, seatOf(v), "drive"); },
+    kerbs: function () { return V.map(function (v) { return { x: v.park.x, z: v.park.z, r: v.kind === "bus" ? 6.5 : 3.2 }; }).concat(signs); } };
 })();

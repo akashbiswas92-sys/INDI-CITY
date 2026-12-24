@@ -412,7 +412,7 @@ LVS.City = (function () {
   var dressed = null, dressKey = "", dressV = 0, GHOST = null;
   function isHome(b) { return b && (b.kind === "house" || b.kind === "flat"); }
   // shops, the hospital, the school and the police station: the same, but only these of theirs (the rest stay as they are)
-  var FITS = { shelf: ["shop_shelf", 0.22], goods: [null] }; ["toilet", "bsink", "bucket", "clock", "frame", "plant", "fan"].forEach(function (k) { FITS[k] = FIT[k]; }); FITS.hospbed = ["hospital_bed", 1.06]; FITS.ochair = ["office_chair", 0]; FITS.woodshelf = ["bookshelf", 0.18];
+  var FITS = { shelf: ["shop_shelf", 0.22], goods: [null], drip: [null] }; ["toilet", "bsink", "bucket", "clock", "frame", "plant", "fan"].forEach(function (k) { FITS[k] = FIT[k]; }); FITS.hospbed = ["hospital_bed", 1.06]; FITS.ochair = ["office_chair", 0]; FITS.woodshelf = ["bookshelf", 0.18];
   function fitOf(b, type) { var f = isHome(b) ? FIT : b ? FITS : null; if (type === "woodshelf" && b && (b.kind === "shop" || b.kind === "hospital")) return null; return f && f[type]; }
   function fits(pl, type) { return pl.bld >= 0 && LVS.Fittings && LVS.Fittings.place && !!fitOf(buildings[pl.bld], type); }
   function ghosts(pt) {
@@ -428,7 +428,7 @@ LVS.City = (function () {
     if (dressed) { root.remove(dressed); if (dressed.userData.dispose) dressed.userData.dispose(); dressed = null; }
     if (!B) return;
     var L = [], n = 0;
-    Object.keys(FIT).forEach(function (type) {
+    Object.keys(Object.assign({}, FIT, FITS)).forEach(function (type) {      // (hospital beds, office chairs and shop shelves are only in the second list)
       var f = fitOf(B, type), pt = props[type]; if (!f || !f[0] || !pt) return;
       pt.place.forEach(function (pl) {
         if (pl.bld !== B.idx || pl.lv !== lv || pl.del) return; n++;
@@ -1233,7 +1233,7 @@ LVS.City = (function () {
     B.wall(false, 9, -20, 20, ext, inn, [win(-18.5, -15.5), win(-13, -10), { a: -6.5, b: -2.2, y0: 0.4, y1: 2.6 }, { a: -2, b: 2, y0: 0, y1: 2.6, door: true }, { a: 2.2, b: 6.5, y0: 0.4, y1: 2.6 }, win(10, 13), win(15.5, 18.5)]);
     B.wall(false, -9, -20, 20, inn, ext, [win(-19, -17), win(-15, -13), win(-11, -9), win(10, 13), win(15, 18)]);
     B.wall(true, -20, -9, 9, inn, ext, [win(-6, -3), win(3, 6)]);
-    B.wall(true, 20, -9, 9, ext, inn, [win(-6, -3), win(3, 6)]);
+    B.wall(true, 20, -9, 9, ext, inn, [win(-6, -3), { a: -0.85, b: 0.85, y0: 0, y1: 2.3, door: true }, win(3, 6)]);      // (casualty: js/06zc-emergency.js)
     // wings: corridor z[-1,1]; lobby x[-8,8]
     var dr = function (a) { return { a: a - 0.6, b: a + 0.6, y0: 0, y1: 2.2, door: true }; };
     B.wall(true, -8, -9, 9, inn, ward, [dr(0)]);

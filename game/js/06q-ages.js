@@ -216,6 +216,7 @@ LVS.Ages = (function () {
       v2.set(R.x - rx * 0.42 + fx * 0.15, R.y + 0.01, R.z - rz * 0.42 + fz * 0.15);
       v4.set(v2.x - rx * 0.12 + fx * 0.05, R.y + 0.86 * Math.min(1.1, sy / 0.9), v2.z - rz * 0.12 + fz * 0.05);
       if (R.lie) { v2.y = v4.y = -100; }
+      if (R.ctl && R.ctlLie > 0.3) { var gy = PH.groundY(v2.x, v2.z) + 0.02; v2.y = gy; v4.set(v2.x - rx * 0.5 - fx * 0.7, gy, v2.z - rz * 0.5 - fz * 0.7); }        // fell with them: on the ground
       placeStick(S, v2, v4, R.yaw);
     }
   }

@@ -77,7 +77,7 @@ LVS.Population = (function () {
     return f;
   }
   // a resident free to change body now (not played, bathing, undressed, riding, gone, in a borrowed or their own body)
-  function freeToRefit(R) { return !(R.played || R.bathing || R.undressed || R.state === "ride" || R.gone || R.body || R.bodyOf || (R.personal && R.personal.customSrc)); }
+  function freeToRefit(R) { return !(R.played || R.bathing || R.undressed || R.swim || R.gone || R.body || R.bodyOf || (R.personal && R.personal.customSrc)); }
   function refit(R) {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
@@ -141,7 +141,20 @@ LVS.Population = (function () {
         { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.95, hem: -0.1, fit: 0.016, fabric: "cotton", pal: "shirt", ci: [0] },
         { kind: "bottom", style: "trousers", waist: 0.8, leg: 1.0, fit: 0.024, fabric: "suit", pal: "pants", ci: [0] },
         { kind: "top", style: "blazer", neck: "v", vDepth: 0.3, sleeve: 0.97, hem: -0.7, fit: 0.04, fabric: "cotton", color: 0xf7f7f5, color2: 0xd0d0d0 },
-        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] }
+        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] },
+      // 🏥🚑🔧 (new uniforms go at the end: residents keep the number of theirs)
+      { name: "Nurse's whites", job: "nurse", pieces: [
+        { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.35, hem: -0.12, fit: 0.018, fabric: "canvas", color: 0xf6f7f6 },
+        { kind: "bottom", style: "trousers", waist: 0.82, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0xf2f3f2 },
+        { kind: "shoes", style: "loafer", color: 0xf0f0ee, color2: 0xe4e4e0 }] },
+      { name: "108 crew uniform", job: "paramedic", pieces: [
+        { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.35, hem: -0.12, fit: 0.018, fabric: "canvas", color: 0x9fc0dc },
+        { kind: "bottom", style: "trousers", waist: 0.82, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x1c2742 },
+        { kind: "shoes", style: "boot", color: 0x15161a, color2: 0x0c0d10 }] },
+      { name: "Mechanic's overalls", job: "mechanic", pieces: [
+        { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.35, hem: -0.12, fit: 0.018, fabric: "canvas", color: 0x33445c },
+        { kind: "bottom", style: "trousers", waist: 0.82, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x2a3444 },
+        { kind: "shoes", style: "sandal", color: 0x2a2018, color2: 0x2a2018 }] }
     ],
     woman: [
       // 🥻 the drape, the pleats and the pallu (js/05i-saree.js); colours: body, border, blouse
@@ -168,7 +181,19 @@ LVS.Population = (function () {
         { kind: "top", style: "tee", neck: "v", vDepth: 0.12, sleeve: 0.62, hem: -0.6, fit: 0.02, fabric: "cotton", pal: "salwar", ci: [0, 2] },
         { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.98, fit: 0.03, fabric: "cotton", pal: "salwar", ci: [1] },
         { kind: "top", style: "blazer", neck: "v", vDepth: 0.3, sleeve: 0.97, hem: -0.75, fit: 0.045, fabric: "cotton", color: 0xf7f7f5, color2: 0xd0d0d0 },
-        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] }
+        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] },
+      { name: "Nurse's whites", job: "nurse", pieces: [
+        { kind: "top", style: "tee", neck: "crew", sleeve: 0.35, hem: -0.6, fit: 0.02, fabric: "canvas", color: 0xf6f7f6 },
+        { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0xf2f3f2 },
+        { kind: "shoes", style: "loafer", color: 0xf0f0ee, color2: 0xe4e4e0 }] },
+      { name: "108 crew uniform", job: "paramedic", pieces: [
+        { kind: "top", style: "tee", neck: "crew", sleeve: 0.35, hem: -0.12, fit: 0.02, fabric: "canvas", color: 0x9fc0dc },
+        { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x1c2742 },
+        { kind: "shoes", style: "boot", color: 0x15161a, color2: 0x0c0d10 }] },
+      { name: "Mechanic's overalls", job: "mechanic", pieces: [
+        { kind: "top", style: "tee", neck: "crew", sleeve: 0.35, hem: -0.12, fit: 0.02, fabric: "canvas", color: 0x33445c },
+        { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x2a3444 },
+        { kind: "shoes", style: "sandal", color: 0x2a2018, color2: 0x2a2018 }] }
     ],
     boy: [
       { name: "T-shirt & shorts", pieces: [
@@ -398,7 +423,7 @@ LVS.Population = (function () {
     rig.root.position.set(R.x, R.y, R.z);
     rig.root.rotation.y = R.yaw;
     st.scene.add(rig.root);
-    R.rig = rig; R.root = rig.root;
+    R.rig = rig; R.root = rig.root; R.clips = {};       // (seat poses are fitted to the body: a new one is measured afresh)
     R.meshes = [];
     rig.root.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; R.meshes.push(o); } });
     R.shadow = true;
@@ -676,6 +701,13 @@ LVS.Population = (function () {
       if (sl.job === "police" && Q.kind === "man") Q.outfit = OUT.man.filter(function (o) { return o.job === "police"; })[0].idx;
       LVS.Traffic.own(sl.i, Q);
     });
+    // the hospital's nurse, the 108 ambulance's pilot and paramedic (js/06zc-emergency.js), the garages' mechanics
+    // (js/03zj-garage.js): after everyone else, so that nobody already here changes jobs
+    var hosp = placesOf("hospital")[0], more = [];
+    if (hosp) more.push(["nurse", { place: hosp, sd: { via: [[4.5, 6], [4.5, 0.3], [14, 0.3], [14, -3.2]], spot: [12.4, -4.6, 0], pref: "woman" } }]);
+    if (hosp && LVS.Emergency) LVS.Emergency.posts().forEach(function (q) { more.push(["paramedic", q]); });
+    if (LVS.Garage) LVS.Garage.posts().forEach(function (q) { more.push(["mechanic", q]); });
+    more.forEach(function (q) { var H = hire(q[1].place, q[1].sd, q[0]); if (H) H.outfit = OUT[H.kind].filter(function (o) { return o.job === q[0]; })[0].idx; });
     // household roles: who cooks, the order of the morning baths, beds
     families.forEach(function (fam) {
       var M = fam.members;
@@ -868,6 +900,33 @@ LVS.Population = (function () {
 
   /* ---------------- poses (clip frames for the animator) ---------------- */
   function F(o, base) { var f = Object.assign({}, base || {}); for (var k in o) f[k] = o[k]; return f; }
+  // astride a scooter or motorcycle: feet on its pegs, hands on its grips. The body is posed and measured,
+  // and the joints corrected until they meet, so it fits whatever the machine and the rider's size
+  function astride(rig, s, id, what, seat, hy) {
+    var D = LVS.Fleet && LVS.Fleet.model(id), S = D ? what === "drive" ? D.driver : D.seats[0] || D.driver : null; if (!S) return null;
+    var pg = S.bike.peg, hd = what === "drive" ? S.bike.hand : null, V = new THREE.Vector3(), W = new THREE.Vector3(), sit = D.kind === "scooter";
+    var f = { hipsY: hy, spineX: hd ? 0.1 : 0.05, headPitch: 0, thLX: -1.05, thLZ: sit ? 0.02 : 0.16, shLX: 1.2, uArmLX: hd ? -0.7 : -0.45, uArmLZ: 0.12, fArmLX: hd ? -0.5 : -0.75 };
+    function both(o) { o.thRX = o.thLX; o.thRZ = -o.thLZ; o.shRX = o.shLX; o.uArmRX = o.uArmLX; o.uArmRZ = -o.uArmLZ; o.fArmRX = o.fArmLX; o.headPitch = -o.spineX * 0.8; return o; }
+    function at(i, j) { rig.bones[i].getWorldPosition(V); if (j && rig.bones[j]) V.lerp(rig.bones[j].getWorldPosition(W), 0.6); return rig.root.worldToLocal(V).toArray().map(function (v) { return v * s; }); }
+    function pose() { LVS.Animator.update(rig, "pose", 0, rig._rp, { pose: { frames: [both(f), f], duration: 7, loop: true } }); rig.root.updateMatrixWorld(true); }
+    function fit(keys, lim, i, j, to) {        // damped least squares over three joint angles → how far off it ends (m)
+      var it, a, b, c, e, p, q, err = 9;
+      for (it = 0; it < 7; it++) {
+        pose(); p = at(i, j); e = to.map(function (v, n) { return v - p[n]; }); err = Math.hypot(e[0], e[1], e[2]); if (err < 0.012) break;
+        var J = keys.map(function (k) { var o = f[k]; f[k] = o + 0.05; pose(); q = at(i, j); f[k] = o; return q.map(function (v, n) { return (v - p[n]) / 0.05; }); });
+        var M = [0, 1, 2].map(function (r) { return [0, 1, 2].map(function (n) { return J[r][0] * J[n][0] + J[r][1] * J[n][1] + J[r][2] * J[n][2] + (r === n ? 0.002 : 0); }).concat(J[r][0] * e[0] + J[r][1] * e[1] + J[r][2] * e[2]); });
+        for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) if (b !== a) { q = M[b][a] / M[a][a]; for (c = a; c < 4; c++) M[b][c] -= M[a][c] * q; }
+        keys.forEach(function (k, n) { f[k] = Math.max(lim[n][0], Math.min(lim[n][1], f[k] + Math.max(-0.5, Math.min(0.5, M[n][3] / M[n][n])))); });
+      }
+      return err;
+    }
+    if (rig.root && rig.bones && rig.bones[19]) {
+      fit(["thLX", "thLZ", "shLX"], [[-1.9, -0.1], [-0.05, 0.5], [0.05, 2.4]], 19, 0, [pg[0], pg[1] + 0.085, pg[2] - S.z - 0.05]);
+      if (hd) for (var k = 0; k < 9 && fit(["uArmLX", "uArmLZ", "fArmLX"], [[-2.2, 0.3], [-0.3, 0.7], [-2, 0]], 13, 15, [hd[0], hd[1] + 0.02, hd[2] - S.z]) > 0.03; k++) f.spineX += 0.08;       // (short arms, a long tank: they lean forward)
+      both(f); if (hd) { f.fingL = f.fingR = 1.25; f.thumbL = f.thumbR = 0.6; }        // (fingers round the grips)
+    } else both(f);
+    return { pose: { frames: [f, Object.assign({}, f, { headY: 0.16 }), Object.assign({}, f, { headY: -0.12 }), f], duration: 7, loop: true } };
+  }
   // rig: the skeleton to pose (clothed or bare); s: its world scale
   function poseClip(cache, rig, s, name, seat) {
     var key = name + ":" + (seat || 0);
@@ -877,6 +936,7 @@ LVS.Population = (function () {
       uArmLX: -0.45, uArmRX: -0.45, fArmLX: -0.95, fArmRX: -0.95 };
     // "car…": a low car seat, legs stretched forward into the footwell (js/04d-traffic.js)
     if (name.indexOf("car") === 0) { name = name.slice(3); sit.thLX = sit.thRX = -1.55; sit.shLX = sit.shRX = 0.3; sit.spineX = -0.1; }
+    var bk = /^bike:(.+):(\w+)$/.exec(name); if (bk) { cache[key] = astride(rig, s, bk[1], bk[2], seat, hy); return cache[key]; }      // on a two-wheeler
     var stand = { hipsY: 0, spineX: 0, uArmLX: 0, uArmRX: 0, fArmLX: -0.15, fArmRX: -0.15 };
     var fr, dur = 3;
     if (name === "tv") { fr = [F({ headY: 0.06 }, sit), F({ headY: -0.04, spineX: 0.0 }, sit)]; dur = 7; }
@@ -915,7 +975,7 @@ LVS.Population = (function () {
 
   /* ---------------- the daily schedule ---------------- */
   function within(h, a, b) { return h >= a && h < b; }
-  var JOB_HOURS = { shopkeeper: [9, 20], doctor: [8, 17], teacher: [8, 14.5], police: [8, 19], driver: [7, 21.5], motorist: [8, 20], busdriver: [6.5, 21.5] };
+  var JOB_HOURS = { shopkeeper: [9, 20], doctor: [8, 17], teacher: [8, 14.5], police: [8, 19], driver: [7, 21.5], motorist: [8, 20], busdriver: [6.5, 21.5], nurse: [8, 20], paramedic: [7, 21.5], mechanic: [8.5, 20] };
   // a trip out of the city by auto (js/04b-autos.js): to the temple, or an outing on the islands
   function tripDay(R, n, k) { return (clock.day + R.seed) % n === (k || 0) && !(R.noTripDay === clock.day); }
   function wanted(R, h) {
@@ -986,6 +1046,7 @@ LVS.Population = (function () {
     }
  if (R.job.custom) return R.job.custom.name.toLowerCase() + " at " + (R.job.place.label || "work") + (R.job.custom.floor ? ", floor " + R.job.custom.floor : "");
     return k === "shopkeeper" ? "minding the " + (R.job.place.label || "shop").toLowerCase()
+      : k === "nurse" ? "looking after the ward at City Hospital" : k === "paramedic" ? "on call with the 108 ambulance" : k === "mechanic" ? "working at " + R.job.place.label
       : k === "doctor" ? "on duty at the hospital" : k === "teacher" ? "teaching at the school" : "on duty at the police station";
   }
   function nearestNode(h, x, z) {
@@ -1225,7 +1286,7 @@ LVS.Population = (function () {
       pts = toStand(R, end);
     } else if (act === "work") {
       var b = R.job.place.building, ib = intoBuilding(b, R.job.sd);
-      then = { act: act, at: b, exit: ib.exit, face: ib.face, pose: R.job.kind === "teacher" ? "teach" : "counter" };
+      then = { act: act, at: b, exit: ib.exit, face: ib.face, pose: R.job.sd && R.job.sd.pose || (R.job.kind === "teacher" ? "teach" : "counter") };
       end = ib.pts[ib.pts.length - 1];
       if (!teleport) pts = tripTo(R, R.job.place, ib);
     } else if (act === "school") {
@@ -1384,6 +1445,8 @@ LVS.Population = (function () {
     var shade = R.loc ? !!R.shade : d2 < 900;
     var lying = !!(R.lie && R.state === "stay"), kl = R.ctl ? (R.ctlLie || 0) : 0;   // kl: knocked down
     R.y = R.ride ? (R.rideY || 0) : (R.loc ? R.floorY : PH.groundY(R.x, R.z)) - (LVS.Sand && !R.inside ? LVS.Sand.sink(R.x, R.z, lying ? 0.5 : 1) : 0) + (lying ? R.lie + 0.1 * R.root.scale.y / 0.97 : 0.12 * kl);
+    if (kl && !R.ride && !(R.loc && R.inside)) { var kg = PH.groundY(R.x, R.z), kx = Math.sin(R.yaw), kz = Math.cos(R.yaw); R.y += (Math.max(kg, PH.groundY(R.x - kx * 0.85, R.z - kz * 0.85), PH.groundY(R.x - kx * 1.65, R.z - kz * 1.65)) - kg) * kl; }      // lying across a kerb: on it, not through it
+    R.here = vis;                      // on the street or in your room, in the picture or not (js/03j-collide.js)
     if (vis) { sph.center.set(R.x, R.y + 0.9, R.z); vis = frustum.intersectsSphere(sph); }
     var bare = !!((R.bathing || R.undressed) && !R.body && R.bare), draw = bare ? R.bare : R.rig;
     R.root.visible = vis && !bare;
@@ -1392,7 +1455,7 @@ LVS.Population = (function () {
     if (!vis) return;
     draw.root.rotation.order = "YXZ";
     draw.root.position.set(R.x, R.y, R.z);
-    draw.root.rotation.set(lying ? -Math.PI / 2 : (R.swim && R.swimPitch !== undefined ? R.swimPitch : -Math.PI / 2 * kl), R.yaw, 0);
+    draw.root.rotation.set(lying ? -Math.PI / 2 : (R.swim && R.swimPitch !== undefined ? R.swimPitch : -Math.PI / 2 * kl), R.yaw, R.ride && R.ride.traffic && R.ride.traffic.c.lean || 0);      // (a rider leans with the bike)
     var GF = !R.ctl && R.gest && LVS.Gestures ? LVS.Gestures.frame(R) : null;
     var moving = R.ctl ? !!R.ctlMove : GF ? GF.moving : (R.state === "walk" && (R.vx || R.vz));
     var spd = moving ? (R.ctl ? R.ctlSpeed : GF ? GF.speed : (R.act === "play" ? R.speed * 1.6 : R.speed)) : 0;
@@ -1567,6 +1630,10 @@ LVS.Population = (function () {
     snap.root.visible = true;
     R.meshes = []; snap.root.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; R.meshes.push(o); } });
     R.shadow = true;
+    // 🛡 a child now lives in a body whose saree was made a grown-up's: it is made again, a child's (js/00c-children.js rigWornByChild)
+    if (snap.rig && snap.rig._sareeChild === false && LVS.Children.rigWornByChild(snap.rig)) {
+      try { LVS.Wardrobe.dress(snap.rig, snap.joints, snap.rig._outfit); } catch (e) { if (window.console) console.warn("Saree:", e.message); }
+    }
     return true;
   }
   function restoreBody(R) {

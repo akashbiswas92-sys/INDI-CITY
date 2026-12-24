@@ -68,6 +68,8 @@ LVS.Fight = (function () {
     block: { u: [0.15, -0.3, 0.95], f: [-0.4, 0.92, 0.05], n: [-0.25, 0, -1] },
     punch: { u: [-0.06, 0.1, 1], f: [-0.06, 0.12, 1], n: [0, -1, 0] },
     hook: { u: [0.7, 0.05, 0.7], f: [-0.85, 0.12, 0.5], n: [0, -1, 0] },
+    push: { u: [0.12, -0.86, 0.36], f: [-0.05, -0.38, 0.92], n: [0, -1, 0] },      // pushing a stretcher, and guiding its front (js/06zc-emergency.js)
+    pull: { u: [0.2, -0.95, -0.24], f: [0.02, -0.97, -0.2], n: [-1, 0, 0] },
     hang: null
   };
   function armsFor(name, t, dur, hitAt) {
@@ -302,7 +304,7 @@ LVS.Fight = (function () {
   }
   function hitResident(R, dmg, px, pz) {
     if (R.loc) LVS.Locals.touch(R);
-    if (R.ride) return;          // in an auto's seat (driving it, or a fare): never hit, knocked down or sent running there
+    if (R.ride || R.ctl && R.ctl.ems) return;          // (at work with the ambulance or a repair) in an auto's seat (driving it, or a fare): never hit, knocked down or sent running there
     lastTarget = R; lastTargetT = now();
     var fresh = !R.ctl;
     if (fresh) {
@@ -323,7 +325,15 @@ LVS.Fight = (function () {
       seen("{you} knocked " + R.name + " to the ground", R.x, R.z);
       st.wanted = Math.min(3, (st.wanted || 0) + 1); st.wantedTimer = 0;
       if (LVS.Audio.thud) LVS.Audio.thud();
+      if (LVS.Blood) LVS.Blood.hurt(R, R.x, R.z, px, pz, 0.1);
     } else if (!fresh && c.mode !== "fight" && c.mode !== "down" && Math.random() < 0.15) shout(R, "Stop! Please!");
+  }
+  // knocked off their feet with nobody to blame: by the traffic (js/03j-collide.js)
+  function floor(w, px, pz) {
+    if (!w || !KIDS.mayBeHit(w) || w.ride || w.ctl && (w.ctl.ems || w.ctl.mode === "down")) return false; px = px || 0; pz = pz || 0;
+    if (w.mesh && !w.first) { if (w.ko) return false; w.x += px; w.z += pz; w.ko = { t: 0, dur: 8, yaw: w.mesh.rotation.y }; w.off = true; koPeds.push(w); }
+    else { take(w, "down"); w.ctl.mode = "down"; w.ctl.hp = 0; w.ctl.downT = 9; w.ctl.hitT = 0; if (w.loc) LVS.Locals.touch(w); put(w, w.x + px, w.z + pz); }
+    if (LVS.Audio.thud) LVS.Audio.thud(); return true;
   }
   /* family steps in; bystanders shout and keep away; children run.
      👁 With real sight (js/06s-sight.js) only those who see the fight, or hear it (a fight is
@@ -445,12 +455,13 @@ LVS.Fight = (function () {
   }
   function stepPeds(dt) {
     for (var i = koPeds.length - 1; i >= 0; i--) {
-      var q = koPeds[i], k = q.ko;
+      var q = koPeds[i], k = q.ko; if (!k) { koPeds.splice(i, 1); continue; } if (k.held) continue;      // (in the ambulance crew's hands)
       k.t += dt;
       var lie = k.t < k.dur - 0.6 ? Math.min(1, k.t * 2.5) : Math.max(0, (k.dur - k.t) / 0.6);
       q.mesh.rotation.order = "YXZ";
       q.mesh.rotation.set(-Math.PI / 2 * lie, k.yaw, 0);
-      q.mesh.position.set(q.x, PH.groundY(q.x, q.z) + 0.12 * lie, q.z);
+      var kx = Math.sin(k.yaw), kz = Math.cos(k.yaw), g0 = PH.groundY(q.x, q.z), g1 = Math.max(g0, PH.groundY(q.x - kx * 0.85, q.z - kz * 0.85), PH.groundY(q.x - kx * 1.65, q.z - kz * 1.65));
+      q.mesh.position.set(q.x, g0 + (g1 - g0 + 0.12) * lie, q.z);
       if (k.t >= k.dur) {
         q.mesh.rotation.set(0, k.yaw, 0); q.ko = null; q.off = false; q.fightHp = 40;
         if (q.mind) { q.mind.state = "flee"; q.mind.fleeT = 4; }
@@ -620,5 +631,5 @@ LVS.Fight = (function () {
   function provoke(R) { if (!R || !KIDS.mayBeHit(R) /* 🛡 a child never fights: js/00c-children.js */ || R.ctl || R.ride) return; take(R, "fight"); }
   function flee(R) { if (!R || R.ctl || R.ride) return; take(R, "flee"); }
   return { init: init, update: update, punch: punch, act: act, playerAnim: playerAnim, provoke: provoke, flee: flee, calmAll: function () { fighters.slice().forEach(function (R) { release(R); }); },
-    _me: me, _fighters: function () { return fighters; }, _hitResident: hitResident, _hurtPlayer: hurtPlayer };
+    _me: me, _fighters: function () { return fighters; }, _hitResident: hitResident, _hitPed: hitPed, floor: floor, poseArms: poseArms, CLIP: CLIP, _hurtPlayer: hurtPlayer };
 })();

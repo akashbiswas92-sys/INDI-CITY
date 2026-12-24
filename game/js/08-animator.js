@@ -695,7 +695,7 @@ LVS.Animator = (function () {
     }
 
     waistReset(rig);                                     // (a clip of the model's own may come next)
-    restKeys(rig, restPose);
+    restKeys(rig, restPose); rig._rp = restPose;             // (kept for poses fitted to this body: js/06d-population.js)
     var clip = mocapClips && mocapClips[mode];
     // the model's own clips (js/08c-nativeanim.js) for walk, sprint, emote, idle
     // (they win over the default player clips; 'pose' clips from fights and

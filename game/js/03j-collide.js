@@ -50,7 +50,7 @@ LVS.Collide = (function () {
     else if (!p.inVehicle) out.push({ who: "player", x: p.x, z: p.z, r: 0.33, mover: true, set: function (x, z) { p.x = x; p.z = z; if (p.root) { p.root.position.x = x; p.root.position.z = z; } } });
     var P = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
     if (P) P.near().forEach(function (R) {
-      if (!R.root || !R.root.visible || R.inCar || R.driving || R.ride || R.state === "ride" || R.grabbed || R.studioAway) return;      // riding in an auto: part of it, never run over by it (🎬 on a studio stage: not here)
+      if (!R.root || !(R.here === undefined ? R.root.visible : R.here && (!R.loc || R.lod === "body")) || R.undressed || R.inCar || R.driving || R.ride || R.state === "ride" || R.grabbed || R.studioAway) return;      // riding in an auto: part of it, never run over by it (🎬 on a studio stage: not here)
       if (Math.abs(R.x - p.x) > R0 || Math.abs(R.z - p.z) > R0) return;
       var pair = R.gest && (R.gest.pair || R.gest.target);
       out.push({ who: R, x: R.x, z: R.z, r: 0.26, mover: R.state === "walk" && !pair, fixed: !!(R.lie || R.seat !== undefined && R.state === "stay" || R.bathing || pair),
@@ -124,20 +124,31 @@ LVS.Collide = (function () {
     // opacity of things that come and go (vehicles, people), now and then
     opT -= dt; if (opT <= 0) { opT = 2; applyOpacity(false); }
   }
+  // what the knock itself does is in update(); the second pair is how far a blow throws them, not where the car is
   function hitBy(o, c, sp) {
     var key = o.who === "player" ? st.player : o.who, last = hitT.get(key) || 0, now = performance.now();
     if (now - last < 1500) return; hitT.set(key, now);
     var dmg = Math.round(Math.min(60, sp * 2.2 * cfg.vehicle.strength));
     var F = LVS.Fight; if (!F) return;
     try {
-      if (o.who === "player") { if (F._hurtPlayer && st.player.inVehicle !== c) F._hurtPlayer(dmg, { x: c.mesh.position.x, z: c.mesh.position.z }); }
+      if (o.who === "player") { if (F._hurtPlayer && st.player.inVehicle !== c) { F._hurtPlayer(dmg, { x: c.mesh.position.x, z: c.mesh.position.z }); if (sp > 6 && LVS.Blood) LVS.Blood.hurt("player", st.player.x, st.player.z, Math.sin(c.yaw || 0), Math.cos(c.yaw || 0), Math.min(1, (sp - 5) / 11)); } }
       else if (o.who.name && o.who.root) {
         // run down by YOUR car: they're hurt and it's on you; by traffic: a fright
-        if (st.player.inVehicle === c && F._hitResident && KIDS.carHurts(o.who) /* 🛡 a car never hurts a child: js/00c-children.js */) F._hitResident(o.who, dmg, o.who.loc ? 0 : c.mesh.position.x, o.who.loc ? 0 : c.mesh.position.z);
+        if (st.player.inVehicle === c && F._hitResident && KIDS.carHurts(o.who) /* 🛡 a car never hurts a child: js/00c-children.js */) { var th = Math.min(1.2, sp * 0.05), y = c.yaw || 0; F._hitResident(o.who, sp > 6 ? 999 : dmg, Math.sin(y) * th, Math.cos(y) * th); if (sp > 6) wounded(o.who, c, sp); c.speed *= 0.93; }
+        else if (sp > 6 && KIDS.carHurts(o.who) && F.floor(o.who, Math.sin(c.yaw || 0) * Math.min(1.2, sp * 0.05), Math.cos(c.yaw || 0) * Math.min(1.2, sp * 0.05))) wounded(o.who, c, sp);      // run down at speed: knocked to the ground
         else if (LVS.Gestures) LVS.Gestures.play(o.who, o.who.role === "kid" ? "cry" : "shake_head");
+      } else if (o.who.mesh && o.who.kind === "walk" && sp > 6 && !o.who.cust && KIDS.carHurts(o.who) && KIDS.mayBeHit(o.who)) {      // someone passing by
+        var a = c.yaw || 0, tw = Math.min(1.2, sp * 0.05); if (st.player.inVehicle === c) { F._hitPed(o.who, 999, Math.sin(a) * tw, Math.cos(a) * tw); c.speed *= 0.93; } else F.floor(o.who, Math.sin(a) * tw, Math.cos(a) * tw);
+        if (o.who.ko) wounded(o.who, c, sp);
       }
     } catch (e) {}
     if (LVS.SoftBody && o.who.rig) LVS.SoftBody.poke(o.who.rig, 1.5);
+  }
+
+  // hit hard: they bleed, and it takes an ambulance (js/06zb-blood.js, js/06zc-emergency.js; never a child)
+  function wounded(who, c, sp) {
+    var y = c.yaw || 0, k = Math.min(1, (sp - 5) / 11); if (LVS.Blood) { LVS.Blood.hurt(who, who.x, who.z, Math.sin(y), Math.cos(y), k); LVS.Blood.pool(who, k); }
+    if (LVS.Emergency) LVS.Emergency.hurt(who);
   }
 
   /* ---------------- see-through ---------------- */
@@ -190,6 +201,7 @@ LVS.Collide = (function () {
       if (d.strength !== null) h += sl(k, "strength", d.sLabel, c.strength, 0, 2, 0.05);
       h += sl(k, "opacity", "Visible (see-through ←)", c.opacity, 0.1, 1, 0.05) + "</div>";
     });
+    var bo = LVS.Blood && LVS.Blood.on(), dn = LVS.Dents && !LVS.Dents.off; h += '<div style="margin-top:6px;padding:7px 8px;border-radius:12px;background:rgba(255,255,255,0.06)"><b>What a hard knock leaves</b><div><button data-a="blood" style="' + BTN + (bo ? "background:rgba(39,120,90,0.95);" : "") + '">' + (bo ? "✔" : "✕") + ' 🩸 Blood</button> <button data-a="dents" style="' + BTN + (dn ? "background:rgba(39,120,90,0.95);" : "") + '">' + (dn ? "✔" : "✕") + " 🔨 Dents</button></div></div>";
     h += '<button data-a="reset" style="' + BTN + 'margin-top:8px">↺ Defaults</button>';
     panel.innerHTML = h;
   }
@@ -200,6 +212,8 @@ LVS.Collide = (function () {
     var t = e.target.closest("button"); if (!t) return;
     var a = t.dataset.a, k = t.dataset.k;
     if (a === "close") { toggle(false); return; }
+    if (a === "blood") { LVS.Blood.set(!LVS.Blood.on()); render(); return; }
+    if (a === "dents") { LVS.Dents.off = !LVS.Dents.off; try { localStorage.setItem("lvs-dents", LVS.Dents.off ? "0" : "1"); } catch (e2) {} render(); return; }
     if (a === "solid") { cfg[k].solid = !cfg[k].solid; applyStatic(); save(); render(); return; }
     if (a === "reset") { localStorage.removeItem(KEY); var old = cfg; load(); Object.keys(old).forEach(function (q) { cfg[q]._was = old[q]._was; }); applyOpacity(true); render(); return; }
   }

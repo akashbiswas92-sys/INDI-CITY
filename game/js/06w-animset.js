@@ -93,6 +93,7 @@ LVS.AnimSet = (function () {
       if (c.hitT > 0) return { slot: "hit", frac: (0.42 - c.hitT) / 0.42 };
       if (o.moving) return { slot: o.spd > 2 ? "run" : "walk" };
       if (c.move) return { slot: c.move.name === "kick" ? "kick" : "punch", frac: c.move.t / Math.max(0.1, c.move.dur) };
+      if (c.ems) return null;                     // (treating someone, pushing a stretcher, mending a car)
       if (R.ctlClip && c.mode !== "flee") return { slot: "guard" };
       return null;
     }
