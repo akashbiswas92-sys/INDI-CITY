@@ -462,7 +462,7 @@ window.LVS = window.LVS || {};
      js/06d-population.js setBody) has it made again, so rigWornByChild decides then. */
   function rigWearers(rig, st) {
     var P = LVS.Population, Cast = LVS.Cast, p = st && st.player, out = { res: [], castId: null, src: null, player: !!(p && p.rig === rig) };
-    if (P && P.all) P.all().forEach(function (R) { if (R && (R.rig === rig || (R.body && R.body.rig === rig))) out.res.push(R); });
+    if (P && P.all) P.all().concat(LVS.Locals ? LVS.Locals.people() : []).forEach(function (R) { if (R && (R.rig === rig || (R.body && R.body.rig === rig))) out.res.push(R); });
     if (out.player && p.resident && out.res.indexOf(p.resident) < 0) out.res.push(p.resident);
     if (Cast && Cast.recs) {
       if (rig._charId && Cast.recs[rig._charId]) out.castId = rig._charId;
@@ -519,7 +519,7 @@ window.LVS = window.LVS || {};
         var P = LVS.Population, cid = w.castId, cdef = (Cast.recs[cid] && Cast.recs[cid].def) || rig._castDef || null;
         if (cdef && (childFileNamed(cdef.fileName) || childFileNamed(cdef.file))) return false;     // its file says a child's (also while it is loaded)
         if (!src && cdef) src = { userData: { charId: cid, fileName: cdef.fileName, srcUrl: cdef.file } };
-        if (P && P.all && P.all().some(function (R) { return R && R.bodyOf === cid && !grownPerson(R, st); })) return false;
+        if (P && P.all && P.all().concat(LVS.Locals ? LVS.Locals.people() : []).some(function (R) { return R && R.bodyOf === cid && !grownPerson(R, st); })) return false;
         if (!MP || !MP.childModel || MP.childModel("cast:" + cid, src)) return false;
         known = true;
       }

@@ -188,8 +188,11 @@ LVS.LocalsNav = (function () {
   function entry(rec) { var d = rec.doors[0]; return { x: d.x, z: d.z, inn: { x: d.x - d.nx * 0.7, z: d.z - d.nz * 0.7 }, out: { x: d.x + d.nx * 0.9, z: d.z + d.nz * 0.9 }, yaw: Math.atan2(-d.nx, -d.nz) }; }
 
   /* ================= who lives behind which door ================= */
+  // (with flats to spare they choose one with somewhere to sit, and rather one with a table to eat at)
+  var SITS = /^(sofa|armchair|diwan)/, TABLE = /^dining/;
   function match(P, families) {
-    var free = P && P.flats ? P.flats.slice() : [], out = {}; free.sort(function (a, b) { return a.id - b.id; }); (families || []).forEach(function (f) { var want = f.bhk !== undefined ? f.bhk : f.home && f.home.bhk !== undefined ? f.home.bhk : 1, best = -1; free.forEach(function (q, i) { if (best < 0 || Math.abs(q.bhk - want) < Math.abs(free[best].bhk - want)) best = i; }); if (best >= 0) out[f.id] = free.splice(best, 1)[0].id; }); return out;
+    function has(q, re) { return (P.items || []).some(function (it) { return it.flat === q.id && !it.hide && re.test(it.name); }); }
+    var free = P && P.flats ? P.flats.slice() : [], out = {}; free.sort(function (a, b) { return a.id - b.id; }); (families || []).forEach(function (f) { var want = f.bhk !== undefined ? f.bhk : f.home && f.home.bhk !== undefined ? f.home.bhk : 1, best = -1, bs = 1e9, more = free.length > ((families || []).length - Object.keys(out).length); free.forEach(function (q, i) { var c = q.bhk < want ? (want - q.bhk) * 20 : (q.bhk - want) * 10; if (more) c += has(q, SITS) ? has(q, TABLE) ? 0 : 3 : 12; if (c < bs) { bs = c; best = i; } }); if (best >= 0) out[f.id] = free.splice(best, 1)[0].id; }); return out;
   }
   // where their name goes: beside the front door at eye height, on the side with a wall to hang it on; else over the number above it
   function plates(rec, k, families) {

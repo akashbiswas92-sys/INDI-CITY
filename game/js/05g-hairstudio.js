@@ -1366,7 +1366,8 @@ LVS.HairPhysics = (function () {
     if (p && p.rig) add(p.rig, playerKey(), p.rig.root, true);
     if (LVS.Cast && LVS.Cast.recs) Object.keys(LVS.Cast.recs).forEach(function (id) { var pe = LVS.Cast.recs[id].ped; if (pe && !pe.off && pe.cust && pe.cust.rig) add(pe.cust.rig, "cast:" + id, pe.cust.rig.root); });
     var POP = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
-    if (POP && POP.near) POP.near().forEach(function (R) { if (R.rig && R.root) add(R.rig, null, R.root); });
+    // (nobody of a real place but the one you play: the first fit of a head of hair takes 0.1-0.5 s, and there new people keep coming)
+    if (POP && POP.near) POP.near().forEach(function (R) { if (!R.loc && R.rig && R.root) add(R.rig, null, R.root); });
     extra.forEach(function (r) { add(r, null, r.root); });
     out.sort(function (a, b) { return a.d - b.d; });
     return out.slice(0, MAXRIGS);

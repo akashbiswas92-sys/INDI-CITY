@@ -390,7 +390,7 @@ LVS.Talk = (function () {
       /grocer|kirana|general|vegetable|\bveg\b/i.test(w) ? "grocery" : "stall";
   }
   function jobDesc(R) {
-    if (R.loc) return "I'm " + R.job.what + (R.job.place.label ? ", over at " + R.job.place.label : "");
+    if (R.loc) return "I'm " + LVS.Locals.jobText(R, ", over at ");
     var k = R.job.kind;
     if (k === "shopkeeper") return "I run the " + (R.job.place.label || SHOP_NAME[R.job.place.shop] || "shop").toLowerCase();
     if (k === "doctor") return "I'm a doctor at the hospital";
@@ -947,10 +947,10 @@ LVS.Talk = (function () {
   function open(R) {
     if (!R || convo || (st && st.away && !R.studioAway)) return;
     if (R.loc) LVS.Locals.touch(R);
-    R.talk = true; R.convo = null; R.met = true;
+    R.talk = true; R.convo = null;
     convo = { R: R, text: "", cam: null, t0: now() };
     lines = lines.filter(function (l) { return l.R !== R; });
-    if (LVS.Brain && LVS.Brain.on()) { convo.ai = true; aiTurn(null); return; }      // 🤖 (js/06k-brain.js)
+    if (LVS.Brain && LVS.Brain.on()) { R.met = R.met || 1; convo.ai = true; aiTurn(null); return; }      // 🤖 (js/06k-brain.js)
     reply(greeting(R));
   }
   function close() {

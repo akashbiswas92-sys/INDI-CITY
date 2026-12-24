@@ -699,6 +699,7 @@ LVS.Cast = (function () {
     if (LVS.Pedestrians.fullDetail) LVS.Pedestrians.fullDetail(rec.ped);      // a resident lives in it now
     rec.ped.off = true; rec.ped.cust = null; rec.ped.mesh = null;
     rec.inResident = R; R.bodyOf = id;
+    if (R.loc && bareKind(snap)) LVS.Main.redressBody(snap);         // nobody of a real place goes about undressed
     P.setBody(R, snap);
     if (R.loc && !R.played) { snap.root.position.set(R.x, R.floorY || 0, R.z); snap.root.visible = !R.hidden; }
     syncPlayedBody(R);
@@ -830,7 +831,7 @@ LVS.Cast = (function () {
     var fam = R.family.members.filter(function (m) { return m !== R; }).map(function (m) { return m.first; });
     var job = R.job ? (R.job.kind === "shopkeeper" ? "You mind " + (R.job.place.label || "a shop") + ". " : "You work as a " + R.job.kind + ". ") :
       R.role === "kid" ? "You go to the school down the road. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
-    if (R.loc) job = R.job ? "Your work: " + R.job.what + ", at " + R.job.place.label + ". " : R.role === "kid" ? "You go to school nearby. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
+    if (R.loc) job = R.job ? "Your work: " + LVS.Locals.jobText(R) + ". " : R.role === "kid" ? "You go to school nearby. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
     toast("🎮 You are " + R.name + ". " + job + "Home: " + (R.family.home.label || "the " + R.family.surname + "s'") +
       (fam.length ? ", with " + fam.join(", ") : "") + ". Follow the 🎯 goals through your day.", 6500);
   }
@@ -1389,7 +1390,7 @@ LVS.Cast = (function () {
     if (!reapplySwaps.done) reapplySwaps.done = reapplySwaps();
   }, 2000);
 
-  return { rigOf: rigOf, approach: approach, start: start, update: update, onlookers: onlookers, playAs: playAs, playResident: playResident, watch: watch, stopWatch: stopWatch, followed: followed, swap: swap, unswap: unswap,
+  return { rigOf: rigOf, bareKind: bareKind, approach: approach, start: start, update: update, onlookers: onlookers, playAs: playAs, playResident: playResident, watch: watch, stopWatch: stopWatch, followed: followed, swap: swap, unswap: unswap,
     openLoad: openLoad, addCharacter: addCharacter, removeCharacter: removeCharacter, animate: animate, wander: wander, playerPose: playerPose,
     active: function () { return active; }, recs: recs, needsOwnBody: needsOwnBody, ensureOwnBody: ensureOwnBody, playerRebuilt: playerRebuilt,
     giveOwnBody: giveOwnBody, forgetOwn: forgetOwn, open: function () { showPanel(); renderPanel(); },

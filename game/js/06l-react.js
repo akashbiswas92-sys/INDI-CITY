@@ -306,6 +306,7 @@ LVS.React = (function () {
   var FAM = ["{n}! Where are your clothes?! Go home, now!", "Hai Ram, {n}! Get inside and get dressed!", "{n}, what are you doing?! Cover up!"];
   function exposedOf(R) {
     var B = LVS.Brain;
+    if (R.loc) { var own = R.played || R.bathing || !R.root ? null : R.body || R.personal, bare = own && LVS.Cast && LVS.Cast.bareKind ? LVS.Cast.bareKind(own) : null; return bare; }
     if (!B || !B.lookOf || R.played || R.bathing || !R.root || !(R.personal || R.bodyOf)) return null;   // only an own or a borrowed body can be undressed
     var look = B.lookOf(R, true);
     if (look === B.NAKED) return "naked";

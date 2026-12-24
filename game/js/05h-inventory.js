@@ -1625,6 +1625,10 @@ LVS.Inventory = (function () {
       var c = ctxById(id);
       if (c) { needBase(c); if (!hasBase(c)) { toast("Children stay dressed", 1800); return false; } }
     }
+    var L = residentOf(id);                      // nor does anybody of a real place undress (js/06dd-locals.js)
+    if (!on && L && L.loc && !isChild(id) && K(it.kind).cloth && it.own && it.own.c === id) {
+      var c1 = ctxById(id); if (c1) { needBase(c1); if (!hasBase(c1)) { toast("They stay dressed here", 1800); return false; } }
+    }
     w.on = !!on; commit();
     var c2 = ctxById(id); if (c2) apply(c2, true);
     render();

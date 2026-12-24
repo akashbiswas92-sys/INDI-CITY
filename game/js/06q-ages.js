@@ -64,13 +64,23 @@ LVS.Ages = (function () {
     if (s === "middle" && !R._ageMid) { R._ageMid = 1; R.build = (R.build || 1) + 0.04; R.speed = (R.speed || 1.2) * 0.93; }
     if (s === "elder" && !R._ageOld) { R._ageOld = 1; R.grey = true; if (hasStick(R)) R.speed = Math.min(R.speed || 0.9, 0.82); }
   }
+  // the colour that makes a dark brown strand picture grey: from its own mean, channel by channel (once a picture)
+  function greyOf(map) {
+    var im = map && map.image, G = map && map.userData && map.userData.greyOf; if (G) return G; G = [3.2, 3.1, 3.0]; if (!im || !im.width) return G;
+    try {
+      var c = document.createElement("canvas"), g, d, i, k, m = [0, 0, 0], n = 0; c.width = c.height = 32; g = c.getContext("2d"); g.drawImage(im, 0, 0, 32, 32); d = g.getImageData(0, 0, 32, 32).data;
+      for (i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { n++; for (k = 0; k < 3; k++) m[k] += Math.pow(d[i + k] / 255, 2.2); }
+      if (n) G = m.map(function (v, k) { return Math.max(1, Math.min(24, [0.185, 0.18, 0.172][k] / Math.max(1e-3, v / n))); });
+    } catch (e) { /* a picture that can't be read */ }
+    map.userData = map.userData || {}; map.userData.greyOf = G; return G;
+  }
   function hair(rig, s) {
     if (s !== "middle" && s !== "elder") return;
     rig.root.traverse(function (o) {
       if (!(o.isMesh || o.isSkinnedMesh) || !o.material || Array.isArray(o.material) || o.userData.isCloth) return;
       if (!/^Hair/.test(o.material.name || "")) return;
       if (!o.material._ageOwn) { o.material = o.material.clone(); o.material._ageOwn = true; }
-      if (s === "elder") o.material.color.setRGB(3.2, 3.1, 3.0);       // the strand texture is dark: lift it to grey
+      if (s === "elder") o.material.color.fromArray(greyOf(o.material.map));
       else o.material.color.setRGB(1.75, 1.7, 1.66);                    // salt and pepper
     });
   }
