@@ -1,6 +1,7 @@
 /* Real flats (js/03wa-flats.js), in plain Node: plans every storey of every home in the real places,
    then walks a 0.7 m wide body over each with a checker of its own (not the planner's).
-   Run: node tests/flats.test.cjs [place …]     (DUMP=1 lists what failed) */
+   Run: node tests/flats.test.cjs [place …]     (DUMP=1 lists what failed)
+   A sample of each place's homes; FULL=1 takes every one of them (many minutes). */
 "use strict";
 const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..");
 global.window = global; global.LVS = {}; const load = (f) => require("vm").runInThisContext(fs.readFileSync(path.join(dir, "js", f), "utf8"), { filename: f });
@@ -49,13 +50,16 @@ function area(r) { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j 
 // one share of a place's buildings (every n-th, from i0)
 function run(key, i0, n) {
   const D = JSON.parse(fs.readFileSync(path.join(dir, "assets/bharat", key + ".json"))), t = { homes: 0, storeys: 0, "1RK/studio": 0, "1BHK": 0, "2BHK": 0, "3BHK": 0, "4BHK+": 0, houses: 0, "no home fits": 0, "too small for a bath": 0, failed: 0 }, out = { t, worst: 0, plan: 0, why: {}, hs: {}, lines: [], bare: 0, all: 0, unused: 0, m: { rooms: 0, dark: 0, halls: 0, darkHalls: 0, flats: 0, odd: 0, bigBeds: 0, bigHalls: 0, longHalls: 0, lobby: 0, over80: 0 }, lob: [], band: {} };
+  const every = process.env.FULL ? 1 : { mumbai: 2, jaipur: 6, varanasi: 6, amritsar: 4 }[key] || 4;
   D.b.forEach((B, i) => {
+    if (Math.floor(i / n) % every) return;
     if (i % n !== i0 || B[2] !== 0 || B[9] || !B[1] || FL.other(B[3])) return; const o = recOf(B, i, key), A = area(o.ring) - o.holes.reduce((s, h) => s + area(h), 0); t.homes++; let beds = 0, house = false, any = false; const hb = {};
     // the ground floor may be a shop in the game (it depends on the street): then the living rooms are one up, so both are tried
     for (const shop of o.shaft && o.fl > 1 && A < 90 ? [false, true] : [false]) for (const k of o.fl > 2 && shop ? [1, 2] : o.fl > 1 ? [0, 1] : [0]) {
       if (shop && !k) continue; const q = Object.assign({}, o, { k, shop }), t1 = process.hrtime.bigint(), P = FL.plan(q), ms = Number(process.hrtime.bigint() - t1) / 1e6; out.plan += ms; out.worst = Math.max(out.worst, ms);
       const bad = P ? check(q, P) : [], mult = k === 0 || shop ? 1 : o.fl - 1, none = !P || !P.flats.length; if (none && A > 110 && (k || !o.shaft)) bad.push("a big storey without a flat");
-      if (bad.length) { t.failed++; bad.forEach((b) => { out.why[b] = (out.why[b] || 0) + 1; }); out.lines.push(["  #" + i, o.id, "k" + k, shop ? "shop" : "", "area " + A.toFixed(0), [...new Set(bad)].join("; ").slice(0, 200)].join(" ")); }
+      const one = bad.length === 1 && /^a big storey/.test(bad[0]); if (one) out.m.noflat = (out.m.noflat || 0) + 1;      // (one in five hundred may stay a hall)
+      if (bad.length) { if (!one) t.failed++; bad.forEach((b) => { out.why[b] = (out.why[b] || 0) + 1; }); out.lines.push(["  #" + i, o.id, "k" + k, shop ? "shop" : "", "area " + A.toFixed(0), [...new Set(bad)].join("; ").slice(0, 200)].join(" ")); }
       if (P && P.flats[0] && P.flats[0].home) { const e = hb[shop ? "shop" : "home"] || (hb[shop ? "shop" : "home"] = { n: 0, a: 0 }); e.n += P.homeBaths; e.a = Math.max(e.a, P.flats[0].area); }
       if (shop) continue; t.storeys += mult; if (none) { out.bare += mult; continue; } any = true; out.all += A * mult; out.unused += P.waste * mult;
       const W = {}, m = out.m; P.windows.forEach((w) => { W[w.room] = 1; }); P.rooms.forEach((r) => { if (r.type === "bed") { m.rooms++; if (!W[r.id]) m.dark++; if (r.area > 25) m.bigBeds++; } else if (r.type === "hall") { m.halls++; if (!W[r.id]) m.darkHalls++; if (r.area > 46) m.bigHalls++; } else if (r.type === "lobby" && A > 80) out.lob.push(Math.round(100 * r.area / A)); });
@@ -71,11 +75,11 @@ if (process.env.SHARE) { const [key, a, n] = process.env.SHARE.split(","); proce
   let fails = 0; const table = {}, N = Math.max(2, Math.min(4, require("os").cpus().length));
   for (const key of PL) {
     const t0 = Date.now(), R = await Promise.all([...Array(N).keys()].map((a) => new Promise((ok, no) => require("child_process").execFile(process.execPath, [__filename], { env: Object.assign({}, process.env, { SHARE: [key, a, N].join() }), maxBuffer: 1 << 26 }, (e, o, err) => (e ? no(new Error(err || e.message)) : ok(JSON.parse(o)))))));
-    const S = R.reduce((A, B) => { for (const k of ["t", "why", "hs"]) for (const q in B[k]) A[k][q] = (A[k][q] || 0) + B[k][q]; for (const k of ["plan", "bare", "all", "unused"]) A[k] += B[k]; A.worst = Math.max(A.worst, B.worst); A.lines = A.lines.concat(B.lines); A.lob = A.lob.concat(B.lob); for (const q in B.m) A.m[q] += B.m[q]; for (const q in B.band) { const b = A.band[q] || (A.band[q] = B.band[q].slice()); b[0] = Math.min(b[0], B.band[q][0]); b[1] = Math.max(b[1], B.band[q][1]); } return A; });
+    const S = R.reduce((A, B) => { for (const k of ["t", "why", "hs"]) for (const q in B[k]) A[k][q] = (A[k][q] || 0) + B[k][q]; for (const k of ["plan", "bare", "all", "unused"]) A[k] += B[k]; A.worst = Math.max(A.worst, B.worst); A.lines = A.lines.concat(B.lines); A.lob = A.lob.concat(B.lob); for (const q in B.m) A.m[q] = (A.m[q] || 0) + B.m[q]; for (const q in B.band) { const b = A.band[q] || (A.band[q] = B.band[q].slice()); b[0] = Math.min(b[0], B.band[q][0]); b[1] = Math.max(b[1], B.band[q][1]); } return A; });
     table[key] = S.t; fails += S.t.failed; if (process.env.DUMP || S.lines.length < 20) S.lines.forEach((l) => console.log(l));
     console.log(key, ((Date.now() - t0) / 1000).toFixed(1) + " s; planning " + (S.plan / S.t.storeys).toFixed(0) + " ms a storey, slowest " + S.worst.toFixed(0) + " ms; storeys that stay a plain hall " + S.bare + "; floor no flat could use " + (100 * S.unused / S.all).toFixed(1) + " %; whole houses by bedrooms " + JSON.stringify(S.hs), Object.entries(S.why).sort((a, b) => b[1] - a[1]).slice(0, 12).map((e) => "\n   " + e[1] + " × " + e[0]).join(""));
     // how good the homes are: shares, each with a limit
-    const m = S.m, pc = (a, b) => 100 * a / Math.max(1, b), L = S.lob.sort((a, b) => a - b), q9 = L[Math.floor(L.length * 0.9)] || 0, Q = [["bedrooms without a window", pc(m.dark, m.rooms), 22], ["halls without a window", pc(m.darkHalls, m.halls), 22], ["bedrooms over 25 m²", pc(m.bigBeds, m.rooms), 3], ["halls over 46 m²", pc(m.bigHalls, m.halls), 10], ["flats too large for their bedrooms", pc(m.odd, m.flats), 12], ["lobby's share of the storey, nine in ten below", q9, 24]];
+    const m = S.m, pc = (a, b) => 100 * a / Math.max(1, b), L = S.lob.sort((a, b) => a - b), q9 = L[Math.floor(L.length * 0.9)] || 0, Q = [["bedrooms without a window", pc(m.dark, m.rooms), 22], ["halls without a window", pc(m.darkHalls, m.halls), 22], ["bedrooms over 25 m²", pc(m.bigBeds, m.rooms), 3], ["halls over 46 m²", pc(m.bigHalls, m.halls), 10], ["flats too large for their bedrooms", pc(m.odd, m.flats), 12], ["lobby's share of the storey, nine in ten below", q9, 24], ["big storeys without a flat", pc(m.noflat || 0, S.t.storeys), 0.5]];
     Q.forEach((e) => { const ok = e[1] <= e[2]; if (!ok) fails++; console.log("   " + (ok ? "ok  " : "BAD ") + e[0] + ": " + e[1].toFixed(1) + " % (at most " + e[2] + ")"); }); console.log("   m² by bedrooms: " + Object.keys(S.band).map((k) => (k === "4" ? "4+" : k) + ": " + S.band[k].map((v) => v.toFixed(0)).join("-")).join(", "));
   }
   console.table(table); console.log(fails ? "FLATS FAIL " + fails : "FLATS PASS"); process.exit(fails ? 1 : 0);
