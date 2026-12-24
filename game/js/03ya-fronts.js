@@ -503,11 +503,12 @@ LVS.Fronts = (function () {
   /* ---------------- one place's fronts ---------------- */
   async function begin(P) {
     LAY = LVS.Surface.LAY; st = LVS.State.state; await textures(); var F = P.fronts = { P: P, tiles: {}, tab: [], bk: {}, signs: [], occ: null, far: [], live: [], pane: null };
-    var c = cv(1600, 1600), g = c.getContext("2d", { willReadFrequently: true }); g.setTransform(2, 0, 0, 2, 800, 800); g.fillStyle = "#fff"; P.data.b.forEach(function (b) { b = LVS.Objects.building(P.key, b); if (!b) return; var r = b[0][0]; g.beginPath(); for (var i = 0; i < r.length; i += 2) g[i ? "lineTo" : "moveTo"](r[i] / 10, r[i + 1] / 10); g.fill(); }); await pause();
-    for (var y = 0, o = F.occ = new Uint8Array(2560000); y < 1600; y += 200) { var d = g.getImageData(0, y, 1600, 200).data; for (var i = 0; i < 320000; i++) o[y * 1600 + i] = d[i * 4 + 3] > 127 ? 1 : 0; } c.width = 1;
+    var c = cv(1600, 1600), g = c.getContext("2d", { willReadFrequently: true }); g.setTransform(2, 0, 0, 2, 800, 800); P.data.b.map(function (b) { return LVS.Objects.building(P.key, b); }).filter(Boolean).sort(function (a, b) { return a[1] - b[1]; }).forEach(function (b) { var r = b[0][0]; g.fillStyle = "rgb(" + Math.max(1, Math.min(255, b[1])) + ",0,0)"; g.beginPath();      /* red: how many storeys stand there */ for (var i = 0; i < r.length; i += 2) g[i ? "lineTo" : "moveTo"](r[i] / 10, r[i + 1] / 10); g.fill(); }); await pause();
+    for (var y = 0, o = F.occ = new Uint8Array(2560000); y < 1600; y += 200) { var d = g.getImageData(0, y, 1600, 200).data; for (var i = 0; i < 320000; i++) o[y * 1600 + i] = d[i * 4 + 3] > 127 ? d[i * 4] || 1 : 0; } c.width = 1;
     F.wall = wallMat(F); F.solid = LVS.Surface.dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, color: 0x9c9c9c })); F.glass = glassMat(); P.own.push(F.wall, F.solid, F.glass); return F;
   }
-  function full(F, x, z) { var i = Math.floor((x + 400) * 2), j = Math.floor((z + 400) * 2); return i >= 0 && j >= 0 && i < 1600 && j < 1600 && F.occ[j * 1600 + i] === 1; }
+  function full(F, x, z) { return high(F, x, z) > 0; }
+  function high(F, x, z) { var i = Math.floor((x + 400) * 2), j = Math.floor((z + 400) * 2); return i >= 0 && j >= 0 && i < 1600 && j < 1600 ? F.occ[j * 1600 + i] : 0; }      // the storeys of what stands there
   function tile(F, x, z) { var k = Math.floor(x / 200) + "," + Math.floor(z / 200); return F.tiles[k] || (F.tiles[k] = { w: new WBuf(), s: new Pb(), d: new Pb() }); }      // d: what stands on the roofs
   /* what a building is: m { x, z (its middle), area, fl, base, top, taj, id } */
   function building(F, rec, m) {
@@ -541,7 +542,7 @@ LVS.Fronts = (function () {
   function edge(F, b, a, c, e) {
     ONE = ONE || new THREE.Color(1, 1, 1); var l = e.l, m = b.m, fl = m.fl, base = m.base, top = m.top, T = b.T, r = b.r, W = tile(F, m.x, m.z).w, n = l < 1.5 ? 1 : Math.max(1, Math.round(l / BW)), w = l < 1.5 ? BW : l / n, off = F.tab.length / 4, rx = e.nz, rz = -e.nx, i, f, X = function (s) { return c.x + rx * s; }, Z = function (s) { return c.y + rz * s; };   // s from b (c), to the right as you face the wall
     if (b.k === "regal" && b.hide.length && Math.hypot((a.x + c.x) / 2 - b.hide[0][0], (a.y + c.y) / 2 - b.hide[0][1]) < 24) e.street = true;      // (its shops look on to the circle over a broad pavement)
-    var free = [], tall = []; for (i = 0; i < n; i++) { var s = Math.min(l / 2, w / 2) + i * w, ok = l >= 1.5; for (var j = -1; j < 2 && ok; j++) if (full(F, X(s + j * w * 0.36) + e.nx * 0.9, Z(s + j * w * 0.36) + e.nz * 0.9)) ok = false; free.push(ok); tall.push(ok && !full(F, X(s) + e.nx * 2, Z(s) + e.nz * 2)); }
+    var free = [], tall = [], over = []; for (i = 0; i < n; i++) { var s = Math.min(l / 2, w / 2) + i * w, ok = l >= 1.5, hi = ok ? 0 : 99; for (var j = -1; j < 2 && l >= 1.5; j++) hi = Math.max(hi, high(F, X(s + j * w * 0.36) + e.nx * 0.9, Z(s + j * w * 0.36) + e.nz * 0.9)); ok = !hi; over.push(hi); free.push(ok); tall.push(ok && !full(F, X(s) + e.nx * 2, Z(s) + e.nz * 2)); }
     var doors = []; b.rec.doors.forEach(function (d) { if (d.k) return; var dx = d.x - F.P.ox - c.x, dz = d.z - F.P.oz - c.y, s = dx * rx + dz * rz; if (Math.abs(dx * e.nx + dz * e.nz) < 0.12 && s > 0.4 && s < l - 0.4) doors.push(s); });
     var nearDoor = function (i, pad) { return doors.some(function (s) { return s + pad > i * w && s - pad < (i + 1) * w; }); }, shop = e.street && l > 2.4 && b.k !== "taj" && b.shops, big = l > 5, gal = T.gal && !b.pub && big && (e.street || l > 9), arc = T.arc && big && (b.k === "taj" || r() < 0.55), run = 0, sg = null, spare = n % b.step, cols = [];
     var W9 = [], PAD = b.k === "taj" ? 1.8 : b.use ? 1.42 : 0.85; if (shop) b.rec.shop = true; for (i = 0; i < n; i++) cols.push(n > 2 && (i + b.off) % b.step === (b.step >> 1));
@@ -553,7 +554,7 @@ LVS.Fronts = (function () {
     for (f = 0; f <= fl; f++) for (i = 0; i < n; i++) {
       var A = (r() * 127 | 0) + (r() < 0.5 && f ? 128 : 0), cx = X((i + 0.5) * w), cz = Z((i + 0.5) * w), y = base + f * FH, sx = w / BW, P = function (k, col, dx, yy, s2) { var px = X((i + 0.5) * w + (dx || 0)), pz = Z((i + 0.5) * w + (dx || 0)); add(F, k, px, yy === undefined ? y : yy, pz, e.nx, e.nz, s2 || sx, col || b.tint); }, L;
       if (f === fl) { put(IX[T.par], 0, 0, A & 127); continue; }
-      if (!free[i]) { L = l < 1.5 ? T.blank : r() < 0.2 ? "bl_pipe" : T.blank; put(IX[L], 0, 0, A & 127); if (L === "bl_pipe" && l >= 1.5) P("pipe", ONE); continue; }
+      if (f < over[i]) { L = l < 1.5 ? T.blank : r() < 0.2 ? "bl_pipe" : T.blank; put(IX[L], 0, 0, A & 127); if (L === "bl_pipe" && l >= 1.5) P("pipe", ONE); continue; }
       if (f && b.hide.some(function (q) { return (!q[3] || f <= q[3]) && Math.hypot(cx - q[0], cz - q[1]) < q[2]; })) { put(IX[b.k === "taj" ? "tj_blank" : b.k === "regal" ? "rg_wall" : T.blank], 0, 0, A); continue; }      // (something of js/03yc-monuments.js stands there)
       if (f === 0) {
         A &= 127; if (nearDoor(i, PAD)) { put(IX[b.k === "taj" ? "tj_blank" : b.k === "ttower" ? "tt_blank" : b.k === "stone" ? "gs_blank" : "gr_blank"], 0, 0, A); continue; }
