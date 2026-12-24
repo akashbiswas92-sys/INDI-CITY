@@ -390,7 +390,7 @@ LVS.Talk = (function () {
       /grocer|kirana|general|vegetable|\bveg\b/i.test(w) ? "grocery" : "stall";
   }
   function jobDesc(R) {
-    if (R.loc) return "I'm " + R.job.what + (R.job.place.label ? ", over at " + R.job.place.label : "");
+    if (R.loc) return "I'm " + LVS.Locals.jobText(R, ", over at ");
     var k = R.job.kind;
     if (k === "shopkeeper") return "I run the " + (R.job.place.label || SHOP_NAME[R.job.place.shop] || "shop").toLowerCase();
     if (k === "doctor") return "I'm a doctor at the hospital";
@@ -881,8 +881,8 @@ LVS.Talk = (function () {
     if (!convo) { box.style.display = "none"; return; }
     if (convo.ai) { renderAI(); return; }
     var R = convo.R, opts = convo.opts = menu();
-    var role = R.job ? (R.loc ? R.job.what : R.job.kind) : (R.role === "kid" ? (R.kind === "boy" ? "boy" : "girl") : (R.role === "elder" ? "grandparent" : "homemaker"));
-    var h = '<div style="font:700 13px system-ui;color:#ffb3cf">' + esc(R.name) + ' <span style="font-weight:400;opacity:.65">· ' + role + ' · ' + esc(R.doing || "") + '</span></div>' +
+    var role = R.job ? (R.loc ? (R.doing === R.job.what ? "" : R.job.what) : R.job.kind) : (R.role === "kid" ? (R.kind === "boy" ? "boy" : "girl") : (R.role === "elder" ? "grandparent" : "homemaker"));
+    var h = '<div style="font:700 13px system-ui;color:#ffb3cf">' + esc(R.name) + ' <span style="font-weight:400;opacity:.65">' + (role ? '· ' + role + ' ' : '') + '· ' + esc(R.doing || "") + '</span></div>' +
       '<div style="margin:6px 0 9px;font-size:14px">“' + esc(convo.text) + '”</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
     opts.forEach(function (o, i) {
       h += '<button type="button" data-o="' + i + '" style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:5px 10px;font:12px system-ui;cursor:pointer">' +
@@ -947,10 +947,10 @@ LVS.Talk = (function () {
   function open(R) {
     if (!R || convo || (st && st.away && !R.studioAway)) return;
     if (R.loc) LVS.Locals.touch(R);
-    R.talk = true; R.convo = null; R.met = true;
+    R.talk = true; R.convo = null;
     convo = { R: R, text: "", cam: null, t0: now() };
     lines = lines.filter(function (l) { return l.R !== R; });
-    if (LVS.Brain && LVS.Brain.on()) { convo.ai = true; aiTurn(null); return; }      // 🤖 (js/06k-brain.js)
+    if (LVS.Brain && LVS.Brain.on()) { R.met = R.met || 1; convo.ai = true; aiTurn(null); return; }      // 🤖 (js/06k-brain.js)
     reply(greeting(R));
   }
   function close() {

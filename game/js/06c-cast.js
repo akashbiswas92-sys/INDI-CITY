@@ -587,7 +587,7 @@ LVS.Cast = (function () {
     P.release(R);
     R.undressed = false;                                  // (their own body stays as it is; a shared one is dressed)
     R.played = true; R.state = "stay"; R.path = []; R.talk = null; R.goalAct = null; R.goalDone = false;
-    if (at) { p.x = R.x = at.x; p.z = R.z = at.z; p.y = R.y = R.floorY = at.y; p.lv = 0; p.yaw = at.yaw === undefined ? R.yaw : at.yaw; R.hidden = false; st.camYaw = p.yaw; }
+    if (at) { p.x = R.x = at.x; p.z = R.z = at.z; p.y = R.y = R.floorY = at.y; p.lv = 0; p.yaw = at.yaw === undefined ? R.yaw : at.yaw; R.hidden = false; st.camYaw = p.yaw + Math.PI; }
     else { p.x = R.x; p.z = R.z; p.y = LVS.Physics.groundY(p.x, p.z); p.yaw = R.yaw; }
     p.vy = 0; p.onGround = true;
     if (R.body) {
@@ -699,6 +699,7 @@ LVS.Cast = (function () {
     if (LVS.Pedestrians.fullDetail) LVS.Pedestrians.fullDetail(rec.ped);      // a resident lives in it now
     rec.ped.off = true; rec.ped.cust = null; rec.ped.mesh = null;
     rec.inResident = R; R.bodyOf = id;
+    if (R.loc && bareKind(snap)) LVS.Main.redressBody(snap);         // nobody of a real place goes about undressed
     P.setBody(R, snap);
     if (R.loc && !R.played) { snap.root.position.set(R.x, R.floorY || 0, R.z); snap.root.visible = !R.hidden; }
     syncPlayedBody(R);
@@ -830,7 +831,7 @@ LVS.Cast = (function () {
     var fam = R.family.members.filter(function (m) { return m !== R; }).map(function (m) { return m.first; });
     var job = R.job ? (R.job.kind === "shopkeeper" ? "You mind " + (R.job.place.label || "a shop") + ". " : "You work as a " + R.job.kind + ". ") :
       R.role === "kid" ? "You go to the school down the road. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
-    if (R.loc) job = R.job ? "Your work: " + R.job.what + ", at " + R.job.place.label + ". " : R.role === "kid" ? "You go to school nearby. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
+    if (R.loc) job = R.job ? "Your work: " + LVS.Locals.jobText(R) + ". " : R.role === "kid" ? "You go to school nearby. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
     toast("🎮 You are " + R.name + ". " + job + "Home: " + (R.family.home.label || "the " + R.family.surname + "s'") +
       (fam.length ? ", with " + fam.join(", ") : "") + ". Follow the 🎯 goals through your day.", 6500);
   }
@@ -1326,14 +1327,14 @@ LVS.Cast = (function () {
         f.members.forEach(function (R) {
           var open = openRes === R.id, body = R.bodyOf ? recs[R.bodyOf] : null;
           h += '<div data-c="res" data-r="' + R.id + '" style="padding:4px 6px;margin:1px 0;border-radius:8px;cursor:pointer;background:' + (open ? "rgba(92,225,255,.12)" : "transparent") + '">' +
-            who(R) + ' ' + esc(R.first) + (R.job ? ' <span style="color:#ffd27a;font-size:11px">(' + esc(jobName(R)) + ')</span>' : '') +
+            who(R) + ' ' + esc(R.first) + (R.job && !(R.loc && R.doing === R.job.what) ? ' <span style="color:#ffd27a;font-size:11px">(' + esc(jobName(R)) + ')</span>' : '') +
             (R.played ? ' <span style="color:#5ce1ff;font-weight:700;font-size:11px">· you</span>' : '') +
             (body ? ' <span style="color:#c9a7ff;font-size:11px">· in ' + esc(body.name) + '\'s body</span>' : '') +
             (R.personal && !body ? ' <span style="color:#ffb3d9;font-size:11px">· own look</span>' : '') +
             ' — <span style="opacity:.7;font-size:12px">' + esc(R.doing) + '</span></div>';
           if (!open) return;
           h += '<div style="margin:2px 0 6px 22px;font-size:12px"><div style="opacity:.8;margin-bottom:4px">' + esc(R.name) + ' · ' + (R.role === "kid" ? "child" : R.role) +
-            (R.job ? ' · ' + esc(jobName(R)) : '') + (R.age ? ' · ' + Math.floor(R.age) : '') + ' · ' + (worldOf(R) !== world() ? farOr(R) : farOr(R, R.x, R.z) + ' away') +
+            (R.job && !(R.loc && R.doing === R.job.what) ? ' · ' + esc(jobName(R)) : '') + (R.age ? ' · ' + Math.floor(R.age) : '') + ' · ' + (worldOf(R) !== world() ? farOr(R) : farOr(R, R.x, R.z) + ' away') +
             (P.bodyName ? ' · 🧍 ' + esc(P.bodyName(R)) : '') + '</div>';      // which base body (js/06a-bodies.js)
           if (R.played) h += '<div style="color:#5ce1ff;margin-bottom:4px">You are living ' + esc(R.first) + '\'s day.</div>';
           {
@@ -1389,7 +1390,7 @@ LVS.Cast = (function () {
     if (!reapplySwaps.done) reapplySwaps.done = reapplySwaps();
   }, 2000);
 
-  return { rigOf: rigOf, approach: approach, start: start, update: update, onlookers: onlookers, playAs: playAs, playResident: playResident, watch: watch, stopWatch: stopWatch, followed: followed, swap: swap, unswap: unswap,
+  return { rigOf: rigOf, bareKind: bareKind, approach: approach, start: start, update: update, onlookers: onlookers, playAs: playAs, playResident: playResident, watch: watch, stopWatch: stopWatch, followed: followed, swap: swap, unswap: unswap,
     openLoad: openLoad, addCharacter: addCharacter, removeCharacter: removeCharacter, animate: animate, wander: wander, playerPose: playerPose,
     active: function () { return active; }, recs: recs, needsOwnBody: needsOwnBody, ensureOwnBody: ensureOwnBody, playerRebuilt: playerRebuilt,
     giveOwnBody: giveOwnBody, forgetOwn: forgetOwn, open: function () { showPanel(); renderPanel(); },

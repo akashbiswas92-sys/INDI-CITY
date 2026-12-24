@@ -484,7 +484,8 @@ LVS.Bharat = (function () {
   }
   function move(x, z, yaw) {
     var p = st.player, v = p.inVehicle, gy; p.swim = null; p.ferry = null; p.climbing = false; p.lv = 0; p.vy = 0; p.onGround = true; st.autoWalk = null;
-    p.x = x; p.z = z; gy = LVS.Physics.groundY(x, z); p.y = gy; p.yaw = yaw; st.camYaw = yaw;
+    p.x = x; p.z = z; gy = LVS.Physics.groundY(x, z); p.y = gy; p.yaw = yaw; st.camYaw = yaw + Math.PI;      // (the camera behind you: you see what you came for)
+   
     if (p.root) p.root.position.set(x, gy, z);
     if (v) { v.mesh.position.set(x, gy, z); v.yaw = yaw; v.mesh.rotation.y = yaw; v.speed = 0; }
   }
@@ -534,8 +535,9 @@ LVS.Bharat = (function () {
   // watching somebody in a shop, a school or a lobby: from the nearest side with room to see them from
   var side = 0, sideTo = 0, sideOf = null, sideN = 0;
   function aside(c, tx, ty, tz) {
-    var R = LVS.Locals && LVS.Locals.watched(), W = R && LVS.Interiors.where(); if (!W) { sideOf = null; return; } var a0 = Math.atan2(c.x - tx, c.z - tz), l = Math.min(2.8, Math.hypot(c.x - tx, c.z - tz)), i, a, m, best = -9, was = sideOf === R;
-    if (!was || (sideN = (sideN + 1) % 15) === 0) { for (i = 0; i < 12; i++) { a = i / 6 * Math.PI; if (a > Math.PI) a -= Math.PI * 2; m = LVS.Interiors.clear(tx, ty, tz, tx + Math.sin(a0 + a) * l, ty + 0.4, tz + Math.cos(a0 + a) * l) * l - Math.abs(a) * 0.25 + (was && Math.abs(a - sideTo) < 0.1 ? 0.4 : 0); if (m > best) { best = m; sideTo = a; } } if (!was) side = sideTo; sideOf = R; }
+    var R = LVS.Locals && LVS.Locals.watched(), W = R && LVS.Interiors.where(), post = R && !W && R.act === "work" && R.state === "stay" && R.pose !== "counter"; if (!W && !post) { sideOf = null; return; } var a0 = Math.atan2(c.x - tx, c.z - tz), l = Math.min(post ? 4 : 2.8, Math.hypot(c.x - tx, c.z - tz)), i, a, m, best = -9, was = sideOf === R;
+    if (post) { if (!was) { side = sideTo = Math.atan2(Math.sin(R.yaw + 0.5 - a0), Math.cos(R.yaw + 0.5 - a0)); sideOf = R; } }      // (at a post out of doors, a doorman say: from the front, not through the door behind)
+    else if (!was || (sideN = (sideN + 1) % 15) === 0) { for (i = 0; i < 12; i++) { a = i / 6 * Math.PI; if (a > Math.PI) a -= Math.PI * 2; m = LVS.Interiors.clear(tx, ty, tz, tx + Math.sin(a0 + a) * l, ty + 0.4, tz + Math.cos(a0 + a) * l) * l - Math.abs(a) * 0.25 + (was && Math.abs(a - sideTo) < 0.1 ? 0.4 : 0); if (m > best) { best = m; sideTo = a; } } if (!was) side = sideTo; sideOf = R; }
     a = sideTo - side; side += Math.atan2(Math.sin(a), Math.cos(a)) * 0.1; c.x = tx + Math.sin(a0 + side) * l; c.z = tz + Math.cos(a0 + side) * l; c.y = Math.min(c.y, ty + 0.55);
   }
   function camera(cam, tx, ty, tz) {

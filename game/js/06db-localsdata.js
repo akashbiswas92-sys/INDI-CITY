@@ -99,13 +99,13 @@ LVS.LocalsData = {
       ] },
       { n: "04", surname: "D'Mello", skin: 0.82, home: "lot", k: 3, bhk: 2, off: -22, sea: "south", market: "crossing", play: "bend", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Lawrence", kind: "man", role: "adult", age: 39, seed: 70401, outfit: "Shirt & trousers", off: -2, job: { at: "porch", what: "opening doors at the grand hotel", from: 7, to: 16, post: 0 } },
-        { c: "b", first: "Philomena", kind: "woman", role: "adult", age: 36, seed: 70402, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 8, to: 14.5, post: 0 } },
+        { c: "b", first: "Philomena", kind: "woman", role: "adult", age: 36, seed: 70402, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 0 } },
         { c: "c", first: "Rachel", kind: "girl", role: "kid", age: 9, seed: 70403, outfit: "Frock", off: 0 },
         { c: "d", first: "Ryan", kind: "boy", role: "kid", age: 7, seed: 70404, outfit: "T-shirt & shorts", off: 1 }
       ] },
       { n: "15", surname: "Qureshi", skin: 0.85, home: "lot", k: 2, bhk: 2, off: 20, sea: "south", market: "crossing", play: "bend", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Nadeem", kind: "man", role: "adult", age: 37, seed: 71501, outfit: "Half sleeves", off: 3, job: { at: "eatery", what: "cooking", from: 11, to: 21.5, post: 1 }, late: true },
-        { c: "b", first: "Rukhsana", kind: "woman", role: "adult", age: 34, seed: 71502, outfit: "Salwar kameez", off: -4, job: { at: "clinic", what: "at the clinic counter", from: 10, to: 18, post: 1 } },
+        { c: "b", first: "Rukhsana", kind: "woman", role: "adult", age: 34, seed: 71502, outfit: "Salwar kameez", off: -4, job: { at: "clinic", what: "at the clinic counter", from: 9, to: 13, post: 1 } },
         { c: "c", first: "Hamza", kind: "boy", role: "kid", age: 9, seed: 71503, outfit: "T-shirt & shorts", off: 2 }
       ] },
       { n: "12", surname: "Yadav", skin: 0.72, home: "lot", k: 2, bhk: 1, off: -8, sea: "south", market: "crossing", out: 1, who: [
@@ -136,7 +136,7 @@ LVS.LocalsData = {
       ] },
       { n: "10", surname: "Subramanian", skin: 0.74, home: "nak", k: 3, bhk: 1, off: -5, sea: "south", market: "corner", play: "bend", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Raghav", kind: "man", role: "adult", age: 38, seed: 71001, outfit: "Half sleeves", off: 2, job: { at: "office", what: "at his desk", from: 9.5, to: 18, post: 0 } },
-        { c: "b", first: "Revathi", kind: "woman", role: "adult", age: 36, seed: 71002, outfit: "Cotton saree", off: -6, job: { at: "school", what: "teaching", from: 8, to: 14.5, post: 1 } },
+        { c: "b", first: "Revathi", kind: "woman", role: "adult", age: 36, seed: 71002, outfit: "Cotton saree", off: -6, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 1 } },
         { c: "c", first: "Pranav", kind: "boy", role: "kid", age: 9, seed: 71003, outfit: "T-shirt & shorts", off: 0 }
       ] },
       { n: "06", surname: "Shah", skin: 0.92, home: "gul", k: 3, bhk: 4, off: 12, sea: "mid", market: "corner", play: "lane", out: 0, pair: ["a", "b"], who: [

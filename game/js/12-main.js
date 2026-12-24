@@ -430,6 +430,7 @@ LVS.Main = (function () {
       if (window.showToast) window.showToast("Children stay dressed", 1600);
       return;
     }
+    if (p.resident && p.resident.loc && isBare(o)) { if (window.showToast) window.showToast("They stay dressed here", 1600); return; }      // (nobody of a real place undresses, js/06dd-locals.js)
     localStorage.setItem(outfitKey(), o ? o.name : "");
     if (!o) removeCloth(p.rig); else dressHero(p.rig, p.joints, o);
     renderWardrobe();

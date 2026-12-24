@@ -146,7 +146,7 @@ LVS.SoftBody = (function () {
         m.userData.softPrev = prev; m.userData.softPrevKey = prevKey;
         m.onBeforeCompile = function (sh, r) {
           if (prev) prev.call(this, sh, r);
-          if (!this.userData.softU) return;            // a copy made elsewhere, on a mesh that isn't soft
+          if (!this.userData.softU || sh.vertexShader.indexOf("uSoftO") >= 0) return;      // (or patched twice: a copy of a soft one)            // a copy made elsewhere, on a mesh that isn't soft
           sh.uniforms.uSoftO = this.userData.softU.uSoftO; sh.uniforms.uSoftC = this.userData.softU.uSoftC;
           // no extra vertex attributes (bodies with morph targets have no slots to spare): each
           // vertex's weight comes from its rest position in the skeleton's bind space
@@ -327,10 +327,10 @@ LVS.SoftBody = (function () {
   function want() {
     var out = [], p = st.player, cam = st.camera ? st.camera.position : null;
     var w = playerWho(); if (w && !w.kid && p.rig) out.push({ rig: p.rig, who: w });
-    // grown-up resident women nearby (never a child)
+    // grown-up resident women nearby (never a child; nobody of a real place, where each would need shaders of her own as she comes into view)
     var POP = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
     if (POP && cam) POP.near().forEach(function (R) {
-      if (kidR(R) || R.kind !== "woman" || !R.rig || !R.root || !R.root.visible) return;
+      if (R.loc || kidR(R) || R.kind !== "woman" || !R.rig || !R.root || !R.root.visible) return;
       if (R.root.position.distanceTo(cam) > 30) return;
       out.push({ rig: R.rig, who: { key: "resident:woman", woman: true, name: R.name, R: R } });
     });

@@ -359,19 +359,19 @@ LVS.Brain = (function () {
   function ageWord(R) { if (R.age) return (fem(R) ? "woman" : "man") + ", " + Math.floor(R.age) + " years old"; return R.role === "elder" ? (fem(R) ? "grandmother, in her 70s" : "grandfather, in his 70s") : (fem(R) ? "woman, 30s-40s" : "man, 30s-40s"); }
   function jobWord(R) {
     if (!R.job) return R.role === "elder" ? "retired" : "runs the home";
-    if (R.loc) return R.job.what + " at " + (R.job.place.label || "work");
+    if (R.loc) return LVS.Locals.jobText(R);
     if (R.job.custom) return R.job.custom.name + " at " + (R.job.place.label || "work");
     if (R.job.kind === "shopkeeper") return "shopkeeper at " + (R.job.place.label || "a shop");
     return { doctor: "doctor at the City Hospital", teacher: "teacher at the school", police: "police officer at the station" }[R.job.kind] || R.job.kind;
   }
   /* what O is to R in a family of a real place, whose ages are given (js/06db-localsdata.js): 16 years make a generation, 38 two.
-     Two of one generation, a man and a woman, are a couple, unless both are under 25 with somebody older at home */
+     Two of one generation are brother and sister, unless the family's data says they are the couple (pair) */
   function kin(R, O) {
     var f = fem(O), g = (O.age || 0) - (R.age || 0);
     if (g >= 38) return f ? "grandmother" : "grandfather"; if (g >= 16) return f ? "mother" : "father";
     if (g <= -38) return f ? "granddaughter" : "grandson"; if (g <= -16) return f ? "daughter" : "son";
-    var young = R.role === "kid" || O.role === "kid" || R.age < 25 && O.age < 25 && R.family.members.some(function (M) { return M.age - Math.max(R.age, O.age) >= 16; });
-    return f !== fem(R) && !young ? (f ? "wife" : "husband") : f ? "sister" : "brother";
+    var P2 = R.family.pair || [], pair = P2.indexOf(R.id) >= 0 && P2.indexOf(O.id) >= 0;
+    return pair ? (f ? "wife" : "husband") : f ? "sister" : "brother";
   }
   function relation(R, O) {
     if (R.family !== O.family) return null;
