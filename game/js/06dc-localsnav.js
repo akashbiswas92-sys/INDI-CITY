@@ -188,11 +188,17 @@ LVS.LocalsNav = (function () {
   function entry(rec) { var d = rec.doors[0]; return { x: d.x, z: d.z, inn: { x: d.x - d.nx * 0.7, z: d.z - d.nz * 0.7 }, out: { x: d.x + d.nx * 0.9, z: d.z + d.nz * 0.9 }, yaw: Math.atan2(-d.nx, -d.nz) }; }
 
   /* ================= who lives behind which door ================= */
-  // (with flats to spare they choose one with somewhere to sit, and rather one with a table to eat at)
+  // (with flats to spare they choose one with beds enough, a sofa being one, with somewhere to sit, and rather one with a table to eat at)
   var SITS = /^(sofa|armchair|diwan)/, TABLE = /^dining/;
   function match(P, families) {
-    function has(q, re) { return (P.items || []).some(function (it) { return it.flat === q.id && !it.hide && re.test(it.name); }); }
-    var free = P && P.flats ? P.flats.slice() : [], out = {}; free.sort(function (a, b) { return a.id - b.id; }); (families || []).forEach(function (f) { var want = f.bhk !== undefined ? f.bhk : f.home && f.home.bhk !== undefined ? f.home.bhk : 1, best = -1, bs = 1e9, more = free.length > ((families || []).length - Object.keys(out).length); free.forEach(function (q, i) { var c = q.bhk < want ? (want - q.bhk) * 20 : (q.bhk - want) * 10; if (more) c += has(q, SITS) ? has(q, TABLE) ? 0 : 3 : 12; if (c < bs) { bs = c; best = i; } }); if (best >= 0) out[f.id] = free.splice(best, 1)[0].id; }); return out;
+    function count(q, re) { return (P.items || []).filter(function (it) { return it.flat === q.id && !it.hide && re.test(it.name); }).length; }
+    // how many of them would have nowhere to sleep: a couple shares a double bed, everybody else wants something of their own
+    function short(f, q) { if (!f.members) return 0; var n = f.members.length; if (f.pair && f.pair.length === 2 && count(q, /^bed_double/)) n--; return Math.max(0, n - count(q, /^(bed_|bunk$|cot_|sofa[23])/)); }
+    function cost(f, q) { var want = f.bhk !== undefined ? f.bhk : f.home && f.home.bhk !== undefined ? f.home.bhk : 1, c = q.bhk < want ? (want - q.bhk) * 20 : (q.bhk - want) * 10; return more ? c + short(f, q) * 30 + (count(q, SITS) ? count(q, TABLE) ? 0 : 3 : 12) : c; }
+    var free = P && P.flats ? P.flats.slice() : [], fams = families || [], more = free.length > fams.length, out = {}, C, best = 1e9, pick = [], cur = [], used = {}; free.sort(function (a, b) { return a.id - b.id; }); C = fams.map(function (f) { return free.map(function (q) { return cost(f, q); }); });
+    // the best for all of them together, not first come first served (seldom more than five families to a storey)
+    (function go(i, sum) { if (sum >= best) return; if (i >= fams.length || i >= free.length) { best = sum; pick = cur.slice(); return; } C[i].map(function (c, j) { return j; }).sort(function (a, b) { return C[i][a] - C[i][b] || a - b; }).forEach(function (j) { if (used[j]) return; used[j] = 1; cur[i] = j; go(i + 1, sum + C[i][j]); used[j] = 0; }); })(0, 0);
+    pick.forEach(function (j, i) { out[fams[i].id] = free[j].id; }); return out;
   }
   // where their name goes: beside the front door at eye height, on the side with a wall to hang it on; else over the number above it
   function plates(rec, k, families) {

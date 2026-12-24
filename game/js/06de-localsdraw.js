@@ -92,12 +92,12 @@ LVS.LocalsDraw = (function () {
     if (now >= next) {
       Q = L.filter(function (R) { return !R.played && R._p < 1e8; }).sort(function (a, b) { return a._p - b._p; }); R = null; for (i = 0; i < Math.min(Q.length, C) && !R; i++) if (!(Q[i].root && Q[i].root.parent) && dressed(Q[i]) && may(Q[i]) && (W + tris(Q[i]) <= most || Q[i]._d < 6 || Q[i]._p < -50)) R = Q[i];
       var H = holders(L), old = H.filter(function (o) { return (R || got > C) && (o._p > 1e8 || got > C && Q.indexOf(o) >= C) && loose(o, now); }).sort(function (a, b) { return b._d - a._d; })[0]; if (!old && R && got >= C) old = H.filter(function (o) { return o._d > 25 && o._p > R._p + 15 && loose(o, now, true); }).sort(function (a, b) { return b._p - a._p; })[0];
-      if (!old && R && got >= C && R._d < SELF) old = H.filter(function (o) { return !o.talk && !o.ctl && !o.gest && LVS.Locals.watched() !== o && !o.sees && now - o.seenT > 1 && o._d > 8 && o._d > R._d; }).sort(function (a, b) { return b._d - a._d; })[0];      // (somebody right beside you, and one behind your back who isn't)
+      if (!old && R && got >= C && R._d < SELF) old = H.filter(function (o) { return !o.talk && !o.ctl && !o.gest && LVS.Locals.watched() !== o && !o.sees && now - o.seenT > 1 && o._d > 8 && o._d > R._d && !LVS.Locals._sight(o); }).sort(function (a, b) { return b._d - a._d; })[0];      // (somebody right beside you, and one behind your back who isn't)
       if (!old) old = H.filter(function (o) { return now - (o.wantT || 0) > 3 && loose(o, now); })[0]; if (old && (got >= C || !R)) { drop(old); got--; next = now + 0.03; } else if (R && got < C) { if (embody(R)) got++; next = now + 0.12; }
     }
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) continue; var body = lit(R), was = R.lod; if (!R.hidden && R._hid) { R.freshT = now; was = "ghost"; } R._hid = R.hidden;
-      if (R.hidden) R.lod = "ghost"; else if (body) { if (was !== "body" && change(R, now)) R.lod = "body"; } else R.lod = with1(R, V) && R._d < SELF && !(was === "stand" && R.sees) ? "ghost" : was === "stand" || change(R, now) || was === "body" ? R.lie ? "ghost" : "stand" : "ghost";
+      if (R.hidden) R.lod = "ghost"; else if (body) { if (was !== "body" && change(R, now)) R.lod = "body"; } else R.lod = with1(R, V) && R._d < SELF && !(was === "stand" && (R.sees || now - R.seenT < 1)) ? "ghost" : was === "stand" || change(R, now) || was === "body" ? R.lie ? "ghost" : "stand" : "ghost";
       R.vis = false; if (R.lod === "body") { n++; B.push(R); } else { if (R.root) R.root.visible = false; if (R.faceParts) R.faceParts.g.visible = false; R.y = R.floorY; }
       if (R.lod === "stand" && R.v > 0) R.step = (R.step || 0) + R.v * dt / LVS.StreetPeople.stride(kind(R).kind, "walk");
     }
