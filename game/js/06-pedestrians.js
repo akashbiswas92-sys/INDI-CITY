@@ -3,6 +3,7 @@
    varied Indian skin tones, textured faces, knee/elbow articulation, market
    vendors at the stalls. Everyone collides with the world and the player. */
 LVS.Pedestrians = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var geoCache = null;
 
   /* Face painted onto the head sphere. SphereGeometry(u=0.25) faces +z,
@@ -441,7 +442,7 @@ LVS.Pedestrians = (function () {
       pool.some(function (e) { if (e.key === k) pick = e; return !!pick; });
       return !!pick;
     });
-    if (!pick) pool.some(function (e) { if (!e.kid && !e.police) pick = e; return !!pick; });
+    if (!pick) pool.some(function (e) { if (KIDS.crowdModelForAdult(e) && !e.police) pick = e; return !!pick; });   // 🛡 never a child's model (js/00c-children.js)
     return cloneFromEntry(pick || soldierEntry(), 0, 1.0, 0);
   }
 
@@ -450,7 +451,7 @@ LVS.Pedestrians = (function () {
   function upgradeCrowd(scene, st) {
     loadPool().then(function (pool) {
       LVS._pool = pool;
-      var adults = pool.filter(function (e) { return !e.kid && !e.police; });
+      var adults = pool.filter(function (e) { return KIDS.crowdModelForAdult(e) && !e.police; });   // 🛡 js/00c-children.js
       var kids = pool.filter(function (e) { return e.kid; });
       var police = pool.filter(function (e) { return e.police; });
       if (!adults.length) adults = pool;
@@ -709,7 +710,7 @@ LVS.Pedestrians = (function () {
   function clonePerson(i, female, tint) {
     return loadPool().then(function (pool) {
       LVS._pool = pool;
-      var adults = pool.filter(function (e) { return !e.kid && !e.police && (female === undefined || (e.g === "f") === !!female); });
+      var adults = pool.filter(function (e) { return KIDS.crowdModelForAdult(e) /* 🛡 js/00c-children.js */ && !e.police && (female === undefined || (e.g === "f") === !!female); });
       if (!adults.length) adults = pool;
       var e = adults[Math.abs(i) % adults.length];
       return e ? cloneFromEntry(e, tint || 0, 0.96 + (Math.abs(i * 37) % 9) / 100, 0) : null;

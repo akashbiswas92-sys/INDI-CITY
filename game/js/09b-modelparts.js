@@ -47,8 +47,9 @@
 window.LVS = window.LVS || {};
 
 LVS.ModelParts = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var DB = "lvs-model-parts", STORE = "files", KEY = "lvs-parts", MAX_FILE = 96 * 1024 * 1024;
-  var NO_KIDS = "Adding objects is only for grown-up models.";
+  var NO_KIDS = KIDS.NO_OBJECTS;            // 🛡 js/00c-children.js
   var NEAR = 30, LIVE = 18, CROWD_MAX = 4;
   var st = null;
   function S() { return st || (LVS.State && LVS.State.state) || null; }
@@ -109,34 +110,10 @@ LVS.ModelParts = (function () {
   }
   function val(o, k) { return o[k] === undefined || o[k] === null ? DEF[k] : o[k]; }
 
-  /* ---------------- 🛡 children ---------------- */
-  function kidR(R) {
-    if (!R) return false;
-    if (R.role === "kid" || R.kind === "boy" || R.kind === "girl" || R.form === "boy" || R.form === "girl" || R.baby || R.toddler) return true;
-    if ((R.kind && childLine(R.kind)) || (R.form && childLine(R.form))) return true;
-    try { if (LVS.Ages && LVS.Ages.stage && LVS.Ages.stage(R) === "kid") return true; } catch (e) {}
-    try { if (LVS.AnimSet && LVS.AnimSet.isChild && R.id !== undefined && LVS.AnimSet.isChild(R)) return true; } catch (e) {}
-    var a = R.age;
-    try { if (LVS.Society && LVS.Society.ageOf) { var a2 = LVS.Society.ageOf(R); if (a2 >= 0) a = a2; } } catch (e) {}
-    return a !== undefined && a !== null && a < 18;
-  }
-  function childLine(id) { var b = id && LVS.Bodies && LVS.Bodies.get ? LVS.Bodies.get(id) : null; return id === "boy" || id === "girl" || !!(b && b.child); }
-  var CHILD_FILE = /people\/(base\/(boy|girl)\.(glb|gltf)|kids\/)/i;
-  // a model that is a child's (or a 3D character living a child's life), whoever looks at it
-  function childModel(modelId, src) {
-    if (!modelId) return true;
-    var m = /^body:(\w+)$/.exec(modelId);
-    if (m && childLine(m[1])) return true;
-    var ud = (src && src.userData) || {};
-    if (ud.bodyKind && childLine(ud.bodyKind)) return true;
-    if (CHILD_FILE.test(String(ud.srcUrl || "")) || CHILD_FILE.test(String(ud.fileName || ""))) return true;
-    var P = LVS.Population, Rs = P && P.all ? P.all() : [];
-    if (ud.residentId !== undefined) for (var i = 0; i < Rs.length; i++) if (Rs[i].id === ud.residentId && kidR(Rs[i])) return true;
-    var c = /^cast:(.+)$/.exec(modelId);
-    if (c) for (var j = 0; j < Rs.length; j++) if (Rs[j].bodyOf === c[1] && kidR(Rs[j])) return true;
-    return false;
-  }
-  function refused(modelId, src, person) { return childModel(modelId, src) || kidR(person); }
+  /* ---------------- 🛡 children: the checks are in js/00c-children.js (section 1) ---------------- */
+  function kidR(R) { return KIDS.childPerson(R); }                                   // a person who is a child (their life, body line, stage, age)
+  function childModel(modelId, src) { return KIDS.childModel(modelId, src); }        // a child's model, whoever looks at it
+  function refused(modelId, src, person) { return KIDS.refusedFor(modelId, src, person); }
 
   /* ---------------- reading a file into a template ---------------- */
   var tpls = {}, tplDone = {}, tplErr = {};

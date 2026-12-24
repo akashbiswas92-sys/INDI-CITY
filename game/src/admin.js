@@ -341,28 +341,12 @@ function bucketNames(s) {
   const page = (off) => s.storage.from("defaults").list("", { limit: 1000, offset: off }).then(ok).then((l) => { (l || []).forEach((f) => all.add(f.name)); return l && l.length === 1000 ? page(off + 1000) : all; });
   return page(0);
 }
-// 🛡 what each player's game will refuse (js/06a-bodies.js, js/06y-citizens.js, js/05h-inventory.js check it there too)
+// 🛡 what each player's game will refuse (the rules: js/00c-children.js; js/06a-bodies.js, js/06y-citizens.js, js/05h-inventory.js apply them there too)
 function childWarnings(ls) {
-  const W = [], B = window.LVS && LVS.Bodies, I = window.LVS && LVS.Inventory;
-  const j = (k) => { try { return JSON.parse(ls[k] || "null"); } catch (e) { return null; } };
-  const inv = j("lvs-inventory") || {}, items = inv.items || {};
-  const adult = (it) => { try { if (I && I.adultOnly) return I.adultOnly(it); } catch (e) {} return !!(it && (it.adult || it.kind === "under")); };
-  const cit = j("lvs-citizens");
-  if (cit && cit.cats && B && B.cat) Object.keys(cit.cats).forEach((k) => {
-    const c = B.cat(k), g = cit.cats[k] || {}; if (!c) return;
-    (g.bases || []).forEach((e) => { if (e && B.allowed && !B.allowed(k, e.id)) W.push("👪 " + c.name + ": the body \"" + e.id + "\" isn't allowed for this group: it won't be used"); });
-    if (c.child && g.items) Object.keys(g.items).forEach((id) => {
-      const it = items[id]; if (!it || !(+g.items[id] > 0)) return;
-      if (adult(it) || it.kind === "beard" || it.kind === "under") W.push("👪 " + c.name + ": \"" + (it.name || id) + "\" is only for grown-ups: children won't get it");
-    });
-    if (c.child && g.rnd && ((g.rnd.muscle && +g.rnd.muscle[1] > 0) || (g.rnd.grey && +g.rnd.grey[1] > 0))) W.push("👪 " + c.name + ": muscle and grey hair aren't used for children");
-  });
-  Object.keys(inv.chars || {}).forEach((id) => {
-    const ch = inv.chars[id] || {};
-    if (ch.child !== true) return;
-    (ch.list || []).forEach((w) => { const it = items[w && w.id]; if (w && w.on && it && adult(it)) W.push("🎒 " + (ch.name || id) + ": \"" + (it.name || w.id) + "\" is only for grown-ups: a child can't wear it"); });
-  });
-  return W;
+  // 🛡 what the child rules will refuse on every player's game: js/00c-children.js publishWarnings (section 11)
+  const C = window.LVS && window.LVS.Children;
+  if (!C) return ["🛡 The child rules (js/00c-children.js) aren't loaded, so nothing could be checked"];
+  return C.publishWarnings(ls);
 }
 async function makePreview() {
   const s = await A.sb();

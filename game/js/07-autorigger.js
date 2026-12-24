@@ -1429,6 +1429,7 @@ LVS.AutoRigger = (function () {
     if (armHangL > 1.25) armHangL = 1.35;
     var armHangR = armHangL;
 
+    var hipHalf = (j.shL[0] - j.shR[0]) * 0.5 * 0.52;   // (legSpread below)
     var legRadii = {
       knee: [innerR(true, 0, 0), innerR(false, 0, 0)],
       shin: [innerR(true, 0.33, 0), innerR(false, 0.33, 0)],
@@ -1441,9 +1442,13 @@ LVS.AutoRigger = (function () {
       restQuats: restQuats, hipsRestY: j.hips[1], hipsRestX: j.hips[0],
       ankOffL: [j.ankL[0] - j.knL[0], j.ankL[1] - j.knL[1], j.ankL[2] - j.knL[2]],
       kneeRestGap: j.knL[0] - j.knR[0], ankleRestGap: j.ankL[0] - j.ankR[0],
-      // how far each leg is spread out sideways in the bind pose (radians, + = outwards)
-      legSpreadL: Math.atan2(j.ankL[0] - j.shL[0] * 0.52, Math.max(0.1, j.hips[1] - j.ankL[1])),
-      legSpreadR: Math.atan2(j.shR[0] * 0.52 - j.ankR[0], Math.max(0.1, j.hips[1] - j.ankR[1])),
+      // how far each leg is spread out sideways in the bind pose (radians, + = outwards), from where its hip
+      // joint is (about half the shoulders' width out from the middle of her hips). Measured from the body's own
+      // middle, not from x = 0: a model that stands a little to one side of its origin (Naina: 5 cm) read one
+      // leg as spread far wider than the other, and the stance fix (js/08-animator.js stanceIn) brought one
+      // foot in more than the other (a lopsided stance)
+      legSpreadL: Math.atan2(j.ankL[0] - (j.hips[0] + hipHalf), Math.max(0.1, j.hips[1] - j.ankL[1])),
+      legSpreadR: Math.atan2((j.hips[0] - hipHalf) - j.ankR[0], Math.max(0.1, j.hips[1] - j.ankR[1])),
       ankOffR: [j.ankR[0] - j.knR[0], j.ankR[1] - j.knR[1], j.ankR[2] - j.knR[2]],
       armRestAngleL: armRestAngleL, armRestAngleR: armRestAngleR,
       armHangL: armHangL, armHangR: armHangR,

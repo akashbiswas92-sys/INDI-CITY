@@ -67,6 +67,7 @@
    a measure; the AI can turn your words into a measure the game can take
    (MEASURES), and that becomes a skill on an existing motion. */
 LVS.Skills = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js (sections 6 and 10)
   var st = null;
   var G = 9.81, H = 1 / 120, AI_CAP = 6, ROUND = 5;
   var MEM_KEY = "lvs-skills", PEOPLE_KEY = "lvs-skills-people", AI_KEY = "lvs-skills-ai";
@@ -119,12 +120,7 @@ LVS.Skills = (function () {
        skill writing them would fight it); body shape and size (Body_Morph_*, height, weight,
        proportions, age: a skill doesn't change who someone is); the game's own made-face keys. */
   var KEY_PREFIX = /^(?:[A-Za-z0-9]+__|[ep]?CTRL(?=[A-Z_])|PHM(?=[A-Z])|facs_(?:bs|jnt|ctrl|cbs)_|Fcl_(?:ALL_|BRW_|EYE_|MTH_|HA_)?|blendShape\d*[._]|BS_|SK_|shapekey_|[A-Z]\d{1,3}_(?=[A-Za-z])|(?:head|face|cc_base|base|body)[_ .])/i;
-  var KEY_FACE = /(brow|eye|blink|wink|squint|lid\b|lid_|lids|mouth|mth|jaw|lip|cheek|smile|frown|nose|nostril|sneer|tongue|teeth|happy|angry|anger|sad|surpris|fear|disgust|contempt|effort|strain|grimace|clench|puff|pout|^v_|viseme|^(?:a|i|u|e|o|aa|ee|ih|oh|ou)$)/i;
-  var KEY_BREATH = /(breath|inhale|exhale)/i;
-  var KEY_HAND = /(hand|finger|thumb|fist|palm|knuckle|wrist|grip)/i;
-  var KEY_FOOT = /(foot|feet|toe|ankle|heel|sole|arch)/i;
-  var KEY_LIMB = /(bicep|tricep|forearm|upper_?arm|arm_?(?:flex|muscle|tense|pump)|(?:^|_|\b)arms?(?=[_.\s-]|$)|calf|calves|thigh|shin|quad|hamstring)/i;
-  var KEY_KID_NO = /(glute|butt|belly|abs\b|abs_|_abs|abdom|stomach|navel|suck|chest|pec|back|spine|lat\b|lats|trapez|shoulder|shrug|deltoid|neck|waist|hip|torso|rib|oblique|pelvi)/i;
+  // (a child's allowlist: face, breath, hands, feet and limb muscles, and what they never get: js/00c-children.js section 6)
   var KEY_INTIMATE = /(labia|vulv|vagin|clit|penis|phall|scrot|testic|erect|anus|\banal|anal_|_anal|sphinct|groin|crotch|pubi|perine|(?:^|_|\b)mons(?=[_.\s-]|$)|hood|foreskin|genital|cleft|\bcum\b|sperm|sex|nude|naked|camel)/i;
   var KEY_BREAST = /(nipple|areol|breast|boob|(?:^|_|\b)tits?(?=[_.\s-]|$)|bust|cleav)/i;
   var KEY_CORR = /((?:^|[^a-z])fix(?:_|\b|[A-Z])|leg_?spread|arm_?raise|arm_?up|anus_?squat|labia_?part|^ctl|correct|jcm|^pjc|_jcs|^jcs)/i;
@@ -141,12 +137,7 @@ LVS.Skills = (function () {
     if (KEY_BREAST.test(n) || KEY_BREAST.test(b)) return "breasts have no part in these skills";
     if (KEY_CORR.test(n) || KEY_CORR.test(b) || (o.owned && o.owned[n])) return "a corrective key: js/08e-correctives.js drives it from the bones";
     if (KEY_SHAPE.test(b)) return "a body-shape or size key: a skill doesn't change who someone is";
-    if (o.kid) {
-      if (KEY_FACE.test(b) || KEY_BREATH.test(b)) return "";
-      if (KEY_KID_NO.test(b)) return "not for children (only face, breath, hands, feet and limb muscles)";
-      if (KEY_HAND.test(b) || KEY_FOOT.test(b) || KEY_LIMB.test(b)) return "";
-      return "not for children (only face, breath, hands, feet and limb muscles)";
-    }
+    if (o.kid) return KIDS.childKeyWhy(b);   // 🛡 a child: only face, breath, hands, feet and limb muscles (js/00c-children.js)
     return "";
   }
   function keyOk(n, o) { return !keyWhy(n, o); }
@@ -758,8 +749,8 @@ LVS.Skills = (function () {
 
   /* ---------------- 📚 references: the moves that already exist ---------------- */
   var NEVER_RX = /kiss|smooch|snog|make ?out|romanc|love|flirt|cuddle|caress|seduc|sex|nude|naked|undress|strip|twerk|grind|hump|thrust|fondl|grop|spank|lap ?dance|pole ?dance|intimate|erotic|bdsm|chumm|pyaar|ishq|bath|shower|toilet/i;
-  var ADULT_RX = /punch|kick|fight|hit|slap|stab|shoot|gun|kill|die|death|dead|attack|smok|drink|drunk|beer|wine|push|choke|grab|strangl|wrestl|stagger|knock/i;
-  var NO_KID_G = { push: 1, kiss: 1, stagger: 1, hug: 1 };
+  // 🛡 moves never shown to a child as a reference (fights, grown-up things) and gestures a child never learns from: js/00c-children.js
+  var ADULT_RX = KIDS.ADULT_MOVE, NO_KID_G = KIDS.NO_KID_GESTURES;
   var PART_OF = { uArmRX: "right arm", uArmRZ: "right arm", fArmRX: "right elbow", uArmLX: "left arm", uArmLZ: "left arm", fArmLX: "left elbow", spineX: "back", spineY: "trunk twist", spineTiltZ: "trunk lean",
     headPitch: "head", headY: "head", hipsY: "hips up/down", thLX: "left leg", thRX: "right leg", shLX: "left knee", shRX: "right knee", fingL: "left fingers", fingR: "right fingers", thumbL: "left thumb", thumbR: "right thumb" };
   var WORD = { uArmRX: ["right arm up/forward", "right arm down/back"], uArmLX: ["left arm up/forward", "left arm down/back"], spineX: ["bend forward", "straighten up"], hipsY: ["rise", "crouch"],
@@ -829,14 +820,14 @@ LVS.Skills = (function () {
     var out = [];
     Object.keys(lib).forEach(function (k) {
       var g = lib[k]; if (!g || !g.frames || /^(r_|act_|scene_)/.test(k) || NEVER_RX.test(k)) return;
-      out.push(refOf("g:" + k, k.replace(/_/g, " "), learnedG.indexOf(k) >= 0 ? "learned move" : "gesture", g.frames, g.dur, !NO_KID_G[k] && !ADULT_RX.test(k)));
+      out.push(refOf("g:" + k, k.replace(/_/g, " "), learnedG.indexOf(k) >= 0 ? "learned move" : "gesture", g.frames, g.dur, KIDS.gestureKidSafe(k)));   // 🛡 js/00c-children.js
     });
     acts.forEach(function (a) {
       if (!a || !a.clip || !a.clip.frames || a.clip.native || a.clip.frames.length < 2) return;
       var romantic = NEVER_RX.test(a.name || "") || (SC && SC.romantic && SC.romantic(a)) || (a.scene && a.scene.romantic);
       if (romantic) return;                                          // 🛡 never a reference, for anyone
       var person = a.target === "person" || !!a.scene || (a.events || []).some(function (e) { return /^(grab|hit|release|react)$/.test(e.type); }) || (SC && SC.contact && SC.contact(a));
-      out.push(refOf("a:" + a.id, a.name || "action", a.scene ? "your scene" : "your action", a.clip.frames, num(a.clip.duration, 1.5), !person && !ADULT_RX.test(a.name || ""),
+      out.push(refOf("a:" + a.id, a.name || "action", a.scene ? "your scene" : "your action", a.clip.frames, num(a.clip.duration, 1.5), KIDS.actionKidSafe(a.name, person) /* 🛡 */,
         { throws: (a.events || []).some(function (e) { return e.type === "drop" && /throw/.test(e.how || e.mode || e.kind || ""); }) }));
     });
     out = out.concat(builtinRefs());
@@ -928,7 +919,7 @@ LVS.Skills = (function () {
   }
   function maxOf(ref, k, f) { var m = -Infinity, at = 0; ref.S.forEach(function (s, i) { var v = f ? f(s) : num(s[k], rest(k)); if (v > m) { m = v; at = i; } }); return { v: m, at: r2(at / (ref.S.length - 1)) }; }
   function refsFor(def, kid, list) {
-    list = (list || refIndex()).filter(function (r) { return !kid || r.kid; });
+    list = (list || refIndex()).filter(function (r) { return KIDS.refForChild(kid, r); });
     var words = def.words || [];
     return list.map(function (r) {
       var nm = (r.name + " " + r.desc).toLowerCase(), sc = 0;
@@ -940,7 +931,7 @@ LVS.Skills = (function () {
   }
   // a first throw built from references; used = which reference gave which part
   function seedThrow(kid, list, spec, body) {
-    var refs = (list || refIndex()).filter(function (r) { return !kid || r.kid; }), byId = {};
+    var refs = (list || refIndex()).filter(function (r) { return KIDS.refForChild(kid, r); }), byId = {};
     refs.forEach(function (r) { byId[r.id] = r; });
     var p = poor(DEFS.throw), used = [];
     var take = function (part, r, from, to) {
@@ -998,7 +989,7 @@ LVS.Skills = (function () {
     return { p: clean(DEFS.throw, p), used: used };
   }
   function seedPickup(kid, list) {
-    var refs = (list || refIndex()).filter(function (r) { return !kid || r.kid; }), best = null;
+    var refs = (list || refIndex()).filter(function (r) { return KIDS.refForChild(kid, r); }), best = null;
     refs.forEach(function (r) {
       if (!/sit|bow|pick|crouch|squat|kneel|bend/.test(r.name) && !(r.parts || []).some(function (p) { return /hips|knee|back/.test(p); })) return;
       var dn = -maxOf(r, null, function (q) { return -num(q.hipsY, 0); }).v, bend = maxOf(r, "spineX").v, knee = maxOf(r, null, function (q) { return Math.min(-num(q.thLX, 0), -num(q.thRX, 0)); }).v;
@@ -1016,11 +1007,21 @@ LVS.Skills = (function () {
     this.def = def; this.T = o.target; this.tol = o.tol || 0.5; this.rng = o.rng || Math.random; this.measure = o.measure || "distance";
     this.base = enc(def, start); this.best = null; this.sigma = o.sigma || 0.15; this.hist = []; this.cand = null; this.forced = null; this.okN = 0; this.ex = o.ex || null;
     this.fixed = o.fixed || {}; this.baseF = Infinity; this.baseN = 0; this.since = 0; this.repeat = false;
+    // (opt-in, js/06za-skillkit.js) w: how much each parameter matters for this skill (how often it is changed and by how
+    // much; 0: left as it is); revert: a correction that made it worse is undone (back to what was really done)
+    this.w = o.w || null; this.revert = !!o.revert; this.fromCorr = false; this.bisect = !!o.bisect; this.fixBase = !!o.fixBase; this.noImp = 0; this.keepOk = !!o.keepOk;
+    if (this.w) { var tw = 0; for (var wi = 0; wi < this.w.length; wi++) tw += this.w[wi]; this.wSum = tw; }
   }
+  Learner.prototype.pick = function () {
+    if (!this.w || !(this.wSum > 0)) return Math.floor(this.rng() * this.base.length);
+    var u = this.rng() * this.wSum;
+    for (var i = 0; i < this.w.length; i++) { u -= this.w[i]; if (u <= 0) return i; }
+    return this.w.length - 1;
+  };
   Learner.prototype.next = function () {
     var x;
-    this.repeat = false;
-    if (this.forced) { x = this.forced; this.forced = null; }
+    this.repeat = false; if (!this.wasForced) this.bisN = 0; this.wasForced = false;
+    if (this.forced) { x = this.forced; this.forced = null; this.wasForced = true; }
     else if (!this.hist.length) x = this.base.slice();
     // what worked once is tried again (a lucky throw isn't a skill): the base, until it has 3 tries
     else if (this.best && this.baseN < 3 && this.since >= 2) { x = this.base.slice(); this.repeat = true; }
@@ -1028,7 +1029,7 @@ LVS.Skills = (function () {
       // a few of the parameters at a time (a person changes one or two things, not everything)
       x = this.base.slice();
       var n = x.length, k = 2 + Math.floor(this.rng() * 3);
-      for (var j = 0; j < k; j++) { var i = Math.floor(this.rng() * n); if (!this.fixed[this.def.params[i][0]]) x[i] = clamp(x[i] + this.sigma * 1.6 * gauss(this.rng), 0, 1); }
+      for (var j = 0; j < k; j++) { var i = this.pick(); if (!this.fixed[this.def.params[i][0]]) x[i] = clamp(x[i] + this.sigma * 1.6 * (this.w ? Math.sqrt(this.w[i]) : 1) * gauss(this.rng), 0, 1); }
     }
     this.cand = x;
     return dec(this.def, x);
@@ -1039,6 +1040,13 @@ LVS.Skills = (function () {
     this.hist.push(e);
     if (e.ok) this.okN++;
     if (this.repeat) {
+      // the correction they made after their best try did worse than that try: back to what they really did
+      // (and half of it is the next try: maybe it went too far)
+      if (this.revert && this.fromCorr && this.best && f > this.best.f + 0.05) {
+        var xb = enc(def, this.best.p), xc = this.base, half = xb.map(function (v, i) { return v + 0.5 * (xc[i] - v); });
+        this.fromCorr = false; this.base = xb; this.baseF = this.best.f; this.baseN = 1; this.since = 2; this.cand = null; this.forced = half; return e;
+      }
+      this.fromCorr = false;
       // how the version they keep really does, on average
       this.baseF = (this.baseF * this.baseN + f) / (this.baseN + 1); this.baseN++; this.since = 0;
       if (this.best && f <= this.best.f) this.best = e;             // (the version they keep, as it really went)
@@ -1048,13 +1056,29 @@ LVS.Skills = (function () {
     this.since++;
     var better = !this.best || f < this.baseF;
     if (better) {
-      this.best = e; this.baseF = f; this.baseN = 1; this.sigma = Math.min(0.3, this.sigma * 1.3);
+      this.best = e; this.baseF = f; this.baseN = 1; this.sigma = Math.min(0.3, this.sigma * 1.3); this.noImp = 0; this.bisN = 0;
       var q = def.correct ? def.correct(def, dec(def, x), res, this.T) : dec(def, x);
       this.base = enc(def, q);
+      if (this.revert) { var moved = false; for (var bi = 0; bi < x.length; bi++) if (Math.abs(this.base[bi] - x[bi]) > 1e-4) moved = true; this.fromCorr = moved; }
     } else {
       this.sigma = Math.max(0.015, this.sigma * 0.85);
       // what went wrong teaches them even when it wasn't their best try (it slipped, they fell)
-      if (def.lesson) this.base = enc(def, def.lesson(dec(def, this.base), dec(def, x), res));
+      // ((opt-in) keepOk: not once what they keep already works — a wild try's fall doesn't spoil it)
+      if (def.lesson && !(this.keepOk && this.best && this.best.ok)) this.base = enc(def, def.lesson(dec(def, this.base), dec(def, x), res));
+      // (opt-in) short with their best, too far with this one: the next try in between
+      var eb = this.best && this.best.res ? this.best.res.err : NaN, ex = res.err;
+      // (a few times at most: a jump that goes from short to far with no in-between isn't found by halving)
+      if (this.bisect && !this.forced && (this.bisN || 0) < 3 && isFinite(eb) && isFinite(ex) && eb * ex < 0 && Math.abs(ex) > this.tol && Math.abs(eb) > this.tol) {
+        this.bisN = (this.bisN || 0) + 1;
+        var xb2 = enc(def, this.best.p), tb = clamp(eb / (eb - ex), 0.25, 0.75);
+        this.forced = xb2.map(function (v, i) { return v + tb * (x[i] - v); });
+      }
+      // (opt-in) stuck a while with a best that still doesn't work: what its own note says, done more boldly each time
+      if (this.fixBase && !this.forced && this.best && !this.best.ok && def.correct && ++this.noImp % 8 === 0) {
+        var qf = dec(def, enc(def, this.best.p)), nf = Math.min(4, this.noImp / 8);
+        for (var fi = 0; fi < nf; fi++) qf = def.correct(def, qf, this.best.res, this.T);
+        this.forced = enc(def, qf);
+      }
     }
     // stuck: a wider look round the best
     var last = this.hist.slice(-10);
@@ -1096,7 +1120,7 @@ LVS.Skills = (function () {
   }
   function promptRefs(def, kid, refs) {
     var top = refsFor(def, kid, refs).slice(0, 14).map(function (x) { return x.r; });
-    refs.forEach(function (r) { if ((/^(b|s):/.test(r.id) || r.src === "your action") && top.indexOf(r) < 0 && (!kid || r.kid)) top.push(r); });
+    refs.forEach(function (r) { if ((/^(b|s):/.test(r.id) || r.src === "your action") && top.indexOf(r) < 0 && KIDS.refForChild(kid, r)) top.push(r); });
     return top.slice(0, 22);
   }
   function goalText(def, T, measure) {
@@ -1153,7 +1177,7 @@ LVS.Skills = (function () {
     (Array.isArray(o.refs) ? o.refs : []).slice(0, 6).forEach(function (u) {
       var r = u && ids[u.id], part = u && u.part, from = u && u.from !== undefined ? +u.from : 0, to = u && u.to !== undefined ? +u.to : 1;
       if (!r) out.rejected.push("unknown reference " + (u && u.id));
-      else if (ctx.kid && !r.kid) out.rejected.push("reference " + u.id + " is not for children");
+      else if (!KIDS.refForChild(ctx.kid, r)) out.rejected.push("reference " + u.id + " is not for children");
       else if (PARTS.indexOf(part) < 0) out.rejected.push("unknown part " + part);
       else if (!(from >= 0 && to <= 1 && to > from)) out.rejected.push("bad times " + from + ".." + to);
       else out.refs.push({ id: r.id, part: part, from: from, to: to });
@@ -1305,7 +1329,7 @@ LVS.Skills = (function () {
   function groundAt(x, z) { return LVS.Physics ? LVS.Physics.groundY(x, z) : 0; }
   function isKid(R) {
     try { if (LVS.Scenes && LVS.Scenes.isChild) return LVS.Scenes.isChild({ kind: "res", ref: R, id: "res:" + R.id }); } catch (e) { return true; }
-    return R.role === "kid" || R.kind === "boy" || R.kind === "girl" || (R.age !== undefined && R.age < 18);
+    return KIDS.childForSkillsFallback(R);                                  // 🛡 js/00c-children.js
   }
   function restPoseOf(R) { var p = P(); return R.body ? R.body.restPose : p && p.kindRest ? p.kindRest(p.formOf ? p.formOf(R) : R.kind) : {}; }
   function bodyOf(R) {
@@ -1409,7 +1433,7 @@ LVS.Skills = (function () {
     else { var sd = seedThrow(kid, refs, null, body); start = sd.p; used = sd.used; S.from = used.length ? "references" : "nothing"; }
     S.refs = used; if (used.length && !rec.refs.length) rec.refs = used.map(function (u) { return { id: u.id, name: u.name, part: u.part }; });
     S.L = new Learner(DEFS.throw, start, { target: T, tol: S.tol, rng: rngOf((Date.now() ^ (R.id * 2654435761)) >>> 0), sigma: known ? 0.04 : 0.15, measure: S.measure });
-    S.ctx = { refs: refs.filter(function (r) { return !kid || r.kid; }), keys: keysOn(body.rig, kid), kid: kid, owned: ownedKeys(body.rig) };
+    S.ctx = { refs: refs.filter(function (r) { return KIDS.refForChild(kid, r); }), keys: keysOn(body.rig, kid), kid: kid, owned: ownedKeys(body.rig) };
     S.ex = rec.best && rec.best.ex || null;
     S.pick = ensurePickup(body);
     var y0 = R.yaw || 0, a = openSpot(R.x, R.z, y0, T + 2);

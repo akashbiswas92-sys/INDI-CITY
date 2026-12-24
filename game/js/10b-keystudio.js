@@ -49,6 +49,7 @@
 window.LVS = window.LVS || {};
 
 LVS.KeyStudio = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js (section 9: scenes)
   var st = null, panel = null, open = false, KEY = "lvs-keyanims";
   // [channel, label, min, max]
   var GROUPS = [
@@ -236,9 +237,9 @@ LVS.KeyStudio = (function () {
   function addMember(A, role, into) {
     var Z = SC(); if (!Z || !A || A.kind === "player") return null;
     var kid = Z.isChild(A);
-    if (kid && S.romantic) { toast("🛡 Not with a child: this is romantic"); return null; }
-    if (kid && keep && bareOnStage()) { toast("🛡 Not on the stage with a child: someone here isn't dressed", 2600); return null; }
-    if (kid && role === "receiver") { toast("🛡 A child can only watch (a harmless reaction)"); role = "onlooker"; }
+    if (!KIDS.mayBeInScene(kid, S.romantic)) { toast("🛡 Not with a child: this is romantic"); return null; }   // js/00c-children.js
+    if (kid && keep && !KIDS.mayStayOnStage(kid, bareOnStage())) { toast("🛡 Not on the stage with a child: someone here isn't dressed", 2600); return null; }
+    if (!KIDS.mayReceive(kid) && role === "receiver") { toast("🛡 A child can only watch (a harmless reaction)"); role = "onlooker"; }
     var P0 = Z.pos(A), pl = Z.placeOf(anchor(), P0.x, P0.z);
     var m = into || { id: "", keys: [], react: [], face: "to" };
     m.id = A.id; m.ref = A; m.name = A.name; m.kid = kid; m.age = Z.ageText(A); m.role = role; m.home = { x: P0.x, z: P0.z, yaw: P0.yaw };
@@ -300,7 +301,7 @@ LVS.KeyStudio = (function () {
     } catch (e) { return true; }
   }
   function kidsOff() {
-    if (!S.cast.some(function (m) { return m.kid; }) || !bareOnStage()) return;
+    if (!S.cast.some(function (m) { return m.kid; }) || KIDS.mayStayOnStage(true, bareOnStage())) return;   // 🛡 js/00c-children.js
     for (var i = S.cast.length - 1; i >= 0; i--) if (S.cast[i].kid) { putBack(S.cast[i]); dropMember(i); }
     toast("🛡 The child left the stage: someone here isn't dressed", 2600); render();
   }
@@ -785,7 +786,8 @@ LVS.KeyStudio = (function () {
     if (a === "crowdr") { S.crowd.r = +t.value; var lb3 = t.parentNode.querySelector("b"); if (lb3) lb3.textContent = (+t.value).toFixed(0) + " m"; return; }
     if (a === "romantic") {
       S.romantic = t.checked;
-      if (S.romantic) for (var i = S.cast.length - 1; i >= 0; i--) if (S.cast[i].kid) { toast("🛡 Children left the scene: it's romantic"); dropMember(i); }
+      if (S.romantic) for (var i = S.cast.length - 1; i >= 0; i--) if (!KIDS.mayBeInScene(S.cast[i].kid, true)) {   // 🛡 js/00c-children.js
+        toast("🛡 Children left the scene: it's romantic"); dropMember(i); }
       render(); return;
     }
     if (a === "npc") { S.npc = t.checked; return; }

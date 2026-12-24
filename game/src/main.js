@@ -6,6 +6,7 @@ import "./errlog.js";        // 📋 next, so it sees every error (warnings, err
 import "./three-global.js";
 import "./online.js";        // ☁️ accounts, cloud saves and the 🌐 online AI's sign-in (ONLINE.md)
 import "../js/00-boot.js";
+import "../js/00c-children.js";   // 🛡 every child rule, in one place (before anything that asks it)
 import "../js/01-state.js";
 import "../js/01b-quality.js";
 import "../js/01c-memsaver.js";    // 📱 Memory saver: smaller pictures, heavy characters drawn nearer (phones)

@@ -383,7 +383,12 @@ LVS.Animator = (function () {
   var _sv = null;
   // how far each leg is brought in (radians): clearly wide stances (> ~9°) to ~3.4°; 🥻 a woman in a saree
   // (js/05i-saree.js sets rig._sareeOn) stands with her feet under her hips too, so the saree falls straight
-  function stanceIn(rig, s) { return s > 0.16 ? s - 0.06 : rig._sareeOn && s > 0.07 ? s - 0.06 : 0; }
+  // (decided for the body, not each leg: one leg just over the line and the other just under it brought one
+  // foot in and left the other out — a lopsided stance; both legs then go to the same ~3.4°)
+  function stanceIn(rig, s) {
+    var m = Math.max(rig.legSpreadL || 0, rig.legSpreadR || 0), on = m > 0.16 || (rig._sareeOn && m > 0.07);
+    return on && s > 0.06 ? s - 0.06 : 0;
+  }
   function stanceLift(rig, restPose) {
     if (!(stanceIn(rig, rig.legSpreadL) || stanceIn(rig, rig.legSpreadR))) return 0;   // the stance isn't touched
     var body = LVS.Wardrobe && LVS.Wardrobe.bodyOf ? LVS.Wardrobe.bodyOf(rig) : null;

@@ -33,6 +33,7 @@
    game's own animations: no choice made here ever reaches a child (forResident
    and forPlayer both refuse a child). See CHILD-SAFETY-RULES.md. */
 LVS.AnimSet = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var KEY = "lvs-anims";
   var RES = [
     ["idle", "🧍 Standing"], ["walk", "🚶 Walking"], ["run", "🏃 Running"], ["talk", "💬 Talking"],
@@ -56,8 +57,8 @@ LVS.AnimSet = (function () {
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-  /* 🛡 a child (any age under 18, any "kid", any baby or toddler) is never set */
-  function isChild(R) { return !R || R.role === "kid" || R.baby || R.toddler || (R.age !== undefined && R.age < 18); }
+  /* 🛡 a child (any age under 18, any "kid", any baby or toddler) is never set: js/00c-children.js childForAnimations */
+  function isChild(R) { return KIDS.animationsRefused(R); }
 
   /* ---------------- what a choice plays ---------------- */
   function clipOf(rig, name) { return LVS.OwnMoves ? LVS.OwnMoves.clipOf(rig, name) : null; }
@@ -147,7 +148,7 @@ LVS.AnimSet = (function () {
     for (var k in mine) all[k] = mine[k];
     return all;
   }
-  function playerActions() { var k = playerKey(), p = st && st.player; if (!k || (p && p.resident && isChild(p.resident))) return {}; return actsIn(data().pl[k]); }
+  function playerActions() { var k = playerKey(), p = st && st.player; if (!k || (p && p.resident && isChild(p.resident)) || KIDS.playerIsChild(st)) return {}; return actsIn(data().pl[k]); }
   // an action R can do (one with a clip chosen), by name ("salsa", "salsa_dance", "Salsa dance")
   function actionOf(R, name) { var n = actName(String(name || "").replace(/_/g, " ")), A = n ? actionsOf(R)[n] : null; return A && A.v ? A : null; }
   // the action named in what someone was told ("go and dance the salsa" -> "salsa"): the longest name found
@@ -157,7 +158,7 @@ LVS.AnimSet = (function () {
     return best;
   }
   function grownTarget(T) {
-    if (T === "player") { var p = st && st.player; return !!p && !(p.resident && isChild(p.resident)); }
+    if (T === "player") { var p = st && st.player; return !!p && !(p.resident && isChild(p.resident)) && !KIDS.playerIsChild(st); }   // 🛡 (also a child's model you play)
     return !!T && !isChild(T);
   }
   function bodyOf(R) { return R.rig || null; }
@@ -195,7 +196,7 @@ LVS.AnimSet = (function () {
   var pAct = null;
   function performPlayer(name) {
     var p = st && st.player; if (!p || !p.rig || p.inVehicle) return false;
-    if (p.resident && isChild(p.resident)) return false;
+    if ((p.resident && isChild(p.resident)) || KIDS.playerIsChild(st)) return false;   // 🛡 (also a child's model you play: js/00c-children.js)
     var A = playerActions()[actName(name)]; if (!A) return false;
     var r = resolve(A.v, p.rig); if (!r || r.game) return false;
     pAct = { v: A.v, start: st.elapsed, dur: Math.max(1.2, r.dur < 2 ? r.dur * 2 : r.dur) };
@@ -231,7 +232,7 @@ LVS.AnimSet = (function () {
   }
   function forPlayer(mode, t) {
     var p = st && st.player; if (!p || !p.rig) return null;
-    if (p.resident && isChild(p.resident)) return null;                 // 🛡 a played child keeps the game's moves
+    if ((p.resident && isChild(p.resident)) || KIDS.playerIsChild(st)) return null;   // 🛡 a played child (or a child's model) keeps the game's moves
     var pa = playerFrame(mode); if (pa) return pa;                       // 🎭 ▶ an action of yours
     var slot = mode === "sprint" ? "run" : mode === "walk" ? "walk" : mode === "jump" ? "jump" : mode === "idle" ? "idle" : null;
     if (!slot) return null;

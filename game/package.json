@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4173",
-    "test": "node tests/weights.test.cjs && node tests/hinglish.test.cjs && node tests/restart.test.cjs && node tests/facekeys.test.cjs && node tests/quality.test.cjs",
+    "test": "node tests/weights.test.cjs && node tests/hinglish.test.cjs && node tests/restart.test.cjs && node tests/facekeys.test.cjs && node tests/children.test.cjs && node tests/quality.test.cjs && node tests/homes.test.cjs && node tests/rooms.test.mjs",
     "lint": "eslint js src",
     "smoke": "node tests/smoke.test.cjs",
     "bharat": "node tests/bharat.test.cjs && node tests/objects.test.cjs"

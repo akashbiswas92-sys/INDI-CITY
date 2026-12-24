@@ -22,6 +22,7 @@
 window.LVS = window.LVS || {};
 
 LVS.Swim = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, scene = null, hud = null, rings = [], ringGeo = null, ringMat = null, drops = null, dropV = [];
   var swimmers = [];    // residents in the water
   var CLIPS = {};
@@ -38,7 +39,7 @@ LVS.Swim = (function () {
     var city = x > 44 && x < 218 && z > -209 && z < 209;
     return city ? Math.max(0, (x - LVS.World.shoreX(z)) * 0.3) : 30;
   }
-  function child() { var R = st.player.resident; return !!(R && R.role === "kid"); }
+  function child() { return KIDS.neverDrowns(st.player.resident) || KIDS.playerIsChild(st); }   // 🛡 a child you play (or a child's model) never drowns (js/00c-children.js)
 
   /* ---------------- poses (clip frames for js/08-animator.js) ---------------- */
   function frames(n, fn) { var out = []; for (var k = 0; k <= n; k++) out.push(fn(k / n * Math.PI * 2)); return out; }
@@ -313,7 +314,7 @@ LVS.Swim = (function () {
   /* ---------------- residents in the water ---------------- */
   function resident(R) {
     if (R.swim || R.played) return false;
-    if (R.role === "kid") return false;              // children are put back on land (js/06d-population.js)
+    if (!KIDS.maySwim(R)) return false;                // 🛡 children are put back on land (js/06d-population.js; rule: js/00c-children.js)
     var L = nearestLand(R.x, R.z);
     var weak = (R.seed || 0) % 10 < 3;                // three in ten can't swim well
     R.swim = { to: L, weak: weak, help: weak ? 0 : -1, t: 0, pose: "tread", ringT: 0 };

@@ -313,6 +313,12 @@ index.html            page shell: HUD, title screen, studios, script tags
 css/styles.css        all styling (extracted from the original <style> block)
 js/00-boot.js         zero-dependency bootstrap, error banner/toast, resilient
                       multi-CDN Three.js + GLTFLoader loader
+js/00c-children.js    🛡 every child rule in one place, with comments: who is a
+                      child, ages and age groups, bodies, looks, clothes and
+                      modesty, shape keys, the AI's hard check, faces, being
+                      with others, skills, what 📢 publishing would refuse.
+                      Frozen (nothing can change it at run time); every other
+                      module calls LVS.Children.* (tests/children.test.cjs)
 js/01-state.js        shared state container + null-safe DOM helpers + mode switch
 js/02-audio.js        procedural Web Audio SFX (steps, engine, siren, rings)
 js/03-physics.js      2D colliders (boxes/circles) and floor heights, in a spatial
@@ -2728,7 +2734,7 @@ then `indi-city` to play); models and the details: **[LOCAL-AI.md](LOCAL-AI.md)*
 answers one request at a time: the person you're talking to comes first,
 background reactions only when it has been idle for 20 s, and no day plans.
 
-#### 🛡 Children: the hard check (`js/06k-brain.js`, *CHILD-SAFETY HARD CHECK*)
+#### 🛡 Children: the hard check (`js/00c-children.js` section 7, called by `js/06k-brain.js`, *CHILD-SAFETY HARD CHECK*)
 
 The code, not the model, has the last word where children are concerned. It
 runs on every answer whichever model wrote it (Gemini, or a model on the

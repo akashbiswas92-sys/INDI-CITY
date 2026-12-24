@@ -12,7 +12,7 @@ global.localStorage = { getItem: function (k) { return Object.prototype.hasOwnPr
 global.performance = global.performance || { now: function () { return Date.now(); } };
 global.showToast = function (t) { toasts.push(t); };
 function load(f) { eval(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8")); }
-load("08-animator.js"); load("06m-gestures.js"); load("06z-skills.js"); load("06za-skillkit.js");
+load("00c-children.js"); load("08-animator.js"); load("06m-gestures.js"); load("06z-skills.js"); load("06za-skillkit.js");
 LVS.Gestures.init({ elapsed: 0 });
 var SK = LVS.Skills, _ = SK._, KT = LVS.SkillKit, k_ = KT._, fails = 0, V = !!process.env.V;
 function check(ok, label, extra) { if (!ok) fails++; console.log((ok ? "PASS " : "FAIL ") + label + (extra !== undefined ? " — " + extra : "")); }
@@ -92,7 +92,10 @@ var B = body(1); _.setRefBody(B);
   check(n({ pile: pile, passing: true, frail: true }).indexOf("carry") < 0 && n({ pile: pile, passing: true, kid: true }).indexOf("carry") < 0, "no boxes for elders or children");
   var kidPark = n({ kid: true, park: true, playing: true, bar: {} });
   check(kidPark.indexOf("kick") >= 0 && kidPark.indexOf("jump_over") >= 0 && kidPark.indexOf("jump") >= 0, "children playing in the park → kick a ball, jump games", kidPark.join(", "));
-  check(n({ ledge: {} }).indexOf("jump_reach") >= 0 && n({ ledge: {}, frail: true }).indexOf("jump_reach") < 0, "a ball stuck on a ledge → jump to reach it (not elders)");
+  var eld = KT.needsOf({}, { ledge: {}, frail: true }), cantR = KT.needsOf({}, { ledge: {}, cant: { jump_reach: { short: 0.1 } } }), cantK = KT.needsOf({}, { kid: true, park: true, playing: true, cant: { kick: { short: 2 } } });
+  check(n({ ledge: {} }).indexOf("jump_reach") >= 0 && !KT.needsOf({}, { ledge: {} })[0].help, "a ball stuck on a ledge → jump to reach it");
+  check(eld.length === 1 && eld[0].skill === "jump_reach" && eld[0].help, "an elder with the ball stuck: not a jump to practise — they ask someone to help", JSON.stringify(eld));
+  check(cantR.length === 1 && cantR[0].help && cantK.every(function (q) { return q.skill !== "kick"; }), "a skill they found they can't: never practised again (asked for help where someone can)", JSON.stringify(cantK.map(function (q) { return q.skill; })));
   check(n({ park: true, playing: false, passing: true }).length === 0, "nothing asked: no skill");
 })();
 
@@ -134,6 +137,12 @@ var B = body(1); _.setRefBody(B);
   var sk = L && L.skill, other = function (e) { return e.kind === "used" && e.skill === sk && e.who !== L.who; }, used = run(900, function () { return KT.log().some(other); });
   var U2 = KT.log().filter(other)[0];
   check(used && !!U2, "another one later just uses it (the city knows it)", U2 ? U2.text : JSON.stringify(Object.keys(seen)));
+  // they fitted it to their own body first (tries in the head), and that fit is kept for them (lvs-skills-people)
+  var kept = U2 && JSON.parse(store["lvs-skills-people"] || "{}")[U2.rid], cal = kept && kept[sk] && kept[sk].cal;
+  check(!!(cal && cal.d && cal.v), "the one who used it kept their own fit of it", cal ? JSON.stringify(cal) : JSON.stringify(kept));
+  var usedLog = KT.log().filter(function (e) { return e.kind === "used"; }), perWho = {};
+  usedLog.forEach(function (e) { perWho[e.rid + e.skill] = (perWho[e.rid + e.skill] || 0) + 1; });
+  check(Object.keys(perWho).every(function (k) { return perWho[k] <= 2; }), "the log keeps only a person's first 2 uses of a skill", JSON.stringify(perWho));
   // a delivery at the shop: the shopkeeper needs to carry boxes
   shop.x = 20; KT.sessions().slice().forEach(k_.endKit); all.forEach(function (R) { R._kitT = -1e9; });
   kids.forEach(function (R) { R.act = "home"; });
@@ -146,6 +155,173 @@ var B = body(1); _.setRefBody(B);
   check(scene.children.filter(function (o) { return /^kit-/.test(o.name); }).length <= 12, "props are few (shared geometry)", scene.children.filter(function (o) { return /^kit-/.test(o.name); }).map(function (o) { return o.name; }).join(", "));
   KT.sessions().slice().forEach(k_.endKit);
   delete LVS.Population; delete LVS.City; Math.random = mathRandom;
+})();
+
+/* ---------------- 6b. 🎯 someone else's skill on one's own body: fitted before the first try, kept, refined ---------------- */
+(function () {
+  wipe();
+  var elder = function () { return new _.Body(makeRig(0.97), {}, { old: true, name: "elder" }); };
+  var bodies = { "child .72": function () { return body(0.72, { kid: true }); }, "child .85": function () { return body(0.85, { kid: true }); }, "adult": function () { return body(1); }, "adult 1.1": function () { return body(1.1); }, "elder": elder };
+  var rows = [], t0 = Date.now(), stats = {};
+  [["kick", "child .72"], ["kick", "adult"], ["kick", "elder"], ["jump", "adult"], ["jump_far", "adult"], ["jump_over", "child .72"]].forEach(function (c) {
+    var id = c[0], LB = bodies[c[1]]();
+    wipe(); k_.kitRec(id);
+    var L = KT.learn(LB, id, { seed: 5, max: 200, toLearned: true });
+    L.learner.hist.forEach(function (e) { _.remember(id, e, "Sara"); }); var s = _.mem().skills[id]; s.learned = true; s.best.h = LB.measure().height;
+    var st = stats[id] || (stats[id] = { n: 0, good: 0, old: 0, second: 0, worse: 0 });
+    Object.keys(bodies).forEach(function (bn) {
+      if (bn === c[1]) return;
+      var B = bodies[bn](), m = k_.measureOf(id, B), ps = _.personal("p:" + bn, id), base = KT.DEFS[s.base];
+      var old = k_.attempt(B, s.base, k_.adaptKit(id, B, null), m.target, { measure: m.kind, tol: m.tol });
+      var p = k_.fitKit(id, B, ps, m), res = k_.attempt(B, s.base, Object.assign({}, p), m.target, { measure: m.kind, tol: m.tol });
+      var g = near(m, res), g0 = near(m, old); st.n++; if (g.ok) st.good++; if (g0.ok) st.old++;
+      k_.personalKit(ps, res, m.target, base.ok(res, m.target, m.tol), { p: p, id: id, body: B });
+      var p2 = k_.fitKit(id, B, ps, m), res2 = k_.attempt(B, s.base, Object.assign({}, p2), m.target, { measure: m.kind, tol: m.tol }), g2 = near(m, res2);
+      if (g2.ok) st.second++; if (g2.e > g.e + 0.05) st.worse++;
+      rows.push(id + " " + c[1] + "→" + bn + ": " + g0.say + " → " + g.say + " → " + g2.say);
+    });
+  });
+  if (V) rows.forEach(function (x) { console.log("   ", x); });
+  var say = function (id) { var q = stats[id]; return id + " " + q.good + "/" + q.n + " (was " + q.old + "/" + q.n + ")"; };
+  check(stats.kick.good >= Math.ceil(stats.kick.n * 0.75) && stats.kick.good > stats.kick.old, "a kick learned on another body: the first try lands within 1 m for most bodies", say("kick"));
+  check(stats.jump.good + stats.jump_far.good >= Math.ceil((stats.jump.n + stats.jump_far.n) * 0.75), "a jump learned on another body: within 25% at the first try", say("jump") + ", " + say("jump_far"));
+  check(stats.jump_over.good >= Math.ceil(stats.jump_over.n * 0.5), "over the bar on another body at the first try", say("jump_over"));
+  var all = Object.keys(stats).reduce(function (a, k) { a.n += stats[k].n; a.second += stats[k].second; a.good += stats[k].good; a.worse += stats[k].worse; return a; }, { n: 0, second: 0, good: 0, worse: 0 });
+  check(all.second >= all.good && all.worse <= Math.ceil(all.n * 0.1), "the second use (their kept fit, corrected by the first) is as good or better", all.second + "/" + all.n + " good the second time vs " + all.good + "/" + all.n + " the first; worse " + all.worse + " · " + r((Date.now() - t0) / 1000) + " s");
+  // kept: the next use needs no rehearsal; in the city the rehearsal goes on a little each frame and the frame's pose is put back
+  var B = body(0.85, { kid: true }), m = k_.measureOf("jump_over", B), ps = _.personal("p:kept", "jump_over");
+  var F1 = new k_.Fit("jump_over", B, ps, m); F1.step(Infinity); _.savePeople();
+  var F2 = new k_.Fit("jump_over", B, _.personal("p:kept", "jump_over"), m);
+  check(F2.done && F2.cached && JSON.stringify(F2.p) === JSON.stringify(F1.p) && /"cal"/.test(store["lvs-skills-people"] || ""), "their fit is kept (lvs-skills-people): the next time, no tries in the head", F1.n + " tries in the head the first time, " + (F2.cached ? 0 : "?") + " the next");
+  wipe(); k_.kitRec("kick"); var Lk = KT.learn(body(1), "kick", { seed: 5, max: 200, toLearned: true });
+  Lk.learner.hist.forEach(function (e) { _.remember("kick", e, "Sara"); }); _.mem().skills.kick.learned = true; _.mem().skills.kick.best.h = body(1).measure().height;
+  var Bk = body(0.72, { kid: true }), mk = k_.measureOf("kick", Bk), whole = k_.fitKit("kick", Bk, null, mk);
+  Bk.x = 3; Bk.z = -2; Bk.yaw = 0.4; Bk.pose({ thLX: -0.5, uArmLX: -1 }, 0);
+  var snap = function () { return JSON.stringify(Bk.rig.bones.map(function (b) { return [b.position.toArray(), b.quaternion.toArray()]; })) + JSON.stringify([Bk.x, Bk.z, Bk.yaw]); }, s0 = snap();
+  var F = new k_.Fit("kick", Bk, null, mk), slices = 0, worst = 0, kept = true; F.at = { x: 0, z: 0, yaw: 0 };
+  while (!F.done && slices < 2000) { var a = performance.now(); F.step(1.5); worst = Math.max(worst, performance.now() - a); slices++; if (snap() !== s0) kept = false; }
+  check(F.done && JSON.stringify(F.p) === JSON.stringify(whole) && kept, "in the city: the tries in the head a slice a frame, the same result, the person's pose left as it was", slices + " slices, " + F.n + " tries in the head");
+  check(worst < 3, "a slice stays within its share of a frame (1.5 ms asked)", r(worst) + " ms at most");
+  function near(m, res) {
+    if (m.kind === "over") { var ok = !res.fell && res.clear >= 0.02 && !res.hitBar && !res.short; return { ok: ok, e: ok ? 0 : 1, say: ok ? "over" : res.note.split(",")[0] }; }
+    if (m.kind === "rest") { var e = res.hits ? Math.abs(res.err) : 99; return { ok: e <= 1 && !res.fell, e: e, say: res.hits ? (res.err > 0 ? "+" : "") + r(res.err) + " m" + (res.fell ? " (fell)" : "") : "missed" }; }
+    var q = Math.abs(res.err) / m.target; return { ok: q <= 0.25 && !res.fell && res.left, e: q, say: Math.round(100 * res.err / m.target) + "%" + (res.fell ? " (fell)" : "") };
+  }
+})();
+
+/* ---------------- 6c. 🏃 learning from what the city knows: few tries, and it gets there ---------------- */
+(function () {
+  wipe();
+  var t0 = Date.now(), elder = new _.Body(makeRig(0.97), {}, { old: true, name: "elder" });
+  var cases = [["jump_over", body(1), 8, 40], ["jump_over", body(0.72, { kid: true }), 8, 50], ["jump_far", body(1), 8, 50], ["jump_far", elder, 6, 80], ["carry", body(1), 6, 50]], out = [], allOk = true;
+  cases.forEach(function (c) {
+    var tries = [];
+    for (var sd2 = 1; sd2 <= c[2]; sd2++) { wipe(); var L = KT.learn(c[1], c[0], { seed: sd2, max: 150, toLearned: true }); tries.push(L.learner.learned() ? L.attempts : 0); }
+    var fails = tries.filter(function (x) { return !x; }).length, md = med(tries);
+    if (fails > 0 || md > c[3]) allOk = false;
+    out.push(c[0] + " (" + (c[1].kid ? "child" : c[1].old ? "elder" : "adult") + "): median " + md + ", failed " + fails + "/" + c[2]);
+  });
+  check(allOk, "learned in few tries, every time (over the bar, forward, carry)", out.join("; ") + " · " + r((Date.now() - t0) / 1000) + " s");
+})();
+
+/* ---------------- 6d. 🙏 a ball stuck up high: an elder can't reach it, so they ask; alone, they let it go ---------------- */
+(function () {
+  wipe(); toasts.length = 0;
+  var rnd = _.rngOf(777), mathRandom = Math.random; Math.random = rnd;
+  var scene = new THREE.Scene(), st = { elapsed: 0, appMode: "studio", scene: scene, player: { x: 0, z: 0 } };   // (no needs of their own: only what the test starts)
+  function res(id, first, size, role, kind, x, z, o) { var rig = makeRig(size); return Object.assign({ id: id, first: first, name: first, role: role, kind: kind, x: x, z: z, y: 0, yaw: 0, state: "stay", act: "walk", rig: rig, root: rig.root, rnd: Math.random }, o || {}); }
+  var kamla = res("e1", "Kamla", 0.97, "elder", "woman", 3, 7, { age: 71, brain: { memory: [] } }), ravi = res("a1", "Ravi", 1, "adult", "man", 9, 5, { age: 29 }), asha = res("k1", "Asha", 0.72, "kid", "girl", 4, 4, { age: 9 }), meera = res("k2", "Meera", 0.85, "kid", "girl", 6, 6, { age: 15 });
+  var all = [kamla, ravi, asha, meera];
+  LVS.Population = { ready: function () { return true; }, residents: function () { return all; }, all: function () { return all; }, hourNow: function () { return 11; }, wanted: function (R) { return R.act; } };
+  LVS.City = { places: function () { return [{ kind: "park", x: 0, z: 2, label: "the park" }]; } };
+  SK.init(st); KT.update(0);
+  var frames = 0, t0 = Date.now(), gests = {};
+  function run(sec, until) {
+    for (var f = 0; f < sec * 30; f++) {
+      st.elapsed += 1 / 30; frames++;
+      all.forEach(function (R) { if (R.gest && R.gest.ext && R.gest.ext.step) R.gest.ext.step(R, 1 / 30); else if (R.gest && LVS.Gestures) { gests[R.first + ":" + R.gest.name] = 1; LVS.Gestures.step(R, 1 / 30); } });
+      KT.sessions().forEach(function (S) { S.pace = 4; });
+      KT.helps().forEach(function (H) { if (H.A && H.A.gst) gests[H.A.R.first + ":" + H.A.gst.name] = 1; });
+      SK.update(1 / 30);
+      if (until && until()) return true;
+    }
+    return false;
+  }
+  function ledge() { k_.props.ledges.forEach(function (l) { if (l.g && l.g.parent) l.g.parent.remove(l.g); }); k_.props.ledges.length = 0; k_.stock(); return k_.props.ledges[0]; }
+  function lines(H) { return H.said.map(function (q) { return q.who + ": " + q.text; }); }
+  function free() { KT.sessions().slice().forEach(k_.endKit); KT.helps().slice().forEach(function (H) { k_.endHelp(H, null); }); all.forEach(function (R) { R._kitT = -1e9; R._stuckT = undefined; }); }
+
+  // 🚫 an elder set to practise the jump to the ledge (nobody knows it yet): their best stays short, so they stop, remember it, and ask
+  var Lg = ledge(); ravi.x = 200;
+  var S0 = KT.start(kamla, "jump_reach", { need: { need: "stuck", skill: "jump_reach", why: "saw a ball stuck up on the ledge" } });
+  var stopped = run(400, function () { return S0.done; });
+  var ps = JSON.parse(store["lvs-skills-people"] || "{}").e1, cant = ps && ps.jump_reach && ps.jump_reach.cant, ev = KT.log().filter(function (e) { return e.kind === "cant"; })[0];
+  check(stopped && cant && S0.tries >= k_.CANT.N && S0.tries < 30 && cant.short > 0.04, "physically can't: an elder's best stays short, so after " + k_.CANT.N + "+ tries they stop practising and it is kept for them", S0.tries + " tries, " + (cant && Math.round(cant.short * 100)) + " cm short; " + (ev && ev.text));
+  check(kamla.brain.memory.some(function (m) { return /cm short/.test(m); }), "…and it is in their own memories", kamla.brain.memory.join(" | "));
+  var H0 = KT.helps()[0];
+  check(!!H0 && H0.A.R === kamla, "…and, as the ball is still up there, they ask someone instead", H0 ? lines(H0).join(" / ") : "no help");
+  free();
+  var dc = KT.dayOf(kamla), again = KT.needsOf(kamla, Object.assign({}, dc, { frail: false }));
+  check(dc.cant && dc.cant.jump_reach && again.length && again.every(function (q) { return q.skill !== "jump_reach" || q.help; }), "they don't try it again (even as if their legs were young): only asking", JSON.stringify(again));
+
+  // the city knows the jump to the ledge (learned on an adult); Ravi will do it fitted to his own body
+  k_.kitRec("jump_reach"); var Lr = KT.learn(body(1), "jump_reach", { seed: 5, max: 200, toLearned: true });
+  Lr.learner.hist.forEach(function (e) { _.remember("jump_reach", e, "Sara"); }); var sr = _.mem().skills.jump_reach; sr.learned = true; sr.best.h = body(1).measure().height;
+
+  // 🙏 help asked and given
+  Lg = ledge(); ravi.x = 9; ravi.z = 5; kamla.x = 3; kamla.z = 7;
+  var c = KT.dayOf(kamla), nd = KT.needsOf(kamla, c)[0];
+  check(nd && nd.help && c.ledge === Lg, "Kamla (an elder) sees the ball stuck on the ledge: her day asks for help, not a jump", JSON.stringify(nd));
+  var H = KT.askHelp(kamla, nd, c), helperS = null;
+  var done = run(120, function () { KT.sessions().forEach(function (S) { if (S.help === H) helperS = S; }); return H.done; });
+  var L = lines(H), ball = Lg.ball, dBall = Math.hypot(ball.p.x - kamla.x, ball.p.z - kamla.z);
+  check(done && H.helper === ravi, "she looks round and asks Ravi (a grown-up), not the children standing nearer", L.slice(0, 3).join(" / "));
+  check(L.some(function (t) { return /^Kamla: Beta, can you help me get that ball down\?/.test(t); }) && L.some(function (t) { return /^Ravi: Sure, Aunty!/.test(t); }) && !!gests["Kamla:beckon"], "a short spoken line and a beckon; he answers", L.filter(function (t) { return /Beta|Sure/.test(t); }).join(" / "));
+  check(helperS && helperS.A === null && /helped Kamla get the ball down/.test(helperS.need.why) && !helperS.learnMode && helperS.from === "the city's skill", "he walks over and does the reach with the city's skill, fitted to him", helperS ? helperS.need.why + " (" + helperS.tries + " tries, from " + helperS.from + ")" : "no session");
+  check(Lg.down && dBall < 2.5, "the ball comes down, tapped her way", "it stopped " + r(dBall) + " m from her");
+  check(L.some(function (t) { return /^Ravi: Here you go, Aunty/.test(t); }) && L.some(function (t) { return /^Kamla: Thank you, beta/.test(t); }) && L.some(function (t) { return /^Ravi: Anytime/.test(t); }) && !!gests["Kamla:namaste"], "both thank each other (a namaste)", L.slice(-3).join(" / "));
+  check(!(kamla.gest && kamla.gest.ext) && !KT.helps().length && KT.dayOf(kamla).ledge === null && KT.log().some(function (e) { return e.kind === "help" && e.ok && e.helper === "Ravi"; }), "then she goes on with her day; the need is over", KT.log().filter(function (e) { return e.kind === "help"; }).map(function (e) { return e.text; }).join(" | "));
+  check(L.every(function (t) { return t.length < 80 && !/[<>]/.test(t); }), "the lines are short and plain", L.length + " lines");
+  free();
+
+  // 🤷 nobody about: she gives up gracefully, and doesn't keep asking
+  Lg = ledge(); ravi.x = 200; meera.x = 200; kamla.x = 3; kamla.z = 7; gests = {};
+  var H2 = KT.askHelp(kamla, KT.needsOf(kamla, KT.dayOf(kamla))[0], KT.dayOf(kamla)), d2 = run(40, function () { return H2.done; }), L2 = lines(H2);
+  check(d2 && !H2.helper && /Too high for me\. Never mind\./.test(L2[L2.length - 1]) && !!gests["Kamla:shrug"] && !Lg.down, "alone (only a young child near): she looks round, shrugs, says so, and leaves the ball", L2.join(" / "));
+  check(!KT.needsOf(kamla, KT.dayOf(kamla)).length && KT.log().some(function (e) { return e.kind === "help" && !e.ok && /gave up/.test(e.text); }), "the need ends (she won't ask again for a while)", KT.log().filter(function (e) { return e.kind === "help"; }).slice(-1)[0].text);
+  free();
+
+  // 🧒 a child may ask too: only ever a grown-up (not the teen standing nearer); alone, she jumps for it herself
+  Lg = ledge(); ravi.x = 10; ravi.z = 6; asha.x = 4; asha.z = 4; meera.x = 5; meera.z = 4; kamla.x = 1; kamla.z = 9; gests = {};
+  check(k_.helpers(asha, false)[0] === ravi && k_.helpers(asha, false).every(function (R) { return !_.isKid(R) && R.role !== "elder"; }), "for a child, the only helpers are grown-ups who aren't frail", k_.helpers(asha, false).map(function (R) { return R.first; }).join(", "));
+  check(k_.helpers(kamla, false).indexOf(meera) > 0 && k_.helpers(kamla, false)[0] === ravi && k_.helpers(kamla, false).indexOf(asha) < 0, "for an elder: a grown-up first, a teen if need be, never a young child", k_.helpers(kamla, false).map(function (R) { return R.first; }).join(", "));
+  var H3 = KT.askHelp(asha, KT.needsOf(asha, KT.dayOf(asha))[0], KT.dayOf(asha), { orSelf: true }), S3 = null, d3 = run(120, function () { KT.sessions().forEach(function (S) { if (S.help === H3) S3 = S; }); return H3.done; }), L3 = lines(H3);
+  if (V && S3) console.log("   ", JSON.stringify(S3.log), S3.T, Lg.h);
+  check(d3 && H3.helper === ravi && L3.some(function (t) { return /^Asha: Uncle, can you help me get my ball down, please\?/.test(t); }) && Lg.down && L3.some(function (t) { return /^Asha: Thank you so much!/.test(t); }), "Asha asks Ravi, he gets it down, she thanks him", L3.join(" / "));
+  free();
+  Lg = ledge(); ravi.x = 200;
+  var H4 = KT.askHelp(asha, KT.needsOf(asha, KT.dayOf(asha))[0], KT.dayOf(asha), { orSelf: true }), d4 = run(30, function () { return H4.done; });
+  var own = KT.sessions().filter(function (S) { return S.A && S.A.R === asha && S.id === "jump_reach"; })[0];
+  check(d4 && !H4.helper && /I'll try it myself!/.test(lines(H4).join()) && !!own, "alone, a child who can do it tries it herself", lines(H4).join(" / "));
+  free();
+  var ms = (Date.now() - t0) / frames;
+  check(ms < 8, "cost in Node per frame (help scenes and their sessions)", r(ms) + " ms a frame over " + frames + " frames; kit " + JSON.stringify(KT.perf()));
+  delete LVS.Population; delete LVS.City; Math.random = mathRandom;
+})();
+
+/* ---------------- 6e. 🚫 "my body can't": the rule against real learning curves ---------------- */
+(function () {
+  var t0 = Date.now(), elder = function () { return new _.Body(makeRig(0.97), {}, { old: true, name: "elder" }); };
+  var hits = [], shorts = [];
+  for (var sd = 1; sd <= 5; sd++) { wipe(); var B = elder(), m = k_.measureOf("jump_reach", B), L = KT.learn(B, "jump_reach", { seed: sd, max: 26 }), at = 0;
+    for (var n = 1; n <= L.learner.hist.length && !at; n++) { var cn = k_.cantYet(L.learner.hist.slice(0, n), m.tol, "jump"); if (cn) { at = n; shorts.push(Math.round(cn.short * 100)); } }
+    hits.push(at); }
+  check(hits.every(function (x) { return x >= k_.CANT.N && x <= 24; }), "an elder's jump to the ledge: found out after " + k_.CANT.N + "-24 tries, every time", "after " + hits.join(", ") + " tries; " + shorts.join(", ") + " cm short");
+  var cases = [["jump_reach", function () { return body(1); }], ["jump_reach", function () { return body(0.85, { kid: true }); }], ["jump_over", function () { return body(0.72, { kid: true }); }], ["jump_far", elder], ["jump_over", elder], ["kick", elder]], early = [];
+  cases.forEach(function (c) { for (var sd2 = 1; sd2 <= 4; sd2++) { wipe(); var B2 = c[1](), m2 = k_.measureOf(c[0], B2), L2 = KT.learn(B2, c[0], { seed: sd2, max: 60 }), h2 = L2.learner.hist;
+    for (var n2 = 1; n2 <= h2.length; n2++) { if (h2[n2 - 1].ok) break; if (k_.cantYet(h2.slice(0, n2), m2.tol, KT.DEFS[c[0]] ? c[0] : "jump")) { early.push(c[0] + "/" + n2); break; } } } });
+  check(!early.length, "what a body can learn (an adult's or a child's reach, a child over the bar, an elder's forward jump, bar and kick) is never given up on", early.length ? early.join(", ") : cases.length * 4 + " learning runs · " + r((Date.now() - t0) / 1000) + " s");
+  check(!k_.cantYet([{ ok: false, res: { err: -2 } }], 0.1, "lift") && !k_.cantYet(new Array(30).fill({ ok: false, res: { err: -2 } }), 0.1, "lift"), "not for lifting and carrying (grip and balance come with practice)");
 })();
 
 /* ---------------- 7. ✨ a new skill from words, or from the AI: only what can be measured ---------------- */
@@ -238,8 +414,8 @@ var B = body(1); _.setRefBody(B);
     check(o.rejected.length === 1 && /intimate/.test(o.rejected[0].why), "its bad skill left out with the reason", o.rejected[0] && o.rejected[0].why);
     // (the toast comes a moment later, after the 👥 Cast's own "… is in the city")
     var toastP = new Promise(function (r) { setTimeout(function () { r(toasts.slice()); }, 2500); });
-    var kick = k_.attempt(body(0.93), "kick", k_.adaptKit("rina_kick", body(0.93), null), 5, { measure: "rest" });
-    check(kick.hits, "fitted to another body, it works at once", kick.note);
+    var kick = k_.attempt(body(0.93), "kick", k_.fitKit("rina_kick", body(0.93), null), 5, { measure: "rest" });
+    check(kick.hits && Math.abs(kick.err) <= 1 && !kick.fell, "fitted to another body (tries in the head first), it works at once", kick.note);
     var sc = KT.validatePack(mpack, {}), b2 = glb({ asset: { version: "2.0" }, scenes: [{ extras: { lvsSkills: { format: "lvs-skills", v: 1, skills: [mpack.skills[1]] } } }] });
     check(sc.skills.length === 2 && k_.packsIn(k_.gltfJson(b2)).length === 1, "a scene's extras are read too");
     wipe(); toasts.length = 0;

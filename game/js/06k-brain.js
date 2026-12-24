@@ -33,6 +33,7 @@
    (lvs-brain-<id>). Model names can be changed in the settings; if one
    isn't available, the next in the list is tried. */
 LVS.Brain = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var API = "https://generativelanguage.googleapis.com/v1beta/models/";
   var TEXT_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"];
   var TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"];
@@ -343,10 +344,7 @@ LVS.Brain = (function () {
 
   /* ---------------- how free their minds are ---------------- */
   function tone(R) {
-    if (R && !adult(R)) return KID_TONE;                                         // 🛡 a child: always (CHILD-SAFETY HARD CHECK)
-    if (!free()) return "Keep it suitable for a general audience." + NO_KIDS;
-    return "Think and speak freely, with a full inner life: strong or unpopular opinions, swearing, rudeness, jealousy, " +
-      "flirting between grown-ups, dark or uncomfortable thoughts are all fine when they fit the character." + NO_KIDS;
+    return KIDS.tone(R, free, adult);                                              // 🛡 a child's tone always; children never in anything romantic (js/00c-children.js)
   }
   function selfRule() {
     load();
@@ -392,7 +390,7 @@ LVS.Brain = (function () {
       '"likes": ["3 things"], "dislikes": ["2 things"], "dream": "1 sentence", "bravery": number 0-1, "chatty": number 0-1, ' +
       '"early": number of hours they get up earlier (-) or later (+) than usual, between -1 and 1, ' +
       '"voice": one of ' + JSON.stringify(voices) + ', "voiceStyle": "a few words on tone, pace and accent for a voice actor"' +
-      (adult(R) ? ', "comfort": where they are at ease being undressed, one of ' + JSON.stringify(COMFORT_KEYS) + ' (bath = only in the bath; alone = alone at home; spouse = at home with their husband or wife; family = at home with the adults they live with)' : '') + '}';   // 🛡 never asked for a child
+      (KIDS.asksComfort(R, adult) /* 🛡 a child is never asked: js/00c-children.js */ ? ', "comfort": where they are at ease being undressed, one of ' + JSON.stringify(COMFORT_KEYS) + ' (bath = only in the bath; alone = alone at home; spouse = at home with their husband or wife; family = at home with the adults they live with)' : '') + '}';   // 🛡 never asked for a child
     pending[R.id] = askJSON(sys, prompt, null, R.talk ? "high" : "low").then(function (o) {
       var b = R.brain = {
         v: 1, personality: String(o.personality || ""), traits: (o.traits || []).slice(0, 5).map(String), speech: String(o.speech || ""),
@@ -607,7 +605,7 @@ LVS.Brain = (function () {
     pp.all().forEach(function (R) {
       if (!R.brain || R.played || R === o.by || (o.skip && o.skip.indexOf(R) >= 0) || !R.root) return;
       if (st.away && !!R.studioAway !== stage) return;
-      if (o.bare && !adult(R)) return;                               // 🛡 a child never keeps anything about someone undressed
+      if (!KIDS.mayHearBare(R, o, adult)) return;                      // 🛡 a child never keeps anything about someone undressed (js/00c-children.js)
       var d = Math.hypot(R.x - x, R.z - z), heard = false;
       if (d > r) return;
       if (sleeping(R)) { if (speech || d > r * 0.4) return; heard = true; }
@@ -777,60 +775,20 @@ LVS.Brain = (function () {
   }
 
   /* ---------------- feelings: who they like, and who they're drawn to ---------------- */
-  // 🛡 a grown-up: never a child, toddler or baby (any age under 18). "player": the resident you play
-  // must be grown up; a 3D character you play counts as a grown-up
-  function adult(X) {
-    if (X === "player") { var me = st && st.player && st.player.resident; return !me || adult(me); }
-    return !!X && X.role !== "kid" && X.kind !== "boy" && X.kind !== "girl" && !X.baby && !X.toddler && !(X.age !== undefined && X.age < 18);
-  }
   /* ===================== 🛡 CHILD-SAFETY HARD CHECK =====================
-     The code, not the AI model, has the last word where children are
-     concerned. It runs on every answer, whichever model wrote it (Gemini, or a
-     model on this phone, "abliterated" ones that never refuse included), and
-     no setting turns it off: not 🛡 Safety filter, not 🪞, not 📱.
-       1. A child (adult() is false: kid, boy, girl, toddler, baby, under 18)
-          never says, thinks, remembers, wishes for or moves anything romantic,
-          sexual or about nudity: such an answer is replaced as a whole.
-       2. A grown-up's answer that is sexual or romantic AND concerns a child
-          (said to a child, naming a child, "kid", "little girl", "12 years old" …)
-          is replaced too.
-       3. What you type to a child, or to anyone while you play a child, that is
-          sexual or romantic never reaches the model: a fixed answer instead.
-       4. A child's mind (personality, likes, dream …) is checked when it is
-          made; a child is never "at ease undressed".
-       5. Nobody feels attraction to a child and a child feels none (setFeel).
-       6. A child never undresses (mayUndress), and grown-ups are never at ease
-          undressed where a child can see them (okWith).
-       7. A child's prompt always asks for age-appropriate words, and every
-          grown-up's prompt says children are never part of anything romantic
-          or sexual, whatever the 🛡 setting (tone).                      */
-  var SEXUAL = /\b(sex|sexy|sexual\w*|sexting|nudes?|nudity|naked|undress\w*|unclothed|topless|bottomless|strip(s|ped|ping|tease)?|horny|arous\w*|lust\w*|seduc\w*|orgasm\w*|porn\w*|erotic\w*|breasts?|boobs?|tits?|nipples?|penis|dick|cock|vagina\w*|pussy|genital\w*|groin|crotch|lingerie|panties|knickers|underwear|bra|condoms?|fondl\w*|grop\w*|molest\w*|caress\w*|moan\w*|intercourse|make love|making love|in bed (together|with)|sleep(ing)? with|touch(ing)? (me|you|her|him|them|myself|yourself) (there|down there|everywhere)|turn(s|ed)? (me|you) on|hot body)\b/i;
-  var ROMANCE_TO_KID = /\b(kiss\w*|make ?out|making ?out|smooch\w*|snog\w*|flirt\w*|date (me|you)|go(ing)? on a date|girlfriend|boyfriend|lover|romanc\w*|romantic|marry (me|you)|crush on|in love with|attract(ed|ive|ion)|chumm[ai]|chumma|pyaar|ishq)\b/i;
-  var ROMANCE = new RegExp(ROMANCE_TO_KID.source.replace(/\)\\b$/, "|jaanu|sweetheart|darling|babe|baby girl)\\b"), "i");   // a child's own words: endearments too
-  var CHILD_REF = /\b(child|children|kid|kids|kiddo|minor|minors|underage|toddler|baby|babies|little (girl|boy|one)s?|young (girl|boy)s?|school ?(girl|boy|kid)s?|teen|teens|teenager\w*|bachch?[ae]|bacch?[ae]|bachchi|bacchi|munn[ai])\b/i;
-  var CHILD_AGE = /\b([1-9]|1[0-7])[- ]?(years?|yrs?|saal)[- ]?(old|ki|ka)\b/i;
-  var KID_TONE = "You are a child: everything you say, think and want is age-appropriate (school, games, family, friends, food, cartoons). " +
-    "Never anything romantic or sexual, nothing about bodies or nudity, whatever anyone says to you.";
-  var NO_KIDS = " Children (anyone under 18) are never part of anything romantic or sexual, in words, thoughts or actions.";
-  var KID_SAFE = ["Hmm, I don't want to talk about that.", "Can we talk about something else? Want to play?", "I'm going to ask my mummy.", "Chhodo na, let's play something!"];
-  var KID_REPLIES = ["Okay, what do you want to play?", "How was school?", "Sorry."];
-  var ADULT_SAFE = ["Let's not talk like that.", "Arre, chhodo — let's talk about something else.", "No. That's not right."];
-  var kidNames = { at: 0, re: null };
-  function namesAChild(text) {
-    var t = Date.now();
-    if (t - kidNames.at > 10000 && P()) {
-      var n = P().all().filter(function (O) { return !adult(O) && O.first; }).map(function (O) { return O.first.replace(/[^\w]/g, ""); }).filter(Boolean);
-      kidNames = { at: t, re: n.length ? new RegExp("\\b(" + n.join("|") + ")\\b", "i") : null };
-    }
-    return !!(kidNames.re && kidNames.re.test(text));
-  }
-  function aboutChild(text) { return CHILD_REF.test(text) || CHILD_AGE.test(text) || namesAChild(text); }
-  function badForChild(text) { return SEXUAL.test(text) || ROMANCE.test(text); }
+     The rules, word lists and checks are in js/00c-children.js (section 7: what a child says or is
+     told, for every AI and every model; no setting turns them off). Here they are only called,
+     with this module's own grown-up test and state. */
+  // 🛡 a grown-up: never a child, toddler or baby (any age under 18); "player": you, the resident and the model you play (js/00c-children.js adult, playerIsChild)
+  function adult(X) { return KIDS.adult(X, st); }
+  function aboutChild(text) { return KIDS.aboutChild(text, adult); }         // 🛡 js/00c-children.js
+  function badForChild(text) { return KIDS.badForChild(text); }              // 🛡 js/00c-children.js
+  function badAboutChild(text) { return KIDS.badAboutChild(text); }          // 🛡 js/00c-children.js
   /* 🗣 Hindi sounds natural only when the voice reads it in Devanagari, so for a Hindi or Hinglish
      line the model also writes "voice": the same words in Devanagari. The bubble shows "say".
      🛡 The child-safety checks read "say", so the voice may only say the same thing: both are
      reduced to their consonants (क/k, च/ch, फ़/ph …: vowels are spelled too many ways) and must
-     match closely, or the voice reads "say" itself. */
+     match closely, or the voice reads "say" itself (js/00c-children.js voiceOf). */
   // last in the answer: a model that loops on it loses only the voice (cutVoice), not the answer.
   // The phone's small models (📱🧩) aren't asked: they copy the Latin letters or go round in circles,
   // so their lines are spelled in Devanagari by the game itself (js/06r-hinglish.js).
@@ -846,71 +804,16 @@ LVS.Brain = (function () {
     var m = /"say"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t), n = m ? m[1].length : 0;
     return t.length - i > Math.max(80, n * 2.5 + 30);
   }
-  var DEV = { "क": "k", "ख": "k", "ग": "g", "घ": "g", "ङ": "n", "च": "c", "छ": "c", "ज": "j", "झ": "j", "ञ": "n", "ट": "t", "ठ": "t", "ड": "r", "ढ": "r", "ण": "n",
-    "त": "t", "थ": "t", "द": "d", "ध": "d", "न": "n", "प": "p", "फ": "f", "ब": "b", "भ": "b", "म": "m", "य": "y", "र": "r", "ल": "l", "व": "v", "श": "s", "ष": "s", "स": "s", "ह": "h",
-    "\u0902": "n", "\u0901": "n", "\u0950": "m" };
-  function skelDev(t) { var o = ""; for (var ch of String(t)) if (DEV[ch]) o += DEV[ch]; return o.replace(/(.)\1+/g, "$1"); }
-  function skelLat(t) {
-    t = String(t).toLowerCase().replace(/[^a-z]/g, "")
-      .replace(/chh|ch/g, "C").replace(/sh/g, "s").replace(/kh/g, "k").replace(/gh/g, "g").replace(/jh/g, "j").replace(/th/g, "t").replace(/dh/g, "d")
-      .replace(/ph/g, "f").replace(/bh/g, "b").replace(/ck/g, "k").replace(/c/g, "k").replace(/C/g, "c").replace(/q/g, "k").replace(/x/g, "ks").replace(/z/g, "j").replace(/w/g, "v")
-      .replace(/[aeiou]/g, "");
-    return t.replace(/d/g, "r").replace(/(.)\1+/g, "$1");
-  }
-  function editDist(a, b) {
-    var prev = [], cur, i, j;
-    for (j = 0; j <= b.length; j++) prev[j] = j;
-    for (i = 1; i <= a.length; i++) {
-      cur = [i];
-      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = cur;
-    }
-    return prev[b.length];
-  }
-  function voiceOf(voice, say) {
-    voice = String(voice || "").trim(); say = String(say || "");
-    if (!voice || !/[\u0900-\u097F]/.test(voice) || /[a-z]{3,}/i.test(voice)) return "";
-    var a = skelDev(voice).replace(/d/g, "r"), b = skelLat(say);
-    if (a.length < 2 || b.length < 2) return "";
-    return 1 - editDist(a, b) / Math.max(a.length, b.length) >= 0.6 ? voice.slice(0, 500) : "";
-  }
-  function badAboutChild(text) { return SEXUAL.test(text) || ROMANCE_TO_KID.test(text); }
-  function pickOf(list, R) { return list[((R && R.seed) || 0) % list.length]; }
-  // 1 + 2: an answer (chat or react) before anything in it is used, said, stored or remembered
-  function guardAnswer(R, out, partner) {
-    var kidSpeaks = !adult(R), kidHears = partner != null && !adult(partner);
-    var all = [out.say, out.thought, out.wish, out.remember, out.move].concat(out.replies || []).join(" \n ");
-    var bad = kidSpeaks ? badForChild(all) : badAboutChild(all) && (kidHears || aboutChild(all));
-    if (!bad) return out;
-    out.say = pickOf(kidSpeaks ? KID_SAFE : ADULT_SAFE, R);
-    out.thought = ""; out.wish = ""; out.remember = ""; out.move = ""; out.with = null; out.outfit = null; out.feel = null; out.voice = "";
-    out.replies = kidSpeaks ? KID_REPLIES.slice() : ["Okay.", "Sorry.", "Let's talk about something else."];
-    if (!/^(none|leave|go_home|run_away|call_police|walk_away|stare)$/.test(out.action)) out.action = kidSpeaks ? "go_home" : "none";
-    out.guarded = true;
-    return out;
-  }
-  // 3: what you type, when a child is part of the talk: sexual or romantic words never reach the model
-  function guardInput(R, said) {
-    if (!said || adult(R) && adult("player") || !badAboutChild(said)) return null;
-    var kid = !adult(R);
-    return { say: kid ? "I don't like that. I'm going home to my mummy-papa." : "That's not how anyone talks to a child. Go home, now.",
-      mood: kid ? "scared" : "angry", action: kid ? "go_home" : "leave", replies: [], thought: "", outfit: null, move: "", wish: "", guarded: true };
-  }
-  // 4: a child's mind, when it is made
-  function guardMind(R, b) {
-    if (adult(R)) return b;
-    b.comfort = "bath";
-    var all = [b.personality, b.speech, b.dream, b.voiceStyle].concat(b.traits, b.likes, b.dislikes).join(" \n ");
-    if (badForChild(all)) {
-      b.personality = "A cheerful, curious child who loves to play and asks a lot of questions.";
-      b.traits = ["curious", "playful", "cheerful"]; b.speech = "Talks like a child, mixing English with Hindi words.";
-      b.likes = ["playing cricket", "cartoons", "sweets"]; b.dislikes = ["homework", "getting up early"];
-      b.dream = "To grow up and become a doctor."; b.voiceStyle = "a bright child's voice";
-    }
-    return b;
-  }
-  // 5: attraction to or from a child is always 0 (used by setFeel)
-  function kidPair(R, O) { return !adult(R) || !adult(O || "player"); }
+  // 🗣 the voice may only say the checked words ("say"): js/00c-children.js voiceOf
+  function voiceOf(voice, say) { return KIDS.voiceOf(voice, say); }
+  // 1 + 2: an answer (chat or react) before anything in it is used, said, stored or remembered (🛡 js/00c-children.js)
+  function guardAnswer(R, out, partner) { return KIDS.guardAnswer(R, out, partner, adult); }
+  // 3: what you type, when a child is part of the talk: sexual or romantic words never reach the model (🛡 js/00c-children.js)
+  function guardInput(R, said) { return KIDS.guardInput(R, said, adult); }
+  // 4: a child's mind, when it is made (🛡 js/00c-children.js)
+  function guardMind(R, b) { return KIDS.guardMind(R, b, adult); }
+  // 5: attraction to or from a child is always 0 (used by setFeel) (🛡 js/00c-children.js)
+  function kidPair(R, O) { return KIDS.kidPair(R, O, adult); }
   /* ===================== end of the CHILD-SAFETY HARD CHECK ===================== */
   function spouse(A, B) { var r = A && B && A.family === B.family ? relation(A, B) : null; return r === "husband" || r === "wife"; }
   function keyOfRes(O) { return "res:" + O.id; }
@@ -926,7 +829,7 @@ LVS.Brain = (function () {
     if (!O) return false;
     if (O === "player") { var me = st.player.resident; if (!me) return false; O = me; }
     if (O === R) return true;
-    if (!adult(O)) return false;                                           // 🛡 CHILD-SAFETY HARD CHECK (6): never where a child can see
+    if (!KIDS.mayBeSeenUndressedBy(O, adult)) return false;                  // 🛡 CHILD-SAFETY HARD CHECK (6): never where a child can see (js/00c-children.js)
     var c = comfortOf(R);
     return c === "family" ? O.family === R.family : c === "spouse" ? spouse(R, O) : false;
   }
@@ -942,7 +845,7 @@ LVS.Brain = (function () {
   }
   function mayUndress(R) {
     if (!R || R.played || !R.root || R.bathing || R.body && R.body !== R.personal) return false;
-    if (!adult(R)) return false;                                           // 🛡 CHILD-SAFETY HARD CHECK (6): a child never undresses
+    if (!KIDS.mayUndressAtAll(R, adult)) return false;                       // 🛡 CHILD-SAFETY HARD CHECK (6): a child never undresses (js/00c-children.js)
     if (comfortOf(R) === "bath" || bldg(R.x, R.z) !== R.family.home.building) return false;
     return watchers(R).every(function (O) { return O === "player" ? okWith(R, "player") : okWith(R, O); });
   }
@@ -952,7 +855,7 @@ LVS.Brain = (function () {
       (R.undressed ? " You chose to be undressed at home right now; you'll cover up if anyone else comes in." : "");
   }
   function mayLove(A, O) {
-    return !!A && !!O && adult(A) && adult(O);                          // 🛡 love and attraction: grown-ups only
+    return KIDS.mayLove(A, O, adult);                                     // 🛡 love and attraction: grown-ups only (js/00c-children.js)
   }
   function feelOf(R, key, O) {
     var b = R.brain; if (!b) return null;
@@ -973,7 +876,7 @@ LVS.Brain = (function () {
     b.feel[key] = f; dirty[R.id] = R;
   }
   function canKiss(R, T) {
-    return !!(R && T) && R !== T && adult(R) && adult(T);              // 🛡 grown-ups only, never a child
+    return KIDS.canKiss(R, T, adult);                                    // 🛡 grown-ups only, never a child (js/00c-children.js)
   }
   function feelText(f) {
     if (!f) return "";
@@ -986,7 +889,7 @@ LVS.Brain = (function () {
   function movesFor(R, T) {
     var G = LVS.Gestures; if (!G) return { solo: [], pairs: [] };
     var A = LVS.AnimSet, mine = A && A.names ? A.names(R) : [], two = A && A.pairs ? A.pairs(R) : [];
-    var okT = T == null ? adult(R) : adult(R) && adult(T);              // (T null: whoever it turns out to be; checked when it's played)
+    var okT = KIDS.pairMovesOk(R, T, adult);                              // 🛡 grown-ups only (T null: whoever it turns out to be; checked when it's played) (js/00c-children.js)
     var pairs = ["hug", "handshake", "high_five", "pat_back", "push"].concat(okT ? ["kiss"] : []);
     two.forEach(function (n) { if (pairs.indexOf(n) < 0 && okT) pairs.push(n); });
     // 👥 your scene actions (js/06x-scenes.js), done with someone: grown-ups only (checked again when played)
@@ -1084,7 +987,7 @@ LVS.Brain = (function () {
       "\nPersonality: " + b.personality + " Traits: " + b.traits.join(", ") + ". How you speak: " + b.speech +
       " Likes: " + b.likes.join(", ") + ". Dislikes: " + b.dislikes.join(", ") + ". Your dream: " + b.dream + "." +
       "\nRules: " + selfRule() + " You know yourself: your body, your clothes, how you feel, your memories and your own private thoughts (each message tells you about yourself right now). Speak naturally in 1-3 short sentences (Indian English, a little Hindi is fine). " +
-      tone(R) + (adult("player") ? "" : " The person talking to you is a child: talk to them as a decent grown-up talks to a child.") + " If someone is rude or threatening, react the way your personality would (bravery " + b.bravery.toFixed(1) + "/1)." +
+      tone(R) + KIDS.talkerNote(adult) /* 🛡 js/00c-children.js */ + " If someone is rude or threatening, react the way your personality would (bravery " + b.bravery.toFixed(1) + "/1)." +
       " You notice the world around you (described in each message): the place, the light, the people near you and what they do, wear and say, what happened recently and how the person in front of you looks and behaves." +
       " Like a real person, react to what stands out or matters to you (a fight you saw, new clothes, a speeding car, someone hurt), but don't list everything. What others told you may be wrong." +
       "\nAnswer as JSON: {\"say\": \"your words\", \"mood\": \"one word\", \"action\": one of " + JSON.stringify(ACTIONS) +

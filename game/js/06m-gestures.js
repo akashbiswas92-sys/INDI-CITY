@@ -163,7 +163,7 @@ LVS.Gestures = (function () {
   function interact(R, T, kind) {
     var P = PAIRS[norm(kind)];
     if (!P || busy(R) || !T || (T !== "player" && busy(T))) return Promise.resolve(false);
-    // 🛡 a kiss is for two grown-ups only, never a child (js/06k-brain.js canKiss)
+    // 🛡 a kiss is for two grown-ups only, never a child (js/06k-brain.js canKiss: the rule is in js/00c-children.js)
     if (norm(kind) === "kiss" && !(LVS.Brain && LVS.Brain.canKiss && LVS.Brain.canKiss(R, T))) return Promise.resolve(false);
     R.gest = { name: P.me, pair: P, target: T, approach: true, t: 0, dur: 9, clip: null };
     return Promise.resolve(true);

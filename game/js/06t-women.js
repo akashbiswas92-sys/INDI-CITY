@@ -96,9 +96,11 @@ LVS.Women = (function () {
     // blinking
     K.blinkT = (K.blinkT === undefined ? 1 + rf(K.t) * 3 : K.blinkT) - dt;
     var shut = o.shut || 0;
+    if (o.stare && K.blinkT >= 0 && K.blinkT < 0.25) K.blinkT = 0.25;    // 👁 startled (js/06s-sight.js): no blink until the peak is over
     if (K.blinkT < 0) { var ph = -K.blinkT; shut = Math.max(shut, ph < 0.06 ? ph / 0.06 : Math.max(0, 1 - (ph - 0.06) / 0.1)); if (ph > 0.16) K.blinkT = 2 + Math.random() * 4.5; }
     K.shut = (K.shut || 0) + (shut - (K.shut || 0)) * Math.min(1, dt * 30);
     w.Blink = Math.max(w.Blink || 0, K.shut);
+    if (w.Blink > 0.02) { if (w.EyeWide_L) w.EyeWide_L *= 1 - w.Blink; if (w.EyeWide_R) w.EyeWide_R *= 1 - w.Blink; }   // (wide eyes still shut to blink)
     // speech: the lips go through the mouth shapes of speech
     if (o.talk) {
       K.visT = (K.visT || 0) - dt;
@@ -149,7 +151,7 @@ LVS.Women = (function () {
     // 👁 a reaction to what they see (js/06s-sight.js): face keys only (its allowlist), the eyes on it, breathing faster
     var sx = LVS.Sight && !o.lying ? LVS.Sight.faceKeys(R, draw.root, w) : null;
     var held = clipKeys(draw, w);
-    life(K, dt, { w: w, shut: o.lying ? 1 : 0, talk: o.talk && !held, noGlance: o.lying || held, puffed: R.mode === "sprint" || !!(sx && sx.puffed), eye: sx && sx.eye });
+    life(K, dt, { w: w, shut: o.lying ? 1 : 0, talk: o.talk && !held, noGlance: o.lying || held, puffed: R.mode === "sprint" || !!(sx && sx.puffed), eye: sx && sx.eye, stare: !!(sx && sx.stare) });
     apply(draw.root, w);
     return true;
   }

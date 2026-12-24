@@ -29,6 +29,7 @@ LVS.Relations = (function () {
   function clamp(v) { return Math.max(0, Math.min(100, +v || 0)); }
   function toast(t) { if (window.showToast) window.showToast(t, 2200); }
 
+  // 🛡 attraction: grown-ups only (js/06k-brain.js mayLove → js/00c-children.js mayLove)
   function mayLust(A, O) {
     if (!A || !O || A === O) return false; return B() && B().mayLove ? !!B().mayLove(A, O) : true;
   }

@@ -32,7 +32,13 @@
    Learning is the same as for the throw (js/06z-skills.js Learner: tries, notes and corrections, the
    AI coach with the player's own key within the same hourly cap); first motions come from what the
    city already knows: a jump forward from the kick's leg swing and the crouch, a carry from the lift
-   and the walk, and every skill learned becomes a reference for the next.
+   and the walk, and every skill learned becomes a reference for the next. Each try's note steers the
+   next (by how much, per skill: STEPS), a correction that made it worse is undone, and a short-vs-far
+   pair is halved between.
+
+   🎯 Someone else's skill on one's own body (Fit): before the first real try, a few tries in the head
+   (the same physics, nothing drawn, a slice each frame), each corrected from what happened; the
+   person keeps their fit (lvs-skills-people) and every real try corrects it.
 
    🤖 On their own (needs): a shopkeeper, porter or anyone helping where a delivery of boxes is left by
    a shop → lift and carry them in; children and youths at the park → kick a ball about, jump games
@@ -48,6 +54,7 @@
    their own set), no code (packs are data: never run), children only child-safe skills. */
 LVS.SkillKit = (function () {
   var SK = LVS.Skills, U = SK._, CH = SK.CH;
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js (sections 6 and 10)
   var G = 9.81, H = 1 / 120, MAX_AUTO = 2, VERSION = 1;
   var LOG_KEY = "lvs-skills-log";
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -397,7 +404,10 @@ LVS.SkillKit = (function () {
     return this.done;
   };
   Run.prototype.tick = function (h) {
+    if (this.walkDone) { this.walkDone = false; this.seg = 2; this.t0 = this.t - h; this.reanchor = true; }
     var b = this.b, M = this.M, o = this.o, tl = this.t - this.t0, Mn = this.motionNow(), f = this.f;
+    // (a try in the head: once the kick is over and they stand still, only the ball rolls on)
+    if (this.quick && M.kick && tl > M.dur + 0.2 && this.outT === 0) { var Bq = this.ball; if (Bq && !Bq.rest) U.stepBall(Bq, h, o.groundAt || b.groundAt); this.checkEnd(tl); return; }
     // ---- the pose
     if (this.seg === 1) this.walkFrame(tl, h);
     else if (Mn) {
@@ -421,7 +431,7 @@ LVS.SkillKit = (function () {
       shift(b, this.cB.x - b.com.x, this.cB.y - b.com.y, this.cB.z - b.com.z);
       var gy = b.groundAt(b.x, b.z), lowL = lowOf(b, "L"), lowR = lowOf(b, "R");
       if (this.vB.y < 0 && Math.min(lowL, lowR) <= gy) this.land(lowL, lowR);
-      if (this.bar) this.barCheck();
+      if (this.bar) { this.barCheck(); var ft = Infinity, bw = b.w; for (var fi = 19; fi <= 22; fi++) ft = Math.min(ft, bw[fi].y - gy - (fi >= 21 ? 0.02 : 0.05)); this.footTop = Math.max(this.footTop === undefined ? -1 : this.footTop, ft); }
     } else {
       var an = {};
       if (M.kick && tl >= M.kick.lift && tl < M.kick.plant && !this.seg) this.planted[M.kick.side] = false;
@@ -471,7 +481,10 @@ LVS.SkillKit = (function () {
       var out = captureOut(b, feet, this.vc.x, this.vc.z, this.box && this.box.held ? this.box : null); this.balMin = Math.min(this.balMin, -out);
       if (out > 0.03) this.outT += h; else this.outT = Math.max(0, this.outT - h);
       if (!this.fell && (this.outT > 0.1 || out > 0.09)) { this.fell = true; this.fellT = r2(tl); this.fellBack = ((_cp.x - this.toe0.x) * this.F.x + (_cp.z - this.toe0.z) * this.F.z) < -0.05;
-        if (M.kick) { var aL = this.anch.L; this.fellSide = -((_cp.x - aL.x) * this.Rt.x + (_cp.z - aL.z) * this.Rt.z) > 0.03 ? "over" : -((_cp.x - aL.x) * this.Rt.x + (_cp.z - aL.z) * this.Rt.z) < -0.03 ? "under" : this.fellBack ? "back" : "front"; } this.fellWhy = this.fellWhy || (this.fellBack ? "lost balance backwards" : "lost balance"); }
+        if (M.kick) { var aL = this.anch.L; this.fellSide = -((_cp.x - aL.x) * this.Rt.x + (_cp.z - aL.z) * this.Rt.z) > 0.03 ? "over" : -((_cp.x - aL.x) * this.Rt.x + (_cp.z - aL.z) * this.Rt.z) < -0.03 ? "under" : this.fellBack ? "back" : "front"; } this.fellWhy = this.fellWhy || (this.fellBack ? "lost balance backwards" : "lost balance");
+        if (M.air && !this.took) this.fellWhy += " in the crouch";
+        // (after a jump: which way over the landed feet)
+        if (this.landed && M.air) { var la = this.anch, sc = b.rig.root.scale.y || 1, ah = ((_cp.x - (la.L.x + la.R.x) / 2) * this.F.x + (_cp.z - (la.L.z + la.R.z) / 2) * this.F.z) + 0.1 * sc; this.fellBack = ah < 0; this.fellWhy = ah < 0 ? "landed off balance (fell back)" : "landed off balance (fell forward)"; } }
     }
     if (M.kick) this.kickTick(h);
     if (M.lift) this.liftTick(h);
@@ -504,7 +517,7 @@ LVS.SkillKit = (function () {
     var b = this.b, B = this.bar, F = this.F, gy = b.groundAt(b.x, b.z);
     [19, 20, 21, 22, 10, 12, 0].forEach(function (i) {
       var p = b.w[i], al = (p.x - this.toe0.x) * F.x + (p.z - this.toe0.z) * F.z;
-      if (al >= B.a - 0.02 && al <= B.a + B.d + 0.02) { var c = p.y - gy - (i >= 21 ? 0.02 : i >= 19 ? 0.05 : 0.06) - B.h; if (c < this.clear) this.clear = c; if (c < 0) this.hitBar = true; }
+      if (al >= B.a - 0.02 && al <= B.a + B.d + 0.02) { var c = p.y - gy - (i >= 21 ? 0.02 : i >= 19 ? 0.05 : 0.06) - B.h; if (c < this.clear) { this.clear = c; this.clearUp = this.vB.y > 0; } if (c < 0) this.hitBar = true; }
     }, this);
   };
   // ---- the kick: the foot meets the ball
@@ -584,7 +597,8 @@ LVS.SkillKit = (function () {
     f.thLX = sw * 0.36 - tip; f.shLX = Math.max(0, -cw * 0.4); f.thRX = -sw * 0.36 - tip; f.shRX = Math.max(0, cw * 0.4); f.hipsY = Math.abs(sw) * 0.02; f.fingR = f.fingL = this.M.grip;
     var step = Math.min(sp * h, this.walkLeft); this.walkLeft -= step; this.carried += step;
     b.x += this.F.x * step; b.z += this.F.z * step;
-    if (this.walkLeft <= 1e-6) { this.seg = 2; this.t0 = this.t; this.reanchor = true; }
+    // (the put-down starts on the next tick: its feet are found in the standing pose, not mid-stride)
+    if (this.walkLeft <= 1e-6) this.walkDone = true;
   };
   Run.prototype.checkEnd = function (tl) {
     var M = this.M, Mn = this.motionNow(), o = this.o;
@@ -649,7 +663,14 @@ LVS.SkillKit = (function () {
       reach: r2(run.maxHand), dist: L ? L.dist : 0, air: L ? L.air : 0, hard: !!run.hard, clear: run.bar ? r2(run.clear === Infinity ? -1 : run.clear) : null, hitBar: !!run.hitBar, top: !!run.M.top || !!run.maxPush, balance: r2(run.balMin) };
     res.along = res.dist; res.lat = 0;
     res.err = r2(kind === "distance" ? res.dist - T : kind === "reach" ? res.reach - T : kind === "over" ? (res.clear !== null ? res.clear : -T) : res.rise - T);
-    if (kind === "over" && L && res.dist < run.bar.a + run.bar.d + 0.05) { res.short = true; }
+    if (kind === "over") {
+      // past the bar: the heels landed beyond it; how high the feet got (the clearance they'd have had, if they never got there)
+      res.need = r2(run.bar.a + run.bar.d + 0.05); res.footTop = r2(run.footTop === undefined ? 0 : run.footTop);
+      // (caught it coming down and short of it, the feet higher than the bar before: it was the distance, not the height)
+      res.reached = run.clear !== Infinity; res.early = !!run.clearUp;
+      if (L && res.dist < res.need) res.short = true;
+      res.hcl = r2(!res.reached ? res.footTop - run.bar.h : res.early || !res.short ? res.clear : Math.max(res.clear, Math.min(0.03, res.footTop - run.bar.h)));
+    }
     res.note = DEFS.jump.note(res, T, o.tol || 0.06); res.ok = DEFS.jump.ok(res, T, o.tol || 0.06);
     return res;
   }
@@ -690,6 +711,7 @@ LVS.SkillKit = (function () {
       return s.join(", ");
     },
     correct: function (def, p, res, T) {
+      if (res.ok) return p;
       if (!res.hits) { p.ballAt = clamp(p.ballAt - 0.06, -0.1, 0.5); p.side = clamp(p.side * 0.6, -0.15, 0.25); }
       if (res.scuff > 0.03) { p.kneeHit = clamp(p.kneeHit + 0.15, 0, 1.4); p.stand = clamp(p.stand - 0.05, 0, 0.6); }
       if (res.fell) {
@@ -718,11 +740,15 @@ LVS.SkillKit = (function () {
   };
   DEFS.jump = { id: "jump", kind: "jump", name: "jump", icon: "🦘", objects: [], contact: "body", params: JUMP_P, phases: JUMP_PH, refParts: ["crouch", "arms", "legs"], build: buildJump, result: jumpResult,
     measures: ["rise", "distance", "over", "reach"], measure: { kind: "rise" }, tol: 0.06, words: ["jump", "hop", "leap", "skip", "squat", "crouch", "sit", "bow", "kick", "stand"],
+    // over a bar, in two stages: high enough (the feet's clearance, or what it would have been), then far enough (past it)
     score: function (res, T, tol) {
       if (!res.left) return 3 + T + Math.max(0, T - res.rise);
-      var f = res.measure === "over" ? Math.max(0, 0.03 - res.clear) * 3 + (res.short ? 0.5 : 0) + (res.hitBar ? 0.6 : 0) : Math.abs(res.err);
-      if (res.measure === "over" || res.measure === "reach") f += 0.15 * Math.max(0, res.err - 0.1);             // (no higher than it takes)
-      if (res.fell) f += 1 + 0.5 * T; if (res.hard) f += 0.2;
+      var f;
+      if (res.measure === "over") { var hc = res.hcl === undefined ? res.clear : res.hcl; f = Math.max(0, 0.03 - hc) * 3 + (res.short ? 0.4 + 2 * Math.max(0, res.need - res.dist) : 0) + (res.hitBar ? 0.4 : 0) + 0.15 * Math.max(0, hc - 0.1); }
+      else f = Math.abs(res.err);
+      if (res.measure === "reach") f += 0.15 * Math.max(0, res.err - 0.1);             // (no higher than it takes)
+      if (res.fell) f += res.measure === "over" ? 0.5 : 1 + 0.5 * T; if (res.hard) f += 0.06;     // (over a bar: the landing is the last stage)
+      if (!DEFS.jump.ok(res, T, tol)) f += 0.3;                                       // (a try that didn't do it is never as good as one that did)
       return f;
     },
     ok: function (res, T, tol) {
@@ -735,7 +761,10 @@ LVS.SkillKit = (function () {
       var s = [];
       if (!res.left) s.push("never left the ground (" + Math.round(res.rise * 100) + " cm up)");
       else {
-        if (res.measure === "over") { s.push(res.clear >= 0.02 ? "cleared it by " + Math.round(res.clear * 100) + " cm" : res.hitBar ? "caught the bar (" + Math.round(-res.clear * 100) + " cm low)" : "only just"); if (res.short) s.push("came down on it"); }
+        if (res.measure === "over") {
+          if (!res.reached) s.push("didn't get to the bar (landed " + Math.max(0, Math.round((res.need - res.dist) * 100)) + " cm short of past it)", res.hcl >= 0.02 ? "high enough (feet " + Math.round(res.footTop * 100) + " cm up)" : "feet only " + Math.round(Math.max(0, res.footTop) * 100) + " cm up");
+          else { s.push(res.clear >= 0.02 ? "cleared it by " + Math.round(res.clear * 100) + " cm" : res.hitBar ? "caught the bar " + (res.early ? "on the way up" : "coming down") + " (" + Math.round(-res.clear * 100) + " cm low)" : "only just"); if (res.short) s.push("came down on it"); }
+        }
         else if (res.measure === "distance") s.push(res.err < -tol ? r2(-res.err) + " m short (" + r2(res.dist) + " m)" : res.err > tol ? r2(res.err) + " m too far" : "on the mark (" + r2(res.dist) + " m)");
         else if (res.measure === "reach") s.push(res.reach >= T ? "reached it (" + r2(res.reach) + " m)" : Math.round((T - res.reach) * 100) + " cm too low to reach");
         else s.push(res.err < -tol ? Math.round(-res.err * 100) + " cm too low (" + Math.round(res.rise * 100) + " cm)" : res.err > tol ? Math.round(res.err * 100) + " cm too high" : "just right (" + Math.round(res.rise * 100) + " cm up)");
@@ -747,31 +776,56 @@ LVS.SkillKit = (function () {
     },
     correct: function (def, p, res, T) {
       var m = res.measure;
+      if (res.ok) return p;                                                            // (it worked: do it again just so)
       if (!res.left) { p.pushT = clamp(p.pushT * 0.7, 0.12, 0.8); p.crouch = clamp(p.crouch + 0.15, 0.3, 2.0); return p; }
-      var up = m === "rise" || m === "reach" || (m === "over" && (res.hitBar || res.clear < 0.02));
       if (m === "rise" || m === "reach") { var need = m === "reach" ? T - res.reach : T - res.rise; if (Math.abs(need) > 0.02) p.pushT = clamp(p.pushT * clamp(1 - need * 1.2, 0.7, 1.3), 0.12, 0.8); if (m === "reach" && need > 0) p.armUp = clamp(p.armUp - 0.3, -3, 0); }
-      if (m === "distance") { var dd = T - res.dist; p.drive = clamp(p.drive + clamp(dd * 0.35, -0.15, 0.15), -0.3, 1.1); if (dd > 0.1) p.pushT = clamp(p.pushT * 0.92, 0.12, 0.8); p.reach = clamp(p.reach + (dd > 0 ? 0.08 : -0.05), 0, 1.4); }
-      if (m === "over") {
-        if (up) { p.tuck = clamp(p.tuck + 0.25, 0, 2.2); p.pushT = clamp(p.pushT * 0.9, 0.12, 0.8); p.tuckT = clamp(p.tuckT * 0.8, 0.02, 0.5); }
-        if (res.short) { p.drive = clamp(p.drive + 0.15, -0.3, 1.1); p.reach = clamp(p.reach + 0.1, 0, 1.4); }
+      // short: a harder push first (the drive only a little: too much tips them over), the legs further forward; too far: the other way
+      if (m === "distance") {
+        var dd = T - res.dist, q = dd / Math.max(0.3, T);
+        // (the legs already pushing as fast as they can: a flatter, more forward jump, a push off the toes and the knees up sooner)
+        if (dd > 0 && res.top) { p.drive = clamp(p.drive + clamp(0.35 * dd, 0.05, 0.15), -0.3, 1.1); p.reach = clamp(p.reach + clamp(0.3 * dd, 0.05, 0.15), 0, 1.4); p.toe = clamp(p.toe + 0.15, 0, 0.9); p.tuckT = clamp(p.tuckT * 0.7, 0.02, 0.5); }
+        else if (dd > 0) { p.pushT = clamp(p.pushT * clamp(1 - 0.35 * q, 0.8, 0.97), 0.12, 0.8); p.drive = clamp(p.drive + clamp(0.2 * dd, 0.02, 0.1), -0.3, 1.1); p.reach = clamp(p.reach + clamp(0.3 * dd, 0.03, 0.15), 0, 1.4); }
+        else { p.pushT = clamp(p.pushT * clamp(1 - 0.3 * q, 1.03, 1.2), 0.12, 0.8); p.drive = clamp(p.drive + clamp(0.15 * dd, -0.1, -0.02), -0.3, 1.1); p.reach = clamp(p.reach - 0.05, 0, 1.4); }
       }
-      if (res.fell && !res.landed0) { if (/forward/.test(res.fellWhy)) { p.reach = clamp(p.reach + 0.2, 0, 1.4); p.lean = clamp(p.lean - 0.1, 0, 1.1); } else { p.reach = clamp(p.reach - 0.1, 0, 1.4); p.drive = clamp(p.drive - 0.08, -0.3, 1.1); } p.land = clamp(p.land + 0.15, 0, 1.6); }
+      if (m === "over") {
+        // what the note says, by how much: caught the bar / feet too low → a harder push and the knees up sooner; short of it → further forward
+        var hc = res.hcl === undefined ? res.clear : res.hcl, low = 0.04 - hc;
+        // (caught on the way up: they went forward too soon, flat; a steeper jump)
+        if (low > 0 && res.reached && res.early) p.drive = clamp(p.drive - clamp(0.8 * low, 0.04, 0.15), -0.3, 1.1);
+        if (low > 0) { p.pushT = clamp(p.pushT * clamp(1 - 1.2 * low, 0.75, 0.95), 0.12, 0.8); p.tuck = clamp(p.tuck + clamp(2.5 * low, 0.1, 0.4), 0, 2.2); p.tuckT = clamp(p.tuckT * 0.85, 0.02, 0.5); if (res.top) { p.crouch = clamp(p.crouch + 0.1, 0.3, 2); p.armUp = clamp(p.armUp - 0.3, -3, 0); } }
+        // (short of it but high enough: the jump must be longer — further forward and a harder push, or the feet come down on the bar)
+        if (res.short) { var sh = Math.max(0, res.need - res.dist); p.drive = clamp(p.drive + clamp(0.7 * sh, 0.06, 0.3), -0.3, 1.1); p.reach = clamp(p.reach + clamp(0.4 * sh, 0.04, 0.2), 0, 1.4); if (low <= 0) p.pushT = clamp(p.pushT * clamp(1 - 0.5 * sh, 0.85, 0.96), 0.12, 0.8); }
+        else if (hc > 0.2 && !res.fell) p.pushT = clamp(p.pushT * 1.06, 0.12, 0.8);         // (higher than it takes)
+      }
+      // fell on landing: forward, the feet came down behind (swing them further forward); back, too far ahead of the body (less, and softer knees)
+      if (res.fell && /crouch/.test(res.fellWhy)) { if (/back/.test(res.fellWhy)) { p.hip = clamp(p.hip - 0.15, -0.3, 1); p.lean = clamp(p.lean + 0.12, 0, 1.1); p.crouch = clamp(p.crouch - 0.1, 0.3, 2); } else { p.hip = clamp(p.hip + 0.1, -0.3, 1); p.lean = clamp(p.lean - 0.1, 0, 1.1); } }
+      else if (res.fell) { if (/forward/.test(res.fellWhy)) { p.reach = clamp(p.reach + 0.2, 0, 1.4); p.lean = clamp(p.lean - 0.1, 0, 1.1); p.land = clamp(p.land + 0.15, 0, 1.6); } else if (/landed/.test(res.fellWhy)) { p.reach = clamp(p.reach - 0.2, 0, 1.4); p.land = clamp(p.land + 0.25, 0, 1.6); p.lean = clamp(p.lean + 0.08, 0, 1.1); } else { p.reach = clamp(p.reach - 0.1, 0, 1.4); p.drive = clamp(p.drive - 0.08, -0.3, 1.1); p.land = clamp(p.land + 0.15, 0, 1.6); } }
       if (res.hard) p.land = clamp(p.land + 0.2, 0, 1.6);
-      if (res.top && res.err < -0.05) { p.crouch = clamp(p.crouch + 0.1, 0.3, 2); p.armUp = clamp(p.armUp - 0.3, -3, 0); p.armBack = clamp(p.armBack + 0.15, 0, 1); }
+      // (the legs can't push any faster: the arms swung harder, a push off the toes, and for a long jump the knees pulled up to stay in the air longer)
+      if (res.top && res.err < -0.05) { p.crouch = clamp(p.crouch + 0.1, 0.3, 2); p.armUp = clamp(p.armUp - (m === "distance" ? 0.5 : 0.3), -3, 0); p.armBack = clamp(p.armBack + 0.15, 0, 1); p.toe = clamp(p.toe + 0.12, 0, 0.9); if (m === "distance") p.tuck = clamp(p.tuck + 0.2, 0, 2.2); }
       return p;
     },
-    lesson: function (base, tried, res) { if (res.fell && base.land <= tried.land + 0.05) base.land = clamp(tried.land + 0.15, 0, 1.6); return base; },
+    // (what went wrong teaches them even when it wasn't their best: a fall or a stiff landing → softer knees next time)
+    lesson: function (base, tried, res) {
+      if ((res.fell || res.hard) && base.land <= tried.land + 0.05) base.land = clamp(tried.land + (res.fell ? 0.15 : 0.1), 0, 1.6);
+      // (fell back off the landed feet with the legs this far forward, and not short: not that far again)
+      if (res.fell && /landed off balance \(fell back/.test(res.fellWhy || "") && !(res.err < -0.1) && base.reach >= tried.reach - 0.05) base.reach = clamp(tried.reach - 0.15, 0, 1.4);
+      return base;
+    },
     goal: function (T, m) { return m === "distance" ? "A standing long jump: land " + T + " m ahead of where the toes were." : m === "over" ? "Jump over a bar " + T + " m high, 35 cm in front of the toes, and land on your feet." : m === "reach" ? "Jump and reach up with a hand to " + T + " m above the ground." : "Jump straight up: the hips should rise " + Math.round(T * 100) + " cm."; },
     measureText: function (m) { return m.kind === "distance" ? r2(m.target) + " m far" : m.kind === "over" ? "over " + Math.round(m.target * 100) + " cm" : m.kind === "reach" ? "reach " + r2(m.target) + " m" : Math.round(m.target * 100) + " cm up"; }
   };
   DEFS.lift = { id: "lift", kind: "lift", name: "lift a box", icon: "📦", objects: ["box"], contact: "hands", params: LIFT_P, phases: LIFT_PH, refParts: ["crouch", "arms", "trunk"], build: buildLift, result: liftResult,
     measures: ["lift", "carry"], measure: { kind: "lift" }, tol: 0.12, words: ["lift", "pick", "carry", "squat", "crouch", "bend", "bow", "sit", "hug", "hold", "catch", "walk"],
+    // in stages: get the hands on it (a miss is worse than anything after), hold it, keep the balance and the back, then the height or the carry
     score: function (res, T, tol) {
       var f = 0;
-      if (res.missed) return 4 + 5 * res.missD + (res.fell ? 1 : 0) + 0.3 * res.strain;
-      if (res.slip) f += 3; if (res.dropped) f += 2.5; if (res.fell) f += 3;
-      f += res.measure === "carry" ? (res.placed ? 0 : 1) + Math.max(0, Math.abs(res.err) - tol) : Math.abs(res.err) + Math.max(0, 1 - res.held) * 0.8;
+      if (res.missed) return 9 + 5 * res.missD + (res.fell ? 0.5 : 0) + 0.3 * res.strain;
+      // (a fall: the further out of balance, the worse — so a try that nearly stayed up is the one to build on)
+      if (res.slip) f += 1.5; if (res.dropped) f += 1; if (res.fell) f += 1.5 + 1.5 * clamp(-res.balance, 0, 0.5);
+      f += res.measure === "carry" ? (res.placed ? 0 : 1) + 0.5 * Math.max(0, Math.abs(res.err) - tol) : Math.abs(res.err) + Math.max(0, 1 - res.held) * 0.8;
       f += 1.6 * Math.max(0, res.strain - 0.6) + 0.3 * res.strain;                   // a strained back: they'd rather not
+      if (!DEFS.lift.ok(res, T, tol)) f += 0.3;
       return f;
     },
     ok: function (res, T, tol) {
@@ -793,18 +847,44 @@ LVS.SkillKit = (function () {
       return s.join(", ");
     },
     correct: function (def, p, res, T) {
-      if (res.missed) { if (/apart/.test(res.missed)) p.stand = clamp(p.stand - 0.05, 0.12, 0.7); else { p.bend = clamp(p.bend + 0.1, 0, 1.5); p.knee = clamp(p.knee + 0.2, 0, 2.2); p.stand = clamp(p.stand - 0.05, 0.12, 0.7); } }
-      if (res.slip || res.dropped && !res.placed) { p.grip = clamp(p.grip + 0.3, 0, 1.6); p.liftT = clamp(p.liftT * 1.15, 0.3, 2.2); }
+      if (res.ok) return p;
+      // couldn't reach it: closer to it by about how far off the hands were, and lower
+      if (res.missed) { if (/apart/.test(res.missed)) p.stand = clamp(p.stand - 0.05, 0.12, 0.7); else { p.bend = clamp(p.bend + 0.1, 0, 1.5); p.knee = clamp(p.knee + 0.2, 0, 2.2); p.stand = clamp(p.stand - clamp(0.8 * res.missD, 0.05, 0.2), 0.12, 0.7); } }
+      // slipped: tighter fingers, and (when they can't close any tighter) a slower, gentler lift
+      if (res.slip || res.dropped && !res.placed) { p.liftT = clamp(p.liftT * (p.grip >= 1.45 ? 1.35 : 1.15), 0.3, 2.2); p.grip = clamp(p.grip + 0.3, 0, 1.6); }
       if (/let go/.test(res.slip || "")) { p.knee = clamp(p.knee + 0.15, 0, 2.2); p.bend = clamp(p.bend + 0.08, 0, 1.5); }
       if (res.strain > 0.7) { p.knee = clamp(p.knee + 0.2, 0, 2.2); p.bend = clamp(p.bend - 0.15, 0, 1.5); p.stand = clamp(p.stand - 0.05, 0.12, 0.7); p.holdIn = clamp(p.holdIn - 0.05, 0.12, 0.55); }
+      // toppled: backwards, the hips sat too far back (less, lean over it more); forwards, the other way (sit back, a straighter back)
       if (res.fell) { p.feet = clamp(p.feet + 0.06, 0, 0.45); if (res.fellBack) { p.sit = clamp(p.sit - 0.08, 0.3, 1); p.bend = clamp(p.bend + 0.08, 0, 1.5); } else { p.sit = clamp(p.sit + 0.08, 0.3, 1); p.holdLean = clamp(p.holdLean - 0.06, -0.3, 0.4); p.stand = clamp(p.stand - 0.04, 0.12, 0.7); } }
       return p;
     },
-    lesson: function (base, tried, res) { if ((res.slip && /slipped/.test(res.slip)) && base.grip <= tried.grip + 0.15) base.grip = clamp(tried.grip + 0.3, 0, 1.6); return base; },
+    // (a slip teaches them even when it wasn't their best: tighter fingers)
+    lesson: function (base, tried, res) {
+      if ((res.slip && /slipped/.test(res.slip)) && base.grip <= tried.grip + 0.15) base.grip = clamp(tried.grip + 0.3, 0, 1.6);
+      return base;
+    },
     goal: function (T, m) { return m === "carry" ? "Pick the box up from the ground, carry it " + T + " m and put it down there without dropping it." : "Lift the box from the ground and hold it with its middle " + T + " m above the ground for a second, then put it down."; },
     measureText: function (m) { return m.kind === "carry" ? "carry " + r1(m.target) + " m" : "to " + r2(m.target) + " m"; }
   };
   ["kick", "jump", "lift"].forEach(function (k) { DEFS[k].build.kind = k; });
+  /* 🎚 what matters for each skill and measure: how often a try changes a parameter and by how much (a person
+     trying to jump over a bar works on the push, the drive and the knees, not on how the face looks); 1 when
+     not named, 0 never changed by trying (effort: the face and muscles only, no part of the physics) */
+  var STEPS = {
+    kick: { "*": { effort: 0, swingT: 1.6, back: 1.2, through: 1.2, ballAt: 0.8, windT: 0.4, toe: 0.6, side: 0.5, aim: 0.6 } },
+    jump: { "*": { effort: 0, downT: 0.3, toe: 0.4 },
+      rise: { pushT: 1.8, crouch: 1.2, armUp: 0.8, drive: 0.3, tuck: 0.2, tuckT: 0.2, reach: 0.3 },
+      reach: { pushT: 1.6, crouch: 1.1, armUp: 1.4, drive: 0.3, tuck: 0.2, tuckT: 0.2, reach: 0.3 },
+      distance: { drive: 1.8, pushT: 1.3, reach: 1.3, land: 1, lean: 0.7, crouch: 0.8, tuck: 0.8, tuckT: 0.8, armUp: 1.2, armBack: 0.6, toe: 1 },
+      over: { pushT: 1.6, drive: 1.6, tuck: 1.4, tuckT: 0.9, reach: 1.1, land: 0.9, crouch: 0.9, armUp: 0.6, hip: 0.5, armBack: 0.5 } },
+    lift: { "*": { effort: 0, downT: 0.3, liftT: 0.7, grip: 1.2, knee: 1.2, sit: 1.2, bend: 1.2, stand: 1, holdIn: 1, holdLean: 1, feet: 0.8 } }
+  };
+  function stepsOf(def, measure) {
+    var S = STEPS[def.id] || {}, a = S["*"] || {}, b = S[measure] || {};
+    return def.params.map(function (q) { var v = b[q[0]] !== undefined ? b[q[0]] : a[q[0]] !== undefined ? a[q[0]] : 1; return v; });
+  }
+  // the kit's learner: the throw's (js/06z-skills.js), with these steps, and a correction that made it worse undone
+  function learnerOf(def, start, o) { return new U.Learner(def, start, Object.assign({ w: stepsOf(def, o.measure), revert: true, fixBase: true, keepOk: true, bisect: o.measure !== "over" && o.measure !== "carry" }, o)); }
   // the runner's kind on every motion it builds
   function built(def, p, body, ex, o) { var M = def.id === "lift" ? buildLift(p, body, ex, o) : def.build(p, body, ex); M.kind = def.id; return M; }
 
@@ -892,10 +972,10 @@ LVS.SkillKit = (function () {
   function seedKit(id, body, refs) {
     var base = baseOf(id), def = DEFS[base], kid = body && body.kid, p = U.poorOf(def), used = [], own = recOf(id);
     if (own && own.seed) return { p: U.clean(def, Object.assign(p, own.seed)), used: (own.refs || []).slice() };     // (➕ made from your action or a skill)
-    refs = (refs || U.refIndex()).filter(function (r) { return !kid || r.kid; });
+    refs = (refs || U.refIndex()).filter(function (r) { return KIDS.refForChild(kid, r); });   // 🛡 js/00c-children.js
     var byId = function (rid) { return refs.filter(function (r) { return r.id === rid; })[0]; };
     var from = function (sid, part, keys) {
-      var q = bestP(sid), s = recOf(sid); if (!q || sid === id || (kid && s.kid === false)) return false;
+      var q = bestP(sid), s = recOf(sid); if (!q || sid === id || !KIDS.skillForChild(kid, s)) return false;   // 🛡 js/00c-children.js
       keys.forEach(function (k) { if (q[k] !== undefined && def.params.some(function (d) { return d[0] === k; })) p[k] = q[k]; });
       used.push({ id: "s:" + sid, name: s.name, part: part }); return true;
     };
@@ -917,7 +997,7 @@ LVS.SkillKit = (function () {
       }
       if (meas === "over") {
         if (crouch) { p.tuck = clamp(bend(crouch) * 1.1, 0, 2.2); used.push({ id: crouch.id, name: crouch.name, part: "knees tucked" }); }
-        if (!from("jump_far", "the drive", ["drive", "reach", "land"]) && K) { p.drive = clamp(0.2 + K.through * 0.25, -0.3, 1.1); used.push({ id: "s:kick", name: recOf("kick").name, part: "leg swing" }); }
+        if (!from("jump_far", "the drive", ["drive", "reach", "land"])) { if (K) { p.drive = clamp(0.2 + K.through * 0.25, -0.3, 1.1); used.push({ id: "s:kick", name: recOf("kick").name, part: "leg swing" }); } else if (run) takePart("jump", p, run, "legs", used); }
       }
       if (meas === "reach") { p.armUp = -3; var wv = refs.filter(function (r) { return /wave|cheer|reach|hand ?up|stretch/i.test(r.name); })[0]; if (wv) used.push({ id: wv.id, name: wv.name, part: "the arm up" }); }
     } else if (base === "lift") {
@@ -952,19 +1032,165 @@ LVS.SkillKit = (function () {
     if (ps && ps.bias && s.base === "jump") p.pushT = p.pushT / ps.bias;
     return U.clean(def, p);
   }
-  function personalKit(ps, res, T, ok) {
+  // o (a real try with the city's version, fitted: js startKit): {p: what they did, id, body} → their fit (ps.cal) learns from it too
+  function personalKit(ps, res, T, ok, o) {
     ps.n++; if (ok) ps.ok++;
     var err = num(res.err, 0);
     if (res.kind === "kick" && res.hits && !res.fell && T > 0) ps.bias = clamp(ps.bias * (1 - 0.3 * err / T), 0.7, 1.4);
     if (res.kind === "jump" && res.left && !res.fell && (res.measure === "rise" || res.measure === "distance") && T > 0) ps.bias = clamp(ps.bias * (1 - 0.3 * err / T), 0.8, 1.25);
+    if (o && o.p && o.id && o.body) refit(ps, o.id, o.body, o.p, res, T);
   }
+
+  /* ================= 🎯 fitting the city's version to one's own body, before the first real try =================
+     The city's best was found on someone else's body: the times are scaled by √(height ratio) (adaptKit), then a
+     few quick tries in the head — the same physics, nothing drawn, no ball or box in the street — each one
+     corrected the way the person would from what happened (def.correct: "short → a faster swing"), and the key
+     time (the kick's swing, the jump's push) set from all of them (nextFit: by the ratio, then between a short
+     and a too-far one). The best of those is the first real try. What fitted is kept per person (lvs-skills-people: ps.cal, the changes from the city's
+     version), so next time there's no rehearsal, and every real try corrects it a little (refit).
+     In the city the tries in the head go on a little each frame (FIT_MS in all), on the person's own rig: what
+     the frame shows is put back after each slice. */
+  var KEY = { kick: "swingT", jump: "pushT" }, FIT_N = { kick: 6, jump: 6, lift: 4 }, FIT_MS = 1.5, fitLeft = FIT_MS;
+  function msNow() { return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now(); }
+  function verOf(s) { return s && s.best ? String(s.best.t || 0) : ""; }
+  function keyOf(base, m) { return KEY[base] && m !== "over" ? KEY[base] : null; }
+  // the try's error, when the key measure explains it (it went, nobody fell)
+  function keyErr(res) { if (res.fell || res.kind === "lift") return null; if (res.kind === "kick") return res.hits && res.measure !== "height" ? res.err : null; return res.left && res.measure !== "over" ? res.err : null; }
+  // ... as a ratio: ln(what it did / what it should have). A distance or a rise goes with the speed squared, and the
+  // speed with 1/the time: about -2 per ln of the key time
+  function keyLog(res) {
+    var e = keyErr(res); if (e === null) return null;
+    var d = res.kind === "kick" ? res.target + e : res.measure === "distance" ? res.dist : res.rise;
+    if (!(d > 0.02) || !(d - e > 0.02)) return null;
+    return Math.log(Math.max(0.05, d) / (d - e));
+  }
+  // their changes from the city's version, in the learner's own units (0..1 of each range)
+  function calOf(def, base, p) { var a = U.enc(def, base), b = U.enc(def, p), d = {}; def.params.forEach(function (q, i) { var v = b[i] - a[i]; if (Math.abs(v) > 1e-3) d[q[0]] = Math.round(v * 1e4) / 1e4; }); return d; }
+  function withCal(def, base, d) { var x = U.enc(def, base); def.params.forEach(function (q, i) { if (d && isFinite(d[q[0]])) x[i] += d[q[0]]; }); return U.clean(def, U.dec(def, x)); }
+  function calOk(c, s, h) { return !!(c && c.d && c.v === verOf(s) && Math.abs(num(c.h, 0) - h) < 0.03); }
+  function Fit(id, body, ps, m, o) {
+    o = o || {};
+    var s = recOf(id); this.done = false; this.n = 0; this.ms = 0; this.p = null; this.best = null; this.pts = [];
+    if (!s || !s.best || !s.best.p || !DEFS[s.base]) { this.done = true; return; }
+    this.id = id; this.s = s; this.def = DEFS[s.base]; this.body = body; this.ps = ps || null; this.m = m || measureOf(id, body);
+    this.T = this.m.target; this.tol = this.m.tol; this.key = keyOf(s.base, this.m.kind); this.ex = s.best.ex || null; this.max = o.max || FIT_N[s.base] || 4;
+    var v0 = this.view = saveView(body);                                               // (measuring a body poses it: put back)
+    try { this.h = r2(body.measure().height); this.base = adaptKit(id, body, null); } finally { loadView(body, v0); }   // (their own touch is the fit itself, not the old bias)
+    // (their own fit, kept: as it is — or, after a real try that missed, the correction they made, rehearsed first)
+    if (ps && calOk(ps.cal, s, this.h) && !ps.cal.chk) { this.p = withCal(this.def, this.base, ps.cal.d); this.done = true; this.cached = true; return; }
+    this.cur = ps && calOk(ps.cal, s, this.h) ? withCal(this.def, this.base, ps.cal.d) : Object.assign({}, this.base); this.run = null; this.sim = null;
+  }
+  // one slice: up to ms of tries in the head (Infinity: to the end)
+  Fit.prototype.step = function (ms) {
+    if (this.done) return true;
+    var t0 = msNow(), b = this.body, view = saveView(b, this.view);
+    this.view = view;
+    if (this.sim) loadBody(b, this.sim);
+    else if (this.at) { b.x = this.at.x; b.z = this.at.z; b.yaw = this.at.yaw; }
+    try {
+      while (!this.done && msNow() - t0 < ms) {
+        if (!this.run) { if (msNow() - t0 > 0.6 * ms) break; this.begin(); }          // (a new try starts early in a slice: building one costs)
+        this.run.step(1 / 120);
+        if (this.run.done) this.judge(this.run.res);
+      }
+      this.sim = this.done ? null : saveBody(b, this.sim);
+    } finally { loadView(b, view); this.ms += msNow() - t0; }
+    return this.done;
+  };
+  Fit.prototype.begin = function () {
+    var b = this.body, def = this.def, p = this.cur = U.clean(def, this.cur), mk = this.m.kind, X = this.boxSpec, box = def.id === "lift" ? boxOf(X ? { w: X.w, d: X.d, h: X.h, m: X.m } : null, b.kid, b.old) : null;
+    var M = built(def, p, b, this.ex, { box: box, holdH: mk === "lift" ? this.T : b.measure().height * 0.48 });
+    if (M.swingT) p.swingT = M.swingT; if (M.pushT) p.pushT = M.pushT;
+    this.run = new Run(b, M, { measure: mk, target: this.T, tol: this.tol, ball: def.id === "kick" ? football() : null, ballAt: p.ballAt, side: p.side, aim: p.aim, aimJ: 0,
+      bar: mk === "over" ? { at: 0.35, h: this.T, d: 0.08 } : null, box: box, carry: mk === "carry" ? this.T : 0, groundAt: b.groundAt });
+    this.run.quick = true;
+  };
+  Fit.prototype.judge = function (res) {
+    var def = this.def, T = this.T, tol = this.tol, b = this.body, r = this.run, p = this.cur;
+    b.x = r.x0; b.z = r.z0; b.y = r.gy0; b.yaw = r.yaw; this.run = null; this.n++;
+    res.ok = def.ok(res, T, tol); var f = def.score(res, T, tol), e = keyErr(res);
+    if (!this.best || f < this.best.f) this.best = { p: Object.assign({}, p), f: f, ok: res.ok, res: res };
+    var y = this.key ? keyLog(Object.assign({ target: T }, res)) : null;
+    if (y !== null && p[this.key] > 0) this.pts.push([Math.log(p[this.key]), y, !!res.top]);
+    // well inside the mark (a real try is never quite the same), or out of tries
+    var good = res.ok && (e === null || Math.abs(e) <= 0.5 * tol);
+    if (good || this.n >= this.max) return this.end();
+    this.cur = nextFit(def, this.key, p, res, T, this.pts);
+  };
+  Fit.prototype.end = function () {
+    this.done = true; this.p = U.clean(this.def, this.best.p); this.run = null;
+    if (this.ps) { this.ps.cal = { v: verOf(this.s), h: this.h, d: calOf(this.def, this.base, this.p), n: this.n }; }
+  };
+  /* the next try: what a person changes from what they saw (def.correct), and the key time from all the tries so far:
+     too far → slower, too short → faster, by the ratio (-2 per ln); once there's one of each, between the closest two
+     (a kick's contact is touchy: a bracket, not a slope, is what can be trusted) */
+  function nextFit(def, key, p, res, T, pts) {
+    var q = def.correct(def, Object.assign({}, p), res, T), n = pts.length;
+    if (!key || !n) return q;
+    var pr = def.params.filter(function (z) { return z[0] === key; })[0], c = pts[n - 1], x, pair = null;
+    // (neighbours in time, one short and one too far: the closest such pair; a new try always goes inside it, so it narrows)
+    var srt = pts.slice().sort(function (a, b) { return a[0] - b[0]; });
+    for (var i = 1; i < srt.length; i++) { var a = srt[i - 1], b = srt[i]; if (a[1] * b[1] < 0 && b[0] - a[0] > 0.01 && (!pair || Math.min(Math.abs(a[1]), Math.abs(b[1])) < pair.m)) pair = { a: a, b: b, m: Math.min(Math.abs(a[1]), Math.abs(b[1])) }; }
+    if (pair) {
+      var tb = clamp(pair.a[1] / (pair.a[1] - pair.b[1]), 0.25, 0.75); x = pair.a[0] + tb * (pair.b[0] - pair.a[0]);
+    } else {
+      // (all on one side: on from the furthest tried that way; short at the leg's top speed, the time can't help — the correction's amplitude does)
+      var from = c; pts.forEach(function (u) { if (c[1] > 0 ? u[0] > from[0] : u[0] < from[0]) from = u; });
+      if (from[1] < 0 && from[2]) return q;
+      x = from[0] + clamp(from[1] / 2, -0.47, 0.47);
+    }
+    q[key] = clamp(Math.exp(x), pr[1], pr[2]);
+    return q;
+  }
+  // a real try with the fit: one more correction to it (their own, kept for next time)
+  function refit(ps, id, body, p, res, T) {
+    var s = recOf(id), def = s && DEFS[s.base]; if (!def || !s.best || !s.best.p || !ps.cal || !ps.cal.d) return;
+    var base = adaptKit(id, body, null), h = r2(body.measure().height), tol = measureOf(id, body).tol, ok = def.ok(res, T, tol);
+    if (ps.cal.v !== verOf(s) || Math.abs(num(ps.cal.h, 0) - h) >= 0.03) return;
+    // (it worked: just so again; it didn't: what they'd change, tried in the head first next time)
+    ps.cal.real = (ps.cal.real || 0) + 1; ps.cal.e = r2(num(res.err, 0));
+    if (ok) { ps.cal.d = calOf(def, base, U.clean(def, p)); ps.cal.chk = false; return; }
+    var q = def.correct(def, Object.assign({}, p), Object.assign({}, res, { ok: false }), T);
+    ps.cal.d = calOf(def, base, U.clean(def, q)); ps.cal.chk = true;
+  }
+  // the person's rig as the frame shows it, and the body's own place (put back after the tries in the head)
+  function saveView(b, o) {
+    o = o || { q: [], root: null };
+    var B = b.rig.bones, r = b.rig.root, q = o.q;
+    for (var i = 0; i < B.length; i++) { var x = B[i], k = i * 10; q[k] = x.position.x; q[k + 1] = x.position.y; q[k + 2] = x.position.z; q[k + 3] = x.quaternion.x; q[k + 4] = x.quaternion.y; q[k + 5] = x.quaternion.z; q[k + 6] = x.quaternion.w; q[k + 7] = x.scale.x; q[k + 8] = x.scale.y; q[k + 9] = x.scale.z; }
+    o.root = [r.position.x, r.position.y, r.position.z, r.quaternion.x, r.quaternion.y, r.quaternion.z, r.quaternion.w, r.rotation.order];
+    o.flags = [b.rig._waist, b.rig._bodyMoved, b.rig._stretched];
+    o.body = saveBody(b, o.body);
+    return o;
+  }
+  function loadView(b, o) {
+    var B = b.rig.bones, r = b.rig.root, q = o.q, R = o.root;
+    for (var i = 0; i < B.length; i++) { var x = B[i], k = i * 10; x.position.set(q[k], q[k + 1], q[k + 2]); x.quaternion.set(q[k + 3], q[k + 4], q[k + 5], q[k + 6]); x.scale.set(q[k + 7], q[k + 8], q[k + 9]); }
+    r.position.set(R[0], R[1], R[2]); r.rotation.order = R[7]; r.quaternion.set(R[3], R[4], R[5], R[6]);
+    b.rig._waist = o.flags[0]; b.rig._bodyMoved = o.flags[1]; b.rig._stretched = o.flags[2];
+    loadBody(b, o.body);
+  }
+  function saveBody(b, o) {
+    o = o || { w: [] };
+    o.x = b.x; o.y = b.y; o.z = b.z; o.yaw = b.yaw;
+    for (var i = 0; i < b.w.length; i++) (o.w[i] || (o.w[i] = V())).copy(b.w[i]);
+    (o.hand || (o.hand = V())).copy(b.hand); (o.handL || (o.handL = V())).copy(b.handL); (o.com || (o.com = V())).copy(b.com); (o.mid || (o.mid = V())).copy(b.mid);
+    return o;
+  }
+  function loadBody(b, o) {
+    b.x = o.x; b.y = o.y; b.z = o.z; b.yaw = o.yaw;
+    for (var i = 0; i < b.w.length; i++) b.w[i].copy(o.w[i]);
+    b.hand.copy(o.hand); b.handL.copy(o.handL); b.com.copy(o.com); b.mid.copy(o.mid);
+  }
+  // headless: the whole fit at once → the first try's parameters (null: the city doesn't know it)
+  function fitKit(id, body, ps, m, o) { var F = new Fit(id, body, ps, m, o); F.step(Infinity); return F.p; }
 
   /* ---------------- learning headless (tests, the panel) ---------------- */
   function learnKit(body, id, o) {
     o = o || {};
     var base = baseOf(id), def = DEFS[base], m = measureOf(id, body), T = num(o.target, m.target), tol = num(o.tol, m.tol);
     var rng = o.rng || U.rngOf(o.seed || 1), seed = o.start ? { p: o.start, used: [] } : o.fromNothing ? { p: U.poorOf(def), used: [] } : seedKit(id, body, o.refs);
-    var L = new U.Learner(def, seed.p, { target: T, tol: tol, rng: rng, sigma: o.sigma || 0.15, measure: m.kind });
+    var L = learnerOf(def, seed.p, { target: T, tol: tol, rng: rng, sigma: o.sigma || 0.15, measure: m.kind });
     var first = 0, max = o.max || 120;
     for (var i = 0; i < max; i++) {
       var p = L.next(), res = attempt(body, base, p, T, { measure: m.kind, tol: tol, aimJ: U.gauss(rng) * 0.015, ex: o.ex });
@@ -981,7 +1207,7 @@ LVS.SkillKit = (function () {
     return def.goal(T, m) + " Their last tries: " + last.join(" | ") + ". Best so far: " + JSON.stringify(L.best ? L.best.p : null) + " (" + (L.best ? L.best.note : "") + "). What should they change?";
   }
   function ctxOf(body, base) {
-    var refs = U.refIndex().filter(function (r) { return !body.kid || r.kid; });
+    var refs = U.refIndex().filter(function (r) { return KIDS.refForChild(body.kid, r); });   // 🛡 js/00c-children.js
     return { refs: refs, keys: U.keysOn(body.rig, body.kid), kid: body.kid, owned: SK.ownedKeys(body.rig) };
   }
   function useCoach(ans, def, ctx, L, base) {
@@ -996,7 +1222,7 @@ LVS.SkillKit = (function () {
   function learnKitAI(body, id, o) {
     o = o || {};
     var base = baseOf(id), def = DEFS[base], m = measureOf(id, body), T = num(o.target, m.target), tol = num(o.tol, m.tol), ask = o.ask || function (sys, pr) { return U.aiOk() ? U.aiAsk(sys, pr) : Promise.reject(new Error("no AI")); };
-    var ctx = o.ctx || ctxOf(body, base), rng = o.rng || U.rngOf(o.seed || 1), L = new U.Learner(def, o.start || U.poorOf(def), { target: T, tol: tol, rng: rng, measure: m.kind });
+    var ctx = o.ctx || ctxOf(body, base), rng = o.rng || U.rngOf(o.seed || 1), L = learnerOf(def, o.start || U.poorOf(def), { target: T, tol: tol, rng: rng, measure: m.kind });
     var sys = U.aiSystemOf(def, body, ctx.refs, ctx.keys), log = [], ex = null, first = 0, max = o.max || 60;
     function use(a) { var v = useCoach(a, def, ctx, L, base); log.push(v); if (v.ok) ex = v.ex; }
     function round() {
@@ -1110,7 +1336,7 @@ LVS.SkillKit = (function () {
     var kid = k.kid === true, forKid = !!ctx.kid;
     if (forKid && !kid) return why("not marked child-safe (\"kid\": true): a child doesn't take it");
     // (a ball kick is a game: the word "kick" in its own name is fine, a fight word next to it is not)
-    if (kid && U.ADULT_RX.test(k.kind === "kick" ? String(k.name || "").replace(/\bkick(s|ed|ing)?\b/gi, "") : k.name || "")) return why("a fight or an adult thing can't be child-safe");
+    if (kid && !KIDS.nameCanBeKidSafe(k.name, k.kind)) return why("a fight or an adult thing can't be child-safe");
     var P = {}; def.params.forEach(function (q) { P[q[0]] = q; });
     var params = {}, ps = k.params || {};
     if (typeof ps !== "object" || Array.isArray(ps)) return why("params must be {name: number}");
@@ -1138,7 +1364,7 @@ LVS.SkillKit = (function () {
         var u = k.refs[r]; if (!u || typeof u.id !== "string" || Object.keys(u).some(function (f) { return ["id", "part", "from", "to", "name"].indexOf(f) < 0; })) return why("a bad reference");
         if (def.refParts.indexOf(u.part) < 0) return why("unknown part " + u.part + " (" + def.refParts.join(", ") + ")");
         var known = ctx.refs && ctx.refs.filter(function (q) { return q.id === u.id; })[0];
-        if (kidKeys && known && !known.kid) return why("reference " + u.id + " is not for children");
+        if (known && !KIDS.refForChild(kidKeys, known)) return why("reference " + u.id + " is not for children");
         if (kidKeys && !known && !/^(b:|s:)/.test(u.id)) return why("reference " + u.id + " can't be checked as child-safe");
         refs.push({ id: u.id, name: String(u.name || u.id).slice(0, 40), part: u.part });
       }
@@ -1308,7 +1534,7 @@ LVS.SkillKit = (function () {
   function setLedge(Lg, h) { Lg.h = h; Lg.sh.position.set(0, h, 0.32); Lg.po.scale.y = h; Lg.po.position.set(0, h / 2, 0.55); Lg.g.position.set(Lg.x, gAt(Lg.x, Lg.z), Lg.z); Lg.g.rotation.y = Lg.yaw; if (Lg.ball) Lg.ball.p.set(Lg.x + Math.sin(Lg.yaw) * 0.32, gAt(Lg.x, Lg.z) + h + 0.03 + Lg.ball.r, Lg.z + Math.cos(Lg.yaw) * 0.32); }
   function ballObj() { var b = football(); b.mesh = mesh("ball", "mBall", "football"); return b; }
   function samePlace(a, b) { return a === b || (!!a && !!b && (a.id && a.id === b.id || Math.hypot(a.x - b.x, a.z - b.z) < 0.5)); }
-  function inUse(o) { return ks.some(function (S) { return S.pile === o || S.barP === o || S.ledge === o; }); }
+  function inUse(o) { return ks.some(function (S) { return S.pile === o || S.barP === o || S.ledge === o; }) || helps.some(function (H) { return H.ledge === o; }); }
   // 📦🚧 the props: a delivery of boxes by a shop, a low bar and a ledge (a ball stuck on it) in the park — only near you
   function stock() {
     var C = LVS.City; if (!C || !C.places || !st.scene) return;
@@ -1346,12 +1572,24 @@ LVS.SkillKit = (function () {
     { id: "boxes", skill: "carry", why: "needed to carry boxes", test: function (c) { return !!c.pile && !c.kid && !c.frail && (c.shopJob || c.passing); } },
     { id: "ball", skill: "kick", why: "wanted to kick a ball about", test: function (c) { return c.park && c.playing && (c.kid || c.youth); } },
     { id: "hurdle", skill: "jump_over", why: "wanted to jump over the bar", test: function (c) { return !!c.bar && c.playing && (c.kid || c.youth); } },
-    { id: "stuck", skill: "jump_reach", why: "saw a ball stuck up on the ledge", test: function (c) { return !!c.ledge && !c.frail && !c.carrying; } },
+    // (an elder's legs don't get them that high: they ask someone younger to help; so does anyone who found they can't)
+    { id: "stuck", skill: "jump_reach", why: "saw a ball stuck up on the ledge", ask: true, test: function (c) { return !!c.ledge && !c.carrying; }, own: function (c) { return !c.frail; } },
     { id: "hop", skill: "jump", why: "was playing a jumping game", test: function (c) { return c.park && c.playing && c.kid; } },
     { id: "across", skill: "jump_far", why: "wanted to jump across", test: function (c) { return c.park && c.playing && c.youth; } }
   ];
+  // (c.cant: the skills this person found their body can't do — never practised again; where someone can help, they ask)
   function needsOf(R, c) {
-    return NEEDS.filter(function (n) { try { return n.test(c || {}); } catch (e) { return false; } }).map(function (n) { return { need: n.id, skill: n.skill, why: n.why + (c.where && n.id !== "ball" && n.id !== "hop" ? " " + c.where : n.id === "ball" || n.id === "hop" || n.id === "across" ? " in the park" : "") }; });
+    c = c || {};
+    var out = [];
+    NEEDS.forEach(function (n) {
+      try { if (!n.test(c)) return; } catch (e) { return; }
+      var self = (!n.own || n.own(c)) && !(c.cant && c.cant[n.skill]);
+      if (!self && !n.ask) return;
+      var q = { need: n.id, skill: n.skill, why: n.why + (c.where && n.id !== "ball" && n.id !== "hop" ? " " + c.where : n.id === "ball" || n.id === "hop" || n.id === "across" ? " in the park" : "") };
+      if (!self) q.help = true;
+      out.push(q);
+    });
+    return out;
   }
   function closest(list, R, d) { var b = null, bd = d; list.forEach(function (o) { var q = Math.hypot(o.x - R.x, o.z - R.z); if (q < bd && !inUse(o)) { bd = q; b = o; } }); return b; }
   function dayOf(R) {
@@ -1361,15 +1599,17 @@ LVS.SkillKit = (function () {
     var pile = closest(props.piles.filter(function (p) { return p.boxes.some(function (X) { return X.at === "pile"; }); }), R, 25);
     var shopJob = !!(R.job && R.job.place && R.job.place.kind === "shop" && R.act === "work" && pile && samePlace(pile.shop, R.job.place));
     return { kid: kid, frail: frail, youth: youth, playing: playing, park: park, pile: pile, shopJob: shopJob, passing: /errand|walk|visit|shop|work|market/.test(R.act || ""),
-      bar: park ? closest(props.bars, R, 25) : null, ledge: closest(props.ledges.filter(function (l) { return !l.down; }), R, 25), where: pile ? "at " + pile.label : park ? "in the park" : "" };
+      bar: park ? closest(props.bars, R, 25) : null, ledge: now() - (R._stuckT || -1e9) > 300 ? closest(props.ledges.filter(function (l) { return !l.down; }), R, 25) : null,
+      where: pile ? "at " + pile.label : park ? "in the park" : "", cant: cantOf(R) };
   }
-  function knows(id, kid) { var s = recOf(id); return !!(s && s.learned && s.best && s.best.p && (!kid || s.kid !== false)); }
+  function knows(id, kid) { var s = recOf(id); return !!(s && s.learned && s.best && s.best.p && KIDS.skillForChild(kid, s)); }   // 🛡 js/00c-children.js
   function autoCount() { return ks.filter(function (s) { return !s.user; }).length; }
-  function busy(R) { return ks.some(function (s) { return s.A && s.A.R === R; }) || SK.sessions().some(function (s) { return (s.A && s.A.R === R) || (s.B && s.B.R === R); }); }
+  function busy(R) { return ks.some(function (s) { return s.A && s.A.R === R; }) || helps.some(function (H) { return H.A && H.A.R === R; }) || SK.sessions().some(function (s) { return (s.A && s.A.R === R) || (s.B && s.B.R === R); }); }
   function kitAuto() {
     var Pp = U.P(); if (!Pp) return;
     // (at most MAX_AUTO at a time with js/06z-skills.js's own; one of them always free for these, or a game of catch would keep them out)
-    var mine = autoCount(), theirs = SK.sessions().filter(function (s) { return !s.user; }).length;
+    // (someone asking for help keeps a place for their helper)
+    var mine = autoCount() + helps.filter(function (H) { return !H.S; }).length, theirs = SK.sessions().filter(function (s) { return !s.user; }).length;
     if (mine >= MAX_AUTO || mine + theirs >= MAX_AUTO + (mine ? 0 : 1)) return;
     var learning = ks.some(function (s) { return s.learnMode; }), h = Pp.hourNow ? Pp.hourNow() : 12;
     var cand = Pp.residents().filter(function (R) { return R.state === "stay" && !busy(R) && U.freeR(R) && U.near(R, 34) && now() - (R._kitT || -1e9) > 90; });
@@ -1378,6 +1618,9 @@ LVS.SkillKit = (function () {
       var R = cand[k]; if (Pp.wanted && Pp.wanted(R, h) !== R.act) continue;
       var c = dayOf(R), ns = needsOf(R, c); if (!ns.length) continue;
       var nd = ns[Math.floor(Math.random() * ns.length)];
+      if (nd.help) { if (helps.length < MAX_HELP && askHelp(R, nd, c)) return; continue; }
+      // (a child who could jump for it may still ask a grown-up standing nearby; nobody there: they try themselves)
+      if (nd.need === "stuck" && c.kid && helps.length < MAX_HELP && Math.random() < 0.5 && helpers(R, false).length && askHelp(R, nd, c, { orSelf: true })) return;
       if (!knows(nd.skill, c.kid) && learning) continue;            // (one learner at a time near you)
       if (startKit(R, nd.skill, { need: nd, day: c })) return;
     }
@@ -1397,6 +1640,138 @@ LVS.SkillKit = (function () {
     if (any) { U.savePeople(); U.saveMem(); }
   }
 
+  /* ---- 🚫 what a body can't do: tries that stay well short however they're changed ----
+     After CANT_N tries with none good, the best still short by more than twice the tolerance and the
+     last CANT_W tries closing less than a quarter of that gap: at this rate it would take them for ever,
+     so their body can't (an elder's jump to the ledge stays 7-9 cm short). Not for a lift or a carry:
+     those fail by grip and balance, which practice fixes. */
+  var CANT_N = 16, CANT_W = 8;
+  function cantYet(hist, tol, base) {
+    if (base === "lift" || !hist || hist.length < CANT_N) return null;
+    var best = -1e9, at = [];
+    for (var i = 0; i < hist.length; i++) { var e = hist[i]; if (e.ok) return null; best = Math.max(best, num(e.res && e.res.err, -99)); at.push(best); }
+    var gap = -best; if (!(gap > 2 * tol)) return null;
+    var gain = best - at[at.length - 1 - CANT_W];
+    return gain < gap * 0.25 ? { short: r2(gap), tries: hist.length } : null;
+  }
+  var CANT_SAY = { reach: "Too high for me.", over: "Too high for me.", rise: "I can't jump that high.", distance: "Too far for me.", rest: "I can't kick it that far.", height: "I can't kick it that high." };
+  function noteCant(R, S, cn, b) {
+    var ps = U.personal(R.id, S.id), rec = recOf(S.id), cm = Math.round(cn.short * 100);
+    ps.cant = { at: Date.now(), short: cn.short, n: cn.tries, h: r2(b.measure().height) }; U.savePeople();
+    logEvent({ kind: "cant", who: R.first, rid: R.id, skill: S.id, text: R.first + " " + (S.need ? S.need.why : "practised") + " → tried " + rec.name + " " + cn.tries + " times, still " + cm + " cm short: their body can't, so they stopped" });
+    // (in their own memories too, for their mind and their talk: js/06k-brain.js)
+    var line = "Tried " + rec.name.toLowerCase() + " " + cn.tries + " times; I'm " + cm + " cm short. " + (b.kid ? "I'll ask a grown-up." : "I'll ask someone to help.");
+    if (R.brain && Array.isArray(R.brain.memory) && R.brain.memory.indexOf(line) < 0) { R.brain.memory.push(line); R.brain.memory = R.brain.memory.slice(-20); }
+  }
+  // the skills this person found they can't (still their body: about the same height)
+  function cantOf(R) {
+    var me = U.people()[R.id], out = null; if (!me) return null;
+    for (var id in me) {
+      var c = me[id] && me[id].cant; if (!c) continue;
+      if (c.h && R.rig) { if (R._cantRig !== R.rig) { R._cantRig = R.rig; try { R._cantH = U.bodyOf(R).measure().height; } catch (e) { R._cantH = 0; } } if (R._cantH && Math.abs(R._cantH - c.h) > 0.04) continue; }
+      (out || (out = {}))[id] = c;
+    }
+    return out;
+  }
+
+  /* ---- 🙏 asking for help: a ball stuck up on the ledge that this body can't reach ----
+     An elder (or anyone who found they can't, or a child who would rather ask) walks up to it, looks
+     round for someone able who is free and outdoors within HELP_R metres and in sight (js/06s-sight.js),
+     and asks. The helper — always a grown-up when a child asks; a teen may help an elder — comes over
+     and does the reach (the city's skill fitted to their body, or learned by trying), taps the ball
+     down to them, and they thank each other. Nobody about: an elder gives up with a shrug (and doesn't
+     ask again for a while); a child tries it themselves. */
+  var helps = [], HELP_R = 25, MAX_HELP = 1, HAND_V = 0.75, LOOKS = [1.5, -1.5, Math.PI];
+  function fem(R) { return /woman|girl/.test(R.kind || "") || R.entryG === "f" || !!(R.rig && R.rig.female); }
+  function say(H, R, text) { H.said.push({ who: R.first, rid: R.id, text: text, t: now() }); U.bubble(R, text); }
+  function holdR(R, H) {
+    var A = U.Actor(R, H), idle = A.ctl.frame;
+    A.ctl.frame = function () { var g = A.gst; if (g && now() - g.t0 < g.dur) return { clip: g.clip, t: now() - g.t0, moving: false }; A.gst = null; return idle(); };
+    return A;
+  }
+  function gestOf(name) { var L = LVS.Gestures && LVS.Gestures._LIB; return L && L[name] ? L[name] : null; }
+  function gesture(A, name) { var g = gestOf(name); if (g) { A.gst = { name: name, clip: { pose: { frames: g.frames, duration: g.dur, loop: false } }, dur: g.dur, t0: now() }; A.mode = "idle"; } }
+  function freeGesture(R, name, T) { try { if (LVS.Gestures && gestOf(name)) LVS.Gestures.play(R, name, { face: T ? { x: T.x, z: T.z } : null }); } catch (e) {} }
+  // who could do it for them: able (not a child for a child; never an elder; nobody who found they can't), free, outdoors, near
+  function able(R, asker, id) {
+    if (R.role === "elder" || R.carrying) return false;
+    if (U.isKid(R) && !KIDS.childMayHelp(U.isKid(asker), asker.role, num(R.age, 0))) return false;   // 🛡 a child asking: only a grown-up helps (js/00c-children.js)
+    var me = U.people()[R.id]; return !(me && me[id] && me[id].cant);
+  }
+  function helpers(asker, seen) {
+    var Pp = U.P(); if (!Pp) return [];
+    var out = [], S = LVS.Sight, eyes = seen && S && S.canSee && (!S.on || S.on());
+    Pp.residents().forEach(function (R) {
+      if (R === asker || !R.root) return;
+      var d = Math.hypot(R.x - asker.x, R.z - asker.z); if (d > HELP_R) return;
+      if ((R.state !== "stay" && R.state !== "walk") || busy(R) || !U.freeR(R) || now() - (R._kitT || -1e9) < 20 || !able(R, asker, "jump_reach")) return;
+      if (eyes && !S.canSee(asker, R).seen) return;
+      out.push({ R: R, d: d + (U.isKid(R) ? 100 : 0) });                 // (a grown-up first)
+    });
+    return out.sort(function (a, b) { return a.d - b.d; }).map(function (q) { return q.R; });
+  }
+  function askHelp(R, nd, c, o) {
+    o = o || {};
+    if (!st || !R || !U.freeR(R) || busy(R)) return null;
+    var Lg = (c && c.ledge) || closest(props.ledges.filter(function (l) { return !l.down; }), R, HELP_R); if (!Lg) return null;
+    stopR(R); SK.stop(R);
+    var H = { kind: "help", id: nd.skill || "jump_reach", need: nd, ledge: Lg, phase: "notice", t: 0, wait: 0, k: 0, said: [], kid: U.isKid(R), orSelf: !!o.orSelf, pace: o.pace || 1, helper: null, S: null };
+    var A = H.A = holdR(R, H), side = Math.random() < 0.5 ? 1 : -1;
+    // (to one side in front of the ledge, out of the way of the jump)
+    var sx = Lg.x + Math.sin(Lg.yaw) * 1.8 + Math.sin(Lg.yaw + Math.PI / 2) * 1.2 * side, sz = Lg.z + Math.cos(Lg.yaw) * 1.8 + Math.cos(Lg.yaw + Math.PI / 2) * 1.2 * side;
+    H.yawL = Math.atan2(Lg.x - sx, Lg.z - sz);
+    if (Math.hypot(sx - R.x, sz - R.z) > 1.2) U.walkTo(A, sx, sz, H.kid ? 1.5 : R.role === "elder" ? 0.9 : 1.2, function () { A.yaw = H.yawL; });
+    else A.yaw = H.yawL = Math.atan2(Lg.x - R.x, Lg.z - R.z);
+    helps.push(H);
+    say(H, R, o.after ? (H.kid ? "I need a grown-up to help." : "I'll ask someone to help.") : H.kid ? "Oh no, my ball is stuck up there!" : "Arre, the ball is stuck up there.");
+    U.render(); return H;
+  }
+  function stepHelp(H, dt) {
+    var A = H.A, R = A.R, Q = H.helper; H.t += dt;
+    if (H.t > 150) { endHelp(H, "took too long"); return; }
+    if (A.mode === "walk") return;
+    if (H.wait > 0) { H.wait -= dt; return; }
+    if (H.phase === "notice") { A.yaw = H.yawL; H.phase = "look"; H.wait = 0.8; return; }
+    if (H.phase === "look") {                                    // (looking round: whoever comes into view)
+      var who = helpers(R, true)[0];
+      if (who) { H.helper = who; H.phase = "ask"; A.yaw = Math.atan2(who.x - R.x, who.z - R.z); gesture(A, H.kid ? "wave" : "beckon");
+        say(H, R, H.kid ? (fem(who) ? "Aunty" : "Uncle") + ", can you help me get my ball down, please?" : "Beta, can you help me get that ball down?"); H.wait = 1.6; return; }
+      if (H.k < LOOKS.length) { A.yaw = H.yawL + LOOKS[H.k++]; H.wait = 0.7; return; }
+      A.yaw = H.yawL;
+      if (H.orSelf) { say(H, R, "I'll try it myself!"); var nd = H.need; endHelp(H, "nobody about"); startKit(R, H.id, { need: { need: nd.need, skill: H.id, why: nd.why }, day: { ledge: H.ledge } }); return; }
+      gesture(A, "shrug"); say(H, R, "Too high for me. Never mind."); H.phase = "bye"; H.how = "nobody about"; H.wait = 1.8; return;
+    }
+    if (H.phase === "ask") {                                     // they heard: they come and do it
+      var S = U.freeR(Q) && !busy(Q) ? startKit(Q, H.id, { need: { need: "help", skill: H.id, why: "helped " + R.first + " get the ball down" }, day: { ledge: H.ledge } }) : null;
+      if (!S) { gesture(A, "shrug"); say(H, R, "Never mind, beta."); H.phase = "bye"; H.how = "the helper was busy"; H.wait = 1.6; return; }
+      S.help = H; H.S = S; say(H, Q, H.kid ? "Sure, I'll get it." : "Sure, " + (fem(R) ? "Aunty" : "Uncle") + "!");
+      H.phase = "help"; return;
+    }
+    if (H.phase === "help") {
+      if (!H.S.done) { if (!A.gst) A.yaw = Math.atan2(H.ledge.x - R.x, H.ledge.z - R.z); return; }
+      if (H.ledge.down) { H.phase = "down"; H.wait = 0.9; return; }
+      gesture(A, "shrug"); say(H, R, H.kid ? "That's okay, thank you for trying!" : "Never mind, thank you for trying, beta."); H.phase = "bye"; H.how = "it stayed up there"; H.wait = 1.8; return;
+    }
+    if (H.phase === "down") { say(H, Q, H.kid ? "Here you go!" : "Here you go, " + (fem(R) ? "Aunty" : "Uncle") + "."); freeGesture(Q, "point", R); H.phase = "thank"; H.wait = 1.3; return; }
+    if (H.phase === "thank") {
+      A.yaw = Math.atan2(Q.x - R.x, Q.z - R.z); gesture(A, H.kid ? "thumbs_up" : "namaste");
+      say(H, R, H.kid ? "Thank you so much!" : "Thank you, beta. God bless you."); H.phase = "welcome"; H.wait = 1.8; return;
+    }
+    if (H.phase === "welcome") { say(H, Q, H.kid ? "You're welcome. Have fun!" : "Anytime!"); freeGesture(Q, "nod", R); H.phase = "bye"; H.how = "got it down"; H.wait = 1.2; return; }
+    if (H.phase === "bye") endHelp(H, H.how);
+  }
+  function endHelp(H, how) {
+    if (H.done) return; H.done = true;
+    var i = helps.indexOf(H); if (i >= 0) helps.splice(i, 1);
+    var A = H.A, R = A && A.R, shrug = A && A.gst && A.gst.name === "shrug";
+    if (R) { R._kitT = now(); if (how !== "nobody about" || !H.orSelf) R._stuckT = now(); }
+    if (A) U.release(A);
+    if (R && shrug && how) freeGesture(R, "shrug");                      // (let go mid-shrug: it finishes on its own)
+    if (R && how) logEvent({ kind: "help", who: R.first, rid: R.id, skill: H.id, ok: how === "got it down", helper: H.helper ? H.helper.first : null,
+      text: H.helper ? R.first + " couldn't reach the ball on the ledge and asked " + H.helper.first + " → " + (how === "got it down" ? H.helper.first + " got it down for them" : how) : R.first + " couldn't reach the ball on the ledge; " + how + (H.orSelf ? ", so they tried themselves" : ": they gave up") });
+    H.A = null; U.render();
+  }
+
   /* ---- a session: one person, one skill, a few tries (learning it, or just doing it) ---- */
   function startKit(R, id, o) {
     o = o || {};
@@ -1406,13 +1781,14 @@ LVS.SkillKit = (function () {
     var rec = kitRec(id), def = DEFS[base];
     var S = { kit: true, kind: "kit", id: id, base: base, def: def, user: !!o.user, need: o.need || null, log: [], t: 0, phase: "ready", wait: 0.6, tries: 0, pace: o.pace || 1, used: [], aiSay: "", aiRej: [] };
     var A = S.A = U.Actor(R, S), body = A.body, kid = body.kid;
-    if (kid && rec.kid === false) { U.release(A); return null; }
+    if (!KIDS.skillForChild(kid, rec)) { U.release(A); return null; }   // 🛡 grown-ups' skill: not for a child (js/00c-children.js)
     var m = measureOf(id, body); S.T = m.target; S.tol = m.tol; S.measure = m.kind;
-    var ps = U.personal(R.id, id), known = knows(id, kid) ? adaptKit(id, body, ps) : null;
+    // the city's version: fitted to this body first (a few tries in the head, a little each frame: stepKit), or their own fit, kept
+    var ps = U.personal(R.id, id), known = knows(id, kid) ? new Fit(id, body, ps, m) : null;
     S.learnMode = !known;
-    if (known) { S.start = known; S.from = rec.pack ? rec.from : "the city's skill"; }
+    if (known) { S.fit = known.done ? null : known; S.start = known.done ? known.p : known.base; S.from = rec.pack ? rec.from : "the city's skill"; }
     else { var sd = seedKit(id, body); S.start = sd.p; S.used = sd.used; S.from = sd.used.length ? "what the city knows" : "nothing"; if (sd.used.length && !(rec.refs || []).length) rec.refs = sd.used.map(function (u) { return { id: u.id, name: u.name, part: u.part }; }); }
-    S.L = new U.Learner(def, S.start, { target: S.T, tol: S.tol, rng: U.rngOf((Math.random() * 4294967296) >>> 0), sigma: known ? 0.03 : 0.15, measure: S.measure });
+    S.L = learnerOf(def, S.start, { target: S.T, tol: S.tol, rng: U.rngOf((Math.random() * 4294967296) >>> 0), sigma: known ? 0.03 : 0.15, measure: S.measure });
     S.ex = rec.best && rec.best.ex || null; S.ctx = ctxOf(body, base);
     S.rng = U.rngOf((Math.random() * 4294967296) >>> 0);
     if (!setPlace(S, o.day || dayOf(R))) { U.release(A); return null; }
@@ -1448,7 +1824,8 @@ LVS.SkillKit = (function () {
     } else if (S.measure === "reach") {
       var Lg = c.ledge || closest(props.ledges.filter(function (l) { return !l.down; }), R, 30);
       if (!Lg) { var a2 = U.openSpot(R.x, R.z, y0, 2); if (a2 === null) return false; Lg = { x: R.x + Math.sin(a2) * 0.9, z: R.z + Math.cos(a2) * 0.9, yaw: a2 + Math.PI, h: S.T, temp: true, ball: ballObj() }; Lg.ball.held = "ledge"; ledgeMesh(Lg); S.tempLedge = Lg; }
-      S.ledge = Lg; setLedge(Lg, Math.max(S.T, 1.3)); if (Lg.ball && Lg.ball.mesh) Lg.ball.mesh.position.copy(Lg.ball.p);
+      // (the shelf a little under the target: the ball on it is at the hand's height, so a reach that counts knocks it off)
+      S.ledge = Lg; setLedge(Lg, Math.max(S.T - 0.03, 1.3)); if (Lg.ball && Lg.ball.mesh) Lg.ball.mesh.position.copy(Lg.ball.p);
       S.yaw = Lg.yaw + Math.PI; S.ox = Lg.x + Math.sin(Lg.yaw) * 0.12; S.oz = Lg.z + Math.cos(Lg.yaw) * 0.12;
     } else {
       var D = S.base === "kick" ? S.T + 2 : 3, a3 = U.openSpot(R.x, R.z, y0, D); if (a3 === null) return false; S.yaw = a3;
@@ -1481,17 +1858,24 @@ LVS.SkillKit = (function () {
     A.mode = "pose";
     if (S.ball && S.ball.mesh) S.ball.mesh.position.copy(S.ball.p);
     if (S.box && S.box.mesh) { S.box.mesh.position.copy(S.box.p); S.box.mesh.rotation.set(0, S.yaw, 0); }
-    if (S.ledge && S.ledge.ball && !S.ledge.down && run.maxHand >= S.ledge.h + 0.02) knockDown(S.ledge, run);
+    if (S.ledge && S.ledge.ball && !S.ledge.down && run.maxHand >= S.ledge.h + 0.02) knockDown(S.ledge, run, S.help && S.help.A ? S.help.A.R : null);
     if (done) afterTry(S);
   }
-  function knockDown(Lg, run) { var B = Lg.ball; Lg.down = now(); B.held = null; B.rest = false; B.v.set(run.F.x * 0.6, 1.2, run.F.z * 0.6); B.t = 0; B.maxY = B.p.y; freeObjs.push(B); }
+  // (helping someone: tapped down their way, so it lands and rolls to their feet)
+  function knockDown(Lg, run, to) {
+    var B = Lg.ball; Lg.down = now(); B.held = null; B.rest = false; B.t = 0; B.maxY = B.p.y;
+    if (to) { var dx = to.x - B.p.x, dz = to.z - B.p.z, d = Math.hypot(dx, dz) || 1, v = clamp(d * HAND_V, 0.4, 2.4); B.v.set(dx / d * v, 1.2, dz / d * v); }
+    else B.v.set(run.F.x * 0.6, 1.2, run.F.z * 0.6);
+    freeObjs.push(B);
+  }
   function afterTry(S) {
     var A = S.A, R = A.R, b = A.body, run = S.run, res = run.res, rec = recOf(S.id);
     var e = S.L.report(S.p, res);
     e.res.target = S.T;
     U.remember(S.id, e, R.first, null, S.ex);
+    if (rec.best && rec.best.p === e.p) rec.best.h = r2(b.measure().height);          // (on whose body it was found: the next body fits it from that)
     rec.kid = rec.kid === undefined ? true : rec.kid;
-    personalKit(U.personal(R.id, S.id), res, S.T, e.ok); U.savePeople();
+    personalKit(U.personal(R.id, S.id), res, S.T, e.ok, S.learnMode ? null : { p: S.p, id: S.id, body: b }); U.savePeople();
     S.log.push({ n: e.n, ok: e.ok, note: e.note });
     if (S.learnMode && S.L.learned() && !rec.learned) {
       rec.learned = true; rec.learnedIn = S.L.hist.length; rec.learnedBy = R.first; U.saveMem();
@@ -1506,6 +1890,15 @@ LVS.SkillKit = (function () {
     } else if (e.n === 1 || e.ok || e.n % 4 === 0) U.bubble(R, e.note.split(",")[0]);
     // where they are now: a jump forward or a carry moved them
     R.x += b.x - run.x0; R.z += b.z - run.z0; for (var k in A.f) delete A.f[k]; A.mode = "idle";
+    // 🚫 their body can't: the best try stays well short however they change it — they stop, and remember it
+    var cn = S.learnMode && !S.L.learned() ? cantYet(S.L.hist, S.tol, S.base) : null;
+    if (cn) {
+      noteCant(R, S, cn, b);
+      var nd = S.need, again = nd && !S.user && NEEDS.some(function (n) { return n.id === nd.need && n.ask; });
+      finishKit(S, CANT_SAY[S.measure] || "My body can't do this.");
+      if (again && helps.length < MAX_HELP) askHelp(R, { need: nd.need, skill: S.id, why: nd.why, help: true }, dayOf(R), { after: true });
+      return;
+    }
     // what's next
     var over = S.learnMode ? S.tries >= (S.user ? 60 : 40) : (S.left !== undefined ? --S.left <= 0 : S.tries >= (S.user ? 6 : 3));
     if (S.base === "lift") {
@@ -1551,20 +1944,27 @@ LVS.SkillKit = (function () {
     var i = ks.indexOf(S); if (i >= 0) ks.splice(i, 1);
     S.A = null; ktidy(); U.render();
   }
-  function stopR(R) { ks.filter(function (s) { return s.A && s.A.R === R; }).forEach(endKit); }
+  function stopR(R) { ks.filter(function (s) { return s.A && s.A.R === R; }).forEach(endKit); helps.filter(function (H) { return H.A && H.A.R === R; }).forEach(function (H) { endHelp(H, null); }); }
   function lost(S) {
     var A = S.A, R = A && A.R, Pp = U.P();
     return !A || A.lost || !R.root || R.gone || R.played || !(R.gest && R.gest.ext === A.ctl) || !Pp || Pp.all().indexOf(R) < 0;
   }
   function stepKit(S, dt) {
     var A = S.A; S.t += dt;
+    // (the tries in the head, on the spot of the first real one, while they walk there; the frame's share only)
+    if (S.fit) {
+      if (!S.fit.at) { S.fit.at = { x: S.ox, z: S.oz, yaw: S.yaw }; if (S.base === "lift") S.fit.boxSpec = nextBox(S); }      // (the box they'll lift: its size and weight)
+      var t0 = msNow(); S.fit.step(Math.max(0.05, fitLeft)); fitLeft -= msNow() - t0;
+      if (!S.fit.done) return;
+      S.start = S.fit.p; S.L = learnerOf(S.def, S.start, { target: S.T, tol: S.tol, rng: S.L.rng, sigma: 0.03, measure: S.measure }); S.fit = null;
+    }
     if (S.phase === "think" || A.mode === "walk") return;
     if (S.phase === "ready") { S.wait -= dt; if (S.wait <= 0) beginTry(S); return; }
     if (S.phase === "try") stepTry(S, dt);
   }
   function update(dt) {
     if (!st) return;
-    var t0 = performance.now();
+    var t0 = performance.now(); fitLeft = FIT_MS;
     dt = Math.min(0.05, dt);
     if (st.appMode === "game" && now() - lastNeed > 3) { lastNeed = now(); try { stock(); kitAuto(); } catch (e) { if (window.console) console.warn("SkillKit:", e && e.message); } }
     if (now() - lastFar > 20) { lastFar = now(); try { kitFar(); } catch (e) { /* (a resident gone mid-way) */ } }
@@ -1575,30 +1975,36 @@ LVS.SkillKit = (function () {
         stepKit(S, dt * (S.pace || 1));
       } catch (e) { if (window.console) console.warn("SkillKit:", e && e.message); endKit(S); }
     }
+    for (var h = helps.length - 1; h >= 0; h--) {
+      var H = helps[h];
+      try { if (lost(H) || !U.near(H.A.R, 60)) { endHelp(H, null); continue; } stepHelp(H, dt * (H.pace || 1)); } catch (e) { if (window.console) console.warn("SkillKit:", e && e.message); endHelp(H, null); }
+    }
     for (var j = freeObjs.length - 1; j >= 0; j--) {
       var B = freeObjs[j]; U.stepBall(B, dt, gAt); U.wallBall(B); if (B.mesh) B.mesh.position.copy(B.p);
       if (B.rest && now() - (B.restAt || (B.restAt = now())) > 20) { gone(B.mesh); freeObjs.splice(j, 1); }
     }
-    if (ks.length) { var ms = performance.now() - t0; kperf.n++; kperf.ms += ms; kperf.max = Math.max(kperf.max, ms); }
+    if (ks.length || helps.length) { var ms = performance.now() - t0; kperf.n++; kperf.ms += ms; kperf.max = Math.max(kperf.max, ms); }
     ktidy();
   }
 
   /* ---------------- 🎯 its parts of the skills panel (js/06z-skills.js render calls these) ---------------- */
   var MEAS_OPTS = [["kick", "rest", "⚽ kick a ball to a spot (m)"], ["kick", "height", "⚽ kick it high (m)"], ["jump", "rise", "🦘 jump up (m the hips rise)"], ["jump", "distance", "🦘 jump forward (m)"],
     ["jump", "over", "🚧 jump over a bar (m high)"], ["jump", "reach", "🙌 jump and reach (m above the ground)"], ["lift", "lift", "📦 lift a box to a height (m)"], ["lift", "carry", "📦 lift & carry a box (m)"]];
-  function kitIds(kid) { var S = mem().skills; return Object.keys(LIB).concat(Object.keys(S).filter(function (id) { return !LIB[id] && owns(S[id]); })).filter(function (id) { var s = S[id]; return !kid || !s || s.kid !== false; }); }
+  function kitIds(kid) { var S = mem().skills; return Object.keys(LIB).concat(Object.keys(S).filter(function (id) { return !LIB[id] && owns(S[id]); })).filter(function (id) { return KIDS.skillForChild(kid, S[id]); }); }   // 🛡 js/00c-children.js
   function nameOf(id) { var s = recOf(id); return s ? s.name : LIB[id] ? LIB[id].name : id; }
   function iconOf(id) { var b = baseOf(id); return (LIB[id] && LIB[id].icon) || (DEFS[b] && DEFS[b].icon) || "🎯"; }
   function residentPanel(R, BTN) {
     var kid = U.isKid(R), c = dayOf(R), ns = needsOf(R, c);
     var h = '<div style="margin-top:6px">🦵 Body skill: <select id="kit-what" style="font:12px system-ui;border-radius:6px">' + kitIds(kid).map(function (id) { return '<option value="' + esc(id) + '">' + iconOf(id) + ' ' + esc(nameOf(id)) + (knows(id, kid) ? " ✓" : "") + '</option>'; }).join("") +
       '</select> <button type="button" data-sk="kit-go" style="' + BTN + 'background:linear-gradient(90deg,#3ddc97,#36a3ff);border:none">▶ Try</button></div>';
-    if (ns.length) h += '<div style="font-size:11px;opacity:.75;margin-top:3px">Their day asks: ' + ns.map(function (n) { return esc(n.why) + " → " + iconOf(n.skill) + " " + esc(nameOf(n.skill)) + (knows(n.skill, kid) ? " (known)" : " (nobody knows it yet)"); }).join("; ") + '</div>';
+    if (ns.length) h += '<div style="font-size:11px;opacity:.75;margin-top:3px">Their day asks: ' + ns.map(function (n) { return esc(n.why) + " → " + iconOf(n.skill) + " " + esc(nameOf(n.skill)) + (n.help ? " (too high for them: they ask someone to help)" : knows(n.skill, kid) ? " (known)" : " (nobody knows it yet)"); }).join("; ") + '</div>';
+    var cn = c.cant ? Object.keys(c.cant) : [];
+    if (cn.length) h += '<div style="font-size:11px;opacity:.6;margin-top:2px">🚫 Found their body can\'t: ' + cn.map(function (id) { return esc(nameOf(id)) + " (" + Math.round(c.cant[id].short * 100) + " cm short after " + c.cant[id].n + " tries)"; }).join(", ") + '</div>';
     return h;
   }
   function sessionsPanel() {
-    if (!ks.length) return "";
-    return ks.map(function (S, i) {
+    if (!ks.length && !helps.length) return "";
+    return helps.map(function (H) { return '<div style="border-top:1px solid rgba(255,255,255,.1);padding:4px 0;font-size:12px">🙏 <b>' + esc(H.A ? H.A.R.first : "") + '</b> ' + (H.helper ? "asked " + esc(H.helper.first) + " to get the ball down" : "is looking for someone to help with the ball") + '</div>'; }).join("") + ks.map(function (S, i) {
       var L = S.L, R = S.A ? S.A.R : null;
       return '<div style="border-top:1px solid rgba(255,255,255,.1);padding:4px 0;font-size:12px">' + iconOf(S.id) + ' <b>' + esc(R ? R.first : "") + '</b> ' + (S.learnMode ? "learning " : "doing ") + esc(nameOf(S.id)) + ' (' + esc(DEFS[S.base].measureText({ kind: S.measure, target: S.T, tol: S.tol })) + ')' +
         (S.need ? ' <span style="opacity:.7">— ' + esc(S.need.why) + '</span>' : '') + ' · from ' + esc(S.from) + ' · ' + L.hist.length + ' tries, ' + L.okN + ' ok' + (S.phase === "think" ? ' · 🤖 asking the coach…' : '') +
@@ -1679,12 +2085,13 @@ LVS.SkillKit = (function () {
   function init(state) { st = state; }
   return { DEFS: DEFS, OBJECTS: OBJECTS, LIB: LIB, RANGE: RANGE, NEEDS: NEEDS, VERSION: VERSION,
     init: init, update: function (dt) { if (!st) st = U.state(); update(dt); }, autoCount: autoCount, owns: owns, start: startKit, stop: stopR, sessions: function () { return ks; },
+    askHelp: askHelp, helps: function () { return helps; }, cantOf: cantOf,
     residentPanel: residentPanel, sessionsPanel: sessionsPanel, libLine: libLine, morePanel: morePanel, onPanel: onPanel,
     needsOf: needsOf, dayOf: dayOf, knows: knows, seed: seedKit, learn: learnKit, learnAI: learnKitAI, compose: compose, composeWords: composeWords, validCompose: validCompose,
     validatePack: validatePack, importPack: function (pack, from) { var v = validatePack(pack, { refs: U.refIndex() }); return { added: v.ok ? importSkills(v, from || "from a pack") : [], rejected: v.rejected }; },
     importText: importText, exportPack: exportPack, fromModel: fromModel, sidecar: sidecar, log: logList, perf: function () { return { frames: kperf.n, avgMs: kperf.n ? kperf.ms / kperf.n : 0, maxMs: kperf.max }; },
-    _: { Run: Run, attempt: attempt, buildKick: buildKick, buildJump: buildJump, buildLift: buildLift, liftPlan: liftPlan, reachIK: reachIK, poseLocked: poseLocked, lowOf: lowOf, soles: soles, massOf: massOf,
+    _: { Run: Run, attempt: attempt, Fit: Fit, fitKit: fitKit, calOf: calOf, buildKick: buildKick, buildJump: buildJump, buildLift: buildLift, liftPlan: liftPlan, reachIK: reachIK, poseLocked: poseLocked, lowOf: lowOf, soles: soles, massOf: massOf,
       backMoment: backMoment, football: football, boxOf: boxOf, captureOut: captureOut, supportOf: supportOf, toeSpots: toeSpots, built: built, measureOf: measureOf, adaptKit: adaptKit, takePart: takePart,
       paramsFromMotion: paramsFromMotion, checkSkill: checkSkill, gltfJson: gltfJson, packsIn: packsIn, importSkills: importSkills, logEvent: logEvent, kitRec: kitRec, addSkill: addSkill, useCoach: useCoach,
-      coachPrompt: coachPrompt, props: props, stock: stock, kitAuto: kitAuto, kitFar: kitFar, endKit: endKit, personalKit: personalKit, shiftFor: shiftFor, reloadLog: function () { _log = null; } } };
+      coachPrompt: coachPrompt, props: props, stock: stock, cantYet: cantYet, helpers: helpers, endHelp: endHelp, CANT: { N: CANT_N, W: CANT_W }, kitAuto: kitAuto, kitFar: kitFar, endKit: endKit, personalKit: personalKit, shiftFor: shiftFor, reloadLog: function () { _log = null; } } };
 })();

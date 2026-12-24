@@ -31,12 +31,13 @@
 window.LVS = window.LVS || {};
 
 LVS.Society = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, KEY = "lvs-society", D = null, panel = null, btn = null, tab = "jobs", lastTick = null, saveT = 0;
   function P() { return LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null; }
   function Pany() { return LVS.Population || null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>\"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 2000); }
-  function kid(R) { return !R || R.role === "kid" || R.kind === "boy" || R.kind === "girl"; }
+  function kid(R) { return KIDS.childForSociety(R); }                       // 🛡 a child (nobody: careful, a child): js/00c-children.js
   function grown(R) { return !!R && !kid(R); }
 
   /* ---------------- saved state ---------------- */
@@ -244,7 +245,7 @@ LVS.Society = (function () {
     var Y = Math.max(1, +D.cfg.yearDays || 12), all = pp.all().slice();
     all.forEach(function (R) {
       var was = ageOf(R); D.ages[R.id] = R.age = was + 1 / Y;
-      if (Math.floor(R.age) > Math.floor(was) && Math.floor(R.age) === 18 && kid(R)) growUp(R);
+      if (KIDS.growsUpNow(R, was, kid(R))) growUp(R);                        // 🛡 grown up on their 18th birthday (js/00c-children.js)
       if (R.role === "adult" && R.age >= 60 && was < 60 && !R.played) becomeElder(R, false);
       if (R.role === "adult" && Math.floor(R.age) === 45 && Math.floor(was) === 44) logIt(R.first + " " + R.family.surname + " turned 45 — middle-aged now");
       var m = acct(R);
@@ -406,8 +407,7 @@ LVS.Society = (function () {
     wash: { act: "wash", words: /\b(wash|brush)\b/, say: "wash up" },
     temple: { act: "temple", words: /\b(temple|pray|mandir)\b/, say: "go to the temple", grownOnly: true }
   };
-  // 🛡 never asked of a child: anything romantic or undressing
-  var NEVER_KID = /\b(kiss\w*|snog\w*|make out|flirt\w*|romance|romantic|date|dating|marry|marriage|undress\w*|strip\w*|naked|nude)\b/i;
+  // 🛡 never asked of a child: anything romantic or undressing (js/00c-children.js NEVER_ORDER_KID)
   var NEVER = /[]/i;
   function gestureFor(text) {
     var G = LVS.Gestures; if (!G || !G.names) return null;
@@ -494,7 +494,7 @@ LVS.Society = (function () {
   }
   function ruleOrder(R, text) {
     var t = " " + text.toLowerCase() + " ";
-    if (NEVER.test(t) || (kid(R) && NEVER_KID.test(t))) return { refuse: true };
+    if (NEVER.test(t) || (kid(R) && KIDS.orderRefusedForChild(t))) return { refuse: true };   // 🛡 js/00c-children.js
     var X = LVS.AnimSet && LVS.AnimSet.match ? LVS.AnimSet.match(R, t) : null;        // 🎭 one of their actions
     if (X) return { xact: X.name, with: X.pair ? whoIn(R, text) : null };
     var g = gestureFor(t); if (g) return { gesture: g };
@@ -516,7 +516,7 @@ LVS.Society = (function () {
     var places = LVS.City.places().filter(function (p) { return p.building && p.kind !== "house" && p.kind !== "flat"; }).map(function (p) { return p.label; });
     var sys = "You are the inner voice of " + R.name + " (" + (kid(R) ? "a child, " + Math.floor(R.age || 9) : Math.floor(R.age || 35)) + ") in a life-simulation game. " +
       "A thought just came into their head. Decide what they do, in character. They can only do things from the lists. " +
-      (kid(R) ? "They are a child: nothing romantic or grown-up, ever. " : "") +
+      (kid(R) ? KIDS.KID_INNER_VOICE : "") +                                  // 🛡 js/00c-children.js
       "If they can't do it with what's listed, choose action \"wish\" and name the skill they wish they had.";
     var prompt = "The thought: \"" + text + "\"\nActions: " + keys.join(", ") + "\nGestures: " + gest.join(", ") + "\nPlaces they can go: " + places.join(", ") +
       '\nAnswer JSON: {"action": one action or "gesture" or "place" or "wish" or "refuse", "gesture": name if gesture, "place": exact place name if place, "skill": "if wish", "thought": "their own first-person thought, 1 short sentence"}';
@@ -674,7 +674,7 @@ LVS.Society = (function () {
     load();
     var pp = P(); if (!pp) { toast("The families are still on their way"); return null; }
     var age = Math.max(1, Math.min(99, +o.age || 30));
-    var role = age < 18 ? "kid" : age >= 60 ? "elder" : "adult";
+    var role = KIDS.roleForAge(age);                                          // 🛡 under 18: a child (js/00c-children.js)
     var fam = o.famId ? pp.families().filter(function (f) { return f.id === o.famId; })[0] : null;
     if (role === "kid" && !fam) { toast("A child joins a family — pick one to live with"); return null; }
     if (!fam && !pp.freeHomes().length) { toast("No empty home left in the city"); return null; }

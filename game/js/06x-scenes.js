@@ -32,6 +32,7 @@
 window.LVS = window.LVS || {};
 
 LVS.Scenes = (function () {
+  var KIDS = LVS.Children;               // 🛡 every child rule: js/00c-children.js
   var st = null, DEG = Math.PI / 180, OUT = 0.45, runs = [], holds = [];
   var REST = { fArmLX: -0.15, fArmRX: -0.15 };
   function F(o) { var f = { fArmLX: -0.15, fArmRX: -0.15 }; for (var k in o) f[k] = o[k]; return f; }
@@ -50,9 +51,9 @@ LVS.Scenes = (function () {
     cheer: { label: "🙌 Cheer", g: "cheer", grown: true },
     clap: { label: "👏 Clap", g: "clap", grown: true }
   };
-  var KID_OK = ["look", "gasp", "step_back", "flinch", "run_away"];        // 🛡 all a child ever does in a scene
+  var KID_OK = KIDS.KID_REACTS;            // 🛡 all a child ever does in a scene (frozen: js/00c-children.js section 9)
   var SAY = { gasp: { a: ["Arre!", "Hai Ram!", "Oh no!", "Oye!"], k: ["Whoa!", "Mummy!"] }, laugh: { a: ["Hahaha!"] }, cheer: { a: ["Wah!", "Shabash!"] }, run_away: { a: ["Bachao!"], k: ["Mummy!"] } };
-  var ROMANTIC = /kiss|smooch|snog|make ?out|romanc|love|flirt|cuddle|caress|seduc|sex|nude|naked|undress|chumm|pyaar|ishq/i;
+  var ROMANTIC = KIDS.ROMANTIC;            // 🛡 what makes a scene romantic (never with a child): js/00c-children.js
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
   function pick(a) { return a[Math.floor(Math.random() * a.length) % a.length]; }
   function num(v, d) { return v === undefined || v === null || !isFinite(+v) ? d : +v; }
@@ -78,40 +79,10 @@ LVS.Scenes = (function () {
   function rigOf(A) { return !A ? null : A.kind === "player" ? st.player.rig : A.kind === "ped" ? A.ref.cust && A.ref.cust.rig : A.ref.rig; }
   function same(A, B) { return !!(A && B && A.id === B.id); }
 
-  /* ---------------- 🛡 children: the game's own checks, careful by default ---------------- */
+  /* ---------------- 🛡 children: the game's own checks, careful by default (js/00c-children.js section 1) ---------------- */
   function modelIdOf(src) { try { return LVS.ModelInfo && src ? LVS.ModelInfo.body(src).id : null; } catch (e) { return null; } }
-  function childRes(R) {
-    if (!R) return false;
-    try {
-      if (R.role === "kid" || R.kind === "boy" || R.kind === "girl" || R.form === "boy" || R.form === "girl" || R.baby || R.toddler || (R.age !== undefined && R.age !== null && R.age < 18)) return true;
-      var MP = LVS.ModelParts;
-      if (MP && MP.isChild && MP.isChild(R)) return true;
-      if (LVS.Ages && LVS.Ages.stage && LVS.Ages.stage(R) === "kid") return true;
-      if (LVS.AnimSet && LVS.AnimSet.isChild && LVS.AnimSet.isChild(R)) return true;
-      if (LVS.Brain && LVS.Brain.adult && !LVS.Brain.adult(R)) return true;
-      var src = (R.body && R.body.customSrc) || null;
-      if (src && MP && MP.childModel && MP.childModel(modelIdOf(src) || "body:loaded", src)) return true;
-    } catch (e) { return true; }
-    return false;
-  }
-  function isChild(x) {
-    var A = actor(x); if (!A) return true;
-    try {
-      var MP = LVS.ModelParts;
-      if (A.kind === "player") {
-        var p = st.player;
-        if (p.resident && childRes(p.resident)) return true;
-        if (p.customSrc && MP && MP.refused) return !!MP.refused(modelIdOf(p.customSrc) || "body:loaded", p.customSrc, p.resident || null);
-        return false;
-      }
-      if (A.kind === "ped") {
-        var q = A.ref;
-        if (q.role && q.role !== "adult") return true;
-        return !!(MP && MP.childModel && MP.childModel("cast:" + q.cast, q.cust && q.cust.customSrc));
-      }
-      return childRes(A.ref);
-    } catch (e) { return true; }
-  }
+  function childRes(R) { return KIDS.childForScenes(R); }                    // a resident: every check, anything failing counts as a child
+  function isChild(x) { return KIDS.actorIsChild(actor(x), st); }            // an actor (you, a passer-by, a resident); nobody: a child
   function ageText(A) {
     if (A.kind === "ped") return isChild(A) ? "child" : "grown-up";
     try { if (LVS.Ages && LVS.Ages.label) return (isChild(A) ? "child" : LVS.Ages.label(A.ref)); } catch (e) {}
@@ -245,9 +216,9 @@ LVS.Scenes = (function () {
     return G ? { frames: G.frames, dur: G.dur } : null;
   }
   // 🛡 what a child may do: only the harmless ones
-  function kidSafe(kind) { return KID_OK.indexOf(kind) >= 0 ? kind : kind === "r_flinch" ? "flinch" : "gasp"; }
+  function kidSafe(kind) { return KIDS.kidSafeReact(kind); }              // 🛡 js/00c-children.js
   function reactOptions(kid) {
-    return Object.keys(REACTS).filter(function (k) { return !kid || KID_OK.indexOf(k) >= 0; }).map(function (k) { return [k, REACTS[k].label]; });
+    return Object.keys(REACTS).filter(function (k) { return !kid || KIDS.kidReactOk(k); }).map(function (k) { return [k, REACTS[k].label]; });
   }
   function strip(f) { var o = {}; for (var k in f) if (k.charAt(0) !== "@") o[k] = f[k]; return o; }
   /* one person's pose and place at time t of the scene:
@@ -366,7 +337,7 @@ LVS.Scenes = (function () {
     var D = actor(doer); if (!D) return { ok: false, why: "Nobody to do it" };
     var rom = romantic(a), touch = contact(a);
     // 🛡 a child never does anything to anyone, nor anything romantic
-    if (isChild(D) && (touch || rom)) return { ok: false, why: "🛡 Not for a child", child: true };
+    if (KIDS.doerRefused(isChild(D), touch, rom)) return { ok: false, why: "🛡 Not for a child", child: true };   // js/00c-children.js
     var dp = pos(D), fx = Math.sin(dp.yaw), fz = Math.cos(dp.yaw), taken = [D], reach = Math.max(1.6, +a.reach || 2.5);
     function usedA(A) { return taken.some(function (q) { return same(q, A); }); }
     var cast = (sc.cast || []).slice(), rec = [], onl = [];
@@ -501,7 +472,7 @@ LVS.Scenes = (function () {
     var an = run.anchor, r = clamp(+run.sc.crowd.r || 8, 2, 20), n = 0;
     people(an.x, an.z, r).forEach(function (A) {
       if (n >= 12 || A.kind === "player" || run.members.some(function (m) { return same(m.A, A); })) return;
-      var kid = isChild(A); if (kid && run.P.romantic) return;                  // 🛡 never part of a romantic scene
+      var kid = isChild(A); if (!KIDS.mayBeInScene(kid, run.P.romantic)) return;   // 🛡 never part of a romantic scene (js/00c-children.js)
       var list = kid ? KID_OK : ["gasp", "step_back", "look", "flinch", "point", "laugh", "cheer", "run_away"];
       var kind = list[Math.floor(Math.random() * list.length)], P0 = pos(A);
       var m = { A: A, c: { react: [] }, role: "crowd", crowd: true, kid: kid, home: { x: P0.x, z: P0.z, yaw: P0.yaw }, from: P0, extra: [{ kind: kind, at: t + Math.random() * 0.35 }], kx: 0, kz: 0, kvx: 0, kvz: 0, run: run, now: null };
@@ -529,7 +500,7 @@ LVS.Scenes = (function () {
     var R = run.members.filter(function (m) { return m.role === "receiver" && !m.done; }), O = run.members.filter(function (m) { return m.role === "onlooker" && !m.done; });
     var touch = /^(hit|grab|release)$/.test(type || "");
     var out = !w || w === "r1" ? R.slice(0, 1) : /^r\d$/.test(w) ? R.slice(+w.slice(1) - 1, +w.slice(1)) : w === "rall" ? R : w === "onl" ? (touch ? [] : O) : w === "all" ? (touch ? R : R.concat(O)) : R.slice(0, 1);
-    return out.filter(function (m) { return !(touch && m.kid); });                 // 🛡 never on a child
+    return out.filter(function (m) { return !(touch && !KIDS.mayReceive(m.kid)); });   // 🛡 never on a child (js/00c-children.js)
   }
   function reactOn(m, clip) {
     var run = m.run; if (!run) return;

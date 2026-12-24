@@ -424,8 +424,9 @@ LVS.Main = (function () {
   function wearOutfit(o) {
     var p = LVS.State.state.player;
     if (!p.rig || p.rig.isProcedural || !p.joints) return;
-    // a child always stays dressed
-    if (p.resident && p.resident.role === "kid" && (!o || (LVS.Brain && LVS.Brain.bareOutfit && LVS.Brain.bareOutfit(o)))) {
+    // 🛡 a child always stays dressed (js/00c-children.js outfitRefused)
+    var bareO = function (x) { return LVS.Brain && LVS.Brain.bareOutfit && LVS.Brain.bareOutfit(x); };
+    if (LVS.Children.outfitRefused(p.resident, o, bareO) || LVS.Children.playerOutfitRefused(LVS.State.state, o, bareO)) {   // (also a child's model you play)
       if (window.showToast) window.showToast("Children stay dressed", 1600);
       return;
     }
