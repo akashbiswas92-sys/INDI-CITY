@@ -478,7 +478,7 @@ LVS.Bharat = (function () {
     return new Promise(function (r) { setTimeout(r, 380); });
   }
   function unload(P) {
-    if (!P) return; P.dead = true; LVS.Interiors.reset(); if (LVS.Taj) LVS.Taj.leave(P); LVS.Daily.leave(); LVS.Objects.left(); if (LVS.CityLife && P === cur) LVS.CityLife.leave(); if (P.fronts) LVS.Fronts.unload(P); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
+    if (!P) return; P.dead = true; LVS.Interiors.reset(); if (LVS.Taj) LVS.Taj.leave(P); LVS.Daily.leave(); LVS.Objects.left(); if (LVS.Locals && P === cur) LVS.Locals.leave(); if (LVS.CityLife && P === cur) LVS.CityLife.leave(); if (P.fronts) LVS.Fronts.unload(P); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
     P.group.traverse(function (o) { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); P.own.forEach(function (m) { if (m && m.dispose) m.dispose(); });
     if (P.waterMat) P.waterMat.visible = false; P.map = P.kind = null;
   }
@@ -509,6 +509,7 @@ LVS.Bharat = (function () {
       if (P) { var s = again ? [again.x - P.ox, again.z - P.oz, again.yaw] : P.def.spawn, sp = LVS.Physics.resolveCircle(P.ox + s[0], P.oz + s[1], st.player.inVehicle ? 1.6 : 0.5); move(sp.x, sp.z, s[2]); } else move(home.x, home.z, home.yaw);
       if (LVS.Climate) LVS.Climate.arrive(P ? key : "mumbai");
       if (LVS.CityLife && P) await LVS.CityLife.arrive(P);      // traffic and people (js/03zd-citylife.js)
+      if (LVS.Locals && P) try { await LVS.Locals.arrive(P); } catch (e) { if (window.console) console.warn("Locals:", e.message); }      // its residents (js/06dd-locals.js)
       if (LVS.Props) LVS.Props.place(P ? { x: st.player.x, z: st.player.z } : null);
       say(P ? P.def.icon + " " + P.def.name + ", " + P.def.city : "🏠 Back in the city"); return true;
     } catch (e) { if (window.console) console.warn("Bharat:", e.message); say("The line is blocked: couldn't load that place (" + e.message + ")"); return false; }
@@ -567,6 +568,8 @@ LVS.Bharat = (function () {
     st = state; scene = st.scene; tl = new THREE.TextureLoader(); extendIslands(); LVS.Gloss.init(st); LVS.Interiors.init(st); LVS.Daily.init(st); LVS.Objects.init(st); if (LVS.CityLife) LVS.CityLife.init(st);
     var b = document.createElement("button"); b.id = "btn-bharat"; b.type = "button"; b.textContent = "🇮🇳 India"; b.style.cssText = "background:rgba(27,30,39,0.85);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:18px;padding:7px 14px;font:600 13px system-ui;cursor:pointer;"; b.onclick = function () { toggle(); }; LVS.State.sideButton(b, 1);
   }
+  // where you look on from: beside a resident of this place while you watch them (js/06dd-locals.js), else you
+  function eye() { return cur && LVS.Locals && LVS.Locals.eye() || st.player; }
   function shore() { return cur ? shoreD(cur, st.player.x - cur.ox, st.player.z - cur.oz) : 1e9; }
-  return { reload: reload, shore: shore, waterMat: function () { return cur && cur.waterMat; }, init: init, go: go, update: update, camera: camera, drawMap: drawMap, toggle: toggle, isOpen: isOpen, current: function () { return cur && cur.key; }, busy: function () { return busy; }, ground: ground, wetMaterials: function () { return cur ? cur.wet : []; }, PLACES: PLACES, _cur: function () { return cur; } };
+  return { reload: reload, shore: shore, eye: eye, waterMat: function () { return cur && cur.waterMat; }, init: init, go: go, update: update, camera: camera, drawMap: drawMap, toggle: toggle, isOpen: isOpen, current: function () { return cur && cur.key; }, busy: function () { return busy; }, ground: ground, wetMaterials: function () { return cur ? cur.wet : []; }, PLACES: PLACES, _cur: function () { return cur; } };
 })();

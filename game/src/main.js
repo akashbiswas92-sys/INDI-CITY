@@ -74,6 +74,10 @@ import "../js/06b-minds.js";
 import "../js/06c-cast.js";
 import "../js/06a-bodies.js";
 import "../js/06d-population.js";
+import "../js/06da-where.js";        // 📍 which room or building somebody is in, at home and in the real places
+import "../js/06db-localsdata.js";   // 👪 who lives in the real places
+import "../js/06dc-localsnav.js";    // 🧭 their ways: footpaths, stairs, rooms
+import "../js/06dd-locals.js";       // 👪 …and their life (the contract between these modules is at its top)
 import "../js/06r-hinglish.js";
 import "../js/06e-talk.js";
 import "../js/06f-fight.js";
