@@ -106,16 +106,27 @@ LVS.LocalsNav = (function () {
       // round no more corners than there are; as far from the walls as the way itself kept
       var out = [a]; i = 0; while (i < pts.length - 1) { var j = Math.min(pts.length - 1, i + 90), best = i + 1; for (; j > i + 1; j -= j - i > 24 ? 4 : 1) { var least = WIDE * 100; for (var u = i; u <= j; u++) if (pts[u].d < least) least = pts[u].d; if (straight(pts[i].x, pts[i].z, pts[j].x, pts[j].z, Math.max(BODY * 100, least - 3))) { best = j; break; } } i = best; out.push({ x: pts[i].x, z: pts[i].z }); } return out;
     };
-    var run = lay(); S.more = function (ms) { if (S.done) return true; var t0 = now(); do if (run.next().done) { S.done = true; run = null; W = null; return true; } while (now() - t0 < (ms === undefined ? 3 : ms)); return false; };
+    /* a place of work behind a counter that stands against the wall, all closed in: round the nearer free end of it.
+       { pts: [from the floor …, the post], tight: how much of a body's width there isn't room for, at the narrowest } */
+    S.behind = function (q) {
+      if (!S.done) return null; if (S.free(q.x, q.z)) return { pts: [{ x: q.x, z: q.z }], tight: 0 }; var fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), best = null, n0 = S.near(q, 0.75); if (n0) best = { pts: [n0, { x: q.x, z: q.z }], tight: q.sit ? 0 : 0.2 };
+      if (!best) [1, -1].forEach(function (e) { [1.08, 1.3].forEach(function (u) {
+        var A = { x: q.x + fz * e * u, z: q.z - fx * e * u }, B = { x: A.x + fx * 0.55, z: A.z + fz * 0.55 }, N = S.near({ x: A.x + fx * 1.05, z: A.z + fz * 1.05 }, 0.7), P, t = 0, i, j; if (!N) return; P = [N, B, A, { x: q.x, z: q.z }]; if (!has(ring, A.x, A.z)) return;
+        for (i = 1; i < 4; i++) { var a = P[i - 1], c = P[i]; if (tall.some(function (w) { return crosses(a.x, a.z, c.x, c.z, w.ax, w.az, w.bx, w.bz); })) return; for (j = 0; j < 8 && i < 3; j++) { var x = a.x + (c.x - a.x) * j / 7, z = a.z + (c.z - a.z) * j / 7; W.forEach(function (w) { var d = BODY + (w.t || 0) - segD(w.ax, w.az, w.bx, w.bz, x, z); if (d > t) t = d; }); } }
+        if (!best || t < best.tight - 0.01) best = { pts: P, tight: t };
+      }); }); return best;
+    };
+    var run = lay(); S.more = function (ms) { if (S.done) return true; var t0 = now(); do if (run.next().done) { S.done = true; run = null; return true; } while (now() - t0 < (ms === undefined ? 3 : ms)); return false; };
     return S;
   }
 
   /* ================= a storey of flats ================= */
+  // (all looked at in the game with a grown-up on each piece, from above and from the side)
   // body on a bed, from the wall end: where the top of the head goes (h), how high the mattress (lie). On a seat: how far out, how high
   var BED = {
-    bed_double: { lie: 0.6, h: 0.2, u: [-0.39, 0.39] }, bed_single: { lie: 0.6, h: 0.2, u: [0] }, bunk: { lie: 0.55, h: 0.18, u: [0] }, cot_charpai: { lie: 0.5, h: 0.12, u: [0], turn: true }      // (its bolster is at the foot end, away from the wall)
+    bed_double: { lie: 0.58, h: 0.2, u: [-0.39, 0.39] }, bed_single: { lie: 0.58, h: 0.2, u: [0] }, bunk: { lie: 0.51, h: 0.18, u: [0] }, cot_charpai: { lie: 0.44, h: 0.12, u: [0], turn: true }      // (its bolster is at the foot end, away from the wall)
   }, SEAT = {
-    sofa3: { n: 3, w: 2.02, v: 0.5, seat: 0.44 }, sofa2: { n: 2, w: 1.46, v: 0.5, seat: 0.44 }, armchair: { n: 1, w: 0.84, v: 0.5, seat: 0.44 }
+    sofa3: { n: 3, w: 2.02, v: 0.5, seat: 0.44 }, sofa2: { n: 2, w: 1.46, v: 0.5, seat: 0.44 }, armchair: { n: 1, w: 0.84, v: 0.46, seat: 0.44 }
   }, HOB = 0.86;
   function storey(rec, k) {
     var Q = rec && rec.fd && rec.fd[k]; if (!Q || !Q.ready || !Q.P || !Q.P.rooms || !Q.P.rooms.length || !Q.P.grid || !rec.walls) return null; if (Q.nav && Q.nav.P === Q.P) return Q.nav;
@@ -132,13 +143,13 @@ LVS.LocalsNav = (function () {
   function spots(P, S, flat, lab) {
     var out = { bed: [], sofa: [], eat: [], cook: [], desk: [], wash: [], idle: [] }, rooms = {}, main = null; P.rooms.forEach(function (r) { if (r.flat === flat) { rooms[r.id] = r; if (!main && r.type === "hall") main = r; } }); if (!main) main = P.rooms.filter(function (r) { return r.flat === flat; }).sort(function (a, b) { return b.area - a.area; })[0];
     function add(L, p, yaw, o, key) {             // only what can be got to; from: where one stands before and after
-      var r = P.rooms[o.room], f = S.near(p, o.m || 1.7, r ? function (x, z) { return lab(x, z) === r.id; } : null) || S.near(p, 1.2); if (!f) return null; var q = { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), key: key, kind: o.kind, room: o.room, from: f }; ["lie", "seat", "head", "two", "child", "item", "inn", "door"].forEach(function (n) { if (o[n] !== undefined) q[n] = o[n]; }); L.push(q); return q;
+      var r = P.rooms[o.room], c = o.c || p, f = S.near(c, o.m || 1.7, r ? function (x, z) { return lab(x, z) === r.id; } : null) || S.near(c, 1.2); if (!f) return null; var q = { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), key: key, kind: o.kind, room: o.room, from: f }; ["lie", "seat", "head", "two", "child", "item", "inn", "door"].forEach(function (n) { if (o[n] !== undefined) q[n] = o[n]; }); L.push(q); return q;
     }
     P.items.forEach(function (it, i) {
       if (it.flat !== flat || it.hide || !rooms[it.room]) return; var m = it.s || 1, up = it.dy || 0, B = BED[it.name], A = SEAT[it.name], e, j;
-      if (B) B.u.forEach(function (u, n) { var h = at(it, u, B.turn ? it.hd / m - B.h : B.h), p = at(it, u, B.turn ? it.hd / m - B.h - HEAD / m : B.h + HEAD / m); add(out.bed, p, it.ry + (B.turn ? Math.PI : 0), { room: it.room, kind: it.name, lie: B.lie * m + up, head: h, two: B.u.length > 1, item: i }, i + ":" + n); });
+      if (B) B.u.forEach(function (u, n) { var h = at(it, u, B.turn ? it.hd / m - B.h : B.h), p = at(it, u, B.turn ? it.hd / m - B.h - HEAD / m : B.h + HEAD / m); add(out.bed, p, it.ry + (B.turn ? Math.PI : 0), { room: it.room, kind: it.name, lie: B.lie * m + up, head: h, c: at(it, u, B.turn ? 0.1 : it.hd / m + 0.1), two: B.u.length > 1, item: i }, i + ":" + n); });
       else if (A) for (j = 0; j < A.n; j++) add(out.sofa, at(it, (j - (A.n - 1) / 2) * (A.w - 0.34) / A.n, A.v), it.ry, { room: it.room, kind: it.name, seat: A.seat * m + up, item: i }, i + ":" + j);
-      else if (/^dining[46]$/.test(it.name) && !P.items.some(function (q) { return q.name === "dining_chair" && !q.hide && q.room === it.room && Math.hypot(q.cx - it.cx, q.cz - it.cz) < 1.8; })) { var W = it.name === "dining6" ? 1.68 : 1.18, nn = it.name === "dining6" ? 3 : 2; for (e = -1; e < 2; e += 2) for (j = 0; j < nn; j++) add(out.eat, at(it, (j + 0.5 - nn / 2) * (W - 0.1) / nn, e * 0.56), it.ry + (e > 0 ? Math.PI : 0), { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":" + (e > 0 ? j : nn + j)); }
+      else if (/^dining[46]$/.test(it.name) && !P.items.some(function (q) { return q.name === "dining_chair" && !q.hide && q.room === it.room && Math.hypot(q.cx - it.cx, q.cz - it.cz) < 1.8; })) { var W = it.name === "dining6" ? 1.68 : 1.18, nn = it.name === "dining6" ? 3 : 2; for (e = -1; e < 2; e += 2) for (j = 0; j < nn; j++) add(out.eat, at(it, (j + 0.5 - nn / 2) * (W - 0.1) / nn, e * 0.53), it.ry + (e > 0 ? Math.PI : 0), { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":" + (e > 0 ? j : nn + j)); }
       else if (it.name === "dining_chair") add(out.eat, at(it, 0, 0), it.ry, { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":0");
       else if (it.name === "office_chair") add(out.desk, at(it, 0, 0), it.ry, { room: it.room, kind: it.name, seat: 0.5 * m + up, item: i }, i + ":0");
       else if (it.name === "kitchen_hob" || it.name === "kitchen_sink") { var ck = add(out.cook, at(it, 0, HOB), it.ry + Math.PI, { room: it.room, kind: it.name, item: i }, i + ":0"); if (ck && S.free(ck.x, ck.z)) ck.from = { x: ck.x, z: ck.z }; }

@@ -101,11 +101,27 @@
                               Work through more(3) a frame; the shape is good until the building closes
      stairs(rec, k0, k1) → [{ x, y, z, leg: true }] | null
      match(P, families) → { mumf04: flat id }     in the order of the data, nearest in bedrooms
+     Added when it was written:
+     - every spot also has from { x, z }: the floor one gets to it from. Walk path(.., spot.from), then the last step (up to 2 m on
+       to a bed) is the spot's own x, z. And kind (bed_double, sofa3, dining4, kitchen_hob ...), room (its id), item (its place in P.items)
+     - a bed: lie, head { x, z } where the top of the head goes, two (one half of a double bed: "4:0" and "4:1"). x, z are the feet of
+       somebody 1.62 m tall; lay(spot, metres tall) → { x, z } for anybody else. yaw looks from the head to the feet, as paint() wants it
+     - wash: before the bathroom door, looking at it; inn { x, z } inside, at the basin; door { x, z, a, w } to shut. cook: the hob first
+     - S also has done, y, P, flats, door(flat) → { x, z, w, inn, out, yaw } its front door, free(x, z), straight(a, b), room(x, z) →
+       metres to the nearest wall (1 at most). path() gives null before more() is done, and starts and ends on free floor: at a and b
+       themselves if they are free, else at near(a), near(b) (within 1.6 m, never through a wall). near() too may be null
+     - S.behind(post) → { pts: [{ x, z } ...], tight } | null: from the floor (pts[0], where path() ends) to a post. Counters stand
+       against the wall: one goes round the end of them. tight: metres a body lacks there; take posts with little of it first
+     - entry(rec) → { x, z, inn, out, yaw } the street door       plates(rec, k, families) → as Locals.plates
+     - stairs(): each flight as 8 points, from the floor before it (its first and last point) with the half landing between. The
+       height between two points is a straight line; the real step is Interiors.groundIn(rec, x, z, y)
 
    ---- LVS.Where (js/06da-where.js): of(X), home(R), same(A, B)
    ---- LVS.Bharat.eye() (js/03u): the watched local while watching one, else st.player ITSELF, so code that reads
-     inVehicle still works and nothing changes when nobody is watched. CityLife and Daily use it. Interiors.update and where(),
-     and FlatDraw.update, step, inside and camera STILL ASK st.player: part C changes them.
+     inVehicle still works and nothing changes when nobody is watched. CityLife, Daily, Interiors (update, where) and FlatDraw
+     (update, step, camera) use it: the house of whoever is watched opens, its storey is planned and furnished, and the camera
+     stands in their room. Only x, y, z of the watched local are read (and state, lie, seatH, vx, vz for the camera), so set them
+     as soon as they are known, also while R.hidden. The house you stand in yourself stays open meanwhile, just as it was
    ---- LVS.CityLife.mayCross(x0, z0, x1, z1) → bool: no traffic in the way of crossing there now (world coordinates).
      W.spots[i].held = true keeps the crowd off a seat; set it back to false on leaving
    ---- POSTS, places to work at: P.posts (stalls) and, while a building is open, rec.posts (js/03zb-daily.js), rec.staffAt:
