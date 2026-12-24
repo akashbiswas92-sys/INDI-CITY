@@ -186,7 +186,7 @@ LVS.Ages = (function () {
   /* ---------------- walking sticks ---------------- */
   function boneW(rig, i, out) { var b = rig.bones && rig.bones[i]; if (!b) return null; return b.getWorldPosition(out); }
   function updateSticks(Pp, px, pz) {
-    var all = Pp.all();
+    var all = Pp.everyone();
     for (var i = 0; i < all.length; i++) {
       var R = all[i], S = sticks[R.id], rig = R.rig;
       var want = !!(rig && rig.gait && rig.gait.stick && R.root && !R.body && !R.played);
@@ -404,7 +404,7 @@ LVS.Ages = (function () {
     // someone who turned 45 or 60: their look follows
     if ((stageT += dt) > 2) {
       stageT = 0;
-      Pp.all().forEach(function (R) { if (R.rig && R._stage !== undefined && R._stage !== stage(R)) restyle(R); });
+      Pp.everyone().forEach(function (R) { if (R.rig && R._stage !== undefined && R._stage !== stage(R)) restyle(R); });
     }
     try { updateSticks(Pp, px, pz); } catch (e) { if (window.console) console.warn("Ages sticks:", e.message); }
     if ((thinkT += dt) > 0.3) { thinkT = 0; try { thinkBabies(Pp); } catch (e) { if (window.console) console.warn("Ages babies:", e.message); } }

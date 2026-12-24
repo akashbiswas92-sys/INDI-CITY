@@ -18,7 +18,14 @@
      🎮 Play   you become them and live their day: a goal at the top of the
                screen (and a beam in the world) shows where to go next.
      🔁 Swap   they live their day in a 3D character's body (its rig, skin
-               weights and animations); ↩ gives them their own body back. */
+               weights and animations); ↩ gives them their own body back.
+
+   🚆 Two worlds: the home district, and the real places reached by train
+   (js/03u-bharat.js), some with residents of their own (js/06dd-locals.js).
+   Watch, Play and Approach take the train when the other one lives there, and
+   then give a Promise. Every 3D character and every home resident belongs to
+   the home district: the body you leave always goes back to ITS world, so
+   nobody is ever left standing on a map that isn't loaded. */
 LVS.Cast = (function () {
   var DEFS = [
     // heights in metres, including the hair bun (models are normalised to 1.75)
@@ -44,6 +51,38 @@ LVS.Cast = (function () {
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
 
+  /* ---------------- 🚆 which world ---------------- */
+  function world() { return LVS.Bharat && LVS.Bharat.current() || "home"; }
+  function worldOf(R) { return R.loc ? R.loc.key : "home"; }       // a resident, or a family
+  var homeAt = null, lastWorld = "home", pending = false, secOpen = {};
+  // where you last stood in the home district (you came by train from there): those left behind wait there
+  function homeSpot() {
+    var q = homeAt || { x: -12.2, z: 34, yaw: 0 }, c = LVS.Physics.resolveCircle(q.x, q.z, 0.3, 0, 0);
+    return { x: c.x, z: c.z, yaw: q.yaw };
+  }
+  function goTo(key) { return Promise.resolve(LVS.Bharat ? LVS.Bharat.go(key) : false).then(function () { return world() === key; }); }
+  // one journey at a time; fn → a promise. false when one is under way or it came to nothing
+  function trip(fn) {
+    if (pending) { toast("One moment, still on the way…"); return false; }
+    pending = true;
+    return Promise.resolve().then(fn).catch(function (e) { if (window.console) console.warn("Cast:", e && e.message ? e.message : e); return false; })
+      .then(function (ok) { pending = false; renderPanel(); return ok; });
+  }
+  function after(v, fn) { return v && v.then ? v.then(fn) : fn(v); }
+  function farOr(R, x, z) { return worldOf(R) !== world() ? "🚆 by train" : Math.round(Math.hypot(x - st.player.x, z - st.player.z)) + " m"; }
+  function followWorld() {
+    var w = world(), p = st.player;
+    if (w === "home" && !p.inVehicle && !p.swim && !p.ferry && p.onGround && !(LVS.Bharat && LVS.Bharat.busy())) { homeAt = homeAt || {}; homeAt.x = p.x; homeAt.z = p.z; homeAt.yaw = p.yaw; }
+    if (w === lastWorld) return;
+    lastWorld = w; var n = 0;
+    Object.keys(recs).forEach(function (id) {       // a character who stood in the place that has gone: home with them
+      var q = recs[id].ped; if (!q || !q.plKey || q.plKey === w) return;
+      var h = homeSpot(), a = 1 + n++ * 1.3, c = LVS.Physics.resolveCircle(h.x + Math.sin(a) * 1.2, h.z + Math.cos(a) * 1.2, 0.3, 0, 0);
+      q.plKey = null; q.x = c.x; q.z = c.z; q.vx = q.vz = 0; q.wd = null; q.bareGo = null;
+      if (q.mesh) q.mesh.position.set(q.x, LVS.Physics.groundY(q.x, q.z), q.z);
+    });
+  }
+
   /* What makes a character the player's (st.player keeps these). */
   var KEYS = ["customSrc", "rig", "root", "joints", "extraBones", "coreImpact", "coreEdits", "restPose", "flipped"];
   function snapshot(p) { var s = {}; KEYS.forEach(function (k) { s[k] = p[k]; }); return s; }
@@ -57,6 +96,7 @@ LVS.Cast = (function () {
       st.peds.push(p);
     }
     p.cast = rec.id; p.castName = rec.name;
+    p.plKey = null;                     // the home district; set by load() for one loaded in a real place
     p.mind = null;                      // no goals: they just roam (see wander)
     p.mesh = snap.root; p.cust = snap; p.off = false;
     p.x = x; p.z = z; p.vx = 0; p.vz = 0; p.wd = null;
@@ -196,6 +236,7 @@ LVS.Cast = (function () {
         q.dressT -= dt; if (q.dressT > 0) return;
         q.dressT = null;
         var kind = bareKind(q.cust); if (!kind) return;
+        if (q.plKey) { LVS.Main.redressBody(q.cust); return; }        // in a real place: no home to run to, so dressed at once
         var home = castHome(q); if (!home) return;
         var b = boldOf(q.cast), mood = b > 0.7 ? "bold" : b < 0.35 ? "shy" : "mid";
         q.bareGo = { kind: kind, mood: mood, home: home, path: routeHome(q, home), i: 0, t: 0, spd0: q.spd, re: 0 };
@@ -327,7 +368,7 @@ LVS.Cast = (function () {
       var rec = recs[def.id] = { id: def.id, name: def.name, def: def, added: !!def.added };
       if (order.indexOf(def.id) < 0) order.push(def.id);
       st.scene.add(rig.root);
-      makePed(rec, snap, def.at[0], def.at[1], def.dir > 0 ? 0 : Math.PI);
+      makePed(rec, snap, def.at[0], def.at[1], def.dir > 0 ? 0 : Math.PI).plKey = def.plKey && def.plKey === world() ? def.plKey : null;
       reapplySwaps();
       renderPanel();
       return rec;
@@ -362,7 +403,7 @@ LVS.Cast = (function () {
   /* A model read by the load window joins the city (and is saved). */
   function addLoaded(src, o) {
     var def = { id: makeId(), name: o.name || "Guest", height: o.height || 1.7, bare: !!o.bare, outfit: o.bare ? "Street denim" : null,
-      at: aheadOfPlayer(), dir: 1, added: true, src: src, clipMap: o.clipMap || null, fileName: o.fileName, fileBytes: o.buf ? o.buf.byteLength : 0 };
+      at: aheadOfPlayer(), plKey: world() === "home" ? null : world(), dir: 1, added: true, src: src, clipMap: o.clipMap || null, fileName: o.fileName, fileBytes: o.buf ? o.buf.byteLength : 0 };
     if (o.clipMap) setClipMap(def.id, o.clipMap);
     return load(def).then(function (rec) {
       if (LVS.SkillKit) { try { LVS.SkillKit.fromModel(o.buf, rec, o.fileName, def.name); } catch (e) { /* a bad pack never stops the model */ } }     // 🎯 skills inside the model (glTF extras.lvsSkills)
@@ -435,9 +476,11 @@ LVS.Cast = (function () {
         var want = localStorage.getItem("lvs-active-char");
         if (want && want.indexOf("res:") === 0) {
           var tries = 0, wt = setInterval(function () {
-            var P = POP(); if (!P && ++tries < 240) return; clearInterval(wt);
-            var R = P && P.all().filter(function (x) { return "res:" + x.id === want; })[0];
-            if (R && R.root) playResident(R, true);
+            var P = POP(); if (!P && ++tries < 240) return;
+            var R = P && residentById(want.slice(4));
+            if (R && R.loc && st.appMode !== "game" && active === "hero") return;       // someone of a real place: the train goes once the game is on
+            clearInterval(wt); if (active !== "hero") return;                            // you have picked somebody else meanwhile
+            if (R && (R.root || R.loc)) playResident(R, true);
           }, 500);
         } else if (want && want !== "hero" && recs[want] && recs[want].ped) playAs(want, true);
       });
@@ -457,19 +500,26 @@ LVS.Cast = (function () {
   }
 
   /* ---------------- who you play ---------------- */
-  // the body you're in goes back to its life: a 3D character roams, a resident resumes their day
+  /* the body you're in goes back to its life, in its own world: a 3D character roams, a resident resumes their day
+     (someone of a real place by the clock, wherever the train took you as them) */
   function leaveCurrent() {
     var p = st.player, R = p.resident, P = LVS.Population;
     if (R) {
+      var here = world() === worldOf(R), at = here || R.loc ? p : homeSpot();
       R.played = false; p.resident = null;
-      R.x = p.x; R.z = p.z; R.yaw = p.yaw; R.face = null; R.goalAct = null; R.goalDone = false;
-      if (R.root) R.root.rotation.set(0, R.yaw, 0);
-      if (P) { P.release(R); R.act = null; P.begin(R, P.wanted(R, P.hourNow()), false); }
+      if (here || !R.loc) { R.x = at.x; R.z = at.z; R.yaw = at.yaw; }
+      if (R.loc && here) R.y = R.floorY = p.y;
+      if (R.loc && !here) R.hidden = true;                                  // their place isn't there: js/06dd-locals.js puts the body away
+      if (!R.loc && !here && LVS.City) R.inside = LVS.City.buildingAt(R.x, R.z);
+      R.face = null; R.goalAct = null; R.goalDone = false; R.goalFar = false;
+      if (R.root) { R.root.rotation.set(0, R.yaw, 0); if (R.loc && !here) R.root.visible = false; }
+      if (P) { P.release(R); R.act = null; P.begin(R, P.wanted(R, P.hourNow()), !!R.loc && !here); }
+      if (R.loc && R.body && bareKind(R.body)) P.redress(R);                // nobody of a real place goes about undressed
       showGoal(null);
       return;
     }
-    var from = recs[active] || (recs[active] = { id: active, name: active });
-    makePed(from, snapshot(p), p.x, p.z, p.yaw);
+    var from = recs[active] || (recs[active] = { id: active, name: active }), q = world() === "home" ? p : homeSpot();
+    makePed(from, snapshot(p), q.x, q.z, q.yaw);
   }
   function canSwitch() {
     var p = st.player;
@@ -477,7 +527,14 @@ LVS.Cast = (function () {
     if (!(p.rig && !p.rig.isProcedural)) return false;
     return true;
   }
+  // true / false, or a promise of it when it takes the train
   function playAs(id, quiet) {
+    var to = recs[id], w = to && to.ped && to.ped.plKey || "home";
+    if (world() === w || !to || !to.ped || to.ped.off || !to.ped.cust || to.inResident) return pending ? (toast("One moment, still on the way…"), false) : playAsNow(id, quiet);
+    if (!canSwitch()) return false;
+    return trip(function () { return goTo(w).then(function (ok) { return ok && playAsNow(id, quiet); }); });
+  }
+  function playAsNow(id, quiet) {
     var p = st.player, to = recs[id];
     if (!to || (id === active && !p.resident)) return false;
     if (to.inResident) { toast(to.name + " is living as " + to.inResident.first + " now: give " + to.inResident.first + " their own body back first", 2600); return false; }
@@ -487,7 +544,7 @@ LVS.Cast = (function () {
     leaveCurrent();
     var tp = to.ped, take = tp.cust;
     if (LVS.Pedestrians.fullDetail) LVS.Pedestrians.fullDetail(tp);           // you play them close up
-    tp.off = true; tp.cust = null; tp.mesh = null;
+    tp.off = true; tp.cust = null; tp.mesh = null; tp.plKey = null;
     p.x = tp.x; p.z = tp.z; p.y = LVS.Physics.groundY(p.x, p.z); p.vy = 0; p.onGround = true;
     p.yaw = take.root.rotation.y;
     KEYS.forEach(function (k) { p[k] = take[k]; });
@@ -500,8 +557,26 @@ LVS.Cast = (function () {
     if (!quiet) toast("You are now " + to.name, 1800);
     return true;
   }
-  /* Become a resident and live their day. */
+  /* Become a resident and live their day. true / false at once, or a promise of it: someone of a real place is
+     fetched first (the train, their body, the way to where they are: LVS.Locals.bring), and from a real place
+     somebody of home is reached by the train back. Nothing about you changes until they are there. */
   function playResident(R, quiet) {
+    if (pending) { toast("One moment, still on the way…"); return false; }
+    if (!R || R.played || !LVS.Population) return false;
+    if (!R.loc && world() === "home") return playNow(R, quiet);
+    if (!R.loc && !R.root) { toast(R.first + " hasn't arrived in the city yet"); return false; }
+    if (!canSwitch()) return false;
+    if (!R.loc) return trip(function () { return goTo("home").then(function (ok) { return ok && playNow(R, quiet); }); });
+    return trip(function () {
+      LVS.Locals.touch(R);
+      return LVS.Locals.bring(R).then(function (at) {
+        if (!at || !R.root) { if (world() === R.plKey) toast("Couldn't get to " + R.first + " just now. Try again in a moment", 2600); return false; }
+        return playNow(R, quiet, at);
+      });
+    });
+  }
+  // at: where to stand (real places); at home, where they are
+  function playNow(R, quiet, at) {
     var p = st.player, P = LVS.Population;
     if (!R || R.played || !P) return false;
     if (!R.root) { toast(R.first + " hasn't arrived in the city yet"); return false; }
@@ -511,7 +586,9 @@ LVS.Cast = (function () {
     P.release(R);
     R.undressed = false;                                  // (their own body stays as it is; a shared one is dressed)
     R.played = true; R.state = "stay"; R.path = []; R.talk = null; R.goalAct = null; R.goalDone = false;
-    p.x = R.x; p.z = R.z; p.y = LVS.Physics.groundY(p.x, p.z); p.vy = 0; p.onGround = true; p.yaw = R.yaw;
+    if (at) { p.x = R.x = at.x; p.z = R.z = at.z; p.y = R.y = R.floorY = at.y; p.lv = 0; p.yaw = at.yaw === undefined ? R.yaw : at.yaw; R.hidden = false; st.camYaw = p.yaw; }
+    else { p.x = R.x; p.z = R.z; p.y = LVS.Physics.groundY(p.x, p.z); p.yaw = R.yaw; }
+    p.vy = 0; p.onGround = true;
     if (R.body) {
       KEYS.forEach(function (k) { p[k] = R.body[k]; });
     } else {
@@ -519,7 +596,7 @@ LVS.Cast = (function () {
       p.customSrc = null; p.rig = R.rig; p.root = R.root; p.joints = K.joints;
       p.extraBones = []; p.coreImpact = {}; p.coreEdits = {}; p.restPose = K.restPose || {}; p.flipped = false;
     }
-    p.root.visible = true; p.root.rotation.set(0, p.yaw, 0);
+    p.root.visible = true; p.root.rotation.set(0, p.yaw, 0); if (at) p.root.position.set(p.x, p.y, p.z);
     p.root.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
     p.humanRig = null; p.resident = R;
     active = "res:" + R.id;
@@ -539,8 +616,15 @@ LVS.Cast = (function () {
   /* ---------------- residents: watch, swap ---------------- */
   var watchEl = null;
   function watch(R) {
-    if (!R || R.played) return;
-    st.watch = R; st.focus = { x: R.x, z: R.z, y: R.y || 0 };
+    if (!R || R.played) return false;
+    if (worldOf(R) === world()) return watchNow(R);
+    return trip(function () { stopWatch(); return goTo(worldOf(R)).then(function (ok) { return ok && !R.played && watchNow(R); }); });      // 🚆 there first
+  }
+  // what the camera looks at: them, or (a real place) their street door while they can't be shown
+  function lookAt(R) { return R.loc ? LVS.Locals.viewOf(R) : { x: R.x, y: R.y || 0, z: R.z, wait: false }; }
+  function watchNow(R) {
+    var v = lookAt(R); if (R.loc) LVS.Locals.touch(R);
+    st.watch = R; st.focus = { x: v.x, z: v.z, y: v.y };
     watchFrom = { x: st.player.x, z: st.player.z };
     if (!watchEl) {
       watchEl = document.createElement("div"); watchEl.id = "watch-pill";
@@ -557,6 +641,7 @@ LVS.Cast = (function () {
     watchEl.style.display = "flex";
     if (panel) panel.style.display = "none";
     toast("👁 Watching " + R.name + " — move to stop", 2000);
+    return true;
   }
   var watchFrom = null;
   /* 🚶 your character walks to R (along the footpaths, in at their door), and stops beside them.
@@ -565,6 +650,7 @@ LVS.Cast = (function () {
     var p = st.player;
     if (p.inVehicle) { toast("Get out of the vehicle first"); return; }
     if (R.played) return;
+    if (worldOf(R) !== world()) { trip(function () { return goTo(worldOf(R)).then(function (ok) { if (ok && !R.played) approach(R); return ok; }); }); return; }
     stopWatch();
     st.autoWalk = { R: R, pts: null, i: 0, t: 0, stuck: 0, lx: p.x, lz: p.z, plan: 0 };
     toast("🚶 Walking to " + R.first + " — move to take over", 2200);
@@ -576,7 +662,7 @@ LVS.Cast = (function () {
     st.watch = null; st.focus = null;
     if (watchEl) watchEl.style.display = "none";
   }
-  function residentById(id) { var P = LVS.Population; return P ? P.all().filter(function (R) { return R.id === id; })[0] : null; }
+  function residentById(id) { var P = LVS.Population; return P ? P.everyone().filter(function (R) { return R.id === id; })[0] : null; }
   // the resident you play takes on whatever body they have now
   function syncPlayedBody(R) {
     var p = st.player, P = POP(); if (!P || p.resident !== R) return;
@@ -597,8 +683,7 @@ LVS.Cast = (function () {
     var p = st.player, rec = recs[id]; if (!R || !rec) return false;
     if (rec.inResident === R) return true;
     if (id === active && !p.resident) {
-      if (!playResident(R, true)) return false;
-      return swap(R, id);
+      return after(playResident(R, true), function (ok) { return ok ? swap(R, id) : false; });
     }
     if (rec.inResident) unswap(rec.inResident, true);
     return swap(R, id);
@@ -607,12 +692,14 @@ LVS.Cast = (function () {
     var rec = recs[id], P = LVS.Population;
     if (!R || !rec || !P) return false;
     if (!rec.ped || rec.ped.off || !rec.ped.cust) { toast(rec.name + " isn't free right now"); return false; }
+    if (R.loc && !R.root) { if (!restoring) toast(R.first + " isn't here in person yet: 👁 Watch or 🎮 Play them first", 2600); return false; }
     if (R.bodyOf) unswap(R, true);
     var snap = rec.ped.cust;
     if (LVS.Pedestrians.fullDetail) LVS.Pedestrians.fullDetail(rec.ped);      // a resident lives in it now
     rec.ped.off = true; rec.ped.cust = null; rec.ped.mesh = null;
     rec.inResident = R; R.bodyOf = id;
     P.setBody(R, snap);
+    if (R.loc && !R.played) { snap.root.position.set(R.x, R.floorY || 0, R.z); snap.root.visible = !R.hidden; }
     syncPlayedBody(R);
     if (restoring) return true;
     saveSwaps(); renderPanel();
@@ -624,7 +711,7 @@ LVS.Cast = (function () {
     if (!R || !R.bodyOf || !P) return false;
     var snap = P.restoreBody(R), rec = recs[R.bodyOf];
     R.bodyOf = null;
-    if (rec) { rec.inResident = null; makePed(rec, snap, R.x + 0.8, R.z, R.yaw); }
+    if (rec) { rec.inResident = null; var q = !R.loc && world() === "home" ? { x: R.x + 0.8, z: R.z, yaw: R.yaw } : homeSpot(); makePed(rec, snap, q.x, q.z, q.yaw); }
     syncPlayedBody(R);
     if (!quiet) { saveSwaps(); renderPanel(); toast(R.first + " has their own body back"); }
     return true;
@@ -705,6 +792,7 @@ LVS.Cast = (function () {
     Object.keys(m).forEach(function (rid) {
       var R = residentById(rid), rec = recs[m[rid]];
       if (!R || R.bodyOf || R.played) return;
+      if (R.loc && !R.root) { left++; return; }                          // when they next have a body
       if (OWN().indexOf(rid) >= 0 && !R.personal) { left++; return; }     // their own body first
       if (!rec || !R.root || !rec.ped || !rec.ped.cust || rec.ped.off) { left++; return; }
       swap(R, m[rid], true);
@@ -715,8 +803,16 @@ LVS.Cast = (function () {
   /* ---------------- living a resident's day: goals ---------------- */
   var GOAL = { sleep: "Go to bed", nap: "Have a nap", bath: "Have a bath", wash: "Wash up", cook: "Cook for the family", eat: "Eat with the family",
     tv: "Relax at home", study: "Do your homework", idle: "Be at home", school: "Go to school", park: "Take a walk in the park", play: "Play in the park" };
+  // the same for someone of a real place: their own words for their work, the seafront for the park
+  var GOAL_LOC = { park: "Take a walk on the seafront", play: "Go out and play", errand: "Go to the market", visit: "Visit friends" };
+  function goalLoc(R, a) {
+    if (a === "work") return "Go to work: " + (R.job.place.label || R.job.what);
+    if (a === "school") { var sc = LVS.Locals.placesFor(R).filter(function (q) { return q.kind === "school"; })[0]; return "Go to " + (sc ? sc.label : "school"); }
+    return GOAL_LOC[a] || GOAL[a] || "Be at home";
+  }
   function goalText(R) {
     var a = R.goalAct;
+    if (R.loc) return goalLoc(R, a);
     if (a === "work" && R.job.veh !== undefined) return "Go to work: " + (R.job.place.label || "the car");
     if (a === "work") return "Go to work: " + (R.job.kind === "shopkeeper" ? (R.job.place.label || "the shop") : R.job.kind === "doctor" ? "the hospital" : R.job.kind === "teacher" ? "the school" : "the police station");
     if (a === "visit" && R.then && R.then.friend) return "Visit the " + R.then.friend.surname + " family";
@@ -733,6 +829,7 @@ LVS.Cast = (function () {
     var fam = R.family.members.filter(function (m) { return m !== R; }).map(function (m) { return m.first; });
     var job = R.job ? (R.job.kind === "shopkeeper" ? "You mind " + (R.job.place.label || "a shop") + ". " : "You work as a " + R.job.kind + ". ") :
       R.role === "kid" ? "You go to the school down the road. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
+    if (R.loc) job = R.job ? "Your work: " + R.job.what + ", at " + R.job.place.label + ". " : R.role === "kid" ? "You go to school nearby. " : R.role === "elder" ? "You've lived here longer than anyone. " : "";
     toast("🎮 You are " + R.name + ". " + job + "Home: " + (R.family.home.label || "the " + R.family.surname + "s'") +
       (fam.length ? ", with " + fam.join(", ") : "") + ". Follow the 🎯 goals through your day.", 6500);
   }
@@ -748,7 +845,7 @@ LVS.Cast = (function () {
     if (html) goalEl.innerHTML = html;
     if (beam) beam.visible = false;
   }
-  function placeBeam(x, z) {
+  function placeBeam(x, z, y) {
     if (!beam) {
       beam = new THREE.Group();
       var mat = new THREE.MeshBasicMaterial({ color: 0xffc04d, transparent: true, opacity: 0.35, depthWrite: false });
@@ -758,7 +855,7 @@ LVS.Cast = (function () {
       beam.add(col); beam.add(ring); beam.renderOrder = 5;
       st.scene.add(beam);
     }
-    beam.position.set(x, LVS.Physics.groundY(x, z), z);
+    beam.position.set(x, y === undefined ? LVS.Physics.groundY(x, z) : y, z);
     beam.visible = true;
   }
   function updateGoal(dt) {
@@ -766,6 +863,11 @@ LVS.Cast = (function () {
     if (!R || !P) return;
     goalT -= dt;
     var h = P.hourNow();
+    if (world() !== worldOf(R)) {                    // you took the train as them: their day is there
+      R.goalAct = null; R.goalDone = false; R.dest = null;
+      if (goalT <= 0) { goalT = 0.5; showGoal("🚆 " + esc(R.first) + "'s day is in " + esc(R.loc ? R.loc.title : "Mumbai Bayfront") + ": take the train there (🇮🇳 India)"); }
+      return;
+    }
     if (goalT <= 0) {
       goalT = 0.5;
       var want = P.wanted(R, h);
@@ -775,17 +877,18 @@ LVS.Cast = (function () {
         P.begin(R, want, false);
         R.state = "stay"; R.path = [];
         R.x = p.x; R.z = p.z;
+        if (R.loc) R.dest = LVS.Locals.goal(R, p) || null;
         R.goalFar = R.dest ? Math.hypot(R.dest.x - p.x, R.dest.z - p.z) > 3 : false;
         toast("🎯 " + goalText(R), 2200);
-      }
+      } else if (R.loc && !R.goalDone) R.dest = LVS.Locals.goal(R, p) || null;      // the next point of the way: a door, the stairs, the spot
     }
     var d = R.dest, dist = d ? Math.hypot(d.x - p.x, d.z - p.z) : 0;
-    if (d && !R.goalDone && dist < 1.4) {
+    if (d && !R.goalDone && dist < 1.4 && !d.leg && (!R.loc || Math.abs(d.y - p.y) < 1.2)) {      // (not from the storey below)
       R.goalDone = true;
-      R.x = p.x; R.z = p.z;
+      R.x = p.x; R.z = p.z; if (R.loc) R.y = R.floorY = p.y;
       P.arrive(R);
       // settle on the spot: the chair, the bed, the counter
-      if (R.pose || R.lie) { p.x = R.x; p.z = R.z; if (R.face !== null && R.face !== undefined) p.yaw = R.face; }
+      if (R.pose || R.lie) { p.x = R.x; p.z = R.z; if (R.loc) p.y = R.floorY; if (R.face !== null && R.face !== undefined) p.yaw = R.face; }
       R.x = p.x; R.z = p.z;
       if (R.goalFar) {           // a real trip pays
         st.cash = (st.cash || 0) + 15;
@@ -803,7 +906,7 @@ LVS.Cast = (function () {
       var ang = Math.atan2(d.x - p.x, d.z - p.z) - Math.atan2(fx, fz);
       var arrows = ["⬆", "↗", "➡", "↘", "⬇", "↙", "⬅", "↖"], k = Math.round(-ang / (Math.PI / 4));
       showGoal("🎯 " + P.clockText() + " · " + esc(goalText(R)) + " · " + Math.round(dist) + " m " + arrows[((k % 8) + 8) % 8]);
-      placeBeam(d.x, d.z);
+      placeBeam(d.x, d.z, R.loc ? d.y : undefined);
     }
   }
   /* While you live a resident's day: the pose of what you're doing once you
@@ -818,15 +921,17 @@ LVS.Cast = (function () {
 
   function update(dt) {
     if (!st) return;
+    followWorld();
     dressLeftBodies(dt);
     if (st.watch) {
       var R = st.watch, p = st.player;
       // you moving takes you off them (🎓 unseen, only your own input counts: nothing else can move you)
       var moved = st.instructor ? !!(st.joyX || st.joyY || ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].some(function (k) { return st.keys[k]; }))
         : !!(watchFrom && Math.hypot(p.x - watchFrom.x, p.z - watchFrom.z) > 0.3);
-      if (R.played || R.gone || moved || p.inVehicle) stopWatch();
+      if (R.played || R.gone || moved || p.inVehicle || worldOf(R) !== world()) stopWatch();
       else {
-        st.focus.x = R.x; st.focus.z = R.z; st.focus.y = R.y || LVS.Physics.groundY(R.x, R.z);
+        var v = lookAt(R);
+        st.focus.x = v.x; st.focus.z = v.z; st.focus.y = v.y || LVS.Physics.groundY(v.x, v.z);
         if (watchEl && (!watchEl._t || st.elapsed - watchEl._t > 0.5)) {
           watchEl._t = st.elapsed;
           var txt = watchEl.querySelector("[data-txt]");
@@ -836,7 +941,7 @@ LVS.Cast = (function () {
               '<button type="button" data-w="stop" style="' + BTN + '">✕</button>';
             txt = watchEl.querySelector("[data-txt]");
           }
-          var line = '👁 <b>' + esc(R.name) + '</b> · <span style="opacity:.8">' + esc(R.doing) + '</span>';
+          var line = '👁 <b>' + esc(R.name) + '</b> · <span style="opacity:.8">' + esc(R.doing) + (v.wait ? ' · ' + (R.inside && R.inside.label ? esc(R.inside.label) + ' · ' : '') + 'going in…' : '') + '</span>';
           if (txt.innerHTML !== line) txt.innerHTML = line;
         }
       }
@@ -1015,7 +1120,7 @@ LVS.Cast = (function () {
     var repl = q("#mv-repl").value;
     if (repl) {
       var RR = residentById(repl);
-      if (RR && swapFromPicker(RR, id)) { moveFor = null; renderPanel(); toast("🏠 " + recs[id].name + " now lives " + RR.first + "'s life", 2600); }
+      if (RR) after(swapFromPicker(RR, id), function (ok) { if (!ok) return; moveFor = null; renderPanel(); toast("🏠 " + recs[id].name + " now lives " + RR.first + "'s life", 2600); });
       return;
     }
     var where = q("#mv-where").value, R = LVS.Society.addCitizen({ first: q("#mv-name").value.trim() || recs[id].name, surname: q("#mv-sur").value.trim(), age: +q("#mv-age").value,
@@ -1105,7 +1210,9 @@ LVS.Cast = (function () {
     if (c === "anims") { animFor = b.dataset.id; animMap = null; animPad = null; renderPanel(); return; }
     if (c === "retry") { var dd = DEFS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (dd) tryLoad(dd); return; }
     if (c === "rm") { if (confirm("Remove " + recs[b.dataset.id].name + " from the city?")) removeCharacter(b.dataset.id); return; }
-    if (c === "play") { if (playAs(b.dataset.id)) panel.style.display = "none"; return; }
+    var shut = function (ok) { if (ok) panel.style.display = "none"; };
+    if (c === "sec") { secOpen[b.dataset.k] = b.dataset.on !== "1"; renderPanel(); return; }
+    if (c === "play") { after(playAs(b.dataset.id), shut); return; }
     if (c === "speed" && P) { P.clock.speed = +b.dataset.v; renderPanel(); return; }
     if (c === "rel" && LVS.Relations) { LVS.Relations.openIn(panel); return; }
     if (c === "voices" && LVS.Talk) { LVS.Talk.cycleVoices(); renderPanel(); return; }
@@ -1122,9 +1229,9 @@ LVS.Cast = (function () {
     if (c === "watch") { watch(R); if (LVS.Brain) LVS.Brain.meet(R); return; }
     if (c === "as-res") { asOpen = asOpen === R.id ? null : R.id; renderPanel(); return; }
     if (c === "approach") { approach(R); panel.style.display = "none"; return; }
-    if (c === "rplay") { if (playResident(R)) panel.style.display = "none"; return; }
+    if (c === "rplay") { after(playResident(R), shut); return; }
     if (c === "swap") { swapPick = !swapPick; renderPanel(); return; }
-    if (c === "swapto") { swapFromPicker(R, b.dataset.id); swapPick = false; renderPanel(); return; }
+    if (c === "swapto") { after(swapFromPicker(R, b.dataset.id), function () { swapPick = false; renderPanel(); }); return; }
     if (c === "unswap") { unswap(R); return; }
     if (c === "unown") { forgetOwn(R); return; }
   }
@@ -1140,6 +1247,7 @@ LVS.Cast = (function () {
     LVS.State.sideButton(btn, 3);
   }
   var ICON = { man: "👨", woman: "👩", boy: "👦", girl: "👧" };
+  function jobName(R) { return R.loc ? R.job.what : R.job.kind; }
   function who(R) { return R.role === "elder" ? (R.kind === "man" ? "👴" : "👵") : ICON[R.kind]; }
   function renderPanel(keepForm, timed) {
     if (!panel || panel.style.display === "none") return;
@@ -1157,7 +1265,7 @@ LVS.Cast = (function () {
     order.forEach(function (id) {
       var r = recs[id]; if (!r) return;
       var me = id === active && !p.resident, ped = r.ped, src = srcOf(id), na = src && src.userData.nativeAnim;
-      var where = me ? "you" : r.inResident ? "living as " + esc(r.inResident.first) : (ped && !ped.off ? Math.round(Math.hypot(ped.x - p.x, ped.z - p.z)) + " m" : "…");
+      var where = me ? "you" : r.inResident ? "living as " + esc(r.inResident.first) : (ped && !ped.off ? ((ped.plKey || "home") !== world() ? "🚆 by train" : Math.round(Math.hypot(ped.x - p.x, ped.z - p.z)) + " m") : "…");
       h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">' +
         '<span style="min-width:0"><b>' + esc(r.name) + '</b> <span style="opacity:.6;font-size:11px">' + where + (na && na.clips.length ? " · 🎞 " + na.clips.length : "") + '</span></span><span style="white-space:nowrap">' +
         '<button type="button" data-c="anims" data-id="' + id + '" title="Animations" style="' + BTN + 'margin-right:4px">🎞' + (LVS.AnimSet && LVS.AnimSet.count("cast:" + id) ? "•" : "") + '</button>' +
@@ -1189,8 +1297,9 @@ LVS.Cast = (function () {
     h += '<div style="font-weight:700;margin:10px 0 2px;border-top:1px solid rgba(255,255,255,.2);padding-top:8px">🏘 City residents</div>';
     if (!P) h += '<div style="opacity:.7;padding:6px 0">⏳ The families are on their way…</div>';
     else {
-      var fams = P.families(), res = P.all(), home = 0, work = 0, out = 0;
-      res.forEach(function (R) { if (R.act === "work" && R.state === "stay") work++; else if (R.inside && R.inside === R.family.home.building) home++; else out++; });
+      // a list for the home district, and one for each real place with residents: the one you are in is open
+      var groups = [{ key: "home", title: "Mumbai Bayfront", fams: P.families() }];
+      P.everyFamily().forEach(function (f) { if (!f.loc) return; var g = groups.filter(function (q) { return q.key === f.loc.key; })[0]; if (!g) groups.push(g = { key: f.loc.key, title: f.loc.title, fams: [] }); g.fams.push(f); });
       h += '<div style="opacity:.65;font-size:11px;margin-bottom:4px">They live by a daily routine. Tap someone to see what they\'re doing, then Watch, Play their day, or Swap their body for a 3D character\'s.</div>' +
         (LVS.Relations ? '<button type="button" data-c="rel" style="' + BTN + 'width:100%;margin:2px 0 6px;padding:8px;border:none;background:linear-gradient(90deg,#ff6fa8,#9b8cff)">💞 Relations — how two people feel about each other</button>' : '') +
         (LVS.AnimSet ? '<button type="button" data-c="as-all" style="' + BTN + 'width:100%;margin:0 0 6px;padding:7px">🎞 Everyone\'s animations' + (LVS.AnimSet.count("all") ? " • " + LVS.AnimSet.count("all") + " set" : "") + '</button>' : '') +
@@ -1201,21 +1310,29 @@ LVS.Cast = (function () {
           return '<button type="button" data-c="speed" data-v="' + v + '" style="margin-left:2px;border-radius:9px;border:1px solid rgba(255,255,255,.3);cursor:pointer;padding:1px 6px;color:#fff;font:11px system-ui;background:' + (P.clock.speed === v ? '#c0567a' : 'rgba(255,255,255,.08)') + '">×' + v + '</button>';
         }).join('') + '</div>' +
         (LVS.Talk ? '<div style="margin-bottom:5px;font-size:11px"><button type="button" data-c="voices" style="' + BTN + 'padding:2px 8px;font-weight:400">' + LVS.Talk.voiceLabel() + '</button> <span style="opacity:.6">walk up to anyone and press T to talk</span></div>' : '') +
-        '<div style="opacity:.7;font-size:11px;margin-bottom:4px">' + res.length + ' residents · ' + fams.length + ' families · ' + home + ' at home · ' + work + ' at work · ' + out + ' out</div>';
-      fams.forEach(function (f) {
-        h += '<div style="border-top:1px solid rgba(255,255,255,.1);padding:4px 0 2px"><b>The ' + esc(f.surname) + ' family</b> <span style="opacity:.55;font-size:11px">· ' + esc(f.home.label) + ' · ' + Math.round(Math.hypot(f.home.x - p.x, f.home.z - p.z)) + ' m</span></div>';
+        '';
+      groups.forEach(function (g) {
+        var res = [], home = 0, work = 0, out = 0, away = g.key !== world(), on = groups.length < 2 || (secOpen[g.key] === undefined ? !away : secOpen[g.key]);
+        g.fams.forEach(function (f) { res = res.concat(f.members); });
+        res.forEach(function (R) { if (R.act === "work" && R.state === "stay") work++; else if (R.inside && R.inside === R.family.home.building) home++; else out++; });
+        if (groups.length > 1) h += '<div data-c="sec" data-k="' + g.key + '" data-on="' + (on ? 1 : 0) + '" style="cursor:pointer;margin-top:8px;padding:7px 8px;border-radius:9px;background:rgba(255,255,255,.07);font-weight:700">' + (on ? "▾ " : "▸ ") + esc(g.title) +
+          (away ? ' <span style="opacity:.6;font-weight:400;font-size:11px">🚆 by train</span>' : '') + '</div>';
+        h += '<div style="opacity:.7;font-size:11px;margin:2px 0 4px">' + res.length + ' residents · ' + g.fams.length + ' families · ' + home + ' at home · ' + work + ' at work · ' + out + ' out</div>';
+        if (on) g.fams.forEach(famHtml);
+      });
+      function famHtml(f) {
+        h += '<div style="border-top:1px solid rgba(255,255,255,.1);padding:4px 0 2px"><b>The ' + esc(f.surname) + ' family</b> <span style="opacity:.55;font-size:11px">· ' + esc(f.home.label) + ' · ' + farOr(f, f.home.x, f.home.z) + '</span></div>';
         f.members.forEach(function (R) {
           var open = openRes === R.id, body = R.bodyOf ? recs[R.bodyOf] : null;
           h += '<div data-c="res" data-r="' + R.id + '" style="padding:4px 6px;margin:1px 0;border-radius:8px;cursor:pointer;background:' + (open ? "rgba(92,225,255,.12)" : "transparent") + '">' +
-            who(R) + ' ' + esc(R.first) + (R.job ? ' <span style="color:#ffd27a;font-size:11px">(' + R.job.kind + ')</span>' : '') +
+            who(R) + ' ' + esc(R.first) + (R.job ? ' <span style="color:#ffd27a;font-size:11px">(' + esc(jobName(R)) + ')</span>' : '') +
             (R.played ? ' <span style="color:#5ce1ff;font-weight:700;font-size:11px">· you</span>' : '') +
             (body ? ' <span style="color:#c9a7ff;font-size:11px">· in ' + esc(body.name) + '\'s body</span>' : '') +
             (R.personal && !body ? ' <span style="color:#ffb3d9;font-size:11px">· own look</span>' : '') +
             ' — <span style="opacity:.7;font-size:12px">' + esc(R.doing) + '</span></div>';
           if (!open) return;
-          var d = Math.round(Math.hypot(R.x - p.x, R.z - p.z));
           h += '<div style="margin:2px 0 6px 22px;font-size:12px"><div style="opacity:.8;margin-bottom:4px">' + esc(R.name) + ' · ' + (R.role === "kid" ? "child" : R.role) +
-            (R.job ? ' · ' + R.job.kind : '') + (R.age ? ' · ' + Math.floor(R.age) : '') + ' · ' + d + ' m away' +
+            (R.job ? ' · ' + esc(jobName(R)) : '') + (R.age ? ' · ' + Math.floor(R.age) : '') + ' · ' + (worldOf(R) !== world() ? farOr(R) : farOr(R, R.x, R.z) + ' away') +
             (P.bodyName ? ' · 🧍 ' + esc(P.bodyName(R)) : '') + '</div>';      // which base body (js/06a-bodies.js)
           if (R.played) h += '<div style="color:#5ce1ff;margin-bottom:4px">You are living ' + esc(R.first) + '\'s day.</div>';
           {
@@ -1256,7 +1373,7 @@ LVS.Cast = (function () {
           h += '<div style="padding:3px 6px;margin:1px 0;opacity:.92">' + (B.toddler ? '🧒' : '👶') + ' ' + esc(B.name) +
             ' <span style="opacity:.6;font-size:11px">(' + B.ageText + ')</span> — <span style="opacity:.7;font-size:12px">' + esc(B.doing) + '</span></div>';
         });
-      });
+      }
     }
     if (timed && h === lastHtml) return;
     lastHtml = h;
@@ -1275,6 +1392,7 @@ LVS.Cast = (function () {
     openLoad: openLoad, addCharacter: addCharacter, removeCharacter: removeCharacter, animate: animate, wander: wander, playerPose: playerPose,
     active: function () { return active; }, recs: recs, needsOwnBody: needsOwnBody, ensureOwnBody: ensureOwnBody, playerRebuilt: playerRebuilt,
     giveOwnBody: giveOwnBody, forgetOwn: forgetOwn, open: function () { showPanel(); renderPanel(); },
+    world: world, worldOf: worldOf, homeSpot: homeSpot, pending: function () { return pending; },      // 🚆 (js/12-main.js, js/06f-fight.js)
     closeRelations: function () { lastHtml = ""; renderPanel(); },
     // 👥 the built-in characters loaded only when asked (Naina, Zara), for the 🎞 Keyframe Studio's scenes (js/06x-scenes.js)
     // 👪 a character's model as loaded (js/06d-population.js makes the city's people from it: 🎛 Studios → 👪 Citizens)

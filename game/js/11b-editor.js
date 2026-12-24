@@ -43,7 +43,7 @@ LVS.Editor = (function () {
   }
   function isDynamicKey(k) { return /^(car|ped|player|res)/.test(k || ""); }
   function isPerson(k) { return /^(ped|player|res)/.test(k || ""); }
-  function residents() { return LVS.Population && LVS.Population.all ? LVS.Population.all() : []; }
+  function residents() { return LVS.Population && LVS.Population.everyone ? LVS.Population.everyone() : []; }
   function residentOf(obj) { var l = residents(); for (var i = 0; i < l.length; i++) if (l[i].root === obj) return l[i]; return null; }
 
   function resolveKey(k) {

@@ -202,7 +202,7 @@ LVS.WorldMap = (function () {
       label(p.label, toX(p.x), toY(p.z), "#2a2234", "rgba(255,248,230,0.85)", Math.round(10.5 * d));
     });
     // people and vehicles
-    if (view.k > 0.9 && st.residents) st.residents.forEach(function (r) { if (!r.inside && !r.ride) dot(ctx, toX(r.x), toY(r.z), "#f3e3c3", 2 * d, W, H); });
+    if (view.k > 0.9 && st.residents) LVS.Population.folk().forEach(function (r) { if (!r.inside && !r.ride) dot(ctx, toX(r.x), toY(r.z), "#f3e3c3", 2 * d, W, H); });
     st.cars.forEach(function (v) { if (!v.auto) dot(ctx, toX(v.mesh.position.x), toY(v.mesh.position.z), "#5ce1ff", 2.6 * d, W, H); });
     st.police.forEach(function (v) { dot(ctx, toX(v.mesh.position.x), toY(v.mesh.position.z), "#ff3b5c", 3 * d, W, H); });
     if (LVS.Autos) LVS.Autos.autos().forEach(function (a) {
@@ -359,9 +359,14 @@ LVS.WorldMap = (function () {
     showCard({ kind: "pin", name: p.cat.icon + " " + p.name, x: p.x, z: p.z, desc: p.cat.name });
   }
   function fullName(R) { var l = R.last || (R.family && R.family.surname) || ""; return R.first + (l ? " " + l : ""); }
+  // everybody but you, of the home district and of the real places (js/06dd-locals.js)
+  function others() { return LVS.Population && LVS.Population.everyone ? LVS.Population.everyone().filter(function (R) { return !R.played; }) : []; }
+  // which part of the world somebody lives in, when a train lies between (null: no matter)
+  function far(R) { var w = R.plKey || "home"; return (R.loc || LVS.Where.place()) && w !== here() ? w : null; }
+  function here() { return LVS.Bharat && LVS.Bharat.current() || "home"; }
   function renderHomes() {
     if (!homeSel) return;
-    var rs = (LVS.Population && LVS.Population.residents ? LVS.Population.residents() : []).filter(function (R) { return R.family && R.family.home; });
+    var rs = others().filter(function (R) { return R.family && R.family.home; });
     rs.sort(function (a, b) { return fullName(a).localeCompare(fullName(b)); });
     var cur = homeOf ? rs.indexOf(homeOf) : -1;
     homeSel._rs = rs;
@@ -374,7 +379,7 @@ LVS.WorldMap = (function () {
     if (!R) { showCard(null); return; }
     var h = R.family.home;
     view.x = h.x; view.z = h.z; view.k = Math.max(view.k, 1.8); clampView();
-    showCard({ kind: "pin", name: "🏠 Home of " + fullName(R), x: h.x, z: h.z, desc: (h.label || "Their home") + (R.family.members ? " · lives here with " + (R.family.members.length - 1) + " other" + (R.family.members.length === 2 ? "" : "s") : "") });
+    showCard({ kind: "pin", name: "🏠 Home of " + fullName(R), x: h.x, z: h.z, train: far(R), desc: (h.label || "Their home") + (R.family.members ? " · lives here with " + (R.family.members.length - 1) + " other" + (R.family.members.length === 2 ? "" : "s") : "") });
   }
   function isHome(p) { return /home|flat|house/i.test(p.kind || "") || /^(house|flat|home)\b/i.test(p.label || ""); }
   function label(t, x, y, col, bg, fs) {
@@ -394,8 +399,8 @@ LVS.WorldMap = (function () {
     h += "<div style='opacity:.8;font-size:12px;margin:2px 0 6px'>" + esc(areaAt(s.x, s.z)) + " · " + fmtDist(d) + " away</div>";
     if (s.desc) h += "<div style='font-size:12px;opacity:.9;margin-bottom:8px'>" + esc(s.desc) + "</div>";
     h += "<div style='display:flex;flex-wrap:wrap;gap:6px'>";
-    h += "<button data-c='nav'>🧭 Navigate</button>";
-    if (LVS.Autos && s.kind !== "auto") h += "<button data-c='auto'>🛺 Take an auto there</button>";
+    if (s.train) h += "<button data-c='train'>🚆 Go there by train</button>"; else h += "<button data-c='nav'>🧭 Navigate</button>";
+    if (!s.train && LVS.Autos && s.kind !== "auto") h += "<button data-c='auto'>🛺 Take an auto there</button>";
     if (s.kind === "res" || s.kind === "auto") h += "<button data-c='track'>" + (tracking && tracking.ref === s.ref ? "✖ Stop tracking" : "👁 Track") + "</button>";
     if (waypoint) h += "<button data-c='clear'>Clear route</button>";
     h += "<button data-c='x'>Close</button></div>";
@@ -404,7 +409,8 @@ LVS.WorldMap = (function () {
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
   function cardAction(c) {
     var s = selected; if (!s) return;
-    if (c === "nav") { setWaypoint(s.x, s.z, s.name, s.key); showToast("🧭 Route to " + s.name + " — follow the purple line"); closeMap(); }
+    if (c === "train") { closeMap(); LVS.Locals.travel(s.train); }
+    else if (c === "nav") { setWaypoint(s.x, s.z, s.name, s.key); showToast("🧭 Route to " + s.name + " — follow the purple line"); closeMap(); }
     else if (c === "auto") {
       setWaypoint(s.x, s.z, s.name, s.key);
       closeMap();
@@ -479,8 +485,8 @@ LVS.WorldMap = (function () {
     if (LVS.Islands) LVS.Islands.places().forEach(function (p) { if (!q || p.name.toLowerCase().indexOf(q) >= 0) out.push({ kind: "place", name: p.icon + " " + p.name, ref: p }); });
     pois.forEach(function (p) { if (p.place) return; var n = p.cat.icon + " " + p.name; if (!q || n.toLowerCase().indexOf(q) >= 0 || p.cat.name.toLowerCase().indexOf(q) >= 0) out.push({ kind: "poi", name: n, ref: p }); });
     if (LVS.Autos) LVS.Autos.autos().forEach(function (a) { var n = "🛺 " + a.plate + (a.driver ? " · " + a.driver.first : ""); if (!q || n.toLowerCase().indexOf(q) >= 0) out.push({ kind: "auto", name: n, ref: a }); });
-    if (LVS.Population && LVS.Population.residents) LVS.Population.residents().forEach(function (R) {
-      var n = R.first + (R.last ? " " + R.last : "");
+    others().forEach(function (R) {
+      var n = R.loc ? fullName(R) + " (" + R.loc.title + ")" : R.first + (R.last ? " " + R.last : "");
       if (q && n.toLowerCase().indexOf(q) < 0) return;
       out.push({ kind: "res", name: "🧍 " + n, ref: R });
     });
@@ -493,7 +499,7 @@ LVS.WorldMap = (function () {
     if (o.kind === "home") { showHome(o.ref); return; }
     if (o.kind === "place") { var p = o.ref; view.x = p.x; view.z = p.z; view.k = Math.max(view.k, 0.9); showCard({ kind: "place", key: p.key, name: p.icon + " " + p.name, x: p.x, z: p.z, desc: p.desc }); }
     else if (o.kind === "auto") { var a = o.ref, m = a.car.mesh.position; view.x = m.x; view.z = m.z; view.k = Math.max(view.k, 1.2); showCard({ kind: "auto", ref: a, name: "🛺 " + a.plate, x: m.x, z: m.z, desc: a.driver ? a.driver.first + " is driving it" + (a.job ? " — on a fare" : "") : "parked, no driver" }); }
-    else { var R = o.ref; view.x = R.x; view.z = R.z; view.k = Math.max(view.k, 1.4); showCard({ kind: "res", ref: R, name: R.first + (R.last ? " " + R.last : ""), x: R.x, z: R.z, desc: R.doing || "" }); }
+    else { var R = o.ref; view.x = R.x; view.z = R.z; view.k = Math.max(view.k, 1.4); showCard({ kind: "res", ref: R, name: R.loc ? fullName(R) : R.first + (R.last ? " " + R.last : ""), x: R.x, z: R.z, train: far(R), desc: R.doing || "" }); }
     list.style.display = "none"; dirty = true;
   }
 
@@ -503,7 +509,7 @@ LVS.WorldMap = (function () {
     function test(x, z, o, r) { var dd = Math.hypot(toX(x) - X, toY(z) - Y); if (dd < (r || bd) && dd < (best ? best.d : 1e9)) best = { d: dd, o: o }; }
     if (LVS.Islands) LVS.Islands.places().forEach(function (p) { test(p.x, p.z, { kind: "place", ref: p }); });
     if (LVS.Autos) LVS.Autos.autos().forEach(function (a) { test(a.car.mesh.position.x, a.car.mesh.position.z, { kind: "auto", ref: a }, 12 * d); });
-    if (view.k > 0.9 && LVS.Population && LVS.Population.residents) LVS.Population.residents().forEach(function (R) { if (!R.inside && !R.ride) test(R.x, R.z, { kind: "res", ref: R }, 9 * d); });
+    if (view.k > 0.9 && LVS.Population && LVS.Population.near) LVS.Population.near().forEach(function (R) { if (!R.inside && !R.ride) test(R.x, R.z, { kind: "res", ref: R }, 9 * d); });
     pois.forEach(function (p) { if (!hidden[p.cat.k] && !p.place) test(p.x, p.z, { kind: "poi", ref: p }, 14 * d); });
     var hp = homeOf && homeOf.family && homeOf.family.home;
     if (hp) test(hp.x, hp.z - 18 / view.k, { kind: "home", ref: homeOf }, 18 * d);
@@ -672,7 +678,7 @@ LVS.WorldMap = (function () {
         if (routePts) routePts[0] = { x: me.x, z: me.z };
       }
     }
-    if (tracking && tracking.kind === "res" && LVS.Population && LVS.Population.all().indexOf(tracking.ref) < 0) tracking = null;
+    if (tracking && tracking.kind === "res" && LVS.Population && LVS.Population.everyone().indexOf(tracking.ref) < 0) tracking = null;
     if (open && poiT >= 0) { poiT += dt; if (poiT > 4) refreshPois(); }
     if (tick > 0.2) { tick = 0; updateGuide(); if (open) draw(); }
   }

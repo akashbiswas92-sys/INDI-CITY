@@ -112,6 +112,19 @@
      { x, z, y, yaw, sit, k, kind }: sit true: a chair; kind: the piece, "counter", "desk2" ... Same object = same post:
      R.post = q takes it, R.post = null gives it back. Not kept after the building closes
 
+   ---- ADDED BY PART D (nothing above changes its meaning)
+     A local you PLAY (R.played): begin(R, act) only sets R.act and picks the place, they are never moved; goal(R, p) for them
+                              is the next point on the way to where they should be for R.act (null: not known); arrive(R) puts
+                              them in the pose on the spot (x, z, face, floorY, pose, lie, seatH)
+     A local let go AWAY from their place (you took the train home as them, then became somebody else): R.played false,
+                              R.hidden true and the root invisible. C puts the body away and their clock runs on as "away"
+     A local moved by others: Sight and Gestures walk them with R.path = loc.approachPath(x, z, R), R.state "walk", R.then
+                              { act, face }; Fight (R.ctl) and Gestures (R.gest) move them only through step(R, x, z)
+     LVS.Where also has place() (in a real place with residents?), level(A, B) (heights less than 1.6 apart) and open(A, B) (level,
+                              and no wall between them). Somebody of home is asked City.buildingAt wherever YOU are
+     LVS.Cast.world() → "home" | "mumbai" ..., worldOf(R or family), homeSpot() → where you last stood at home, pending()
+     R._acct, R._needs        their purse and hunger for the instructor's card, never saved
+
    Saves: nothing of theirs is saved except by the modules you meet them through (talk, brain, looks), by R.id.
 
    THIS IS A STAND-IN: the people, their families, jobs, tokens and a rough day on the clock are real; nobody has a body, so

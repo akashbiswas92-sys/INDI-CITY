@@ -170,7 +170,7 @@ window.LVS = window.LVS || {};
     var ud = (src && src.userData) || {};
     if (ud.bodyKind && childBodyLine(ud.bodyKind)) return true;
     if (CHILD_FILE.test(String(ud.srcUrl || "")) || CHILD_FILE.test(String(ud.fileName || ""))) return true;
-    var P = LVS.Population, Rs = P && P.all ? P.all() : [];
+    var P = LVS.Population, Rs = P && P.all ? P.all().concat(LVS.Locals ? LVS.Locals.people() : []) : [];
     if (ud.residentId !== undefined) for (var i = 0; i < Rs.length; i++) if (Rs[i].id === ud.residentId && childPerson(Rs[i])) return true;
     var c = /^cast:(.+)$/.exec(modelId);
     if (c) for (var j = 0; j < Rs.length; j++) if (Rs[j].bodyOf === c[1] && childPerson(Rs[j])) return true;
@@ -535,7 +535,7 @@ window.LVS = window.LVS || {};
   function namesAChild(text, adultOf) {
     var t = Date.now(), P = LVS.Population;
     if (t - kidNames.at > 10000 && P) {
-      var n = P.all().filter(function (O) { return !adultOf(O) && O.first; }).map(function (O) { return O.first.replace(/[^\w]/g, ""); }).filter(Boolean);
+      var n = P.all().concat(LVS.Locals ? LVS.Locals.people() : []).filter(function (O) { return !adultOf(O) && O.first; }).map(function (O) { return O.first.replace(/[^\w]/g, ""); }).filter(Boolean);
       kidNames = { at: t, re: n.length ? new RegExp("\\b(" + n.join("|") + ")\\b", "i") : null };
     }
     return !!(kidNames.re && kidNames.re.test(text));

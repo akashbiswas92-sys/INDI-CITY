@@ -49,12 +49,13 @@ LVS.Collide = (function () {
     if (st.away) hitT.set(p, performance.now());
     else if (!p.inVehicle) out.push({ who: "player", x: p.x, z: p.z, r: 0.33, mover: true, set: function (x, z) { p.x = x; p.z = z; if (p.root) { p.root.position.x = x; p.root.position.z = z; } } });
     var P = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
-    if (P) P.residents().forEach(function (R) {
+    if (P) P.near().forEach(function (R) {
       if (!R.root || !R.root.visible || R.inCar || R.driving || R.ride || R.state === "ride" || R.grabbed || R.studioAway) return;      // riding in an auto: part of it, never run over by it (🎬 on a studio stage: not here)
       if (Math.abs(R.x - p.x) > R0 || Math.abs(R.z - p.z) > R0) return;
       var pair = R.gest && (R.gest.pair || R.gest.target);
       out.push({ who: R, x: R.x, z: R.z, r: 0.26, mover: R.state === "walk" && !pair, fixed: !!(R.lie || R.seat !== undefined && R.state === "stay" || R.bathing || pair),
-        set: function (x, z) { R.x = x; R.z = z; } });
+        set: R.loc ? function (x, z) { var q = LVS.Locals.step(R, x, z); this.x = R.x = q.x; this.z = R.z = q.z; }      // 👪 of a real place: along their floor (js/06dd-locals.js)
+          : function (x, z) { R.x = x; R.z = z; } });
     });
     (st.peds || []).forEach(function (q) {
       if (q.off || !q.mesh || !q.mesh.visible || q.studioAway) return;
@@ -69,7 +70,7 @@ LVS.Collide = (function () {
     // people bump into each other: a mover is pushed out; someone standing still gives way by (1 - strength)
     if (sP.solid) for (i = 0; i < L.length; i++) for (j = i + 1; j < L.length; j++) {
       var a = L[i], b = L[j], dx = a.x - b.x, dz = a.z - b.z, rr = a.r + b.r, d2 = dx * dx + dz * dz;
-      if (d2 >= rr * rr || (!a.mover && !b.mover)) continue;
+      if (d2 >= rr * rr || (!a.mover && !b.mover) || !LVS.Where.level(a.who, b.who)) continue;      // (a real place: not through a ceiling)
       if (a.who !== "player" && b.who !== "player" && LVS.ActionStudio && LVS.ActionStudio.linked && LVS.ActionStudio.linked(a.who, b.who)) continue;
       if ((a.who === "player" || b.who === "player") && LVS.ActionStudio && LVS.ActionStudio.holding && LVS.ActionStudio.holding(a.who === "player" ? b.who : a.who)) continue;
       var d = Math.sqrt(d2) || 1e-3, ov = rr - d, nx = d2 > 1e-8 ? dx / d : 1, nz = d2 > 1e-8 ? dz / d : 0;
@@ -89,7 +90,7 @@ LVS.Collide = (function () {
       var cp = c.mesh.position, cr = (c.radius || 1.5), sp = Math.abs(c.speed || 0);
       if (Math.abs(cp.x - st.player.x) > R0 + 6 || Math.abs(cp.z - st.player.z) > R0 + 6) return;
       L.forEach(function (o) {
-        var nx, nz, rr, d;
+        var nx, nz, rr, d; if (!LVS.Where.level(o.who, cp)) return;
         if (VB) {
           var bh = VB(c, o.x, o.z, o.r); if (!bh) return;
           nx = bh.nx; nz = bh.nz; d = 0; rr = bh.pen;
@@ -115,7 +116,7 @@ LVS.Collide = (function () {
         if (!isFinite(tx) || !isFinite(tz)) return;
         if (LVS.Islands && LVS.Islands.step) { var stp = LVS.Islands.step(ox, oz, tx, tz); tx = stp.x; tz = stp.z; }   // never into the sea
         var lv = o.who === "player" ? (st.player.lv || 0) : (o.who.lv || 0);
-        var rc = LVS.Physics.resolveCircle(tx, tz, o.r, 0, lv); tx = rc.x; tz = rc.z;     // nor through a wall
+        var rc = o.who.loc ? { x: tx, z: tz } : LVS.Physics.resolveCircle(tx, tz, o.r, 0, lv); tx = rc.x; tz = rc.z;     // nor through a wall
         o.x = tx; o.z = tz; o.set(o.x, o.z);
         if (sp > 4 && sV.strength > 0) hitBy(o, c, sp);
       });
@@ -132,7 +133,7 @@ LVS.Collide = (function () {
       if (o.who === "player") { if (F._hurtPlayer && st.player.inVehicle !== c) F._hurtPlayer(dmg, { x: c.mesh.position.x, z: c.mesh.position.z }); }
       else if (o.who.name && o.who.root) {
         // run down by YOUR car: they're hurt and it's on you; by traffic: a fright
-        if (st.player.inVehicle === c && F._hitResident && KIDS.carHurts(o.who) /* 🛡 a car never hurts a child: js/00c-children.js */) F._hitResident(o.who, dmg, c.mesh.position.x, c.mesh.position.z);
+        if (st.player.inVehicle === c && F._hitResident && KIDS.carHurts(o.who) /* 🛡 a car never hurts a child: js/00c-children.js */) F._hitResident(o.who, dmg, o.who.loc ? 0 : c.mesh.position.x, o.who.loc ? 0 : c.mesh.position.z);
         else if (LVS.Gestures) LVS.Gestures.play(o.who, o.who.role === "kid" ? "cry" : "shake_head");
       }
     } catch (e) {}
@@ -148,7 +149,7 @@ LVS.Collide = (function () {
     else if (cat === "building") { ["city", "settlements"].forEach(function (n) { var g = S.getObjectByName(n); if (g) out.push(g); }); }
     else if (cat === "people") {
       var P = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
-      if (P) P.residents().forEach(function (R) { if (R.root) out.push(R.root); });
+      if (P) P.near().forEach(function (R) { if (R.root) out.push(R.root); });
       (st.peds || []).forEach(function (q) { if (q.mesh && !q.off) out.push(q.mesh); });
     }
     return out;

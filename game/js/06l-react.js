@@ -85,7 +85,8 @@ LVS.React = (function () {
   function kidObs(R) { return LVS.Sight ? LVS.Sight.isChild(R) : KIDS.hasKidRole(R); }   // 🛡 a child looking (js/00c-children.js)
   function now() { return st.elapsed; }
   function P() { return LVS.Population; }
-  function bldg(x, z) { return LVS.City && LVS.City.buildingAt ? LVS.City.buildingAt(x, z) : null; }
+  // in the same room, building or street as each other (📍 js/06da-where.js; at home exactly the building of js/03b-city.js)
+  function together(A, B) { return LVS.Where.same(A, B); }
   function rngF(seed) { var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function bravery(R) {
     var ai = LVS.Brain && R.brain ? LVS.Brain.bravery(R) : null;
@@ -97,7 +98,7 @@ LVS.React = (function () {
     var p = st.player, F = LVS.Fight && LVS.Fight._me, car = p.inVehicle;
     if (F && F.down) return "down";
     if (!car && LVS.Brain && LVS.Brain.playerLook) {
-      var look = LVS.Brain.playerLook(true), home = p.resident && bldg(p.x, p.z) === p.resident.family.home.building;
+      var look = LVS.Brain.playerLook(true), home = p.resident && LVS.Where.home(p.resident);
       if (!home && look === LVS.Brain.NAKED) return "naked";
       if (!home && /^only /.test(look)) return "undies";
     }
@@ -234,11 +235,11 @@ LVS.React = (function () {
   }
   function greet(t, aiOn) {
     if (t - lastGreet < 6 || st.player.inVehicle) return false;
-    var p = st.player, inB = bldg(p.x, p.z), pp = P(), best = null, SG = sight();
-    pp.residents().forEach(function (R) {
+    var p = st.player, pp = P(), best = null, SG = sight();
+    pp.near().forEach(function (R) {
       if (!R.root || R.ctl || R.bathing || R.talk || R.convo || (R.lie && R.state === "stay")) return;
       if ((R.act === "sleep" || R.act === "nap") && R.state !== "walk") return;
-      if (R.greetT > t - 150 || bldg(R.x, R.z) !== inB) return;
+      if (R.greetT > t - 150 || !together(R, "player")) return;
       var d = Math.hypot(R.x - p.x, R.z - p.z);
       if (d < 2.5 || d > 9) return;
       if (SG && !SG.sees(R, "player")) return;                    // 👁 only if they can see you
@@ -277,10 +278,10 @@ LVS.React = (function () {
   // now and then, the nearest brained resident just reacts to you, open-minded
   function glance(t) {
     if (t - lastAI < 45 || t - lastGlance < 45 || st.player.inVehicle) return;
-    var p = st.player, inB = bldg(p.x, p.z), best = null;
-    P().residents().forEach(function (R) {
+    var p = st.player, best = null;
+    P().near().forEach(function (R) {
       if (!R.brain || !R.root || R.ctl || R.talk || R.convo || R.bathing || (R.lie && R.state === "stay") || R.reactAI > t - 150) return;
-      if (bldg(R.x, R.z) !== inB) return;
+      if (!together(R, "player")) return;
       var d = Math.hypot(R.x - p.x, R.z - p.z);
       if (d < 8 && (!best || d < best.d) && (!sight() || LVS.Sight.sees(R, "player"))) best = { R: R, d: d };
     });
@@ -320,13 +321,13 @@ LVS.React = (function () {
   var COVER = ["Arre! Wait, wait — let me put something on!", "Don't look! One second!", "Knock first, na!", "Oh! Give me a minute to get dressed!"];
   function clockMin() { var c = P().clock; return c.day * 1440 + c.min; }
   function comfort(R, t) {
-    var B = LVS.Brain, pp = P(); if (!B || !B.mayUndress || !pp.undress) return false;
+    var B = LVS.Brain, pp = P(); if (!B || !B.mayUndress || !pp.undress || R.loc) return false;      // (nobody of a real place undresses)
     var h = pp.clock.min / 60, night = h >= 21.5 || h < 5.5;
     if (R.undressed) {
       if (R.ctl || R.talk || R.gest) return true;
       var stay = B.mayUndress(R) && (night || clockMin() - (R.undressedMin || 0) < 120);
       if (stay) return true;
-      var others = bldg(R.x, R.z) === R.family.home.building && !B.mayUndress(R) && B.comfortOf(R) !== "bath";
+      var others = LVS.Where.home(R) && !B.mayUndress(R) && B.comfortOf(R) !== "bath";
       pp.dress(R); R.bareSince = null;
       if (others && t - lastShout > 1) { LVS.Talk.shout(R, pick(COVER)); lastShout = t; if (LVS.Gestures) LVS.Gestures.play(R, "cross_arms"); }
       return true;
@@ -345,13 +346,13 @@ LVS.React = (function () {
     var pp = P(), B = LVS.Brain, R = S;
     if (!pp || !pp.residents || R.studioAway) return;              // 🎬 on a studio stage: nobody in the city sees them
     if (t - lastShout < 1.3) return;
-      var SG = sight(), rb = SG ? null : bldg(R.x, R.z);
-      var L = LINES[k], ob = pp.residents().filter(function (O) {
+      var SG = sight();
+      var L = LINES[k], ob = pp.near().filter(function (O) {
         if (O === R || !O.root || O.played || O.ctl || O.bathing || O.talk || O.studioAway || (O.lie && O.state === "stay") || asleep(O)) return false;
         var d = Math.hypot(O.x - R.x, O.z - R.z); O._rd = d;
         if (d > (SG ? 26 : 13) || (O.reactT && O.reactT["r" + R.id] > t - 60)) return false;
         if (SG) return !!SG.notice(O, "r" + R.id, R, t);          // 👁 only those who can see them (js/06s-sight.js)
-        return bldg(O.x, O.z) === rb;
+        return together(O, R);
       }).sort(function (a, b) { return a._rd - b._rd; })[0];
       if (ob) {
         (ob.reactT = ob.reactT || {})["r" + R.id] = t; lastShout = t;
@@ -383,13 +384,13 @@ LVS.React = (function () {
   }
   function selfAware(t) {
     var pp = P(), B = LVS.Brain;
-    pp.residents().forEach(function (R) {
+    pp.near().forEach(function (R) {
       if (R.studioAway) return;                                  // 🎬 on a studio stage (js/01d-studioplace.js): back in the city later
       if (!KIDS.hasKidRole(R) && comfort(R, t)) return;           // 🛡 a child is never at ease undressed (js/00c-children.js)
       var k = exposedOf(R);
       if (!k) { if (R.bareSince) { R.bareSince = null; R.goHome = false; } dropGoal(R); return; }
       if (!R.bareSince) R.bareSince = { t: t, key: k };
-      var E = R.bareSince, home = bldg(R.x, R.z) === R.family.home.building;
+      var E = R.bareSince, home = !!R.loc || LVS.Where.home(R);      // (in a real place they dress where they stand)
       if (R.talk) return;
       var busyMe = R.ctl || R.convo || R.gest;
       if (home) {
@@ -449,7 +450,7 @@ LVS.React = (function () {
     if (LVS.Sight) LVS.Sight.tick();                // 👁 people who turned or walked over go back to their day
     var key = spectacle();
     if (!key) { if (!greet(now(), aiOn0) && aiOn0) glance(now()); return; }
-    var L = LINES[key], p = st.player, inB = bldg(p.x, p.z), t = now(), shouted = 0;
+    var L = LINES[key], p = st.player, t = now(), shouted = 0;
     // 👁 what can be heard as well as seen: sirens and shouting, a roaring engine (metres)
     var SG = sight(), loud = key === "chase" ? 16 : key === "speed" ? 12 : 0, so = loud ? { loud: loud } : null;
     // brained residents remember it, and pass it on (js/06k-brain.js)
@@ -459,7 +460,7 @@ LVS.React = (function () {
       LVS.Brain.note("sight", L.news.replace("{car}", (p.inVehicle && p.inVehicle.desc) || "car"), p.x, p.z, { r: 18, target: "player", bare: bareKey(key), loud: loud });
     }
     // residents: the closest first
-    var near = pp.residents().filter(function (R) {
+    var near = pp.near().filter(function (R) {
       if (!R.root || R.ctl || R.bathing || R.talk || R.studioAway || (R.lie && R.state === "stay")) return false;
       if ((R.act === "sleep" || R.act === "nap") && R.state !== "walk") return false;
       var d = Math.hypot(R.x - p.x, R.z - p.z);
@@ -472,7 +473,7 @@ LVS.React = (function () {
         R._rd = d; R._rs = s;
         return true;
       }
-      if (d > (key === "speed" ? 9 : 13) || bldg(R.x, R.z) !== inB) return false;
+      if (d > (key === "speed" ? 9 : 13) || !together(R, "player")) return false;
       R._rd = d; R._rs = null;
       return true;
     }).sort(function (a, b) { return a._rd - b._rd; });

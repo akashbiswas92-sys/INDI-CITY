@@ -359,13 +359,23 @@ LVS.Brain = (function () {
   function ageWord(R) { if (R.age) return (fem(R) ? "woman" : "man") + ", " + Math.floor(R.age) + " years old"; return R.role === "elder" ? (fem(R) ? "grandmother, in her 70s" : "grandfather, in his 70s") : (fem(R) ? "woman, 30s-40s" : "man, 30s-40s"); }
   function jobWord(R) {
     if (!R.job) return R.role === "elder" ? "retired" : "runs the home";
+    if (R.loc) return R.job.what + " at " + (R.job.place.label || "work");
     if (R.job.custom) return R.job.custom.name + " at " + (R.job.place.label || "work");
     if (R.job.kind === "shopkeeper") return "shopkeeper at " + (R.job.place.label || "a shop");
     return { doctor: "doctor at the City Hospital", teacher: "teacher at the school", police: "police officer at the station" }[R.job.kind] || R.job.kind;
   }
+  /* what O is to R in a family of a real place, whose ages are given (js/06db-localsdata.js): 16 years make a generation, 38 two.
+     Two of one generation, a man and a woman, are a couple, unless both are under 25 with somebody older at home */
+  function kin(R, O) {
+    var f = fem(O), g = (O.age || 0) - (R.age || 0);
+    if (g >= 38) return f ? "grandmother" : "grandfather"; if (g >= 16) return f ? "mother" : "father";
+    if (g <= -38) return f ? "granddaughter" : "grandson"; if (g <= -16) return f ? "daughter" : "son";
+    var young = R.role === "kid" || O.role === "kid" || R.age < 25 && O.age < 25 && R.family.members.some(function (M) { return M.age - Math.max(R.age, O.age) >= 16; });
+    return f !== fem(R) && !young ? (f ? "wife" : "husband") : f ? "sister" : "brother";
+  }
   function relation(R, O) {
     if (R.family !== O.family) return null;
-    var f = fem(O);
+    var f = fem(O); if (R.loc) return kin(R, O);
     if (O.famRole === "child") return f ? "daughter" : "son";
     if (R.famRole === "child") return O.role === "elder" ? (f ? "grandmother" : "grandfather") : (f ? "mother" : "father");
     if (O.role === "elder") return f ? "mother" : "father";
@@ -375,9 +385,10 @@ LVS.Brain = (function () {
   function store(R) { try { return JSON.parse(localStorage.getItem("lvs-brain-" + R.id) || "null"); } catch (e) { return null; } }
   function keep(R) { if (R.brain) try { localStorage.setItem("lvs-brain-" + R.id, JSON.stringify(R.brain)); } catch (e) {} }
   function attach(R) { if (!R.brain) { var b = store(R); if (b) R.brain = b; } return R.brain; }
+  function hood(R) { return R.loc ? R.loc.title + ", an old quarter of Mumbai by the sea" : "a Mumbai bayfront neighbourhood"; }
   function facts(R) {
     var fam = R.family.members.filter(function (m) { return m !== R; }).map(function (m) { return m.first + " (" + relation(R, m) + ")"; });
-    return R.name + ", " + ageWord(R) + ", " + jobWord(R) + ". Lives at " + (R.family.home.label || "home") + " in a Mumbai bayfront neighbourhood" +
+    return R.name + ", " + ageWord(R) + ", " + jobWord(R) + ". Lives at " + (R.family.home.label || "home") + " in " + hood(R) +
       (fam.length ? " with " + fam.join(", ") : "") + ".";
   }
   function makeProfile(R) {
@@ -390,7 +401,7 @@ LVS.Brain = (function () {
       '"likes": ["3 things"], "dislikes": ["2 things"], "dream": "1 sentence", "bravery": number 0-1, "chatty": number 0-1, ' +
       '"early": number of hours they get up earlier (-) or later (+) than usual, between -1 and 1, ' +
       '"voice": one of ' + JSON.stringify(voices) + ', "voiceStyle": "a few words on tone, pace and accent for a voice actor"' +
-      (KIDS.asksComfort(R, adult) /* 🛡 a child is never asked: js/00c-children.js */ ? ', "comfort": where they are at ease being undressed, one of ' + JSON.stringify(COMFORT_KEYS) + ' (bath = only in the bath; alone = alone at home; spouse = at home with their husband or wife; family = at home with the adults they live with)' : '') + '}';   // 🛡 never asked for a child
+      (KIDS.asksComfort(R, adult) && !R.loc /* 🛡 a child is never asked: js/00c-children.js */ ? ', "comfort": where they are at ease being undressed, one of ' + JSON.stringify(COMFORT_KEYS) + ' (bath = only in the bath; alone = alone at home; spouse = at home with their husband or wife; family = at home with the adults they live with)' : '') + '}';   // 🛡 never asked for a child
     pending[R.id] = askJSON(sys, prompt, null, R.talk ? "high" : "low").then(function (o) {
       var b = R.brain = {
         v: 1, personality: String(o.personality || ""), traits: (o.traits || []).slice(0, 5).map(String), speech: String(o.speech || ""),
@@ -599,10 +610,11 @@ LVS.Brain = (function () {
     // 🎬 away in a studio (js/01d-studioplace.js): what you and the people on the stage do there stays there
     var stage = !!(st.away && (text.indexOf("{you}") >= 0 || (o.by && o.by.studioAway)));
     if (text.indexOf("{you}") >= 0) text = text.split("{you}").join(playerTag());
-    var at = absMin(), r = o.r || 20, speech = kind === "say", inB = bldg(x, z);
+    var at = absMin(), r = o.r || 20, speech = kind === "say", W = LVS.Where, p0 = st.player;
+    var spot = !W.place() ? { x: x, z: z } : o.by && o.by.x !== undefined ? o.by : Math.hypot(p0.x - x, p0.z - z) < 2.5 ? "player" : { x: x, y: p0.y, z: z }, inB = W.of(spot);
     if (!stage) { log.push({ at: at, kind: kind, t: text, x: x, z: z }); if (log.length > 80) log.shift(); }
     var SG = LVS.Sight && LVS.Sight.on() ? LVS.Sight : null, tgt = o.target || o.by || { x: x, z: z };
-    pp.all().forEach(function (R) {
+    pp.folk().forEach(function (R) {
       if (!R.brain || R.played || R === o.by || (o.skip && o.skip.indexOf(R) >= 0) || !R.root) return;
       if (st.away && !!R.studioAway !== stage) return;
       if (!KIDS.mayHearBare(R, o, adult)) return;                      // 🛡 a child never keeps anything about someone undressed (js/00c-children.js)
@@ -613,7 +625,7 @@ LVS.Brain = (function () {
         var sv = SG.canSee(R, tgt, o.loud ? { loud: o.loud } : null);
         if (!sv.seen) { if (d > r * 0.5 && sv.how !== "heard") return; heard = true; }
       }
-      if (!heard && bldg(R.x, R.z) !== inB) { if (speech || d > r * 0.5) return; heard = true; }
+      if (!heard && (W.of(R) !== inB || !W.level(R, spot))) { if (speech || d > r * 0.5) return; heard = true; }
       var b = R.brain, list = speech ? (b.heard = b.heard || []) : (b.seen = b.seen || []);
       var t = text.split(R.name).join("you");
       if (list.length && list[list.length - 1].t === t) return;
@@ -631,6 +643,7 @@ LVS.Brain = (function () {
       if (R.ride.driver) return "driving your auto-rickshaw " + A.plate + " (" + (LVS.Islands ? LVS.Islands.areaAt(R.x, R.z) : "on the road") + ")";
       return "riding in the back of " + (A.driver ? A.driver.first + "'s" : "an") + " auto-rickshaw, now at " + (LVS.Islands ? LVS.Islands.areaAt(R.x, R.z) : "the road");
     }
+    if (R.loc) return R.inside ? (LVS.Where.home(R) ? "at home (" + R.family.home.label + ")" : "inside " + R.inside.label) : "out in the street in " + R.loc.title;
     if (LVS.Islands && (R.z < -211 || R.x > 55)) return "at " + LVS.Islands.areaAt(R.x, R.z);
     var b = bldg(R.x, R.z);
     if (b) return b === R.family.home.building ? "at home (" + (b.label || "home") + ")" : "inside " + (b.label || "a building");
@@ -651,11 +664,11 @@ LVS.Brain = (function () {
   /* 👁 with real sight (js/06s-sight.js): the people they can see (where: in front, to the left …)
      and those right beside them or that they can hear; nobody behind a wall */
   function surroundings(R) {
-    var pp = P(), me = st.player.resident, inB = bldg(R.x, R.z), ppl = [], SG = LVS.Sight && LVS.Sight.on() ? LVS.Sight : null;
-    pp.all().forEach(function (O) {
+    var pp = P(), me = st.player.resident, W = LVS.Where, inB = W.of(R), ppl = [], SG = LVS.Sight && LVS.Sight.on() ? LVS.Sight : null;
+    pp.folk().forEach(function (O) {
       if (O === R || O === me || !O.root || !!O.studioAway !== !!R.studioAway) return;     // (🎬 the stage and the city don't see each other)
       var d = Math.hypot(O.x - R.x, O.z - R.z), sv = null;
-      if (d > (inB ? 12 : 20) || bldg(O.x, O.z) !== inB) return;
+      if (d > (inB ? 12 : 20) || W.of(O) !== inB || !W.level(O, R)) return;
       if (SG) { sv = SG.canSee(R, O, { loud: 5 }); if (!sv.seen && !(sv.how === "heard" && d < 5)) return; }
       ppl.push({ O: O, d: d, sv: sv });
     });
@@ -746,7 +759,7 @@ LVS.Brain = (function () {
   }
   function dressFor(R, name) {
     var pp = P(); if (!R || !R.brain || !pp || wardrobeNames(R).indexOf(name) < 0) return false;
-    var home = bldg(R.x, R.z) === R.family.home.building;
+    var home = LVS.Where.home(R) || !!R.loc;                  // (someone of a real place changes when their day next takes them home)
     R.brain.wantNow = { name: name, until: absMin() + 240, back: !home };
     if (!home) R.goHome = true;
     if (!home && !R.ctl) try { pp.begin(R, "tv", false); } catch (e) {}
@@ -755,10 +768,10 @@ LVS.Brain = (function () {
   }
   function dressing() {
     var pp = P(); if (!pp || !pp.ready || !pp.ready() || !on() || !pp.changeOutfit) return;
-    pp.all().forEach(function (R) {
+    pp.folk().forEach(function (R) {
       var b = R.brain;
       if (!b || R.played || !R.root || R.ctl || R.bathing || R.undressed || R.talk || R.convo || R.state === "ctl" || sleeping(R)) return;
-      if (bldg(R.x, R.z) !== R.family.home.building) return;
+      if (!LVS.Where.home(R)) return;
       var name = wantWear(R); if (!name) return;
       var o = pp.wardrobeOf(R).filter(function (x) { return x.name === name; })[0];
       if (!o) return;
@@ -822,6 +835,7 @@ LVS.Brain = (function () {
   var COMFORT = { bath: "only in the bath", alone: "alone at home", spouse: "at home with their husband or wife", family: "at home with the family they live with" };
   var COMFORT_KEYS = Object.keys(COMFORT);
   function comfortOf(R) {
+    if (R.loc) return "bath";                                               // nobody of a real place undresses
     var c = R.brain && R.brain.comfort;
     return COMFORT[c] ? c : R.comfort || (R.comfort = COMFORT_KEYS[R.seed % 4] === "family" ? "bath" : COMFORT_KEYS[R.seed % 4]);
   }
@@ -846,7 +860,7 @@ LVS.Brain = (function () {
   function mayUndress(R) {
     if (!R || R.played || !R.root || R.bathing || R.body && R.body !== R.personal) return false;
     if (!KIDS.mayUndressAtAll(R, adult)) return false;                       // 🛡 CHILD-SAFETY HARD CHECK (6): a child never undresses (js/00c-children.js)
-    if (comfortOf(R) === "bath" || bldg(R.x, R.z) !== R.family.home.building) return false;
+    if (R.loc || comfortOf(R) === "bath" || bldg(R.x, R.z) !== R.family.home.building) return false;
     return watchers(R).every(function (O) { return O === "player" ? okWith(R, "player") : okWith(R, O); });
   }
   function comfortText(R) {
@@ -907,17 +921,19 @@ LVS.Brain = (function () {
   }
   function situation(R) {
     var pp = P(), fam = R.family.members.filter(function (m) { return m !== R; }).map(function (m) { return m.first + " is " + (m.doing || "around"); });
-    var places = (LVS.City && LVS.City.places ? LVS.City.places() : []).filter(function (q) { return q.label; }).slice(0, 14).map(function (q) { return q.label; });
+    var places = (R.loc ? LVS.Locals.placesFor(R) : LVS.City && LVS.City.places ? LVS.City.places() : []).filter(function (q) { return q.label; }).slice(0, 14).map(function (q) { return q.label; });
     return "Time: " + pp.clockText() + " on day " + pp.clock.day + ". You are " + (R.doing || "at home") + "." +
       (fam.length ? " Your family: " + fam.join("; ") + "." : "") + (places.length ? " Places in the neighbourhood: " + places.join(", ") + "." : "") + gazetteer(R);
   }
   var gazCache = null;
   // the part of the world that is the same for everyone (📱: sent first, so the phone's AI reuses it: askJSON)
   function worldStatic() {
+    if (LVS.Where.place()) return "";                       // (that is the home district's world; a real place's people get their own words)
     if (!gazCache && LVS.Islands && LVS.Islands.places) gazetteer(null);
     return (gazCache || "") + (LVS.Settlements && LVS.Settlements.describe ? LVS.Settlements.describe() : "") + (LVS.WorldStudio && LVS.WorldStudio.describe ? LVS.WorldStudio.describe() : "");
   }
   function gazetteer(R) {
+    if (R && R.loc) return " The wider world you know well: " + hood(R) + ", with its seafront, its market and its little lanes; the local train takes you to the rest of the city. Right now you are " + placeOf(R) + ".";
     var I = LVS.Islands; if (!I || !I.places) return "";
     if (!gazCache) {
       var far = I.places().map(function (p) {
@@ -948,7 +964,7 @@ LVS.Brain = (function () {
       : "\nAnswer as JSON: {\"say\": \"your words, or empty\", \"action\": one of " + JSON.stringify(REACTS) + ", \"thought\": \"what you privately think, 1 sentence\"" +
       (LVS.Gestures ? ", \"move\": \"a body movement, or empty: one of " + JSON.stringify(movesFor(R, null).solo) + ", or with someone: " + movesFor(R, null).pairs.join(", ") + ", or any other short move name (it will be learned)\"" +
         ", \"with\": \"the name of the person (from the people around you) for a move done with someone, 'them' for the person you noticed, or empty\"" : "");
-    var sys = "You are " + R.name + " in a life-simulation game set in a Mumbai bayfront neighbourhood. " + facts(R) +
+    var sys = "You are " + R.name + " in a life-simulation game set in " + hood(R) + ". " + facts(R) +
       "\nPersonality: " + b.personality + " Traits: " + b.traits.join(", ") + ". How you speak: " + b.speech +
       "\nRules: " + selfRule() + " " + tone(R) + " Bravery " + b.bravery.toFixed(1) + "/1." +
       "\nYou have an open mind: react to whatever you notice however you genuinely would — greet, tease, ask, worry, gossip, scold, flirt, joke, ignore. One short line you say or call out loud (Indian English, a little Hindi is fine), or nothing if you'd just carry on." +
@@ -966,7 +982,7 @@ LVS.Brain = (function () {
         nm = String(nm || "").toLowerCase().trim(); if (!nm) return null;
         if (/^(them|you|the player)$/.test(nm)) return "player";
         var me = st.player.resident; if (me && (me.name.toLowerCase() === nm || me.first.toLowerCase() === nm)) return "player";
-        return P().all().filter(function (O) { return O !== R && O.root && !O.played && (O.name.toLowerCase() === nm || O.first.toLowerCase() === nm) && Math.hypot(O.x - R.x, O.z - R.z) < 15; })[0] || null;
+        return P().folk().filter(function (O) { return O !== R && LVS.Where.level(O, R) && O.root && !O.played && (O.name.toLowerCase() === nm || O.first.toLowerCase() === nm) && Math.hypot(O.x - R.x, O.z - R.z) < 15; })[0] || null;
       };
       out.with = near(o.with); out.feel = o.feel;
       guardAnswer(R, out, out.with);                                       // 🛡 CHILD-SAFETY HARD CHECK (1, 2)
@@ -983,7 +999,7 @@ LVS.Brain = (function () {
     var b = R.brain;
     var blocked = guardInput(R, said);                                     // 🛡 CHILD-SAFETY HARD CHECK (3)
     if (blocked) return Promise.resolve(blocked);
-    var sys = "You are " + R.name + " in a life-simulation game set in a Mumbai bayfront neighbourhood. " + facts(R) +
+    var sys = "You are " + R.name + " in a life-simulation game set in " + hood(R) + ". " + facts(R) +
       "\nPersonality: " + b.personality + " Traits: " + b.traits.join(", ") + ". How you speak: " + b.speech +
       " Likes: " + b.likes.join(", ") + ". Dislikes: " + b.dislikes.join(", ") + ". Your dream: " + b.dream + "." +
       "\nRules: " + selfRule() + " You know yourself: your body, your clothes, how you feel, your memories and your own private thoughts (each message tells you about yourself right now). Speak naturally in 1-3 short sentences (Indian English, a little Hindi is fine). " +

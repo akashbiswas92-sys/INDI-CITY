@@ -322,7 +322,7 @@ LVS.SoftBody = (function () {
     var w = playerWho(); if (w && !w.kid && p.rig) out.push({ rig: p.rig, who: w });
     // grown-up resident women nearby (never a child)
     var POP = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null;
-    if (POP && cam) POP.residents().forEach(function (R) {
+    if (POP && cam) POP.near().forEach(function (R) {
       if (kidR(R) || R.kind !== "woman" || !R.rig || !R.root || !R.root.visible) return;
       if (R.root.position.distanceTo(cam) > 30) return;
       out.push({ rig: R.rig, who: { key: "resident:woman", woman: true, name: R.name, R: R } });

@@ -307,7 +307,7 @@ LVS.Talk = (function () {
     var d = Math.hypot((R.x || 0) - lx, (R.z || 0) - lz, ((R.y || 0) + 1.5 - ly) * 0.6);
     if (d >= 30) return 0;
     var v = d <= 7 ? 1 : 1 - (d - 7) / 23;
-    var pin = null; try { pin = LVS.City && LVS.City.indoor ? LVS.City.indoor() : null; } catch (e) {}
+    var pin = null; try { pin = R.loc ? LVS.Where.of(LVS.Locals.watched() || "player") : LVS.City && LVS.City.indoor ? LVS.City.indoor() : null; } catch (e) {}
     if ((R.inside || null) !== (pin || null) && d > 4) v *= 0.5;
     return Math.max(0, Math.min(1, v * v));
   }
@@ -360,6 +360,7 @@ LVS.Talk = (function () {
     return O.first;
   }
   function relation(R, O) {      // "my wife", "my son"...
+    if (R.loc && LVS.Brain) return "my " + LVS.Brain.relation(R, O);
     if (R.role === "kid") {
       if (O.role === "kid") return fem(O) ? "my sister" : "my brother";
       if (O.role === "adult") return fem(O) ? "my mummy" : "my papa";
@@ -373,7 +374,23 @@ LVS.Talk = (function () {
   function he(O) { return fem(O) ? "she" : "he"; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   var SHOP_NAME = { grocery: "kirana store", cafe: "café", clothes: "clothes shop", pharmacy: "pharmacy", bakery: "bakery" };
+  /* someone of a real place (js/06dd-locals.js): R.job.kind says what sort of place they work at, R.job.what what they do
+     there ("selling kulfi"). trade(): the same words as at home for those the scripts below know; ware(): what they sell */
+  function trade(R) {
+    if (!R.job) return null; if (!R.loc) return R.job.kind;
+    var k = R.job.kind, w = R.job.what || "";
+    if (k === "school") return /teach/i.test(w) ? "teacher" : k;
+    if (k === "clinic") return /doctor|patients/i.test(w) ? "doctor" : k;
+    return k === "shop" || k === "cafe" || k === "chemist" || k === "cart" ? "shopkeeper" : k;
+  }
+  function ware(R) {
+    if (!R.loc) return R.job.place.shop;
+    var k = R.job.kind, w = (R.job.what || "") + " " + (R.job.place.label || "");
+    return k === "cafe" || /chai|tea|coffee/i.test(w) ? "cafe" : k === "chemist" ? "pharmacy" : /cloth|saree|tailor|garment/i.test(w) ? "clothes" : /baker|bread|cake/i.test(w) ? "bakery" :
+      /grocer|kirana|general|vegetable|\bveg\b/i.test(w) ? "grocery" : "stall";
+  }
   function jobDesc(R) {
+    if (R.loc) return "I'm " + R.job.what + (R.job.place.label ? ", over at " + R.job.place.label : "");
     var k = R.job.kind;
     if (k === "shopkeeper") return "I run the " + (R.job.place.label || SHOP_NAME[R.job.place.shop] || "shop").toLowerCase();
     if (k === "doctor") return "I'm a doctor at the hospital";
@@ -388,6 +405,8 @@ LVS.Talk = (function () {
   var NEXT_TXT = { sleep: "go to bed", nap: "have a little rest", bath: "have my bath", wash: "wash up", cook: "start cooking", eat: "eat",
     tv: "watch some TV", study: "do my homework", idle: "relax at home", school: "go to school", park: "go to the park", play: "go and play in the park",
     errand: "go shopping", visit: "visit friends", work: "go to work" };
+  var NEXT_LOC = { park: "take a walk by the sea", play: "go out and play", errand: "go to the market" };
+  function nextTxt(R, a) { return R.loc && NEXT_LOC[a] || NEXT_TXT[a]; }
   function nextAct(R) {
     var h = hour(), a = P._wanted(R, h);
     for (var s = 1; s < 200; s++) {
@@ -408,7 +427,7 @@ LVS.Talk = (function () {
     var a = M[0], b = M[1];
     function pair(x, y) { a = x; b = y; }
     // school: the teacher and the class
-    var teacher = M.filter(function (R) { return R.act === "work" && R.job && R.job.kind === "teacher"; })[0];
+    var teacher = M.filter(function (R) { return R.act === "work" && R.job && trade(R) === "teacher"; })[0];
     if (teacher && kids.length) {
       var k = rnd(kids), n = 2 + Math.floor(Math.random() * 7), m = 2 + Math.floor(Math.random() * 7);
       return rnd([
@@ -421,10 +440,10 @@ LVS.Talk = (function () {
       ]);
     }
     // shop: a customer and the shopkeeper
-    var keeper = M.filter(function (R) { return R.act === "work" && R.job && R.job.kind === "shopkeeper"; })[0];
+    var keeper = M.filter(function (R) { return R.act === "work" && R.job && trade(R) === "shopkeeper"; })[0];
     var buyer = M.filter(function (R) { return R.act === "errand"; })[0] || M.filter(function (R) { return R.act !== "work"; })[0];
     if (keeper && buyer) {
-      var kind = keeper.job.place.shop, c1 = call(buyer, keeper), c2 = fem(buyer) ? "madam" : "sir";
+      var kind = ware(keeper), c1 = call(buyer, keeper), c2 = fem(buyer) ? "madam" : "sir";
       var S = {
         grocery: [[[buyer, "One kilo rice and half a kilo of toor dal, please."], [keeper, "Here you are, " + c2 + ". That's ₹140."], [buyer, "So costly! Give me some coriander free, at least."], [keeper, "For you, always!"]],
           [[buyer, "Are the tomatoes fresh, " + c1 + "?"], [keeper, "Came this morning from the market!"]],
@@ -434,14 +453,16 @@ LVS.Talk = (function () {
         pharmacy: [[[buyer, "Something for a headache, please."], [keeper, "Take this after food, twice a day."]], [[buyer, "Do you have cough syrup?"], [keeper, "Yes. Is it for a child or an adult?"]]],
         clothes: [[[buyer, "Do you have this kurta in blue?"], [keeper, "Let me check in the back, " + c2 + "."]], [[keeper, "This colour will really suit you!"], [buyer, "How much is it?"], [keeper, "₹899, but for you ₹799."]]]
       };
+      S.stall = [[[buyer, "One, please. How much?"], [keeper, "Twenty rupees, " + c2 + "."]], [[buyer, "One more, " + c1 + ", it's too good."], [keeper, "Take, take! Same price."]], [[keeper, "Something for you, " + c2 + "?"], [buyer, "Let me see what you have."]]];
+      if (keeper.loc) S.grocery.pop();
       return rnd(S[kind] || S.grocery);
     }
     // two at work together
     var workers = M.filter(function (R) { return R.act === "work"; });
-    if (workers.length >= 2 && workers[0].job.kind === workers[1].job.kind) {
+    if (workers.length >= 2 && trade(workers[0]) === trade(workers[1])) {
       var w1 = workers[0], w2 = workers[1];
-      if (w1.job.kind === "doctor") return rnd([[[w1, "The patient in bed three needs a check-up."], [w2, "I'll go now."]], [[w2, "So many fever cases this week."], [w1, "It's the weather. Tell people to drink boiled water."]]]);
-      if (w1.job.kind === "police") return rnd([[[w1, "Anything to report?"], [w2, "All quiet on the main road."]], [[w2, "Did you see that car speeding?"], [w1, "If it comes again, we'll stop it."]]]);
+      if (trade(w1) === "doctor") return rnd([[[w1, "The patient in bed three needs a check-up."], [w2, "I'll go now."]], [[w2, "So many fever cases this week."], [w1, "It's the weather. Tell people to drink boiled water."]]]);
+      if (trade(w1) === "police") return rnd([[[w1, "Anything to report?"], [w2, "All quiet on the main road."]], [[w2, "Did you see that car speeding?"], [w1, "If it comes again, we'll stop it."]]]);
       return rnd([[[w1, "Chai break?"], [w2, "Five minutes, then back to work."]]]);
     }
     if (grown.length + kids.length < 2) return null;
@@ -516,7 +537,7 @@ LVS.Talk = (function () {
   function busy(R) { return R.ctl || R.talk || R.convo || (R.lie && R.state === "stay") || R.bathing || R.studioAway; }   // (🎬 on a studio stage: not in the city's chats)
   function scan() {
     var p = st.player, near = [];
-    P.residents().forEach(function (R) {
+    P.near().forEach(function (R) {
       if (!R.root || !R.root.visible || R.state !== "stay" || busy(R)) return;
       var d = Math.hypot(R.x - p.x, R.z - p.z);
       if (d < 26) near.push(R);
@@ -524,16 +545,16 @@ LVS.Talk = (function () {
     var used = {};
     near.forEach(function (R) {
       if (used[R.id] || (R.chatCD || 0) > now()) return;
-      var radius = R.act === "work" && R.job && R.job.kind === "teacher" ? 11 : 3.3;
+      var radius = R.act === "work" && R.job && trade(R) === "teacher" ? 11 : 3.3;
       var G = [R];
       near.forEach(function (O) {
         if (O === R || used[O.id] || (O.chatCD || 0) > now()) return;
         if (O.inside !== R.inside) return;
-        if (Math.hypot(O.x - R.x, O.z - R.z) < radius) G.push(O);
+        if (Math.hypot(O.x - R.x, O.z - R.z) < radius && (!R.loc || LVS.Where.open(R, O))) G.push(O);
       });
       // a shopkeeper with no customer calls out to you
-      if (G.length === 1 && R.act === "work" && R.job.kind === "shopkeeper" && !st.away && Math.hypot(R.x - p.x, R.z - p.z) < 6 && Math.random() < 0.5) {
-        var sh = R.job.place.shop;
+      if (G.length === 1 && R.act === "work" && trade(R) === "shopkeeper" && !st.away && Math.hypot(R.x - p.x, R.z - p.z) < 6 && (!R.loc || LVS.Where.open("player", R)) && Math.random() < 0.5) {
+        var sh = ware(R);
         var call1 = { grocery: "Aaiye, aaiye! Fresh vegetables, best price!", cafe: "Hot chai, hot samosa! Come, sit!", bakery: "Fresh pav, just out of the oven!",
           pharmacy: "Need anything? Just ask.", clothes: "New stock has come! Have a look!" }[sh] || "Come in, have a look!";
         start([[R, call1]], [R]); used[R.id] = 1; return;
@@ -622,10 +643,10 @@ LVS.Talk = (function () {
     var p = st.player;
     if (p.inVehicle || convo || st.away) return null;        // (🎬 away in a studio: nobody's there to talk to)
     var best = null, bd = 2.4;
-    P.residents().forEach(function (R) {
+    P.near().forEach(function (R) {
       if (!R.root || !R.root.visible || (R.lie && R.state === "stay") || R.bathing || R.ctl) return;
       var d = Math.hypot(R.x - p.x, R.z - p.z);
-      if (d < bd) { bd = d; best = R; }
+      if (d < bd && (!R.loc || LVS.Where.open("player", R))) { bd = d; best = R; }
     });
     return best;
   }
@@ -637,7 +658,7 @@ LVS.Talk = (function () {
       return R.met > 1 ? "Hi again! Do you want to play?" : rnd(["Hi! I'm " + R.first + ". Who are you?", "Hello! I'm " + R.first + ". Are you new here?"]);
     }
     if (R.met > 1) return rnd(["Oh, hello again!", hi + "! Back so soon?", "Arre, you again! " + hi + "."]);
-    var where = R.family.home.label ? " I live at " + R.family.home.label + "." : "";
+    var where = R.loc ? " I live on the " + R.family.home.label.replace(", ", " of ") + "." : R.family.home.label ? " I live at " + R.family.home.label + "." : "";
     var intro = R.role === "elder" ? "Namaste, beta. I'm " + R.first + "." : rnd(["Namaste!", hi + "!"]) + " I'm " + R.name + ".";
     if (R.act === "work" && R.state === "stay") return intro + " " + jobDesc(R) + ". How can I help you?";
     return intro + where;
@@ -652,15 +673,16 @@ LVS.Talk = (function () {
       return rnd(["I'm good! I got a star today.", "Hungry! When is dinner?", "Fine. My brother keeps teasing me."]);
     }
     if (A === "work") {
-      var k = R.job.kind;
+      var k = trade(R);
       if (k === "shopkeeper") return rnd(["Business is a little slow today, but what to do.", "Very busy! Everyone needs something today."]);
       if (k === "doctor") return rnd(["A long day, so many patients. Drink plenty of water, okay?", "Busy, but good. Everyone is recovering well."]);
       if (k === "teacher") return rnd(["The children are very naughty today!", "Good! The class did well in the test."]);
+      if (R.loc && k !== "police") return rnd(["Busy, but good. There's always something to do.", "A long day! But the sea air helps.", "All fine. Nearly time for chai."]);
       return rnd(["All quiet today. Stay out of trouble, okay?", "On duty. Everything is under control."]);
     }
     if (A === "cook") return "Busy! The dal won't cook itself.";
     if (h > 21 || h < 6.5) return "A bit sleepy, it's late!";
-    if (A === "park") return R.role === "elder" ? "Fit and fine! A walk every day keeps the doctor away." : "Very good. It's so nice in the park.";
+    if (A === "park") return R.role === "elder" ? "Fit and fine! A walk every day keeps the doctor away." : R.loc ? "Very good. It's so nice by the sea." : "Very good. It's so nice in the park.";
     if (A === "errand") return "Fine, fine. Just picking up a few things.";
     if (A === "nap") return "I was just going to rest a little.";
     return rnd(["I'm well, thank you. And you?", "All good, by God's grace.", "Fine! Just relaxing at home."]);
@@ -668,21 +690,22 @@ LVS.Talk = (function () {
   function doingNow(R) {
     var A = R.act, h = hour(), nx = nextAct(R);
     var s;
-    if (A === "work") s = jobDesc(R).replace(/^I /, "I ").replace("I run", "I'm minding").replace("I'm a doctor at", "I'm on duty at").replace("I teach at", "I'm teaching at").replace("I'm a constable at", "I'm on duty at") + ".";
+    if (A === "work" && R.loc) s = "I'm " + R.job.what + ".";
+    else if (A === "work") s = jobDesc(R).replace(/^I /, "I ").replace("I run", "I'm minding").replace("I'm a doctor at", "I'm on duty at").replace("I teach at", "I'm teaching at").replace("I'm a constable at", "I'm on duty at") + ".";
     else if (A === "cook") s = "Cooking " + (h < 10 ? rnd(BREAKFAST) : rnd(FOOD)) + " for the family.";
     else if (A === "eat") s = "Eating! Come, have something with us.";
     else if (A === "tv") s = R.role === "kid" ? "Watching cartoons!" : rnd(["Watching the news.", "Watching my serial. Don't tell me what happens!", "Watching the cricket match."]);
     else if (A === "study") s = "Homework. " + rnd(["Maths.", "English spellings.", "Science, about plants."]);
     else if (A === "school") s = "I'm in class!";
     else if (A === "play") s = "Playing tag with my friends!";
-    else if (A === "park") s = "Taking a walk in the park.";
-    else if (A === "errand") s = R.then && R.then.shop ? "Shopping at the " + (R.then.shop.label || "shop").toLowerCase() + "." : "Going to the shops.";
+    else if (A === "park") s = R.loc ? "Taking a walk by the sea." : "Taking a walk in the park.";
+    else if (A === "errand") s = R.then && R.then.shop ? "Shopping at the " + (R.then.shop.label || "shop").toLowerCase() + "." : R.loc ? "Picking up a few things from the market." : "Going to the shops.";
     else if (A === "visit") s = R.then && R.then.friend ? "Visiting the " + R.then.friend.surname + " family." : "Visiting friends.";
     else if (A === "nap") s = "Resting a little after lunch.";
     else if (A === "wash") s = "Washing up!";
     else s = "Nothing much, just relaxing at home.";
     if (R.state === "walk" && A !== "work") s = "On my way. " + s;
-    if (nx && nx.at - h < 10) s += " At " + fmt(nx.at) + " I'll " + NEXT_TXT[nx.act] + ".";
+    if (nx && nx.at - h < 10) s += " At " + fmt(nx.at) + " I'll " + nextTxt(R, nx.act) + ".";
     return s;
   }
   function familyTalk(R) {
@@ -690,7 +713,7 @@ LVS.Talk = (function () {
     if (!others.length) return "It's just me.";
     var parts = others.map(function (O) {
       var s = cap(relation(R, O)) + " " + (/^(Dadaji|Nanaji|Bapuji|Dadiji|Naniji|Aaji)$/.test(O.first) ? "" : O.first + " ");
-      s += O.job ? "— " + (O.job.kind === "shopkeeper" ? he(O) + " runs the " + (O.job.place.label || "shop").toLowerCase() : O.job.kind === "doctor" ? he(O) + "'s a doctor" : O.job.kind === "teacher" ? he(O) + " teaches at the school" : he(O) + "'s in the police") + ". Right now " + he(O) + "'s " + (O.doing || "around") + "."
+      s += O.job && O.loc ? "— " + he(O) + "'s " + (O.act === "work" && O.state === "stay" ? O.job.what + " right now." : "usually " + O.job.what + ", but right now " + he(O) + "'s " + (O.doing || "around") + ".") : O.job ? "— " + (O.job.kind === "shopkeeper" ? he(O) + " runs the " + (O.job.place.label || "shop").toLowerCase() : O.job.kind === "doctor" ? he(O) + "'s a doctor" : O.job.kind === "teacher" ? he(O) + " teaches at the school" : he(O) + "'s in the police") + ". Right now " + he(O) + "'s " + (O.doing || "around") + "."
         : "is " + (O.doing || "at home") + " right now.";
       return s.replace(/\s+/g, " ").replace(" —", ",");
     });
@@ -699,7 +722,23 @@ LVS.Talk = (function () {
   }
   var WHERE = [["hospital", "The hospital"], ["school", "The school"], ["police", "The police station"], ["park", "The park"],
     ["shop:grocery", "The kirana store"], ["shop:cafe", "The café"], ["shop:bakery", "The bakery"], ["shop:pharmacy", "The pharmacy"], ["shop:clothes", "The clothes shop"]];
+  // the places round here somebody of a real place can send you to: [[place, "The ..."], ...]
+  function whereLoc(R) {
+    var seen = {}; return LVS.Locals.placesFor(R).filter(function (q) { return q.label && !seen[q.label] && (seen[q.label] = 1); }).slice(0, 9).map(function (q) { return [q, cap(q.label)]; });
+  }
+  function headTo(first) {
+    var p = st.player, fwd = st.camYaw + Math.PI, g = Math.atan2(first.x - p.x, first.z - p.z), rel = Math.atan2(Math.sin(g - fwd), Math.cos(g - fwd));
+    return Math.abs(rel) < 0.6 ? "straight ahead" : (Math.abs(rel) > 2.4 ? "back the way you're facing" : (rel < 0 ? "to your right" : "to your left"));
+  }
+  function directionsLoc(R, pl) {
+    var p = st.player, d = Math.hypot(pl.x - p.x, pl.z - p.z), W = LVS.Where.of("player"), D = LVS.Bharat.PLACES[R.plKey];
+    if (d < 5 || W && W.rec && pl.building && pl.building.rec === W.rec) return "You're already here!";
+    var way = LVS.LocalsNav ? LVS.LocalsNav.route({ x: p.x - D.ox, z: p.z - D.oz }, { x: pl.x - D.ox, z: pl.z - D.oz }) : null, len = way ? way.len : d * 1.2, q = null;
+    if (way) way.pts.some(function (t) { if (Math.hypot(t.x + D.ox - p.x, t.z + D.oz - p.z) < 6) return false; q = { x: t.x + D.ox, z: t.z + D.oz }; return true; });
+    return cap(pl.label) + "? It's " + (len < 40 ? "just a few steps from here" : "about " + Math.round(len / 10) * 10 + " metres") + ". Head " + headTo(q || pl) + (way ? " and follow the footpath" : "") + (len > 60 ? "; you can't miss it." : ".");
+  }
   function directions(R, key) {
+    if (R.loc) return directionsLoc(R, key);
     var p = st.player, parts = key.split(":"), places = LVS.City.places().filter(function (q) { return q.kind === parts[0] && (!parts[1] || q.shop === parts[1]); });
     if (!places.length) return "Hmm, I don't think we have one around here.";
     places.sort(function (a, b) { return Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z); });
@@ -711,27 +750,26 @@ LVS.Talk = (function () {
     len += Math.hypot(pl.x - px, pl.z - pz);
     if (!first) first = { x: pl.x, z: pl.z };
     var dist = Math.max(d, len), dtxt = dist < 40 ? "just a few steps from here" : "about " + (Math.round(dist / 10) * 10) + " metres";
-    var fwd = st.camYaw + Math.PI, g = Math.atan2(first.x - p.x, first.z - p.z), rel = Math.atan2(Math.sin(g - fwd), Math.cos(g - fwd));
-    var turn = Math.abs(rel) < 0.6 ? "straight ahead" : (Math.abs(rel) > 2.4 ? "back the way you're facing" : (rel < 0 ? "to your right" : "to your left"));
+    var turn = headTo(first);
     var label = pl.label && parts[0] === "shop" ? " — " + pl.label : "";
     return name + label + "? It's " + dtxt + ". Head " + turn + " and follow the footpath" + (dist > 60 ? "; you can't miss it." : ".");
   }
   function sells(R) {
     return { grocery: "Rice, dal, atta, oil, spices, soap... everything for the house!", cafe: "Chai, filter coffee, samosa, vada pav. Everything fresh!",
       bakery: "Pav, bread, cakes, nankhatai and khari biscuits.", pharmacy: "Medicines, bandages, and good advice for free.",
-      clothes: "Kurtas, sarees, shirts, and school uniforms too." }[R.job.place.shop] || "A bit of everything!";
+      clothes: "Kurtas, sarees, shirts, and school uniforms too.", stall: "I'm " + R.job.what + ". Best you'll get by the sea!" }[ware(R)] || "A bit of everything!";
   }
   function menu() {
     var R = convo.R, o = [];
     if (convo.sub === "where") {
-      WHERE.forEach(function (w) { o.push([w[1].replace(/^The /, ""), function () { convo.sub = null; reply(directions(R, w[0])); }]); });
+      (R.loc ? whereLoc(R) : WHERE).forEach(function (w) { o.push([w[1].replace(/^The /, ""), function () { convo.sub = null; reply(directions(R, w[0])); }]); });
       o.push(["Back", function () { convo.sub = null; render(); }]);
       return o;
     }
     o.push(["How are you?", function () { reply(howAreYou(R)); }]);
     o.push(["What are you doing?", function () { reply(doingNow(R)); }]);
     o.push(["Tell me about your family.", function () { reply(familyTalk(R)); }]);
-    if (R.act === "work" && R.job && R.job.kind === "shopkeeper" && R.state === "stay") o.push(["What do you sell?", function () { reply(sells(R)); }]);
+    if (R.act === "work" && R.job && trade(R) === "shopkeeper" && R.state === "stay") o.push(["What do you sell?", function () { reply(sells(R)); }]);
     o.push(["Where is…?", function () { convo.sub = "where"; reply(R.role === "elder" ? "Where do you want to go, beta?" : "Where do you want to go?"); }]);
     o.push(["Goodbye.", function () { var t = R.role === "kid" ? "Bye bye!" : rnd(["Okay, take care!", "Chalo, see you!", "Bye! Come again."]); reply(t); convo.closing = now() + Math.min(2.5, t.length * 0.07 + 0.8); }]);
     return o;
@@ -843,7 +881,7 @@ LVS.Talk = (function () {
     if (!convo) { box.style.display = "none"; return; }
     if (convo.ai) { renderAI(); return; }
     var R = convo.R, opts = convo.opts = menu();
-    var role = R.job ? R.job.kind : (R.role === "kid" ? (R.kind === "boy" ? "boy" : "girl") : (R.role === "elder" ? "grandparent" : "homemaker"));
+    var role = R.job ? (R.loc ? R.job.what : R.job.kind) : (R.role === "kid" ? (R.kind === "boy" ? "boy" : "girl") : (R.role === "elder" ? "grandparent" : "homemaker"));
     var h = '<div style="font:700 13px system-ui;color:#ffb3cf">' + esc(R.name) + ' <span style="font-weight:400;opacity:.65">· ' + role + ' · ' + esc(R.doing || "") + '</span></div>' +
       '<div style="margin:6px 0 9px;font-size:14px">“' + esc(convo.text) + '”</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
     opts.forEach(function (o, i) {
@@ -908,6 +946,7 @@ LVS.Talk = (function () {
   }
   function open(R) {
     if (!R || convo || (st && st.away && !R.studioAway)) return;
+    if (R.loc) LVS.Locals.touch(R);
     R.talk = true; R.convo = null; R.met = true;
     convo = { R: R, text: "", cam: null, t0: now() };
     lines = lines.filter(function (l) { return l.R !== R; });
@@ -966,7 +1005,7 @@ LVS.Talk = (function () {
         if (!convo.leaving.at) convo.leaving.at = now() + 7;
         else if (now() > convo.leaving.at) { convo.after = convo.leaving.after; convo.leaving = null; convo.closing = now(); render(); }
       }
-      else if (d > 4 || p.inVehicle || (convo.closing && now() > convo.closing && (!convo.ai || aiDone(convo) || now() > (convo.closeBy || convo.closing + 30))) || (R2.lie && R2.state === "stay")) close();
+      else if (d > 4 || p.inVehicle || R2.loc && (R2.hidden || !R2.root || !LVS.Where.level("player", R2)) || (convo.closing && now() > convo.closing && (!convo.ai || aiDone(convo) || now() > (convo.closeBy || convo.closing + 30))) || (R2.lie && R2.state === "stay")) close();
     }
     // the talk button
     var c = candidate();

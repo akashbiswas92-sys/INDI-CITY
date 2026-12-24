@@ -55,10 +55,11 @@ LVS.Society = (function () {
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
   function logIt(text) { var pp = Pany(); D.log.push({ day: pp && pp.clock ? pp.clock.day : 0, t: text }); D.log = D.log.slice(-60); }
-  function residentById(id) { var pp = Pany(); return pp && pp.all ? pp.all().filter(function (R) { return R.id === id; })[0] : null; }
+  function residentById(id) { var pp = Pany(); return pp && pp.everyone ? pp.everyone().filter(function (R) { return R.id === id; })[0] : null; }
 
   /* ---------------- ages ---------------- */
   function ageOf(R) {
+    if (R && R.loc) return R.age;              // 👪 of a real place (js/06dd-locals.js): their age is given, nothing of theirs is kept in this module's save
     if (R && R.preview) return R.age;          // 👪 a made-up person in the Citizens Studio's preview: not one of the city's (js/06y-citizens.js)
     if (D.ages[R.id] === undefined) {
       var s = R.seed || 1;
@@ -71,10 +72,11 @@ LVS.Society = (function () {
 
   /* ---------------- money ---------------- */
   function acct(R) {
-    var m = D.money[R.id];
+    var m = R.loc ? R._acct : D.money[R.id];
     if (!m) {
       var s = R.seed || 1;
-      m = D.money[R.id] = R.role === "kid" ? { cash: 20 + s % 80, bank: 0 } : R.role === "elder" ? { cash: 400 + s % 600, bank: 15000 + (s % 9) * 2500 } : { cash: 800 + (s % 12) * 150, bank: 4000 + (s % 7) * 3000 };
+      m = R.role === "kid" ? { cash: 20 + s % 80, bank: 0 } : R.role === "elder" ? { cash: 400 + s % 600, bank: 15000 + (s % 9) * 2500 } : { cash: 800 + (s % 12) * 150, bank: 4000 + (s % 7) * 3000 };
+      if (R.loc) R._acct = m; else D.money[R.id] = m;
     }
     return m;
   }
@@ -91,8 +93,8 @@ LVS.Society = (function () {
   var PRICE = { cafe: 60, bakery: 30, grocery: 45, pharmacy: 80, clothes: 450 };
 
   /* ---------------- needs ---------------- */
-  function needs(R) { return D.needs[R.id] || (D.needs[R.id] = { food: 70 + (R.seed % 25), water: 75, energy: 80 }); }
-  function pantry(fam) { if (D.pantry[fam.id] === undefined) D.pantry[fam.id] = fam.members.length * 4; return D.pantry[fam.id]; }
+  function needs(R) { if (R.loc) return R._needs || (R._needs = { food: 70 + (R.seed % 25), water: 75, energy: 80 }); return D.needs[R.id] || (D.needs[R.id] = { food: 70 + (R.seed % 25), water: 75, energy: 80 }); }
+  function pantry(fam) { if (fam.loc) return fam.members.length * 4; if (D.pantry[fam.id] === undefined) D.pantry[fam.id] = fam.members.length * 4; return D.pantry[fam.id]; }
   function cl(v) { return Math.max(0, Math.min(100, v)); }
 
   /* ---------------- jobs ---------------- */
@@ -416,9 +418,10 @@ LVS.Society = (function () {
     for (var i = 0; i < names.length; i++) { var w = names[i].replace(/_/g, " "); if (t.indexOf(w) >= 0) return names[i]; }
     return null;
   }
-  function placeFor(text) {
+  function placesOf(R) { return R && R.loc ? LVS.Locals.placesFor(R) : LVS.City.places(); }      // where they could be sent
+  function placeFor(text, R) {
     var t = text.toLowerCase(), best = null;
-    LVS.City.places().forEach(function (p) {
+    placesOf(R).forEach(function (p) {
       if (!p.building || !p.label) return;
       var l = p.label.toLowerCase();
       if (t.indexOf(l) >= 0 || (p.kind !== "house" && p.kind !== "flat" && t.indexOf(p.kind) >= 0)) if (!best || l.length > best.label.length) best = p;
@@ -462,7 +465,7 @@ LVS.Society = (function () {
   // the person an action with someone is meant for: named in the order, else the nearest grown-up near them
   function whoIn(R, text) {
     var pp = P(); if (!pp) return null;
-    var t = " " + text.toLowerCase().replace(/[^a-z]+/g, " ") + " ", all = pp.all().filter(function (O) { return O !== R && O.root && !O.played && !kid(O); });
+    var t = " " + text.toLowerCase().replace(/[^a-z]+/g, " ") + " ", all = pp.folk().filter(function (O) { return O !== R && O.root && !O.played && !kid(O) && LVS.Where.level(O, R); });
     var by = function (a, b) { return Math.hypot(a.x - R.x, a.z - R.z) - Math.hypot(b.x - R.x, b.z - R.z); };
     var named = all.filter(function (O) { return t.indexOf(" " + O.first.toLowerCase() + " ") >= 0 && Math.hypot(O.x - R.x, O.z - R.z) < 40; }).sort(by)[0];
     if (named) return named;
@@ -498,7 +501,7 @@ LVS.Society = (function () {
     var X = LVS.AnimSet && LVS.AnimSet.match ? LVS.AnimSet.match(R, t) : null;        // 🎭 one of their actions
     if (X) return { xact: X.name, with: X.pair ? whoIn(R, text) : null };
     var g = gestureFor(t); if (g) return { gesture: g };
-    var pl = /\b(go to|walk to|head to|visit)\b/.test(t) ? placeFor(t) : null;
+    var pl = /\b(go to|walk to|head to|visit)\b/.test(t) ? placeFor(t, R) : null;
     if (pl) return { key: "shop", place: pl };
     for (var k in ACTS) if (ACTS[k].words.test(t)) return { key: k };
     return { wish: text.replace(/^\s*(go and|please|can you|you should|try to)\s+/i, "").trim() };
@@ -513,7 +516,7 @@ LVS.Society = (function () {
     var gest = LVS.Gestures && LVS.Gestures.names ? LVS.Gestures.names().filter(function (k) { return !(LVS.Gestures.PAIRS && LVS.Gestures.PAIRS[k]); }) : [];
     var mine = LVS.AnimSet && LVS.AnimSet.names ? LVS.AnimSet.names(R) : [];        // 🎭 actions you gave them
     mine.forEach(function (n) { if (gest.indexOf(n) < 0) gest.unshift(n); });
-    var places = LVS.City.places().filter(function (p) { return p.building && p.kind !== "house" && p.kind !== "flat"; }).map(function (p) { return p.label; });
+    var places = placesOf(R).filter(function (p) { return p.building && p.kind !== "house" && p.kind !== "flat"; }).map(function (p) { return p.label; });
     var sys = "You are the inner voice of " + R.name + " (" + (kid(R) ? "a child, " + Math.floor(R.age || 9) : Math.floor(R.age || 35)) + ") in a life-simulation game. " +
       "A thought just came into their head. Decide what they do, in character. They can only do things from the lists. " +
       (kid(R) ? KIDS.KID_INNER_VOICE : "") +                                  // 🛡 js/00c-children.js
@@ -528,7 +531,7 @@ LVS.Society = (function () {
       else if (o.action === "wish") wish(R, o.skill || rule.wish || text);
       else if (o.action === "gesture" && mine.indexOf(o.gesture) >= 0) doOrder(R, { xact: o.gesture, with: LVS.AnimSet.actionOf(R, o.gesture).pair ? whoIn(R, text) : null, say: say });
       else if (o.action === "gesture" && gest.indexOf(o.gesture) >= 0) doOrder(R, { gesture: o.gesture, say: say });
-      else if (o.action === "place") { var pl = LVS.City.places().filter(function (p) { return p.label === o.place; })[0]; if (pl && pl.building) doOrder(R, { key: "shop", place: pl, say: say }); else doOrder(R, rule.wish ? { key: "home", say: say } : rule); }
+      else if (o.action === "place") { var pl = placesOf(R).filter(function (p) { return p.label === o.place; })[0]; if (pl && pl.building) doOrder(R, { key: "shop", place: pl, say: say }); else doOrder(R, rule.wish ? { key: "home", say: say } : rule); }
       else if (ACTS[o.action] && keys.indexOf(o.action) >= 0) doOrder(R, { key: o.action, say: say });
       else if (rule.wish) wish(R, rule.wish); else doOrder(R, rule);
       render(true);
@@ -572,7 +575,7 @@ LVS.Society = (function () {
     var pp = P(), cam = st.camera; if (!pp || !cam) return null;
     var v = new THREE.Vector3(), best = null, bd = 46;
     var w = window.innerWidth, h = window.innerHeight;
-    pp.residents().forEach(function (R) {
+    pp.near().forEach(function (R) {
       if (!R.root || !R.root.visible) return;
       v.set(R.x, (R.y || 0) + 1.1, R.z).project(cam);
       if (v.z > 1) return;
