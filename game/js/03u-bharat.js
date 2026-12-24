@@ -483,7 +483,7 @@ LVS.Bharat = (function () {
       var pr = LVS.IslandLife.street();
       if (cur !== P && !busy) return; if (P.dead) return;
       var T = {}, coast = P.key === "mumbai";
-      P.data.trees.forEach(function (t, i) { var x = t[0] / 10, z = t[1] / 10, tid = P.key + ":g" + t[0] + "_" + t[1], tw = LVS.Objects.tweak(tid, x, z, 0); P.objs.push({ id: tid, name: coast && i % 5 === 0 ? "Palm" : "Tree", cat: "tree", x: (tw ? tw.x : x) + P.ox, z: (tw ? tw.z : z) + P.oz, x0: x + P.ox, z0: z + P.oz, y: y(x, z), r: 0.8, h: 5, how: "place" }); if (!tw) return; x = tw.x; z = tw.z; var kind = coast && (i % 5 === 0 || shoreD(P, x, z) < 30) && pr.palm ? "palm" : "tree", k = Math.floor(x / 100) + "," + Math.floor(z / 100); (T[k] || (T[k] = { x: 0, z: 0, n: 0, l: { tree: [], palm: [] } })); T[k].x += x; T[k].z += z; T[k].n++; T[k].l[kind].push([x, y(x, z) - 0.05, z, (0.72 + (i * 37 % 40) / 100) * tw.s, i * 2.4 + tw.yaw]); P.cols.push(LVS.Physics.addCircle(x + P.ox, z + P.oz, 0.32, "tree")); });
+      P.data.trees.forEach(function (t, i) { var x = t[0] / 10, z = t[1] / 10, tid = P.key + ":g" + t[0] + "_" + t[1], mv = LVS.Taj && LVS.Taj.tree(P.key, x, z), tw; if (mv) { x = mv[0]; z = mv[1]; } tw = LVS.Objects.tweak(tid, x, z, 0); P.objs.push({ id: tid, name: coast && i % 5 === 0 ? "Palm" : "Tree", cat: "tree", x: (tw ? tw.x : x) + P.ox, z: (tw ? tw.z : z) + P.oz, x0: x + P.ox, z0: z + P.oz, y: y(x, z), r: 0.8, h: 5, how: "place" }); if (!tw) return; x = tw.x; z = tw.z; var kind = coast && (i % 5 === 0 || shoreD(P, x, z) < 30) && pr.palm ? "palm" : "tree", k = Math.floor(x / 100) + "," + Math.floor(z / 100); (T[k] || (T[k] = { x: 0, z: 0, n: 0, l: { tree: [], palm: [] } })); T[k].x += x; T[k].z += z; T[k].n++; T[k].l[kind].push([x, y(x, z) - 0.05, z, (0.72 + (i * 37 % 40) / 100) * tw.s, i * 2.4 + tw.yaw]); P.cols.push(LVS.Physics.addCircle(x + P.ox, z + P.oz, 0.32, "tree")); });
       P.treeTiles = Object.keys(T).map(function (k) {
         var q = T[k], lod = [[], []];
         ["tree", "palm"].forEach(function (kd) { [pr[kd], pr[kd + "Far"] || pr[kd]].forEach(function (list, f) { list.forEach(function (one, vi) { var L = q.l[kd].filter(function (_, i) { return i % list.length === vi; }); if (!L.length) return; var m = inst(P, one.geo, one.mats, L, !f); m.userData.sharedGeo = true; m.visible = !!f; lod[f].push(m); m.updateMatrixWorld(true); }); }); });
@@ -578,6 +578,7 @@ LVS.Bharat = (function () {
       var d = PLACES[k], x = X(d.ox - 400), y = Y(d.oz - 400), s = 800 * K; if (x > w || y > h || x + s < 0 || y + s < 0) return;
       if (cur && cur.key === k && cur.map) g.drawImage(cur.map, x, y, s, s); else { g.fillStyle = "#cbbfa8"; g.fillRect(x, y, s, s); }
       if (big) { g.fillStyle = "#1b1030"; g.font = "600 14px system-ui"; g.textAlign = "center"; g.fillText(d.icon + " " + d.city + (cur && cur.key === k ? "" : " (by train: 🇮🇳 India)"), x + s / 2, y - 6); }
+      if (cur && cur.key === k && LVS.Taj) LVS.Taj.mark(g, X, Y, big, w, h);
     });
   }
 
