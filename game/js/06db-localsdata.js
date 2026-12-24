@@ -69,7 +69,7 @@ LVS.LocalsData = {
       // by the arch, where the trains bring visitors: a longer way to work
       ices: { kind: "cart", label: "the kulfi stall by the garden", post: [105, -26] },
       porch: { kind: "hotel", label: "the grand hotel", at: [117.2, 32.3, 1.16] },
-      desk: { kind: "hotel", label: "the grand hotel's reception", rec: "mumbai:b11474_3030" },
+      desk: { kind: "hotel", label: "the grand hotel's front desk", rec: "mumbai:b11474_3030" },
       jetty: { kind: "harbour", label: "the boat steps", at: [229, 76, -2.4] },
       steps: { kind: "harbour", label: "the harbour wall", at: [246, 50, -1.9] },
       photos: { kind: "harbour", label: "the square by the arch", at: [206.3, 40, -1.8] },
@@ -153,7 +153,7 @@ LVS.LocalsData = {
         { c: "d", first: "Murtaza", kind: "boy", role: "kid", age: 6, seed: 70904, outfit: "T-shirt & shorts", off: 1 }
       ] },
       { n: "05", surname: "Fonseca", skin: 0.84, home: "sag", k: 1, bhk: 2, off: 10, sea: "mid", market: "corner", out: 0, pair: ["a", "b"], who: [
-        { c: "a", first: "Melvin", kind: "man", role: "adult", age: 34, seed: 70501, outfit: "Shirt & trousers", off: -3, job: { at: "desk", what: "at the hotel's reception", from: 14, to: 22.5, post: 0 }, late: true },
+        { c: "a", first: "Melvin", kind: "man", role: "adult", age: 34, seed: 70501, outfit: "Shirt & trousers", off: -3, job: { at: "desk", what: "at the grand hotel's front desk", from: 14, to: 22.5, post: 0 }, late: true },
         { c: "b", first: "Sharon", kind: "woman", role: "adult", age: 31, seed: 70502, outfit: "Kurti & jeans", off: 4, job: { at: "nursing", what: "at the nursing home's counter", from: 8, to: 16, post: 0 } },
         { c: "c", first: "Lourdes", kind: "woman", role: "elder", age: 66, seed: 70503, outfit: "Cotton saree", off: -5 }
       ] },

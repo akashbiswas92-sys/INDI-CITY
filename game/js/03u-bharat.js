@@ -531,8 +531,15 @@ LVS.Bharat = (function () {
     if (P.boats) P.boats.forEach(function (b, k) { b.L.forEach(function (l, i) { DUM.position.set(l[0], Math.sin(t * 1.1 + i * 1.7 + k) * 0.09 * rough, l[2]); DUM.scale.setScalar(l[3]); DUM.rotation.set(Math.sin(t * 0.9 + i) * 0.035 * rough, l[4], Math.sin(t * 0.7 + i * 2) * 0.02 * rough); DUM.updateMatrix(); b.m.setMatrixAt(i, DUM.matrix); }); b.m.instanceMatrix.needsUpdate = true; });
   }
   // the camera stays on this side of the walls in the narrow lanes
+  // watching somebody in a shop, a school or a lobby: from the nearest side with room to see them from
+  var side = 0, sideTo = 0, sideOf = null, sideN = 0;
+  function aside(c, tx, ty, tz) {
+    var R = LVS.Locals && LVS.Locals.watched(), W = R && LVS.Interiors.where(); if (!W) { sideOf = null; return; } var a0 = Math.atan2(c.x - tx, c.z - tz), l = Math.min(2.8, Math.hypot(c.x - tx, c.z - tz)), i, a, m, best = -9, was = sideOf === R;
+    if (!was || (sideN = (sideN + 1) % 15) === 0) { for (i = 0; i < 12; i++) { a = i / 6 * Math.PI; if (a > Math.PI) a -= Math.PI * 2; m = LVS.Interiors.clear(tx, ty, tz, tx + Math.sin(a0 + a) * l, ty + 0.4, tz + Math.cos(a0 + a) * l) * l - Math.abs(a) * 0.25 + (was && Math.abs(a - sideTo) < 0.1 ? 0.4 : 0); if (m > best) { best = m; sideTo = a; } } if (!was) side = sideTo; sideOf = R; }
+    a = sideTo - side; side += Math.atan2(Math.sin(a), Math.cos(a)) * 0.1; c.x = tx + Math.sin(a0 + side) * l; c.z = tz + Math.cos(a0 + side) * l; c.y = Math.min(c.y, ty + 0.55);
+  }
   function camera(cam, tx, ty, tz) {
-    if (!cur) return; var c = cam.position, dx = c.x - tx, dz = c.z - tz, n = 10, k = 1;
+    if (!cur) return; aside(cam.position, tx, ty, tz); var c = cam.position, dx = c.x - tx, dz = c.z - tz, n = 10, k = 1;
     for (var i = 2; i <= n; i++) { var q = LVS.Physics.inPoly(tx + dx * i / n, tz + dz * i / n, 0.25, ty + (c.y - ty) * i / n - landY(cur, tx - cur.ox, tz - cur.oz)); if (q) { k = (i - 1) / n; break; } }
     var ck = LVS.Interiors.clear(tx, ty, tz, c.x, c.y, c.z); if (ck < 1) k = Math.min(k, Math.max(0.08, ck - 0.06));
     var W = LVS.Interiors.where(); if (W) { var fy = W.base + Math.max(0, Math.floor((ty - 1.45 - W.base + 0.4) / W.fh)) * W.fh; c.y = Math.min(c.y, ty + 1.05, fy + (W.shaft && Math.abs(ty - 1.45 - fy) > 0.25 ? 99 : W.fh - 0.35)); }

@@ -907,6 +907,7 @@ LVS.Population = (function () {
       var nm = { uArmLX: -0.45, uArmRX: -0.45, uArmLZ: -0.25, uArmRZ: 0.25, fArmLX: -2.2, fArmRX: -2.2, headPitch: 0.15, spineX: 0.12 };
       fr = [F(nm, stand), F(F({ spineX: 0.32, headPitch: 0.3 }, nm), stand), F(nm, stand)]; dur = 5;
     } else if (name === "sleep") { fr = [F({ fArmLX: -0.3, fArmRX: -0.3 }, stand), F({ spineX: 0.03, fArmLX: -0.3, fArmRX: -0.3 }, stand)]; dur = 4.5; }
+    else if (name === "rest") { var fl = { headPitch: 0.1, uArmLX: 0.1, uArmRX: 0.1, uArmLZ: 0.1, uArmRZ: -0.1, fArmLX: 0.02, fArmRX: 0.02 }; fr = [F(fl, stand), F(F({ spineX: 0.03 }, fl), stand)]; dur = 4.5; }      // flat on the back, arms down on the bed (the residents of the real places)
     else return null;
     cache[key] = { pose: { frames: fr.concat([fr[0]]), duration: dur, loop: true } };
     return cache[key];
@@ -1425,7 +1426,7 @@ LVS.Population = (function () {
       else if (R.swim && LVS.Swim) clips = LVS.Swim.clip(R.swim.pose);         // swimming, treading water, thrashing
       else if (!moving && (R.state === "stay" || R.state === "ride") && R.pose && !(R.talk && !R.seatH)) {
         if (bare) clips = poseClip(R.bareClips, draw, draw.root.scale.y, R.pose, R.seatH);
-        else clips = poseClip(R.clips || (R.clips = {}), draw, draw.root.scale.y, R.pose, R.seatH);
+        else clips = poseClip(R.clips || (R.clips = {}), draw, draw.root.scale.y, R.loc && R.pose === "sleep" ? "rest" : R.pose, R.seatH);
       }
       LVS.Animator.update(draw, moving ? (spd > 2 ? "sprint" : "walk") : (clips ? "pose" : "idle"), at, R.body ? R.body.restPose : kinds[formOf(R)].restPose, clips);
       if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);     // blinking, talking, looking (js/06e-talk.js)

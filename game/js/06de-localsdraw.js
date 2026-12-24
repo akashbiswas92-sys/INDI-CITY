@@ -44,6 +44,16 @@ LVS.LocalsDraw = (function () {
     while (Q.length && performance.now() - t < ms) { try { Pop.ensureTemplate(Q[0][0], Q[0][1]); } catch (e) { if (window.console) console.warn("Locals:", e.message); } Q.shift(); await new Promise(function (r) { setTimeout(r, 0); }); }
     return Q.length;
   }
+  // bodies for those out of doors near where you arrive, still behind the curtain
+  async function ahead(L, ms) {
+    var t = performance.now(), p = st.player, Q = L.filter(function (R) { return !R.played && !R.rec && !R.T.rec && hyp(R.x - p.x, R.z - p.z) < 50; }).sort(function (a, b) { return hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z); }).slice(0, cap());
+    while (Q.length && performance.now() - t < ms) { embody(Q.shift()); await new Promise(function (r) { setTimeout(r, 0); }); }
+  }
+  // sandals stay at the door: off in one's own flat (and in bed). Closed shoes hide the feet in them, so those stay on
+  function sandals(R) {
+    if (!R.meshes || lent(R)) return; if (R._sandOf !== R.root) { R._sandOf = R.root; var O = (Pop.OUTFITS[R.kind] || [])[R.outfit]; R._sand = O ? R.meshes.filter(function (m) { var q = m.userData.isCloth && O.pieces[m.userData.piece]; return q && q.kind === "shoes" && q.style === "sandal"; }) : []; }
+    var on = !(R.lie || R.inside && R.inside === R.family.home.building); for (var i = 0; i < R._sand.length; i++) R._sand[i].visible = on;
+  }
   // this one, now (they are to be played): somebody farther off gives theirs up
   function make(R, V) {
     if (!R.root) { try { Pop.ensureTemplate(form(R), R.outfit); } catch (e) { return false; } var L = holders(R.loc.people); if (L.length >= cap()) { L.sort(function (a, b) { return dist(b) - dist(a); }); if (L[0]) drop(L[0]); } }
@@ -76,7 +86,7 @@ LVS.LocalsDraw = (function () {
       R.vis = false; if (R.lod === "body") { n++; B.push(R); } else { if (R.root) R.root.visible = false; if (R.faceParts) R.faceParts.g.visible = false; R.y = R.floorY; }
       if (R.lod === "stand" && R.v > 0) R.step = (R.step || 0) + R.v * dt / LVS.StreetPeople.stride(kind(R).kind, "walk");
     }
-    B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4; R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; R.vis = vis; try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
+    B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4; R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; R.vis = vis; sandals(R); try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
   }
   function may(R) { return R.lod !== "stand" || R.lie > 0 || R._d >= FAR || !R.sees; }
   // may they be drawn another way just now?
@@ -95,5 +105,5 @@ LVS.LocalsDraw = (function () {
   }
   function draw(C, ox, oz, L) { for (var i = 0; i < L.length; i++) { var R = L[i]; if (R.played || R.hidden || R.lod !== "stand") continue; var go = R.v > 0.1, sit = !go && R.seatH; C.add(kind(R), R.x - ox, R.floorY + (sit || 0), R.z - oz, R.yaw, sit ? "sit" : go ? "walk" : R.talk ? "talk" : "idle", go ? R.step || 0 : st.elapsed * 0.3 + R.seed * 0.13, !!R.rec); } }
 
-  return { init: init, step: step, draw: draw, wardrobe: wardrobe, make: make, drop: drop, leave: leave, has: has, coming: coming, cap: cap, holders: holders, look: kind };
+  return { init: init, step: step, draw: draw, wardrobe: wardrobe, make: make, ahead: ahead, drop: drop, leave: leave, has: has, coming: coming, cap: cap, holders: holders, look: kind };
 })();

@@ -332,22 +332,35 @@ LVS.Locals = (function () {
     kids.forEach(function (R) { var b = one.shift() || two.shift(); if (b) M[R.id] = b[0]; }); return M;
   }
   function basin(c, flat) { var L = (c.P && c.P.items || []).filter(function (q) { return q.flat === flat && q.name === "washbasin" && !q.hide; })[0]; if (!L) return null; var x = L.x + Math.sin(L.ry) * 0.72, z = L.z + Math.cos(L.ry) * 0.72, n = c.S.near({ x: x, z: z }); return n && hyp(n.x - x, n.z - z) < 0.3 ? { x: n.x, z: n.z, yaw: L.ry + Math.PI, key: "basin" } : null; }
+  // no bed left: along the sofa, head at one end. Whoever still sits there gets up and looks for another seat
+  function couch(R, tk, L) {
+    var G = {}, k, A, i, tall = Pop.KINDS[Pop.formOf(R)].h * R.height; L.forEach(function (q) { var id = q.key.split(":")[0]; (G[id] = G[id] || []).push(q); });
+    for (k in G) {
+      A = G[k]; if (A.length < 2 || !mine(R, tk, { key: k + ":lie" })) continue; var a = A[0], b = A[0], d = 0; A.forEach(function (p) { A.forEach(function (q) { var l = hyp(p.x - q.x, p.z - q.z); if (l > d) { d = l; a = p; b = q; } }); }); if (d < 0.4) continue; var ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, half = (d + d / (A.length - 1)) / 2, cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, h = Math.max(Math.min(half - 0.06, tall / 2 + 0.1), tall - half - 0.25);
+      for (i = 0; i < A.length; i++) { var o = tk.occ[A[i].key]; if (o && o !== R) { unhold(o); if (o.T && o.T.spot) o.T.spot = null; } } return { x: cx + ux * (h - tall), z: cz + uz * (h - tall), yaw: Math.atan2(-ux, -uz), key: k + ":lie", long: true, from: A[0].from };
+    } return null;
+  }
+  // no chair or sofa left: on the edge of a bed, feet on the floor
+  var SITS = { tv: 1, eat: 1, study: 1, visit: 1 };
+  function edge(R, tk, L) {
+    for (var i = 0; i < L.length; i++) { var s = L[i], f = s.from, h = s.head; if (!f || !h || s.kind === "bunk" || !mine(R, tk, s) || !mine(R, tk, { key: s.key + "e" })) continue; var x = s.x + (h.x - s.x) * 0.45, z = s.z + (h.z - s.z) * 0.45, ux = h.x - s.x, uz = h.z - s.z, l = hyp(ux, uz) || 1, o; ux /= l; uz /= l; o = (f.x - x) * -uz + (f.z - z) * ux; if (Math.abs(o) < 0.35) continue; var e = o > 0 ? 1 : -1, w = clamp(Math.abs(o) - 0.36, 0.12, 0.5) * e, t = clamp((f.x - x) * ux + (f.z - z) * uz, -0.45, 0.35); return { x: x + ux * t - uz * w, z: z + uz * t + ux * w, yaw: Math.atan2(-uz * e, ux * e), seat: 0.5, key: s.key + "e", from: f }; } return null;
+  }
   var SEATED = { tv: 1, eat: 1, study: 1 };
   function fix(R, T, c) {
     if (T.spot && (T.c === c || T.put)) return T.spot; var rec = c.rec, S = c.S, s = null, q, L, i, tk = T.token, F = T.fam, act = T.act; T.c = c; T.spot = null; unhold(R);
     if (F) {
-      var id = F.members[0].flat, H = id === null || id === undefined ? null : S.spots(id), try1 = function (L, n) { for (var i = 0; L && i < L.length; i++) { var q = L[(i + (n || 0)) % L.length]; if (mine(R, tk, q)) return q; } return null; };
+      var id = F.members[0].flat, H = id === null || id === undefined ? null : S.spots(id), try1 = function (L, n) { for (var i = 0; L && i < L.length; i++) { var q = L[(i + (n || 0)) % L.length]; if (mine(R, tk, q) && mine(R, tk, { key: q.key.split(":")[0] + ":lie" })) return q; } return null; };
       if (H) {
-        if (act === "sleep" || act === "nap") { s = F === R.family ? beds(F, H.bed || [])[R.id] : null; if (s && !mine(R, tk, s)) s = null; if (!s) s = try1((H.sofa || []).filter(function (q) { return R.role === "kid" || !F.members.some(function (o) { return o !== R && o.role === "kid" && o.spotTok === tk && o.pose === "sleep"; }); })); if (s && s.head) { q = nav().lay(s, Pop.KINDS[Pop.formOf(R)].h * R.height); s = Object.assign({}, s, { x: q.x, z: q.z }); } else if (s) s = Object.assign({}, s, { lie: s.lie || s.seat || 0.42, seat: 0 }); }
+        if (act === "sleep" || act === "nap") { s = F === R.family ? beds(F, H.bed || [])[R.id] : null; if (s && !mine(R, tk, s)) s = null; if (!s) s = couch(R, tk, H.sofa || []); if (s && s.long) s = Object.assign({}, s, { lie: 0.47 }); else if (s && s.head) { q = nav().lay(s, Pop.KINDS[Pop.formOf(R)].h * R.height); s = Object.assign({}, s, { x: q.x, z: q.z }); } else if (s) s = Object.assign({}, s, { lie: s.lie || s.seat || 0.42, seat: 0 }); }
         else if (act === "eat") s = try1(H.eat, R.order) || try1(H.sofa); else if (act === "tv" || act === "visit") s = try1(H.sofa) || try1(H.eat); else if (act === "study") s = try1(H.desk) || try1(H.eat); else if (act === "cook") s = try1(H.cook); else if (act === "wash") { s = basin(c, id); if (s && !mine(R, tk, s)) s = null; if (!s) s = try1(H.wash); }
-        if (!s) s = try1(H.idle, R.seed % 5);
+        if (!s && SITS[act]) s = edge(R, tk, H.bed || []); if (!s) s = try1(H.idle, R.seed % 5);
       }
       if (!s) { L = S.near(mouth(rec, c.k, true)); if (L && c.k > 0 && !H) L = null; if (L) s = { x: L.x, z: L.z, yaw: 0, key: "hall" + R.id }; }
     } else {
       L = (T.act === "school" ? (rec.seats || []) : []).concat(T.act === "work" ? (rec.posts || []).slice().sort(function (a, b) { return fits(R, b) - fits(R, a); }) : NONE, rec.staffAt || NONE).filter(function (q, i, A) { return A.indexOf(q) === i && (q.k || 0) === c.k && Math.abs(q.y - rec.base - c.k * rec.fh) < 1; });
       if (T.act === "school") L = L.map(function (q, i) { return [(i * 7 + R.seed) % 97, q]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (q) { return q[1]; }); var from = S.near(c.k ? mouth(rec, c.k, true) : doorIn(rec)), n = T.act === "work" ? R.job.n || 0 : 0;
       L = L.slice(0, 24).map(function (q) { var B = holder(q) && holder(q) !== R ? null : S.behind ? S.behind(q) : { pts: [q], tight: 0 }, g = B && S.near(B.pts[0]); return g && S.path(from, g) ? { q: q, pts: B.pts, tight: B.tight, fit: act === "work" ? fits(R, q) : 0 } : null; }).filter(Boolean).sort(function (a, b) { return b.fit - a.fit || (a.tight > 0.15) - (b.tight > 0.15); });
-      if (!L.length && act === "work" && !(rec.posts || []).length && !rec.staffAt && st.elapsed - c.t < 1.5) return null;      // (the grand hotel says a little later where its people stand)
+      if (!L.length && act === "work" && !(rec.posts || []).length && !rec.staffAt && st.elapsed - c.t < (R.job.kind === "hotel" ? 12 : 1.5)) return null;      // (the grand hotel says a little later where its people stand)
       if (L.length) { q = L[Math.min(n, L.length - 1)]; T.post = q.q; s = { x: T.post.x, z: T.post.z, yaw: T.post.yaw, seat: T.post.sit ? 0.45 : 0, key: "p" + T.post.x.toFixed(2) + "_" + T.post.z.toFixed(2), pts: q.pts }; }
       else for (i = 0; i < 24 && !s; i++) { var b = rec.box, u = rngs(R.seed * 3 + i * 17), v = rngs(R.seed * 5 + i * 29), p = S.near({ x: b[0] + (b[1] - b[0]) * u, z: b[2] + (b[3] - b[2]) * v }); if (p && LVS.Interiors.has(rec.rings[0], p.x, p.z) && !V.L.people.some(function (o) { return o !== R && o.T && o.T.spot && o.T.rec === T.rec && o.T.k === T.k && hyp(o.T.spot.x - p.x, o.T.spot.z - p.z) < 0.9; }) && S.path(from, p)) s = { x: p.x, z: p.z, yaw: u * 6.28, key: "s" + R.id }; }
     }
@@ -544,7 +557,7 @@ LVS.Locals = (function () {
   function hide(R) { R.hidden = true; R.held = 0; R.v = R.vx = R.vz = 0; }
   // come into being only out of view, through a door, or with the room itself
   function mayAppear(R, g, c) {
-    if (st.elapsed - V.t0 < 1.2) return true; if (LVS.LocalsDraw.coming(R) && (R.held = (R.held || 0) + V.dt) < 1.5) return false; if (c && st.elapsed - c.t < 2.5 || g && g.c && st.elapsed - g.c.t < 2.5) return true; if (V.shown.some(function (o) { return o !== R && hyp(o.x - R.x, o.z - R.z) < GAP && Math.abs(o.floorY - R.floorY) < 1 && !(o.spotTok && o.spotTok === R.spotTok); })) return false;
+    if (st.elapsed - V.t0 < 3) return !(LVS.LocalsDraw.coming(R) && st.elapsed - V.t0 < 2.2); if (!g && watched() === R && !LVS.LocalsDraw.coming(R)) return true; if (LVS.LocalsDraw.coming(R) && (R.held = (R.held || 0) + V.dt) < 1.5) return false; if (c && st.elapsed - c.t < 2.5 || g && g.c && st.elapsed - g.c.t < 2.5) return true; if (V.shown.some(function (o) { return o !== R && hyp(o.x - R.x, o.z - R.z) < GAP && Math.abs(o.floorY - R.floorY) < 1 && !(o.spotTok && o.spotTok === R.spotTok); })) return false;
     if (!look(R)) return true; return !!(g && g.t === "out" && typeof g.a !== "string" && g.d < 0.8 && !open(g.a) && LVS.LocalsDraw.has(R));
   }
 
@@ -585,7 +598,7 @@ LVS.Locals = (function () {
     if (!cur || !V) {                                     // only their clock, one person a frame
       R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); } if (R && !R.played && R.root && R.root.parent) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; } if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
     }
-    L = V.L.people; V.dt = dt; frameV(); if (jump) L.forEach(function (R) { if (!R.played && !R.talk && !R.ctl && !R.gest) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); dig();
+    L = V.L.people; V.dt = dt; frameV(); if (jump) L.forEach(function (R) { if (!R.played && !R.talk && !R.ctl && !R.gest) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); if (jump) V.t0 = st.elapsed; dig();
     for (i = 0; i < L.length; i++) if (L[i].played) mirror(L[i], p); V.shown = L.filter(function (R) { return !R.hidden && !R.played; });
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) { R.wasPlayed = true; continue; } if (R.wasPlayed) { R.wasPlayed = false; R.floorY = R.y || R.floorY; R.lookT = 0; R.hidden = false; resume(R); }
@@ -608,7 +621,7 @@ LVS.Locals = (function () {
     if (!P || !locs[P.key] || !st) { cur = null; V = null; return Promise.resolve(); } var L = locs[P.key], U = L.data.ways, t = performance.now(); cur = P;
     V = { L: L, P: P, recs: {}, work: [], shown: [], outs: [], frame: 0, asked: -1, t0: st.elapsed + 3, worst: 0, dt: 0.016, look: null, fr: new THREE.Frustum(), pm: new THREE.Matrix4(), sph: new THREE.Sphere(new THREE.Vector3(), 1.5), eye: { x: 0, y: 0, z: 0, rec: null, k: 0, up: false } }; P.recs.forEach(function (r) { if (r.id) V.recs[r.id] = r; });
     var got = L.net !== undefined ? Promise.resolve() : Promise.race([fetch((LVS.assetBase ? LVS.assetBase() : "") + U).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { L.net = !!(j && nav().street(j)); if (L.net) L.people.forEach(function (R) { R.far = {}; }); }).catch(function () { L.net = false; }), wait(2000)]);
-    return got.then(function () { return LVS.LocalsDraw.wardrobe(L.people, Math.max(600, 3000 - (performance.now() - t))); }).then(function () { if (cur !== P) return; var h = Pop.hourNow(); was = Pop.gameNow(); V.t0 = st.elapsed; L.people.forEach(function (R) { R.lod = "ghost"; R.party = null; R.stayTo = 0; R.seenT = -1e9; if (!R.played && !R.talk && !R.ctl) begin(R, wanted(R, h), true); }); }).catch(function (e) { if (window.console) console.warn("Locals:", e.message); });
+    return got.then(function () { return LVS.LocalsDraw.wardrobe(L.people, Math.max(600, 3000 - (performance.now() - t))); }).then(function () { if (cur !== P) return; var h = Pop.hourNow(); was = Pop.gameNow(); V.t0 = st.elapsed; L.people.forEach(function (R) { R.lod = "ghost"; R.party = null; R.stayTo = 0; R.seenT = -1e9; if (!R.played && !R.talk && !R.ctl) begin(R, wanted(R, h), true); }); return LVS.LocalsDraw.ahead(L.people, Math.max(300, 3000 - (performance.now() - t))); }).then(function () { if (cur === P) V.t0 = st.elapsed; }).catch(function (e) { if (window.console) console.warn("Locals:", e.message); });
   }
   function leave() {
     if (!cur) return; var L = locs[cur.key].people; LVS.LocalsDraw.leave(L); L.forEach(function (R) { if (R.played) { R.post = null; return; } release(R); R.lod = "away"; R.hidden = true; R.party = null; R.talk = R.talk || null; R.sees = false; if (R.T) { R.T.spot = null; R.T.c = null; R.T.post = null; } R.flat = null; R.state = "stay"; R.path = []; }); fams.forEach(function (F) { if (F.loc.key === cur.key) F.home.building.occ = {}; }); cur = null; V = null; was = null;
