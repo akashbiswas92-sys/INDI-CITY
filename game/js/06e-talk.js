@@ -881,8 +881,8 @@ LVS.Talk = (function () {
     if (!convo) { box.style.display = "none"; return; }
     if (convo.ai) { renderAI(); return; }
     var R = convo.R, opts = convo.opts = menu();
-    var role = R.job ? (R.loc ? R.job.what : R.job.kind) : (R.role === "kid" ? (R.kind === "boy" ? "boy" : "girl") : (R.role === "elder" ? "grandparent" : "homemaker"));
-    var h = '<div style="font:700 13px system-ui;color:#ffb3cf">' + esc(R.name) + ' <span style="font-weight:400;opacity:.65">· ' + role + ' · ' + esc(R.doing || "") + '</span></div>' +
+    var role = R.job ? (R.loc ? (R.doing === R.job.what ? "" : R.job.what) : R.job.kind) : (R.role === "kid" ? (R.kind === "boy" ? "boy" : "girl") : (R.role === "elder" ? "grandparent" : "homemaker"));
+    var h = '<div style="font:700 13px system-ui;color:#ffb3cf">' + esc(R.name) + ' <span style="font-weight:400;opacity:.65">' + (role ? '· ' + role + ' ' : '') + '· ' + esc(R.doing || "") + '</span></div>' +
       '<div style="margin:6px 0 9px;font-size:14px">“' + esc(convo.text) + '”</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
     opts.forEach(function (o, i) {
       h += '<button type="button" data-o="' + i + '" style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:5px 10px;font:12px system-ui;cursor:pointer">' +

@@ -390,7 +390,7 @@ LVS.Locals = (function () {
   }
   // they are there: how they sit, stand or lie, and how long they stay
   function there(R) {
-    var T = R.T, s = T.spot || T; R.trip2 = null; R.exit = T.spot ? T.spot.pts : null; R.state = "stay"; R.v = R.vx = R.vz = 0; R.crossing = false; R.pose = s.pose || null; R.lie = s.lie || 0; R.seatH = s.seat || 0; R.wander = !!T.wander; R.timer = T.wander ? 8 + R.rnd() * 14 : 0; if (s.yaw !== null && s.yaw !== undefined) R.face = s.yaw; if (R.lie || R.seatH) R.yaw = R.face; if (T.out || T.friend) R.stayTo = Math.max(R.stayTo, Pop.gameNow() + STAY); R.doing = doingText(R);
+    var T = R.T, s = T.spot || T, step = R.trip2 && R.trip2.legs[0].t === "free"; R.trip2 = null; R.exit = T.spot ? T.spot.pts : null; R.state = "stay"; R.v = R.vx = R.vz = 0; R.crossing = false; R.pose = s.pose || null; R.lie = s.lie || 0; R.seatH = s.seat || 0; R.wander = !!T.wander; R.timer = T.wander ? R.act === "play" ? 1 + R.rnd() * 5 : 8 + R.rnd() * 14 : 0; if (s.yaw !== null && s.yaw !== undefined) R.face = s.yaw; if (R.lie || R.seatH) R.yaw = R.face; if ((T.out || T.friend) && !step) R.stayTo = Math.max(R.stayTo, Pop.gameNow() + STAY); R.doing = doingText(R);
   }
   function arrived(R) {                                   // (you, living their day, have got there: js/06c-cast.js)
     if (!R.T) return; if (!R.played) { put(R); return; } there(R); if (R.T.spot) { R.x = R.T.spot.x; R.z = R.T.spot.z; } else if (R.T.out) { R.x = R.T.x; R.z = R.T.z; } if (R.T.to) R.floorY = R.y = R.T.to.y;
@@ -452,7 +452,8 @@ LVS.Locals = (function () {
     var q = R.trip2, T = R.T, g = q.legs[q.i], G = R.group, L = G && G.lead, seen = !R.hidden, x0 = R.x, z0 = R.z, v; R.vx = R.vz = 0; R.crossing = false;
     if (!g) { finish(R); return; } if (g.rec && g.pts && !open(g.rec)) { g.pts = null; g.c = null; if (seen) { hide(R); seen = false; } } if (q.wait > 0) { q.wait -= dt; if (seen) { R.v = 0; return; } }
     if (!g.pts) { g.s = chart(R, g); if (g.s === "ok") q.pts = g.pts; }
-    var quick = mayHurry(R);
+    var quick = mayHurry(R); if (quick && seen && R.rec === null && look(R)) { quick = false; R.sees = true; R.seenT = st.elapsed; }      // (they may have come into view this very moment)
+   
     if (!g.pts) {                                         // no way known, or no way to look in: out of sight they get there all the same
       if (seen) { if (g.t !== "out" && g.t !== "free" && !open(g.rec) || !R.sees && st.elapsed - R.seenT > 0.5) hide(R); else { R.v = 0; return; } }
       if (g.s === "wait" && g.t === "out") return; v = quick ? g.rec && !open(g.rec) ? 1e4 : rate(R, q) : R.speed; pass(R, q, g, v * dt); return;
@@ -462,7 +463,7 @@ LVS.Locals = (function () {
       v = rate(R, q); if (L && L !== R && L.trip2 && L.trip2.legs[L.trip2.i] && L.trip2.legs[L.trip2.i].t === "out" && g.t === "out" && L.trip2.legs[L.trip2.i].pts) { var lg = L.trip2.legs[L.trip2.i]; g.d = Math.max(g.d, Math.min(g.len, lg.d - lg.len + g.len - behind(G, g, lg.d - lg.len + g.len))); } R.lat = G && g.t === "out" ? G.side : 0; pass(R, q, g, v * dt); return;
     }
     // at their own pace, minding the others
-    v = R.speed; var dl, wait = false, lat = 0, i;
+    v = g.t === "free" && R.act === "play" ? R.speed * 1.5 : R.speed; var dl, wait = false, lat = 0, i;
     if (G && L && L !== R && L.trip2 && !L.talk) { var a = toDoor(q), b = toDoor(L.trip2); if (a !== null && b !== null) { v = clamp(L.v + (a - b - behind(G, g, g.d)) * 0.8, 0, R.speed * 1.5); if (g.t === "out" && g.d > 2.5 && g.len - g.d > 3) lat = G.side; if (!L.trip2) v = R.speed; } }
     else if (G && L === R && G.all) { v = G.pace; var b0 = toDoor(q); for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2) : null; if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (dl > 6) wait = true; else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = 0; }
     on(g, g.d); var pt = g.pts[O.i], c0 = g.S[O.i - 1];
@@ -528,7 +529,7 @@ LVS.Locals = (function () {
     } else if (R.hidden) { set(R, T.x, T.z, land(T.x, T.z)); if (T.post) R.floorY = T.post.y; R.rec = null; R.inside = null; R.k = 0; if (R.face !== null) R.yaw = R.face; if (mayAppear(R, null)) show(R); return; }
     var dx = s.x - R.x, dz = s.z - R.z, l = hyp(dx, dz); if (l > 1.1) { if (T.rec) back(R); else stroll(R, T.x, T.z); return; }
     if (l > 0.03) { var m = Math.min(l, 0.8 * dt), nx = R.x + dx / l * m, nz = R.z + dz / l * m, q = st.player; if (!bumps(R, nx, nz) && (R.lie || R.seatH || q.inVehicle || hyp(q.x - nx, q.z - nz) > 0.55 || hyp(q.x - nx, q.z - nz) > hyp(q.x - R.x, q.z - R.z))) set(R, nx, nz); }
-    if (T.wander && !R.lie && (R.timer -= dt) < 0) { R.timer = 9 + R.rnd() * 16; var w = roomy(R, T.bx === undefined ? T.x + (R.rnd() - 0.5) * 7 : T.bx + (R.rnd() - 0.5) * (R.role === "kid" ? 6 : 9), T.bz === undefined ? T.z + (R.rnd() - 0.5) * 7 : T.bz + (R.rnd() - 0.5) * (R.role === "kid" ? 6 : 9), 2); if (T.bx === undefined) { T.bx = T.x; T.bz = T.z; } if (!R.sees && !LVS.LocalsDraw.has(R)) return; if (clear(R.x, R.z, w.x, w.z) && hyp(w.x - R.x, w.z - R.z) > 1.2) stroll(R, w.x, w.z); else if (R.rnd() < 0.5) R.face = R.yaw + (R.rnd() - 0.5) * 2; }
+    if (T.wander && !R.lie && (R.timer -= dt) < 0) { R.timer = R.act === "play" ? 1.5 + R.rnd() * 5 : 9 + R.rnd() * 16; var w = roomy(R, T.bx === undefined ? T.x + (R.rnd() - 0.5) * 7 : T.bx + (R.rnd() - 0.5) * (R.role === "kid" ? 6 : 9), T.bz === undefined ? T.z + (R.rnd() - 0.5) * 7 : T.bz + (R.rnd() - 0.5) * (R.role === "kid" ? 6 : 9), 2); if (T.bx === undefined) { T.bx = T.x; T.bz = T.z; } if (!R.sees && !LVS.LocalsDraw.has(R)) return; if (clear(R.x, R.z, w.x, w.z) && hyp(w.x - R.x, w.z - R.z) > 1.2) stroll(R, w.x, w.z); else if (R.rnd() < 0.5) R.face = R.yaw + (R.rnd() - 0.5) * 2; }
   }
   // another module (js/06s-sight.js) sends them along a path: they walk it and stand there
   function sent(R) {

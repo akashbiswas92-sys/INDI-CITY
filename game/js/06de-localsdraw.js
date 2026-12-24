@@ -88,9 +88,9 @@ LVS.LocalsDraw = (function () {
     }
     B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4; R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; R.vis = vis; sandals(R); try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
   }
-  function may(R) { return R.lod !== "stand" || R.lie > 0 || R._d >= FAR || !R.sees; }
+  function may(R) { return R.lod !== "stand" || LVS.Locals.watched() === R || R.lie > 0 || R._d >= FAR || !R.sees; }
   // may they be drawn another way just now?
-  function change(R, now) { return R._d >= FAR || R.lie > 0 || !R.sees && now - R.seenT > 0.3 && !LVS.Locals._sight(R) || now - (R.freshT || -9) < 0.8 && R.lod !== "stand" || R.lod === "ghost" && (R._d > 30 || R.talk || LVS.Locals.watched() === R); }
+  function change(R, now) { return LVS.Locals.watched() === R || R._d >= FAR || R.lie > 0 || !R.sees && now - R.seenT > 0.3 && !LVS.Locals._sight(R) || now - (R.freshT || -9) < 0.8 && R.lod !== "stand" || R.lod === "ghost" && (R._d > 30 || R.talk || LVS.Locals.watched() === R); }
   // can their body go (without them being missed)?
   function loose(R, now) { return !R.talk && !R.ctl && !R.gest && (R.hidden || R.lod !== "body" || R._d >= FAR || now - R.seenT > 3 && R._d > 25 || !R.sees && R._p > 1e8); }
 
@@ -99,9 +99,9 @@ LVS.LocalsDraw = (function () {
     HEAD = { saree: [10, 11], kurti: [12, 13], boy: [14], girl: [15] };
   function rgb(h) { return [h >> 16, h >> 8, h].map(function (v) { return Math.pow((v & 255) / 255, 2.2); }); }
   function kind(R) {
-    if (R.who && R.whoFit === R.outfit) return R.who; var O = Pop.residentOutfits(R)[R.outfit], k = R.kind === "boy" || R.kind === "girl" ? R.kind : KIND[O.name] || (R.kind === "woman" ? "kurti" : "shirt"), T = null, B = null, H = HEAD[k] || [0, 1, 2, 3, 4, 5, 6, 7], h = Pop.KINDS[R.kind];
+    if (R.who && R.whoFit === R.outfit) return R.who; var O = Pop.residentOutfits(R)[R.outfit], k = R.kind === "boy" ? "boy" : R.kind === "girl" ? "kurti" : KIND[O.name] || (R.kind === "woman" ? "kurti" : "shirt"), T = null, B = null, H = HEAD[k] || [0, 1, 2, 3, 4, 5, 6, 7], h = Pop.KINDS[R.kind];
     if (R.kind === "woman" && k === "office") k = "kurti"; O.pieces.forEach(function (p) { if (p.kind === "saree") { T = { color: p.color3 || p.color }; B = p; } else if (p.kind === "top") T = p; else if (p.kind === "bottom" || p.kind === "skirt") B = p; }); T = T || B || { color: 0xd8d0c0 }; B = B || T; var t = rgb(T.color), b = rgb(B.color);
-    if (R.kind === "woman" && HEAD[k]) H = HEAD[k]; R.whoFit = R.outfit; return (R.who = { kind: k, face: H[R.seed % H.length], top: t, bottom: b, trim: B.kind === "saree" && B.color2 ? rgb(B.color2) : b, skin: Math.max(0.1, Math.min(0.9, 0.12 + (1 - R.skin) / 0.38 * 0.6)), size: R.kind === "boy" || R.kind === "girl" ? (h.h || 1.3) / 1.3 * R.height : R.height, wide: R.build || 1 });
+    if ((R.kind === "woman" || R.kind === "girl") && HEAD[k]) H = HEAD[k]; R.whoFit = R.outfit; return (R.who = { kind: k, face: H[R.seed % H.length], top: t, bottom: b, trim: B.kind === "saree" && B.color2 ? rgb(B.color2) : b, skin: Math.max(0.1, Math.min(0.9, 0.12 + (1 - R.skin) / 0.38 * 0.6)), size: R.kind === "girl" ? (h.h || 1.3) / Pop.KINDS.woman.h * R.height : R.kind === "boy" ? (h.h || 1.3) / 1.3 * R.height : R.height, wide: R.build || 1 });
   }
   function draw(C, ox, oz, L) { for (var i = 0; i < L.length; i++) { var R = L[i]; if (R.played || R.hidden || R.lod !== "stand") continue; var go = R.v > 0.1, sit = !go && R.seatH; C.add(kind(R), R.x - ox, R.floorY + (sit || 0), R.z - oz, R.yaw, sit ? "sit" : go ? "walk" : R.talk ? "talk" : "idle", go ? R.step || 0 : st.elapsed * 0.3 + R.seed * 0.13, !!R.rec); } }
 
