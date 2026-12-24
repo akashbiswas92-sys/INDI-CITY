@@ -590,10 +590,12 @@ LVS.Population = (function () {
   /* ---------------- families ---------------- */
   function placesOf(kind) { return LVS.City.places().filter(function (p) { return p.kind === kind; }); }
 
-  function person(fam, kind, role, first, seed) {
+  /* one person, not yet anybody's neighbour: person() below adds them to the home district,
+     js/06dd-locals.js to a real place (R.loc: every function here hands them over to it) */
+  function make(fam, kind, role, first, seed, id) {
     var r = seeded(seed);
     var R = {
-      id: "r" + residents.length, family: fam, kind: kind, role: role, seed: seed,
+      id: id, family: fam, kind: kind, role: role, seed: seed,
       first: first, name: first + " " + fam.surname,
       skin: fam.skin * (0.96 + r() * 0.08), grey: role === "elder",
       height: (role === "elder" ? 0.96 : 0.95) + r() * 0.09, build: 0.94 + r() * 0.14,
@@ -603,6 +605,10 @@ LVS.Population = (function () {
     };
     var list = OUT[kind].filter(function (o) { return !o.job && (role === "elder" || !o.elder); });
     R.outfit = pick(r, list).idx;
+    return R;
+  }
+  function person(fam, kind, role, first, seed) {
+    var R = make(fam, kind, role, first, seed, "r" + residents.length);
     residents.push(R); fam.members.push(R);
     return R;
   }
@@ -740,7 +746,7 @@ LVS.Population = (function () {
   }
   // a move to another household (newlyweds); a family left empty is gone and its home free
   function movePerson(R, fam, famRole) {
-    var old = R.family; if (!fam || old === fam) return false;
+    var old = R.family; if (!fam || old === fam || R.loc) return false;
     var j = old.members.indexOf(R); if (j >= 0) old.members.splice(j, 1);
     if (old.cook === R) old.cook = old.members.filter(function (o) { return o.role !== "kid"; })[0] || old.members[0] || null;
     if (!old.members.length) { var k = families.indexOf(old); if (k >= 0) families.splice(k, 1); }
@@ -755,6 +761,7 @@ LVS.Population = (function () {
   }
   // a new body of R's kind (a child grown up, or into another age's body): the old one goes, the new one comes in the queue
   function rebody(R, keepForm) {
+    if (R.loc) return R.loc.rebody(R, keepForm);
     if (R.played) return false;
     if (!keepForm) R.form = null;               // chosen again for who they are now (js/06a-bodies.js)
     if (R.root && R.root.parent) R.root.parent.remove(R.root);
@@ -763,7 +770,7 @@ LVS.Population = (function () {
     return true;
   }
   function removePerson(R) {
-    if (!R || R.played) return false;
+    if (!R || R.played || R.loc) return false;
     release(R);
     var q = queue.indexOf(R); if (q >= 0) queue.splice(q, 1);
     var i = residents.indexOf(R); if (i >= 0) residents.splice(i, 1);
@@ -911,6 +918,7 @@ LVS.Population = (function () {
   // a trip out of the city by auto (js/04b-autos.js): to the temple, or an outing on the islands
   function tripDay(R, n, k) { return (clock.day + R.seed) % n === (k || 0) && !(R.noTripDay === clock.day); }
   function wanted(R, h) {
+    if (R.loc) return R.loc.wanted(R, h);      // someone of a real place (js/06dd-locals.js); so too in the functions below
     var j = R.jit || 0, cook = R.family.cook === R;
     if (R.goHome) return "tv";                 // heading home to get dressed (js/06l-react.js, js/06k-brain.js)
     var so = LVS.Society && LVS.Society.override ? LVS.Society.override(R, h) : null;   // an instructor's order, hunger, tiredness (js/06p-society.js)
@@ -988,6 +996,7 @@ LVS.Population = (function () {
   /* 🚶 the way from (x, z) to a person: out of where you are, along the footpaths, in at their door,
      through the rooms (js/06c-cast.js "Approach") */
   function approachPath(x, z, T) {
+    if (T.loc) return T.loc.approachPath(x, z, T);
     var me = { x: x, z: z, exitPts: null, exitIn: null }, tb = LVS.City && LVS.City.buildingAt ? LVS.City.buildingAt(T.x, T.z) : null;
     var inCity = function (px, pz) { return pz > -211 && pz < 211 && px < 55 && px > -160; };
     if (!inCity(x, z) || !inCity(T.x, T.z)) return [{ x: T.x, z: T.z }];         // the islands: straight there
@@ -1029,6 +1038,7 @@ LVS.Population = (function () {
     return list[list.length - 1];
   }
   function release(R) {
+    if (R.loc) return R.loc.release(R);
     if (R.spotKey && R.spotHome && R.spotHome.occ && R.spotHome.occ[R.spotKey] === R) delete R.spotHome.occ[R.spotKey];
     var home = R.family.home.building;
     if (home.bathBy === R) home.bathBy = null;
@@ -1168,6 +1178,7 @@ LVS.Population = (function () {
   }
 
   function begin(R, act, teleport) {
+    if (R.loc) return R.loc.begin(R, act, teleport);
     if (R.ride && R.ride.driver) { if (act !== "work") { if (R.ride.traffic && LVS.Traffic) LVS.Traffic.endShift(R); else if (LVS.Autos) LVS.Autos.endShift(R); } return; }   // finishing the shift first
     if (R.ride) return;                                                                   // in the back of an auto: it carries on
     // undressed (js/06l-react.js): home and nowhere else (no errand, shift or plan sends them out) until dressed
@@ -1247,6 +1258,7 @@ LVS.Population = (function () {
     R.doing = doingText(R);
   }
   function arrive(R) {
+    if (R.loc) return R.loc.arrive(R);
     var t = R.then || {};
     R.state = "stay"; R.path = [];
     if (t.exit) { R.exitPts = t.exit; R.exitIn = t.at; }
@@ -1271,6 +1283,7 @@ LVS.Population = (function () {
     R.doing = doingText(R);
   }
   function doingText(R) {
+    if (R.loc) return R.loc.doingText(R);
     var a = R.act, walking = R.state === "walk";
     if (R.ride && R.ride.driver) return jobText(R);
     if (R.trip) {
@@ -1324,6 +1337,7 @@ LVS.Population = (function () {
     return D.shut(R.bathDoor) || R.bathWait > 4;
   }
   function startBath(R) {
+    if (R.loc) return false;                                       // nobody of a real place undresses, of any age
     if (KIDS.hasKidRole(R) || !R.root || R.played) return;         // 🛡 children never undress (js/00c-children.js)
     if (R.body) {                                                // a 3D body (theirs, or one they live in): clothes off
       if (!R.body.rig || !LVS.Wardrobe) return;
@@ -1361,6 +1375,65 @@ LVS.Population = (function () {
   }
 
   /* ---------------- per frame ---------------- */
+  /* a body where they are, doing what they do. i: their number in the list (spreads the work over the frames); d2: how far
+     off, squared; vis: near enough and not shut away in a building. For the people of a real place (js/06dd-locals.js) the
+     floor under them is R.floorY, and R.every (animated each so many frames) and R.shade (casts a shadow) are theirs to set.
+     Uses this frame's view, so only after update() has begun. */
+  function paint(R, i, d2, vis, dt) {
+    var shade = R.loc ? !!R.shade : d2 < 900;
+    var lying = !!(R.lie && R.state === "stay"), kl = R.ctl ? (R.ctlLie || 0) : 0;   // kl: knocked down
+    R.y = R.ride ? (R.rideY || 0) : (R.loc ? R.floorY : PH.groundY(R.x, R.z)) - (LVS.Sand && !R.inside ? LVS.Sand.sink(R.x, R.z, lying ? 0.5 : 1) : 0) + (lying ? R.lie + 0.1 * R.root.scale.y / 0.97 : 0.12 * kl);
+    if (vis) { sph.center.set(R.x, R.y + 0.9, R.z); vis = frustum.intersectsSphere(sph); }
+    var bare = !!((R.bathing || R.undressed) && !R.body && R.bare), draw = bare ? R.bare : R.rig;
+    R.root.visible = vis && !bare;
+    if (R.bare) R.bare.root.visible = vis && bare;
+    if (R.water) { R.water.visible = vis; if (vis) animateWater(R, st.elapsed + i * 0.37); }
+    if (!vis) return;
+    draw.root.rotation.order = "YXZ";
+    draw.root.position.set(R.x, R.y, R.z);
+    draw.root.rotation.set(lying ? -Math.PI / 2 : (R.swim && R.swimPitch !== undefined ? R.swimPitch : -Math.PI / 2 * kl), R.yaw, 0);
+    var GF = !R.ctl && R.gest && LVS.Gestures ? LVS.Gestures.frame(R) : null;
+    var moving = R.ctl ? !!R.ctlMove : GF ? GF.moving : (R.state === "walk" && (R.vx || R.vz));
+    var spd = moving ? (R.ctl ? R.ctlSpeed : GF ? GF.speed : (R.act === "play" ? R.speed * 1.6 : R.speed)) : 0;
+    R.animT += dt * (moving ? Math.max(0.6, Math.min(1.6, spd / 1.3)) : 1);
+    // a body with its own clips does its day with them (js/06v-ownmoves.js)
+    // 🎞 your choices (js/06w-animset.js; never for a child), else the body's own clips
+    var us = LVS.AnimSet ? LVS.AnimSet.forResident(R, draw, { moving: moving, spd: spd, GF: GF, lying: lying }) : null;
+    var own = us ? (us.native ? us : null) : (LVS.OwnMoves && draw.native ? LVS.OwnMoves.pick(R, draw, { moving: moving, GF: GF, lying: lying }) : null);
+    var every = R.loc && R.every ? R.every : d2 < 625 ? 1 : (d2 < 2500 ? 2 : 4), fresh = false;
+    if (us && us.frames) {
+      if ((frame + i) % every === 0) {
+        LVS.Animator.update(draw, "pose", us.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: us.frames });
+        if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
+      }
+      var shu = shade; if (shu !== R.shadow) { R.shadow = shu; R.meshes.forEach(function (m) { m.castShadow = shu; }); }
+      return;
+    }
+    if (own) {
+      if ((frame + i) % every === 0) {
+        LVS.Animator.update(draw, "pose", own.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: { native: own.name, hipsY: own.hipsY } });
+        fresh = true;
+        if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
+      }
+      if (own.flat && !LVS.OwnMoves.place(R, draw, own, fresh) && !own.user) own = null;   // (your choice stays, as laid)
+      if (own) { var sh0 = shade; if (sh0 !== R.shadow) { R.shadow = sh0; R.meshes.forEach(function (m) { m.castShadow = sh0; }); } return; }
+    }
+    if ((frame + i) % every === 0) {
+      var clips = null, at = R.animT;
+      if (R.ctl) { clips = R.ctlClip || null; if (clips) at = R.ctlT; }
+      else if (GF && GF.clip) { clips = GF.clip; at = GF.t; }
+      else if (R.swim && LVS.Swim) clips = LVS.Swim.clip(R.swim.pose);         // swimming, treading water, thrashing
+      else if (!moving && (R.state === "stay" || R.state === "ride") && R.pose && !(R.talk && !R.seatH)) {
+        if (bare) clips = poseClip(R.bareClips, draw, draw.root.scale.y, R.pose, R.seatH);
+        else clips = poseClip(R.clips || (R.clips = {}), draw, draw.root.scale.y, R.pose, R.seatH);
+      }
+      LVS.Animator.update(draw, moving ? (spd > 2 ? "sprint" : "walk") : (clips ? "pose" : "idle"), at, R.body ? R.body.restPose : kinds[formOf(R)].restPose, clips);
+      if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);     // blinking, talking, looking (js/06e-talk.js)
+    }
+    var sh = shade;
+    if (sh !== R.shadow) { R.shadow = sh; R.meshes.forEach(function (m) { m.castShadow = sh; }); }
+  }
+
   var thinkT = 0;
   function update(dt) {
     if (!st) return;
@@ -1471,58 +1544,9 @@ LVS.Population = (function () {
         var ex = Math.max(bb.minX - px, 0, px - bb.maxX), ez = Math.max(bb.minZ - pz, 0, pz - bb.maxZ);
         vis = ex * ex + ez * ez < 16;
       }
-      var lying = !!(R.lie && R.state === "stay"), kl = R.ctl ? (R.ctlLie || 0) : 0;   // kl: knocked down
-      R.y = R.ride ? (R.rideY || 0) : PH.groundY(R.x, R.z) - (LVS.Sand && !R.inside ? LVS.Sand.sink(R.x, R.z, lying ? 0.5 : 1) : 0) + (lying ? R.lie + 0.1 * R.root.scale.y / 0.97 : 0.12 * kl);
-      if (vis) { sph.center.set(R.x, R.y + 0.9, R.z); vis = frustum.intersectsSphere(sph); }
-      var bare = !!((R.bathing || R.undressed) && !R.body && R.bare), draw = bare ? R.bare : R.rig;
-      R.root.visible = vis && !bare;
-      if (R.bare) R.bare.root.visible = vis && bare;
-      if (R.water) { R.water.visible = vis; if (vis) animateWater(R, st.elapsed + i * 0.37); }
-      if (!vis) continue;
-      draw.root.rotation.order = "YXZ";
-      draw.root.position.set(R.x, R.y, R.z);
-      draw.root.rotation.set(lying ? -Math.PI / 2 : (R.swim && R.swimPitch !== undefined ? R.swimPitch : -Math.PI / 2 * kl), R.yaw, 0);
-      var GF = !R.ctl && R.gest && LVS.Gestures ? LVS.Gestures.frame(R) : null;
-      var moving = R.ctl ? !!R.ctlMove : GF ? GF.moving : (R.state === "walk" && (R.vx || R.vz));
-      var spd = moving ? (R.ctl ? R.ctlSpeed : GF ? GF.speed : (R.act === "play" ? R.speed * 1.6 : R.speed)) : 0;
-      R.animT += dt * (moving ? Math.max(0.6, Math.min(1.6, spd / 1.3)) : 1);
-      // a body with its own clips does its day with them (js/06v-ownmoves.js)
-      // 🎞 your choices (js/06w-animset.js; never for a child), else the body's own clips
-      var us = LVS.AnimSet ? LVS.AnimSet.forResident(R, draw, { moving: moving, spd: spd, GF: GF, lying: lying }) : null;
-      var own = us ? (us.native ? us : null) : (LVS.OwnMoves && draw.native ? LVS.OwnMoves.pick(R, draw, { moving: moving, GF: GF, lying: lying }) : null);
-      var every = d2 < 625 ? 1 : (d2 < 2500 ? 2 : 4), fresh = false;
-      if (us && us.frames) {
-        if ((frame + i) % every === 0) {
-          LVS.Animator.update(draw, "pose", us.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: us.frames });
-          if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
-        }
-        var shu = d2 < 900; if (shu !== R.shadow) { R.shadow = shu; R.meshes.forEach(function (m) { m.castShadow = shu; }); }
-        continue;
-      }
-      if (own) {
-        if ((frame + i) % every === 0) {
-          LVS.Animator.update(draw, "pose", own.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: { native: own.name, hipsY: own.hipsY } });
-          fresh = true;
-          if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
-        }
-        if (own.flat && !LVS.OwnMoves.place(R, draw, own, fresh) && !own.user) own = null;   // (your choice stays, as laid)
-        if (own) { var sh0 = d2 < 900; if (sh0 !== R.shadow) { R.shadow = sh0; R.meshes.forEach(function (m) { m.castShadow = sh0; }); } continue; }
-      }
-      if ((frame + i) % every === 0) {
-        var clips = null, at = R.animT;
-        if (R.ctl) { clips = R.ctlClip || null; if (clips) at = R.ctlT; }
-        else if (GF && GF.clip) { clips = GF.clip; at = GF.t; }
-        else if (R.swim && LVS.Swim) clips = LVS.Swim.clip(R.swim.pose);         // swimming, treading water, thrashing
-        else if (!moving && (R.state === "stay" || R.state === "ride") && R.pose && !(R.talk && !R.seatH)) {
-          if (bare) clips = poseClip(R.bareClips, draw, draw.root.scale.y, R.pose, R.seatH);
-          else clips = poseClip(R.clips || (R.clips = {}), draw, draw.root.scale.y, R.pose, R.seatH);
-        }
-        LVS.Animator.update(draw, moving ? (spd > 2 ? "sprint" : "walk") : (clips ? "pose" : "idle"), at, R.body ? R.body.restPose : kinds[formOf(R)].restPose, clips);
-        if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);     // blinking, talking, looking (js/06e-talk.js)
-      }
-      var sh = d2 < 900;
-      if (sh !== R.shadow) { R.shadow = sh; R.meshes.forEach(function (m) { m.castShadow = sh; }); }
+      paint(R, i, d2, vis, dt);
     }
+    if (LVS.Locals) LVS.Locals.update(dt, px, pz);      // the people of the real places (js/06dd-locals.js)
     if (LVS.Talk) LVS.Talk.update(dt);
     if (LVS.Fight) LVS.Fight.update(dt);
     if (LVS.Ages) LVS.Ages.update(dt, px, pz);          // walking sticks, babies and toddlers (js/06q-ages.js)
@@ -1588,6 +1612,7 @@ LVS.Population = (function () {
   }
   /* ---------------- undressed by choice (an adult, at home, js/06k-brain.js comfort) ---------------- */
   function undress(R) {
+    if (R && R.loc) return false;                                // nobody of a real place undresses, of any age
     if (!R || KIDS.hasKidRole(R) || R.played || !R.root || R.bathing || R.undressed) return false;     // 🛡 children never undress (js/00c-children.js)
     if (R.personal && R.personal.customSrc) {                    // their own body: take the outfit off
       try { localStorage.setItem("lvs-outfit-name-res-" + R.id, ""); LVS.Wardrobe.removeCloth(R.personal.rig); } catch (e) { return false; }
@@ -1632,6 +1657,17 @@ LVS.Population = (function () {
   }
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
 
+  /* ---------------- who is about: home, and the real places ----------------
+     near(), folk(): the people of the world you are in (without, with the one you play). At home exactly residents() and
+     all(); in a real place with residents of its own, those of them who are there to be met: with a body, on your storey.
+     everyone(), everyFamily(): everybody anywhere, for looking somebody up. residents(), all() and families() stay home only. */
+  function there() { var L = LVS.Locals; return L && L.present() ? L : null; }
+  function unplayed() { return residents.filter(function (R) { return !R.played; }); }
+  function near() { var L = there(); return L ? L.near() : unplayed(); }
+  function folk() { var L = there(); return L ? L.folk() : residents; }
+  function everyone() { return LVS.Locals ? residents.concat(LVS.Locals.people()) : residents; }
+  function everyFamily() { return LVS.Locals ? families.concat(LVS.Locals.families()) : families; }
+
   /* ---------------- start ---------------- */
   function init(state) {
     if (started) return;
@@ -1673,6 +1709,7 @@ LVS.Population = (function () {
         queue.sort(function (a, b) { return Math.hypot(a.x - st.player.x, a.z - st.player.z) - Math.hypot(b.x - st.player.x, b.z - st.player.z); });
         ready = true;
         setTimeout(loadSlots, 3000);
+        if (LVS.Locals) LVS.Locals.init(st, LVS.Population);
         if (LVS.Talk) LVS.Talk.init(st, LVS.Population);
         if (LVS.Fight) LVS.Fight.init(st, LVS.Population);
       });
@@ -1681,10 +1718,13 @@ LVS.Population = (function () {
 
   return { init: init, update: update, ready: function () { return ready; },
     // talk, fights and faces never pick the resident you are playing
-    residents: function () { return residents.filter(function (R) { return !R.played; }); }, all: function () { return residents; },
+    residents: unplayed, all: function () { return residents; },
+    near: near, folk: folk, everyone: everyone, everyFamily: everyFamily,
+    // for js/06dd-locals.js: a person, their body, drawing it; is their outfit's body dressed and ready to copy?
+    make: make, embody: embody, paint: paint, dressed: function (k, oi) { return !!(kinds[k] && templates[tkey(k, oi)]); },
     families: function () { return families; }, kindRest: function (k) { return kinds[k] ? kinds[k].restPose : {}; }, kindOf: function (k) { return kinds[k]; },
     // back to the day's schedule (a driver whose auto is parked for the night)
-    resume: function (R) { R.ride = null; R.state = "stay"; begin(R, wanted(R, hourNow()), false); },
+    resume: function (R) { if (R.loc) return R.loc.resume(R); R.ride = null; R.state = "stay"; begin(R, wanted(R, hourNow()), false); },
     // a seated pose for any rig (you, riding in the back of an auto)
     rideClip: function (rig, s, name, seat) { return poseClip(rig._rideClips || (rig._rideClips = {}), rig, s, name, seat); },
     tripThere: tripThere, tripHome: tripHome,
