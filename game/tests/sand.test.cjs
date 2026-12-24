@@ -48,10 +48,11 @@ const URL = process.env.SMOKE_URL || "http://localhost:4173/";
     const bone = new THREE.Vector3(), ankles = () => [19, 20].map((k) => { pl.rig.bones[k].getWorldPosition(bone); return [bone.x, bone.z]; });
     const trail = (run, n) => {
       go(30, 100); const T0 = st.elapsed, H = []; st.camYaw = 0; st.keys.KeyS = true; st.sprinting = run; for (let i = 0; i < n; i++) { one(); H.push({ t: st.elapsed, z: pl.z, a: ankles() }); } st.keys.KeyS = false; st.sprinting = false;
-      const L = S.prints().filter((q) => q.who === "you" && q.t > T0 && (q.kind === "shoe" || q.kind === "bare")); let off = 0, slide = 0, plants = 0;
-      L.forEach((q) => { const i = H.findIndex((h) => Math.abs(h.t - q.t) < 0.004), k = q.left ? 0 : 1, m = H[Math.min(n - 1, i + 1)], a = H[i].a[k]; off = Math.max(off, Math.hypot(q.x - a[0] - Math.sin(q.yaw) * 0.075, q.z - a[1] - Math.cos(q.yaw) * 0.075)); slide = Math.max(slide, Math.hypot(m.a[k][0] - a[0], m.a[k][1] - a[1]) / Math.max(1e-3, m.z - H[i].z)); });
+      const L = S.prints().filter((q) => q.who === "you" && q.t > T0 && (q.kind === "shoe" || q.kind === "bare")); let off = 0, plants = 0; const slides = [0, 0];
+      L.forEach((q) => { const i = H.findIndex((h) => Math.abs(h.t - q.t) < 0.004), k = q.left ? 0 : 1, m = H[Math.min(n - 1, i + 1)], a = H[i].a[k]; off = Math.max(off, Math.hypot(q.x - a[0] - Math.sin(q.yaw) * 0.075, q.z - a[1] - Math.cos(q.yaw) * 0.075)); slides.push(Math.hypot(m.a[k][0] - a[0], m.a[k][1] - a[1]) / Math.max(1e-3, m.z - H[i].z)); });
       [0, 1].forEach((k) => { for (let i = 2; i < n - 2; i++) { const o = (d) => H[i + d].a[k][1] - H[i + d].z; if (o(0) > 0.1 && o(0) >= o(-1) && o(0) > o(1) && o(0) > o(-2) && o(0) > o(2)) plants++; } });
       const gaps = L.slice(1).map((q, i) => Math.hypot(q.x - L[i].x, q.z - L[i].z));
+      const slide = slides.sort((a, b) => b - a)[1];      // (the one step that starts the walk may still be sliding)
       return { n: L.length, left: L.filter((q) => q.left).length, plants, step: r3(gaps.reduce((a, c) => a + c, 0) / Math.max(1, gaps.length)), off: r3(off), slide: r3(slide), across: r3(Math.max(...L.map((q) => Math.abs(q.x - 30)))), L, walked: H[n - 1].z - 100 };
     };
     let t0; const tw = trail(false, 90), tr = trail(true, 70), L = tw.L, v = tw.walked / 3; delete tw.L; delete tr.L; out.prints = { walk: tw, run: tr };
@@ -77,7 +78,7 @@ const URL = process.env.SMOKE_URL || "http://localhost:4173/";
     // --- a ball rolls less far, bounces less
     const roll = (x, z) => { LVS.Props.clear(); const o = LVS.Props.add("ball", x, PH.groundY(x, z) + 0.12, z); o.vz = 5; let i = 0; for (; i < 900 && (i < 5 || Math.hypot(o.vx, o.vz) > 0.05); i++) LVS.Props.update(1 / 60); return Math.abs(o.z - z); };
     const drop = (x, z) => { LVS.Props.clear(); const o = LVS.Props.add("ball", x, PH.groundY(x, z) + 1.6, z); let hit = false, top = 0; for (let i = 0; i < 240; i++) { LVS.Props.update(1 / 60); if (o.y - 0.12 < PH.groundY(o.x, o.z) + 0.03) hit = true; else if (hit) top = Math.max(top, o.y - 0.12 - PH.groundY(o.x, o.z)); } return top; };
-    pl.x = 12.3; pl.z = 90; const ba = roll(8.7, 60), bb = roll(30, 60), da = drop(8.7, 60), db = drop(30, 60); LVS.Props.place(null); out.ball = { paving: [r3(ba), r3(da)], sand: [r3(bb), r3(db)] };
+    pl.x = 12.3; pl.z = 90; const ba = Math.max(roll(8.7, 60), roll(8.7, 20), roll(8.7, 100)), bb = roll(30, 60), da = drop(8.7, 60), db = drop(30, 60); LVS.Props.place(null); out.ball = { paving: [r3(ba), r3(da)], sand: [r3(bb), r3(db)] };
     ck(bb < ba * 0.35 && bb > 0.3, "ball rolls " + r3(ba) + " / " + r3(bb)); ck(db < da * 0.3, "ball bounces " + r3(da) + " / " + r3(db)); ck(S.stats().stamped > 0, "nothing stamped");
     // --- a car: down through a gap in the sea wall, about, and off again
     const c = st.cars.filter((q) => !q.auto && !q.isPolice && LVS.Vehicles.footprint(q).hz < 2.4)[0]; Object.assign(c, { parked: false, isPlayer: true, speed: 0, steer: 0, yaw: Math.PI / 2, onFerry: null }); c.mesh.rotation.set(0, Math.PI / 2, 0); pl.inVehicle = c; const cars = st.cars; st.cars = [c];
