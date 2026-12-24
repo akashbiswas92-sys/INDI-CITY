@@ -704,7 +704,7 @@ LVS.Flats = (function () {
       grid: { lab: lab, whole: pl, nx: G.nx, ny: G.ny, u0: G.u0, v0: G.v0, th: G.th, x0: G.o.ring[0][0], z0: G.o.ring[0][1], E: G.E, core: G.core.map(function (r) { return [r.x, r.y, r.dx, r.dy, r.w, r.l]; }) } };
   }
   // a building whose name says it is something else
-  var OTHER = /palace|headquarter|police|department|depot|school|scool|college|universit|\boffice\b|assurance|\bbank\b|hotel|guest ?house|nursing|hospital|pumping|station|organi[sz]ation|diocese|chandra mahal|diwan|gallery|dham\b|observator|sarai|langar|niwas|deposit|temple|museum|library|theatre|cinema/i;
+  var OTHER = /palace|headquarter|police(?! (colony|quarters|line))|department|depot|school|scool|college|universit|\boffice\b|assurance|\bbank\b|hotel|guest ?house|nursing|hospital|pumping|station|organi[sz]ation|diocese|chandra mahal|diwan|gallery|dham\b|observator|sarai|langar|niwas|deposit|temple|museum|library|theatre|cinema/i;
   function other(name) { return !!name && OTHER.test(name); }
   // the same number for the same building, wherever its map is put down
   function seedOf(id) { var h = 7; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 1000003; return h + 1; }
