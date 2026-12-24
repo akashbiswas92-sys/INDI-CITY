@@ -2,8 +2,8 @@
    Like the metro viaducts over Indian city roads: a pale concrete deck (a
    U-girder with parapet walls) on hammerhead piers standing in the road's
    centre divider, about ten metres up, so buses and trucks pass under it.
-   The divider kerbs are painted in the black-and-yellow stripes of every
-   Indian road median, and the deck carries a line of lamps.
+   The divider's kerbs (js/03yd-bayfront.js) and a band on every pier are
+   painted black and yellow, and the deck carries a line of lamps.
    The piers are solid (colliders); the deck itself is out of reach.
    Builds itself once the city road is in (js/03-world.js). */
 "use strict";
@@ -12,59 +12,33 @@ LVS.Flyover = (function () {
   var built = false;
   var Y = 10.2, DW = 9.2, Z0 = -190, Z1 = 190;          // deck soffit height, deck width, ends
 
-  function stripes(w, h, n, a, b) {
-    var c = document.createElement("canvas"); c.width = w; c.height = h;
-    var g = c.getContext("2d");
-    for (var i = 0; i < n; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * w / n, 0, w / n + 1, h); }
-    // a little road grime along the bottom
-    var gr = g.createLinearGradient(0, h * 0.6, 0, h); gr.addColorStop(0, "rgba(40,36,30,0)"); gr.addColorStop(1, "rgba(40,36,30,0.45)");
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
-    return t;
-  }
-
   function build(st) {
     if (built) return; built = true;
-    var scene = st.scene, PH = LVS.Physics, refs = st.worldRefs || {};
+    var scene = st.scene, PH = LVS.Physics;
     var g = new THREE.Group(); g.name = "flyover";
-    var conc = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.85 });
-    var tl = new THREE.TextureLoader();
-    tl.load("assets/world/concrete_diff.jpg", function (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); t.colorSpace = THREE.SRGBColorSpace; conc.map = t; conc.color.set(0xeeeae2); conc.needsUpdate = true; });
-    tl.load("assets/world/concrete_nor.jpg", function (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); conc.normalMap = t; conc.needsUpdate = true; });
-    var L = Z1 - Z0, zc = (Z0 + Z1) / 2;
-    // the deck: a slab with an underside, two parapet walls, a drip edge
-    var slab = new THREE.Mesh(new THREE.BoxGeometry(DW, 1.1, L), conc); slab.position.set(0, Y + 0.55, zc); slab.castShadow = true; slab.receiveShadow = true; g.add(slab);
-    [-1, 1].forEach(function (sd) {
-      var wall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, L), conc); wall.position.set(sd * (DW / 2 - 0.17), Y + 1.85, zc); wall.castShadow = true; g.add(wall);
-      var lip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, L), conc); lip.position.set(sd * (DW / 2 + 0.05), Y + 0.05, zc); g.add(lip);
-      // the girder's sloping belly
-      var belly = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.7, L), conc); belly.position.set(sd * 2.1, Y - 0.3, zc); belly.rotation.z = sd * 0.28; g.add(belly);
+    // poured concrete weathered by the monsoon (js/03yd-bayfront.js): one mesh of deck and piers, the piers' dark feet
+    var BF = LVS.Bayfront, K = new BF.Kit(), C = 0x9c958a, D = 0x8a8379, hw = DW / 2, zs = [];
+    for (var s = Z0; s < Z1 - 0.1; s += 20) zs.push([s, Math.min(Z1, s + 20)]);
+    var rgb = function (hex) { var c = new THREE.Color(hex); return [c.r, c.g, c.b]; }, cW = rgb(C), cD = rgb(D), under = [0.26, 0.25, 0.23];
+    // the girder's section, from the parapet's lip round under the belly: [x, y] going down the right side
+    var P = [[hw - 0.35, Y + 1.1], [hw - 0.35, Y + 2.6], [hw, Y + 2.6], [hw, Y + 1.0], [hw + 0.12, Y + 0.95], [hw + 0.12, Y + 0.72], [hw - 0.3, Y + 0.6], [2.5, Y - 0.1], [2.3, Y - 0.75], [0, Y - 0.75]];
+    zs.forEach(function (e) {
+      for (var i = 0; i < P.length - 1; i++) { var a = P[i], b = P[i + 1], c = i >= 5 ? under : i === 3 ? cD : cW; K.quad([a[0], a[1], e[1]], [b[0], b[1], e[1]], [b[0], b[1], e[0]], [a[0], a[1], e[0]], c, 1); K.quad([-a[0], a[1], e[0]], [-b[0], b[1], e[0]], [-b[0], b[1], e[1]], [-a[0], a[1], e[1]], c, 1); }
+      K.quad([-hw, Y + 1.1, e[1]], [hw, Y + 1.1, e[1]], [hw, Y + 1.1, e[0]], [-hw, Y + 1.1, e[0]], cD, 1);
+      [-1, 1].forEach(function (sd) { K.box(sd * hw - 0.04, sd * hw + 0.04, Y + 0.95, Y + 2.6, e[0] - 0.04, e[0] + 0.04, 0x4a463f, 1, sd > 0 ? "+x" : "-x"); });       // the joints between its segments
     });
-    // piers: in the divider between the street lights and the crossings (every 20 m: z ≡ 10 or 30 mod 40)
-    var colGeo = new THREE.BoxGeometry(1.25, 1, 1.6), capGeo = new THREE.CylinderGeometry(1, 1, 1, 4, 1);
+    [[Z0, -1], [Z1, 1]].forEach(function (e) { for (var i = 3; i < P.length - 1; i++) { var a = P[i], b = P[i + 1], q = [[-a[0], a[1], e[0]], [a[0], a[1], e[0]], [b[0], b[1], e[0]], [-b[0], b[1], e[0]]]; if (e[1] > 0) q.reverse(); K.quad(q[0], q[1], q[2], q[3], cD, 1); } });
+    // piers: in the divider between the crossings (every 20 m: z ≡ 10 or 30 mod 40), corners cut, the hammerhead tapering out of the column
+    var S = [[0.62, 0.55], [0.62, -0.55], [0.4, -0.8], [-0.4, -0.8], [-0.62, -0.55], [-0.62, 0.55], [-0.4, 0.8], [0.4, 0.8]], H = [[0, 1, 1], [1.4, 1, 1], [Y - 3.2, 1, 1], [Y - 2.0, 1.9, 1.08], [Y - 0.75, 3.9, 1.2]];
     for (var z = -170; z <= 170; z += 20) {
-      var col = new THREE.Mesh(colGeo, conc); col.scale.y = Y - 1.6; col.position.set(0, (Y - 1.6) / 2, z); col.castShadow = true; col.receiveShadow = true; g.add(col);
-      // the hammerhead: wide at the top, tapering into the column
-      var cap = new THREE.Mesh(capGeo, conc); cap.scale.set(DW * 0.55, 1.7, 1.25); cap.rotation.y = Math.PI / 4; cap.position.set(0, Y - 0.85, z);
-      g.add(cap);
-      var head = new THREE.Mesh(new THREE.BoxGeometry(DW - 1.2, 0.9, 1.9), conc); head.position.set(0, Y - 0.45, z); head.castShadow = true; g.add(head);
+      for (var h = 0; h < H.length - 1; h++) for (var k = 0; k < 8; k++) { var u = S[k], v = S[(k + 1) % 8], A = H[h], B = H[h + 1], c = h === 0 ? [cD[0] * 0.8, cD[1] * 0.8, cD[2] * 0.8] : h > 2 ? [cD[0] * 0.7, cD[1] * 0.7, cD[2] * 0.7] : cW; K.quad([u[0] * A[1], A[0], z + u[1] * A[2]], [v[0] * A[1], A[0], z + v[1] * A[2]], [v[0] * B[1], B[0], z + v[1] * B[2]], [u[0] * B[1], B[0], z + u[1] * B[2]], c, 1); }
+      K.box(-0.635, 0.635, 0.4, 0.75, z - 0.56, z + 0.56, 0xb98a1c, 1, "+x-x"); K.box(-0.41, 0.41, 0.4, 0.75, z - 0.815, z + 0.815, 0x1d1c1b, 1, "+z-z");        // the painted warning band
       PH.addBox(0, z, 1.4, 1.8);
     }
-    // lamps along the deck's edge, light falling on the road below at night
-    var poleMat = new THREE.MeshStandardMaterial({ color: 0x8c9096, roughness: 0.5, metalness: 0.5 });
-    var lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd68a, emissiveIntensity: 0.9 });
-    for (var lz = Z0 + 20; lz < Z1; lz += 40) {
-      [-1, 1].forEach(function (sd) {
-        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4, 6), poleMat); pole.position.set(sd * (DW / 2 - 0.17), Y + 4.6, lz); g.add(pole);
-        var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.3), lampMat); lamp.position.set(sd * (DW / 2 - 0.6), Y + 6.55, lz); g.add(lamp);
-      });
-    }
+    // lamps along the deck's edge
+    for (var lz = Z0 + 20; lz < Z1; lz += 40) [-1, 1].forEach(function (sd) { K.tube([[sd * (hw - 0.17), Y + 2.6, lz, 0.075], [sd * (hw - 0.17), Y + 6.4, lz, 0.055], [sd * (hw - 0.5), Y + 6.75, lz, 0.05], [sd * (hw - 1.1), Y + 6.8, lz, 0.045]], 6, 0x6f7678, 3); K.box(sd * (hw - 1.3) - 0.35, sd * (hw - 1.3) + 0.35, Y + 6.72, Y + 6.82, lz - 0.13, lz + 0.13, 0x7d8384, 3); K.box(sd * (hw - 1.3) - 0.3, sd * (hw - 1.3) + 0.3, Y + 6.70, Y + 6.72, lz - 0.1, lz + 0.1, 0xffffff, 4, "-y"); });
+    var m = new THREE.Mesh(K.geo(), BF.mat()); m.castShadow = true; m.receiveShadow = true; m.userData.noEdit = true; g.add(m);
     scene.add(g);
-    // the centre divider painted in black-and-yellow stripes
-    if (refs.divMat) {
-      refs.divMat.map = stripes(256, 32, 8, "#f2c21b", "#1d1d1f"); refs.divMat.map.repeat.set(1, 1);
-      refs.divMat.color.set(0xffffff); refs.divMat.needsUpdate = true;
-    }
   }
 
   (function boot() {

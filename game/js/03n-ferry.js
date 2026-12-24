@@ -458,7 +458,7 @@ LVS.Ferry = (function () {
   function decoTemplates() {
     if (templates) return templates;
     templates = st.cars.filter(function (c) { return !c.auto && !c.isPlayer && !c.enterable && c.mesh && c.mesh.children.length; }).slice(0, 4).map(function (c) { return c.mesh; });
-    if (!templates.length) templates = st.cars.filter(function (c) { return c.mesh && !c.auto; }).slice(0, 3).map(function (c) { return c.mesh; });
+    if (!templates.length) templates = st.cars.filter(function (c) { return c.mesh && !c.auto && !c.passing; }).slice(0, 3).map(function (c) { return c.mesh; });
     return templates;
   }
   function near(d) { var p = st.player; return Math.hypot(p.x - F.x, p.z - Z) < d; }

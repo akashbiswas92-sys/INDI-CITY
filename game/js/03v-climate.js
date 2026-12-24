@@ -181,7 +181,7 @@ LVS.Props = (function () {
   }
   function clear() { L.forEach(function (o) { st.scene.remove(o.mesh); }); L.length = 0; }
   function add(k, x, y, z) { var kd = KIND.filter(function (q) { return q.k === k; })[0]; var o = { d: kd, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, mesh: make(kd), still: 0 }; o.mesh.position.set(x, y, z); st.scene.add(o.mesh); L.push(o); return o; }
-  function place(c) { if (!st) return; clear(); if (!c) c = { x: -12.3, z: 6 }; for (var i = 0; i < 14; i++) { var a = i * 2.4, r = 3 + i * 0.75, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (LVS.Islands && !LVS.Islands.stand(x, z)) continue; var q = LVS.Physics.resolveCircle(x, z, 0.3); add(KIND[i % 4].k, q.x, LVS.Physics.groundY(q.x, q.z) + 1, q.z); } }
+  function place(c) { if (!st) return; clear(); if (!c) c = { x: -12.3, z: 6 }; var home = !c.y && c.x === -12.3 && LVS.Bayfront; for (var i = 0; i < 14; i++) { var a = i * 2.4, r = 3 + i * 0.75, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (home) { var hs = LVS.Bayfront.loose(i); x = hs.x; z = hs.z; } if (LVS.Islands && !LVS.Islands.stand(x, z)) continue; var q = LVS.Physics.resolveCircle(x, z, 0.3); add(KIND[i % 4].k, q.x, LVS.Physics.groundY(q.x, q.z) + 1, q.z); } }
   function hit(o, x, z, r, vx, vz, m) {
     var dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz), R = r + o.d.r; if (d >= R || d < 1e-4) return; dx /= d; dz /= d; o.x = x + dx * R; o.z = z + dz * R;
     var rel = (vx - o.vx) * dx + (vz - o.vz) * dz; if (rel <= 0) return; var j = rel * (1 + o.d.e) * m / (m + o.d.m); o.vx += dx * j; o.vz += dz * j; o.vy += Math.min(3, j * 0.22); o.still = 0;

@@ -591,18 +591,18 @@ LVS.Vehicles = (function () {
   function build(scene, st) {
     ensureShared();
     st.cars = []; st.police = [];
-    // common Indian road mix: lots of white & silver, one red hatch, grey SUV
+    // the seafront's mix: kaali-peeli taxis, white and silver cars, a grey SUV, buses
     var fleet = [
       { mk: function () { return makeCar(paint(0xeef0f2), "sedan"); }, enter: true, desc: "white sedan" },
       { mk: function () { return makeCar(paint(0xa9adb3), "suv"); }, enter: true, desc: "silver SUV" },
       { mk: makeTaxi, enter: true, desc: "black-and-yellow taxi" },
-      { mk: function () { return makeCar(paint(0x7c0f0c, 0.3), "hatch"); }, enter: true, desc: "red hatchback" },
+      { mk: makeTaxi, enter: true, desc: "black-and-yellow taxi" },
       { mk: function () { return makeCar(paint(0x22303f), "suv"); }, enter: true, desc: "dark blue SUV" },
       { mk: makeBus, enter: true, bus: true, desc: "city bus" },
       { mk: makeBus, enter: true, bus: true, desc: "city bus" },
       { mk: makeBus, enter: true, bus: true, desc: "city bus" },
       { mk: function () { return makeCar(paint(0xc9c4b8), "hatch"); }, enter: true, desc: "beige hatchback" },
-      { mk: function () { return makeCar(paint(0x2b2c30), "sedan"); }, enter: true, desc: "black sedan" }
+      { mk: makeTaxi, enter: true, desc: "black-and-yellow taxi" }
     ];
     for (var i = 0; i < fleet.length; i++) {
       var lane = i % 2 === 0 ? (i % 4 === 0 ? -6.3 : -2.2) : (i % 4 === 1 ? 6.3 : 2.2);
@@ -951,6 +951,7 @@ LVS.Vehicles = (function () {
     var playerSpeeding = false;
 
     st.cars.forEach(function (c) {
+      if (c.passing) return;          // the seafront's through traffic (js/03yf-seatraffic.js)
       if (c.onFerry) return;          // carried across the bay (js/03n-ferry.js)
       if (c.sunk && !c.isPlayer) { sinkStep(c, dt); return; }   // gone down in the water
       if (c.isPlayer) {

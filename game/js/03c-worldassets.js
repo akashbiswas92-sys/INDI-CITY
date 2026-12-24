@@ -198,6 +198,7 @@ LVS.WorldAssets = (function () {
   }
 
   function trees(scene, refs) {
+    if (!refs.cityTrees.length) return Promise.resolve();      // (the seafront's trees are js/03yd-bayfront.js's)
     return loadGLB("tree.glb").then(function (root) {
       root.traverse(function (o) {
         if (!o.isMesh) return;
@@ -273,7 +274,7 @@ LVS.WorldAssets = (function () {
     var jobs = [];
 
     // split AC units on every facade (clean and rusted variants)
-    jobs.push(loadGLB("exterior_aircon_unit.glb").then(function (root) {
+    if (refs.acUnits.length) jobs.push(loadGLB("exterior_aircon_unit.glb").then(function (root) {
       var clean = variant(root.clone(), "exterior_aircon_unit");
       var rusty = variant(root, "exterior_aircon_unit_rusted");
       var a = [], b = [];
@@ -288,7 +289,7 @@ LVS.WorldAssets = (function () {
 
     // roller shutters: shuttered stalls along every shopfront, and one
     // shop in three closed for the day
-    jobs.push(loadGLB("rollershutter_door.glb").then(function (root) {
+    if (refs.shopFronts.length) jobs.push(loadGLB("rollershutter_door.glb").then(function (root) {
       var plain = variant(root.clone(), "rollershutter_door");
       var graff = variant(root, "rollershutter_door_graffiti");
       var p = [], g = [];
