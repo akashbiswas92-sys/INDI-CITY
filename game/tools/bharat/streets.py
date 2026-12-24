@@ -63,13 +63,17 @@ def crack(d, w, h, x, y, a, l, r):
         nx, ny = x+math.cos(a)*9, y+math.sin(a)*9; d.line((x, y, nx, ny), fill=255, width=max(2, int(r))); x, y = nx, ny; a += rnd.uniform(-.5, .5); l -= 9; r *= .992
         if rnd.random() < .07 and r > 2: crack(d, w, h, x, y, a+rnd.choice((-1, 1))*rnd.uniform(.6, 1.2), l*.5, r*.7)
         if not (8 < nx < w-8 and 8 < ny < h-8): break
-for i, (cx, cy) in enumerate(((480, 0), (736, 0))):                             # cracks, two kinds
-    im = Image.new("L", (512, 512)); d = ImageDraw.Draw(im)
-    for k in range(2 if i == 0 else 7): crack(d, 512, 512, 20 if i == 0 else rnd.uniform(120, 390), rnd.uniform(130, 390), rnd.uniform(-.3, .3) if i == 0 else rnd.uniform(0, 6), 700 if i == 0 else 230, 5 if i == 0 else 4)
-    mk = np.asarray(im.resize((256, 256), Image.LANCZOS), float)/255; put(cx, cy, rgb(22, 21, 20), np.maximum(mk*.95, nd.gaussian_filter(mk, 4)*.6))
-def patch(x, y, w, h, sd, col, rim):                                           # a filled trench or pothole: newer tar, sealed at the rim
-    e, q = edge(w, h, 5, sd, 5); inner, _ = edge(w, h, 14, sd, 5); gr = noise(512, .4, 20, 256, sd+9)[:h, :w]; put(x, y, (rgb(*col)+(gr[..., None]-.5)*60)*(inner[..., None])+(1-inner[..., None])*rgb(*rim), e*.96)
-patch(0, 256, 256, 192, 61, (44, 44, 46), (20, 20, 21)); patch(256, 256, 256, 96, 62, (88, 86, 82), (30, 29, 28)); patch(256, 352, 256, 96, 63, (52, 51, 51), (24, 24, 24))
+for i, (cx, cy, w_, h_) in enumerate(((480, 0, 256, 256), (736, 0, 256, 256), (480, 840, 256, 180))):      # cracks, three kinds: hairlines, half see-through
+    im = Image.new("L", (1024, 1024)); d = ImageDraw.Draw(im); st = random.Random(400+i); rnd, keep = st, rnd
+    if i == 1:
+        for k in range(5): crack(d, 1024, 1024, rnd.uniform(300, 720), rnd.uniform(300, 720), k*1.3+rnd.uniform(-.4, .4), 420, 6)
+    else: crack(d, 1024, 1024, 30, rnd.uniform(380, 640), rnd.uniform(-.2, .2), 1500 if i == 0 else 900, 7)
+    rnd = keep; mk = np.asarray(im.resize((w_, h_), Image.LANCZOS), float)/255; brk = sm(.3, .5, noise(256, 1.4, 2, 60, 410+i))[:h_, :w_]; put(cx, cy, rgb(30, 29, 28), np.clip(np.maximum(mk*1.25, nd.gaussian_filter(mk, 2)*.7), 0, .62)*(.35+.65*brk))
+def patch(x, y, w, h, sd, col, rim):                                           # a filled trench or pothole: tar near the road's own tone, an uneven outline, a thin bead of sealant round it
+    v, u = np.mgrid[-1:1:h*1j, -1:1:w*1j]; q = np.asarray(Image.fromarray((noise(256, 1.9, 2, 60, sd)*255).astype(np.uint8)).resize((w, h)), float)/255; f2 = np.asarray(Image.fromarray((noise(256, 1.2, 6, 128, sd+5)*255).astype(np.uint8)).resize((w, h)), float)/255
+    r = (np.abs(u)**5+np.abs(v)**5)**.2+(q-.5)*.42*np.minimum(1, h/w+.35)+(f2-.5)*.03; gr = noise(512, .4, 20, 256, sd+9)[:h, :w]; bead = sm(.80, .84, r)*(1-sm(.87, .9, r)); c = rgb(*col)+(gr[..., None]-.5)*52+(q[..., None]-.5)*22
+    put(x, y, c*(1-bead[..., None]*.8)+bead[..., None]*.8*rgb(*rim), sm(.91, .86, r)*(.80+.15*bead))
+patch(0, 256, 256, 192, 61, (62, 62, 63), (34, 34, 35)); patch(256, 256, 256, 96, 62, (80, 79, 77), (42, 41, 40)); patch(256, 352, 256, 96, 63, (66, 65, 65), (36, 36, 36))
 def blot(x, y, w, sd, col, k, a):
     v, u = np.mgrid[-1:1:w*1j, -1:1:w*1j]; r = np.hypot(u, v); q = noise(256, 2.0, 2, 128, sd); q = np.asarray(Image.fromarray((q*255).astype(np.uint8)).resize((w, w)), float)/255; put(x, y, rgb(*col), sm(.95, .15, r+(q-.5)*k)*a*(.6+.8*q))
 blot(512, 256, 192, 71, (18, 17, 18), 1.3, .62); blot(704, 256, 192, 72, (16, 15, 15), 1.8, .5); blot(896, 256, 128, 73, (92, 26, 16), 2.4, .6)      # oil, oil, paan
@@ -115,40 +119,44 @@ def bg(im, c): a = np.asarray(im).copy(); m = a[..., 3] == 0; a[m, :3] = c; retu
 def twig(d, p, a, l, w, col=(62, 50, 38, 255)):
     for k in range(int(l/10)): q = (p[0]+math.cos(a)*10, p[1]+math.sin(a)*10); d.line((*p, *q), fill=col, width=max(1, int(w*(1-k*10/l)+1))); p = q; a += rnd.uniform(-.13, .13)
     return p, a
-def spray(kind):                                                                # 512 px = about 2.4 m of crown
-    im = Image.new("RGBA", (1024, 1024)); d = ImageDraw.Draw(im); tips = []
-    for k in range(11): a = k*math.tau/11+rnd.uniform(-.2, .2); p, a2 = twig(d, (512, 512), a, rnd.uniform(200, 400), 9); tips += [(512+math.cos(a)*r+rnd.uniform(-50, 50), 512+math.sin(a)*r+rnd.uniform(-50, 50), a+rnd.uniform(-.8, .8), r) for r in (90, 150, 210, 270, 330, 390) for _ in range(2 if r < 200 else 3)]
-    rnd.shuffle(tips); n = len(tips)
+def spray(kind):                                                                # 512 px = about 2.5 m of crown: many fine twigs in loose bunches, an uneven edge, sky between them
+    rs = 8 if kind == "rain" else 4; im = Image.new("RGBA", (1024, 1024)); d = ImageDraw.Draw(im); q = np.asarray(Image.fromarray((noise(256, 1.7, 2, 24, 300+rs)*255).astype(np.uint8)).resize((1024, 1024)), float)/255; tips = []; stalks = []
+    for k in range(9): a = k*math.tau/9+rnd.uniform(-.3, .3); twig(d, (512+rnd.uniform(-60, 60), 512+rnd.uniform(-60, 60)), a, rnd.uniform(230, 380), 7)
+    while len(tips) < (330 if kind == "rain" else 420):
+        a = rnd.uniform(0, math.tau); r = 455*math.sqrt(rnd.random()); x, y = 512+math.cos(a)*r, 512+math.sin(a)*r; hole = q[int(y), int(x)]-.5+.13*(1-r/300)
+        if hole < -.015 or r > 380+q[int(y), int(x)]*110: continue
+        tips.append((x, y, a+rnd.uniform(-1.3, 1.3), r))
+    n = len(tips)
     for i, (x, y, a, r) in enumerate(tips):
-        dep = .5+.62*i/n                                                          # the ones behind are darker
+        dep = .36+.74*(i/n)**1.1; hue = rnd.uniform(-1, 1)                          # the ones behind are dark; each twig a green of its own
         if kind == "rain":                                                      # a feather: pairs of small leaflets along a thin stalk
-            L = rnd.uniform(120, 170); aa = a
-            for s in range(11):
-                t = s/10; px, py = x+math.cos(aa)*L*t, y+math.sin(aa)*L*t; aa += .03
-                for sd in (-1, 1): w = 46*(1-.5*abs(t-.45)); g_ = rnd.uniform(.9, 1.15)*dep; stick(im, leaf(w, -math.degrees(aa+sd*1.15)-90, (.98*g_, 1.12*g_, .62*g_), wide=.62), px+math.cos(aa+sd*1.15)*w*.5, py+math.sin(aa+sd*1.15)*w*.5)
+            L = rnd.uniform(66, 104); aa = a
+            for s in range(8):
+                t = s/7; px, py = x+math.cos(aa)*L*(t-.4), y+math.sin(aa)*L*(t-.4); aa += .04
+                for sd in (-1, 1): w = 27*(1-.45*abs(t-.45)); g_ = rnd.uniform(.88, 1.14)*dep; stick(im, leaf(w, -math.degrees(aa+sd*1.1)-90, ((1.06+.10*hue)*g_, 1.02*g_, .80*g_), wide=.68), px+math.cos(aa+sd*1.1)*w*.5, py+math.sin(aa+sd*1.1)*w*.5)
         else:
-            for s in range(7): aa = a+(s-3)*.52; w = rnd.uniform(62, 88); g_ = rnd.uniform(.85, 1.2)*dep; ye = 1.35 if rnd.random() < .05 else 1; stick(im, leaf(w, -math.degrees(aa)-90, (.8*g_*ye, .98*g_, .6*g_), wide=.95), x+math.cos(aa)*w*.62, y+math.sin(aa)*w*.62)
-    return bg(im.resize((512, 512), Image.LANCZOS), (52, 66, 26))
+            for s in range(6): aa = a+(s-2.5)*.55+rnd.uniform(-.2, .2); w = rnd.uniform(34, 50); g_ = rnd.uniform(.82, 1.18)*dep; stick(im, leaf(w, -math.degrees(aa)-90, ((.92+.10*hue)*g_, .93*g_, .74*g_), wide=.9), x+math.cos(aa)*w*.6, y+math.sin(aa)*w*.6)
+    return bg(im.resize((512, 512), Image.LANCZOS), (52, 58, 30))
 T.paste(spray("rain"), (0, 0)); T.paste(spray("fig"), (512, 0))
 im = Image.new("RGBA", (512, 1024)); d = ImageDraw.Draw(im)                          # ashoka: long wavy leaves hanging down
 for k in range(5): twig(d, (256, 20), math.pi/2+(k-2)*.16, 800, 7)
-for i in range(190): t = i/190; y = 60+rnd.random()*800; x = 256+rnd.uniform(-1, 1)*(90+110*math.sin(min(1, y/500)*1.6)); g_ = (.5+.6*t); stick(im, leaf(rnd.uniform(130, 175), 180+(256-x)*.12+rnd.uniform(-14, 14), (.66*g_, .98*g_, .52*g_), wide=.62), x, y+40)
+for i in range(190): t = i/190; y = 60+rnd.random()*800; x = 256+rnd.uniform(-1, 1)*(90+110*math.sin(min(1, y/500)*1.6)); g_ = (.5+.6*t); stick(im, leaf(rnd.uniform(130, 175), 180+(256-x)*.12+rnd.uniform(-14, 14), (.80*g_, .92*g_, .66*g_), wide=.62), x, y+40)
 T.paste(bg(im.resize((256, 512), Image.LANCZOS), (40, 60, 24)), (0, 512))
 im = Image.new("RGBA", (512, 1024)); d = ImageDraw.Draw(im)                          # a palm frond, root at the bottom (v = 0)
 for s in range(74):
     t = s/73; y = 1010-t*960; w = 235*math.sin(min(1, .16+t*1.05)*math.pi)**.55*(1 if t < .8 else 1-(t-.8)*2.4)
     if t < .1: continue
-    for sd in (-1, 1): g_ = rnd.uniform(.72, 1.12); an = sd*(62-26*t+rnd.uniform(-5, 5)); stick(im, leaf(max(20, w), -an, (.82*g_, 1.02*g_, .5*g_), wide=.24), 256+sd*w*.5*math.sin(math.radians(abs(an))), y-w*.5*math.cos(math.radians(an)))
+    for sd in (-1, 1): g_ = rnd.uniform(.72, 1.12); an = sd*(62-26*t+rnd.uniform(-5, 5)); stick(im, leaf(max(20, w), -an, (.94*g_, .98*g_, .66*g_), wide=.24), 256+sd*w*.5*math.sin(math.radians(abs(an))), y-w*.5*math.cos(math.radians(an)))
 d.line((256, 1020, 256, 60), fill=(126, 128, 62, 255), width=9)
 T.paste(bg(im.resize((256, 512), Image.LANCZOS), (62, 80, 32)), (256, 512))
 bark = L4[7].resize((256, 256), Image.LANCZOS); ba = np.concatenate([np.asarray(bark, float), np.asarray(bark.transpose(Image.FLIP_TOP_BOTTOM), float)]); T.paste(Image.fromarray(np.clip(ba*.82, 0, 255).astype(np.uint8)).convert("RGBA"), (512, 512))
 pb = np.asarray(Image.open("assets/nature/palm_bark_diff.jpg").convert("L").resize((128, 512)), float); pb = 128+(pb-pb.mean())*.55; pb += 10*np.sin(np.arange(512)/512*math.tau*14)[:, None]; T.paste(Image.fromarray(np.clip(pb[..., None]*rgb(1, .97, .9), 0, 255).astype(np.uint8)).convert("RGBA"), (768, 512))
-im = Image.new("RGBA", (256, 1024)); d = ImageDraw.Draw(im)                          # hanging roots
-for k in range(26):
-    x = rnd.uniform(14, 242); l = rnd.uniform(420, 1000); y = 0; c = rnd.randint(58, 120); w = rnd.choice((3, 4, 6, 8))
-    while y < l: nx = x+rnd.uniform(-3, 3); d.line((x, y, nx, y+24), fill=(c, int(c*.86), int(c*.68), 255), width=max(2, int(w*(1-y/l*.6)))); x = nx; y += 24
+im = Image.new("RGBA", (256, 1024)); d = ImageDraw.Draw(im)                          # hanging roots: a close brown fringe at the top, thinning to single hairs
+for k in range(46):
+    x = 128+rnd.gauss(0, 46); x = max(14, min(242, x)); l = rnd.triangular(240, 1000, 380)*(1-.35*abs(x-128)/128); y = 0; c = rnd.randint(70, 126); w = rnd.uniform(6, 12)
+    while y < l: nx = x+rnd.uniform(-3, 3); d.line((x, y, nx, y+24), fill=(c, int(c*.87), int(c*.70), 255), width=max(2, int(w*(1-y/l)**.7))); x = nx; y += 24
 T.paste(bg(im.resize((128, 512), Image.LANCZOS), (88, 74, 58)), (896, 512))
-T.save(OUT+"trees.webp", quality=82, method=6, exact=True)
+T.save(OUT+"trees.webp", quality=78, method=6, exact=True)
 
 # ---- the city beyond the edge: 4 bays x 4 storeys of flats, seen from far away; four kinds side by side
 W = Image.new("RGB", (512, 512)); d = ImageDraw.Draw(W); K = [((214, 204, 186), (92, 98, 104)), ((196, 186, 172), (70, 76, 84)), ((226, 222, 212), (104, 116, 128)), ((150, 160, 170), (84, 104, 124))]
