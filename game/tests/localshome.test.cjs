@@ -57,7 +57,8 @@ const record = process.argv.includes("--record"), without = process.argv.include
       P.clock.day = 1; P.clock.min = 440; P.clock.speed = speed; st.elapsed = 100;
       const pl = st.player; pl.x = px; pl.z = pz; pl.y = LVS.Physics.groundY(px, pz); pl.inVehicle = null;
       st.camera.position.set(px, 12, pz + 20); st.camera.lookAt(px, 0, pz - 20); st.camera.updateMatrixWorld(true);
-      for (P.clock.speed = 0; window.__n % 360;) P.update(0); P.clock.speed = speed;
+      P.clock.speed = 0; if (speed === 1) { P.update(0.3); P.update(5 / 30); }      // (their quarter-second for thinking begins where it did when the baseline was recorded: it would else depend on how long loading took)
+      while (window.__n % 360) P.update(0); P.clock.speed = speed;
       all.forEach((R) => { ["ride", "trip", "talk", "gest", "ctl", "swim", "wantShop", "wantPlace", "goHome", "bareSince", "convo", "order"].forEach((k) => { if (R[k]) R[k] = null; }); R.tripReady = undefined; R.noTripDay = undefined; R.ferryNext = false; R.path = []; R.exitPts = R.exitIn = null; P.release(R); });
       P.families().forEach((f) => { f.home.building.occ = {}; f.home.building.bathBy = null; });
       all.forEach((R) => { R.rnd = rngOf(R.seed * 7 + 13); R.stuck = 0; R.timer = 0; R.yaw = 0; R.vx = R.vz = 0; R.animT = 0; R.state = "stay"; R.face = null; P.begin(R, P.wanted(R, 440 / 60), true); });
