@@ -79,7 +79,7 @@ LVS.LocalsDraw = (function () {
   }
   function may(R) { return R.lod !== "stand" || R._d >= FAR || !R.sees; }
   // may they be drawn another way just now?
-  function change(R, now) { return R._d >= FAR || !R.sees && now - R.seenT > 0.3 && !LVS.Locals._sight(R) || now - (R.freshT || -9) < 0.8 && R.lod !== "stand"; }
+  function change(R, now) { return R._d >= FAR || !R.sees && now - R.seenT > 0.3 && !LVS.Locals._sight(R) || now - (R.freshT || -9) < 0.8 && R.lod !== "stand" || R.lod === "ghost" && (R._d > 30 || R.talk || LVS.Locals.watched() === R); }
   // can their body go (without them being missed)?
   function loose(R, now) { return !R.talk && !R.ctl && !R.gest && (R.hidden || R.lod !== "body" || R._d >= FAR || now - R.seenT > 3 && R._d > 25 || !R.sees && R._p > 1e8); }
 

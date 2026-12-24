@@ -75,16 +75,19 @@ LVS.LocalsNav = (function () {
       var i, j, t, area = (b[2] - b[0]) * (b[3] - b[1]); g = S.cell = area > 2600 ? 0.2 : area > 1100 ? 0.15 : 0.125; nx = Math.ceil((b[2] - b[0]) / g) + 1; nz = Math.ceil((b[3] - b[1]) / g) + 1; n = nx * nz; D = new Uint8Array(n); I = new Uint8Array(n); W = wallsOf(rec, y, b); tall = W.filter(function (w) { return w.y1 > y + 2.3; }); yield 0;
       for (j = 0; j < nz; j++) {                  // the floor itself, row by row
         var z = b[1] + j * g + 1e-5, X = []; [ring].concat(holes).forEach(function (R) { for (i = 0, t = R.length - 1; i < R.length; t = i++) if ((R[i][1] > z) !== (R[t][1] > z)) X.push((R[t][0] - R[i][0]) * (z - R[i][1]) / (R[t][1] - R[i][1]) + R[i][0]); }); X.sort(function (p, q) { return p - q; });
-        for (t = 0; t + 1 < X.length; t += 2) for (i = Math.max(0, Math.ceil((X[t] - b[0]) / g)); i < nx && b[0] + i * g < X[t + 1]; i++) { var x = b[0] + i * g, q = F0 && F0.inv(x, z); if (q && Math.abs(q[0]) < rec.shaft.w / 2 && q[1] > 0 && q[1] < rec.shaft.l) continue; q = F1 && F1.inv(x, z); if (q && Math.abs(q[0]) < 0.9 && q[1] > 0 && q[1] < 1.8) continue; I[j * nx + i] = 1; D[j * nx + i] = 100; } if (j % 16 === 15) yield 1;
+        for (t = 0; t + 1 < X.length; t += 2) for (i = Math.max(0, Math.ceil((X[t] - b[0]) / g)); i < nx && b[0] + i * g < X[t + 1]; i++) { var x = b[0] + i * g, q = F0 && F0.inv(x, z); if (q && Math.abs(q[0]) < rec.shaft.w / 2 && q[1] > 0 && q[1] < rec.shaft.l) continue; q = F1 && F1.inv(x, z); if (q && Math.abs(q[0]) < 0.9 && q[1] > 0 && q[1] < 1.8) continue; I[j * nx + i] = 1; D[j * nx + i] = 100; } if (j % 4 === 3) yield 1;
       }
-      for (t = 0; t < W.length; t++) { put(W[t].ax, W[t].az, W[t].bx, W[t].bz, W[t].t || 0, 0); if (t % 24 === 23) yield 2; } if (soft) soft.forEach(function (q) { put(q[0], q[1], q[2], q[3], 0, BODY * 100 + 1); }); yield 3;
+      for (t = 0; t < W.length; t++) { put(W[t].ax, W[t].az, W[t].bx, W[t].bz, W[t].t || 0, 0); if (t % 4 === 3) yield 2; } if (soft) soft.forEach(function (q) { put(q[0], q[1], q[2], q[3], 0, BODY * 100 + 1); }); yield 3;
       // the floor one can walk to: from the stairs, the lift, the street door
       C = new Uint8Array(n); var from0 = [], K = []; if (!k) rec.doors.forEach(function (d) { if (!(d.k || 0)) from0.push([d.x - d.nx * 0.7, d.z - d.nz * 0.7]); }); if (F0) from0.push(F0(-rec.shaft.w / 4, -0.62)); if (F1) from0.push(F1(0, -0.62)); S.ways = from0;
       from0.forEach(function (p) { var c = seek(p[0], p[1], 0.6, null, true); if (c >= 0 && !C[c]) { C[c] = 1; K.push(c); } }); if (!K.length) { for (i = 0, t = -1; i < n; i++) if (D[i] >= BODY * 100 && (t < 0 || D[i] > D[t])) t = i; if (t >= 0) { C[t] = 1; K.push(t); } }      // (none: the roomiest place there is)
-      t = 0; while (K.length) { var c = K.pop(); [c - 1, c + 1, c - nx, c + nx].forEach(function (e) { if (e >= 0 && e < n && !C[e] && D[e] >= BODY * 100) { C[e] = 1; K.push(e); } }); if (!(++t % 4000)) yield 4; }
+      t = 0; while (K.length) { var c = K.pop(); [c - 1, c + 1, c - nx, c + nx].forEach(function (e) { if (e >= 0 && e < n && !C[e] && D[e] >= BODY * 100) { C[e] = 1; K.push(e); } }); if (!(++t % 1000)) yield 4; }
       cost = new Float32Array(n); from = new Int32Array(n); stamp = new Int32Array(n);
     }
-    function put(ax, az, bx, bz, t, least) { var r = 1 + t, i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - b[0]) / g)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + r - b[0]) / g)), j0 = Math.max(0, Math.floor((Math.min(az, bz) - r - b[1]) / g)), j1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz) + r - b[1]) / g)); for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) { var c = j * nx + i; if (!I[c]) continue; var d = Math.max(least, Math.floor((segD(ax, az, bx, bz, b[0] + i * g, b[1] + j * g) - t) * 100)); if (d < D[c]) D[c] = d; } }
+    function put(ax, az, bx, bz, t, least) { var r = 1 + t, i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - b[0]) / g)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + r - b[0]) / g)), j0 = Math.max(0, Math.floor((Math.min(az, bz) - r - b[1]) / g)), j1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz) + r - b[1]) / g)); for (var j = j0; j <= j1; j++) {
+      var z = b[1] + j * g, m0 = i0, m1 = i1; if (Math.abs(bz - az) > 0.5) { var q0 = Math.max(0, Math.min(1, (z - r - az) / (bz - az))), q1 = Math.max(0, Math.min(1, (z + r - az) / (bz - az))), xa = ax + (bx - ax) * q0, xb = ax + (bx - ax) * q1; m0 = Math.max(i0, Math.floor((Math.min(xa, xb) - r - b[0]) / g)); m1 = Math.min(i1, Math.ceil((Math.max(xa, xb) + r - b[0]) / g)); }      // (a long slanting wall: only the part of the row near it)
+      for (var i = m0; i <= m1; i++) { var c = j * nx + i; if (!I[c]) continue; var d = Math.max(least, Math.floor((segD(ax, az, bx, bz, b[0] + i * g, b[1] + j * g) - t) * 100)); if (d < D[c]) D[c] = d; }
+    } }
     function cellX(c) { return b[0] + c % nx * g; } function cellZ(c) { return b[1] + Math.floor(c / nx) * g; }
     function room(x, z) { var i = Math.round((x - b[0]) / g), j = Math.round((z - b[1]) / g); return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : D[j * nx + i]; }
     // the nearest cell a body can stand on (and walk to), on this side of the walls
@@ -106,16 +109,27 @@ LVS.LocalsNav = (function () {
       // round no more corners than there are; as far from the walls as the way itself kept
       var out = [a]; i = 0; while (i < pts.length - 1) { var j = Math.min(pts.length - 1, i + 90), best = i + 1; for (; j > i + 1; j -= j - i > 24 ? 4 : 1) { var least = WIDE * 100; for (var u = i; u <= j; u++) if (pts[u].d < least) least = pts[u].d; if (straight(pts[i].x, pts[i].z, pts[j].x, pts[j].z, Math.max(BODY * 100, least - 3))) { best = j; break; } } i = best; out.push({ x: pts[i].x, z: pts[i].z }); } return out;
     };
-    var run = lay(); S.more = function (ms) { if (S.done) return true; var t0 = now(); do if (run.next().done) { S.done = true; run = null; W = null; return true; } while (now() - t0 < (ms === undefined ? 3 : ms)); return false; };
+    /* a place of work behind a counter that stands against the wall, all closed in: round the nearer free end of it.
+       { pts: [from the floor …, the post], tight: how much of a body's width there isn't room for, at the narrowest } */
+    S.behind = function (q) {
+      if (!S.done) return null; if (S.free(q.x, q.z)) return { pts: [{ x: q.x, z: q.z }], tight: 0 }; var fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), best = null, n0 = S.near(q, 0.75); if (n0) best = { pts: [n0, { x: q.x, z: q.z }], tight: q.sit ? 0 : 0.2 };
+      if (!best) [1, -1].forEach(function (e) { [1.08, 1.3].forEach(function (u) {
+        var A = { x: q.x + fz * e * u, z: q.z - fx * e * u }, B = { x: A.x + fx * 0.55, z: A.z + fz * 0.55 }, N = S.near({ x: A.x + fx * 1.05, z: A.z + fz * 1.05 }, 0.7), P, t = 0, i, j; if (!N) return; P = [N, B, A, { x: q.x, z: q.z }]; if (!has(ring, A.x, A.z)) return;
+        for (i = 1; i < 4; i++) { var a = P[i - 1], c = P[i]; if (tall.some(function (w) { return crosses(a.x, a.z, c.x, c.z, w.ax, w.az, w.bx, w.bz); })) return; for (j = 0; j < 8 && i < 3; j++) { var x = a.x + (c.x - a.x) * j / 7, z = a.z + (c.z - a.z) * j / 7; W.forEach(function (w) { var d = BODY + (w.t || 0) - segD(w.ax, w.az, w.bx, w.bz, x, z); if (d > t) t = d; }); } }
+        if (!best || t < best.tight - 0.01) best = { pts: P, tight: t };
+      }); }); return best;
+    };
+    var run = lay(); S.more = function (ms) { if (S.done) return true; var t0 = now(); do if (run.next().done) { S.done = true; run = null; return true; } while (now() - t0 < (ms === undefined ? 3 : ms)); return false; };
     return S;
   }
 
   /* ================= a storey of flats ================= */
+  // (all looked at in the game with a grown-up on each piece, from above and from the side)
   // body on a bed, from the wall end: where the top of the head goes (h), how high the mattress (lie). On a seat: how far out, how high
   var BED = {
-    bed_double: { lie: 0.6, h: 0.2, u: [-0.39, 0.39] }, bed_single: { lie: 0.6, h: 0.2, u: [0] }, bunk: { lie: 0.55, h: 0.18, u: [0] }, cot_charpai: { lie: 0.5, h: 0.12, u: [0], turn: true }      // (its bolster is at the foot end, away from the wall)
+    bed_double: { lie: 0.58, h: 0.2, u: [-0.39, 0.39] }, bed_single: { lie: 0.58, h: 0.2, u: [0] }, bunk: { lie: 0.51, h: 0.18, u: [0] }, cot_charpai: { lie: 0.44, h: 0.12, u: [0], turn: true }      // (its bolster is at the foot end, away from the wall)
   }, SEAT = {
-    sofa3: { n: 3, w: 2.02, v: 0.5, seat: 0.44 }, sofa2: { n: 2, w: 1.46, v: 0.5, seat: 0.44 }, armchair: { n: 1, w: 0.84, v: 0.5, seat: 0.44 }
+    sofa3: { n: 3, w: 2.02, v: 0.5, seat: 0.44 }, sofa2: { n: 2, w: 1.46, v: 0.5, seat: 0.44 }, armchair: { n: 1, w: 0.84, v: 0.46, seat: 0.44 }
   }, HOB = 0.86;
   function storey(rec, k) {
     var Q = rec && rec.fd && rec.fd[k]; if (!Q || !Q.ready || !Q.P || !Q.P.rooms || !Q.P.rooms.length || !Q.P.grid || !rec.walls) return null; if (Q.nav && Q.nav.P === Q.P) return Q.nav;
@@ -132,16 +146,16 @@ LVS.LocalsNav = (function () {
   function spots(P, S, flat, lab) {
     var out = { bed: [], sofa: [], eat: [], cook: [], desk: [], wash: [], idle: [] }, rooms = {}, main = null; P.rooms.forEach(function (r) { if (r.flat === flat) { rooms[r.id] = r; if (!main && r.type === "hall") main = r; } }); if (!main) main = P.rooms.filter(function (r) { return r.flat === flat; }).sort(function (a, b) { return b.area - a.area; })[0];
     function add(L, p, yaw, o, key) {             // only what can be got to; from: where one stands before and after
-      var r = P.rooms[o.room], f = S.near(p, o.m || 1.7, r ? function (x, z) { return lab(x, z) === r.id; } : null) || S.near(p, 1.2); if (!f) return null; var q = { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), key: key, kind: o.kind, room: o.room, from: f }; ["lie", "seat", "head", "two", "child", "item", "inn", "door"].forEach(function (n) { if (o[n] !== undefined) q[n] = o[n]; }); L.push(q); return q;
+      var r = P.rooms[o.room], c = o.c || p, f = S.near(c, o.m || 1.7, r ? function (x, z) { return lab(x, z) === r.id; } : null) || S.near(c, 1.2); if (!f) return null; var q = { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), key: key, kind: o.kind, room: o.room, from: f }; ["lie", "seat", "head", "two", "child", "item", "inn", "door"].forEach(function (n) { if (o[n] !== undefined) q[n] = o[n]; }); L.push(q); return q;
     }
     P.items.forEach(function (it, i) {
       if (it.flat !== flat || it.hide || !rooms[it.room]) return; var m = it.s || 1, up = it.dy || 0, B = BED[it.name], A = SEAT[it.name], e, j;
-      if (B) B.u.forEach(function (u, n) { var h = at(it, u, B.turn ? it.hd / m - B.h : B.h), p = at(it, u, B.turn ? it.hd / m - B.h - HEAD / m : B.h + HEAD / m); add(out.bed, p, it.ry + (B.turn ? Math.PI : 0), { room: it.room, kind: it.name, lie: B.lie * m + up, head: h, two: B.u.length > 1, item: i }, i + ":" + n); });
+      if (B) B.u.forEach(function (u, n) { var h = at(it, u, B.turn ? it.hd / m - B.h : B.h), p = at(it, u, B.turn ? it.hd / m - B.h - HEAD / m : B.h + HEAD / m); add(out.bed, p, it.ry + (B.turn ? Math.PI : 0), { room: it.room, kind: it.name, lie: B.lie * m + up, head: h, c: at(it, u, B.turn ? 0.1 : it.hd / m + 0.1), two: B.u.length > 1, item: i }, i + ":" + n); });
       else if (A) for (j = 0; j < A.n; j++) add(out.sofa, at(it, (j - (A.n - 1) / 2) * (A.w - 0.34) / A.n, A.v), it.ry, { room: it.room, kind: it.name, seat: A.seat * m + up, item: i }, i + ":" + j);
-      else if (/^dining[46]$/.test(it.name) && !P.items.some(function (q) { return q.name === "dining_chair" && !q.hide && q.room === it.room && Math.hypot(q.cx - it.cx, q.cz - it.cz) < 1.8; })) { var W = it.name === "dining6" ? 1.68 : 1.18, nn = it.name === "dining6" ? 3 : 2; for (e = -1; e < 2; e += 2) for (j = 0; j < nn; j++) add(out.eat, at(it, (j + 0.5 - nn / 2) * (W - 0.1) / nn, e * 0.56), it.ry + (e > 0 ? Math.PI : 0), { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":" + (e > 0 ? j : nn + j)); }
+      else if (/^dining[46]$/.test(it.name) && !P.items.some(function (q) { return q.name === "dining_chair" && !q.hide && q.room === it.room && Math.hypot(q.cx - it.cx, q.cz - it.cz) < 1.8; })) { var W = it.name === "dining6" ? 1.68 : 1.18, nn = it.name === "dining6" ? 3 : 2; for (e = -1; e < 2; e += 2) for (j = 0; j < nn; j++) add(out.eat, at(it, (j + 0.5 - nn / 2) * (W - 0.1) / nn, e * 0.53), it.ry + (e > 0 ? Math.PI : 0), { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":" + (e > 0 ? j : nn + j)); }
       else if (it.name === "dining_chair") add(out.eat, at(it, 0, 0), it.ry, { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":0");
       else if (it.name === "office_chair") add(out.desk, at(it, 0, 0), it.ry, { room: it.room, kind: it.name, seat: 0.5 * m + up, item: i }, i + ":0");
-      else if (it.name === "kitchen_hob" || it.name === "kitchen_sink") { var ck = add(out.cook, at(it, 0, HOB), it.ry + Math.PI, { room: it.room, kind: it.name, item: i }, i + ":0"); if (ck && S.free(ck.x, ck.z)) ck.from = { x: ck.x, z: ck.z }; }
+      else if (it.name === "kitchen_hob" || it.name === "kitchen_sink") { var hv = [HOB, 0.78, 0.7].filter(function (v) { var q = at(it, 0, v / m); return lab(q.x, q.z) === it.room; })[0], ck = hv && add(out.cook, at(it, 0, hv / m), it.ry + Math.PI, { room: it.room, kind: it.name, item: i }, i + ":0"); if (ck && S.free(ck.x, ck.z)) ck.from = { x: ck.x, z: ck.z }; }
     });
     out.cook.sort(function (a, b) { return a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0; });      // (the hob before the sink)
     P.doors.forEach(function (d, i) { if (d.flat !== flat || d.type !== "bath") return; var D = sides(d, function (p) { var r = P.rooms[lab(p.x, p.z)]; return !!r && r.type === "bath"; }), r = lab(D.out.x, D.out.z), b = lab(D.inn.x, D.inn.z), w = P.items.filter(function (q) { return q.room === b && q.name === "washbasin"; })[0], n = S.near(w ? at(w, 0, 0.8) : D.inn, 1.6, function (x, z) { return lab(x, z) === b; }) || D.inn; add(out.wash, D.out, D.yaw, { room: r < 0 ? undefined : r, kind: "bath", m: 0.6, inn: n, door: { x: d.x, z: d.z, a: d.a, w: d.w } }, "w" + i); });
@@ -181,7 +195,7 @@ LVS.LocalsNav = (function () {
   function plates(rec, k, families) {
     var Q = rec && rec.fd && rec.fd[k], P = Q && Q.ready && Q.P, M; if (!P || !P.signs) return []; M = match(P, families); return (families || []).map(function (f) {
       var id = M[f.id], g = P.signs.filter(function (q) { return q.flat === id; })[0], d = P.doors.filter(function (q) { return q.flat === id && q.type === "main"; })[0]; if (id === undefined || !g || !d) return null; var tx = g.nz, tz = -g.nx, best = null;
-      [1, -1, 1.35, -1.35].forEach(function (e) { if (best) return; var u = (e > 0 ? 1 : -1) * (d.w / 2 + 0.24 + (Math.abs(e) - 1)), x = g.x + tx * u, z = g.z + tz * u; if (!P.faces.some(function (q) { var l = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), t = ((x - q.a[0]) * (q.b[0] - q.a[0]) + (z - q.a[1]) * (q.b[1] - q.a[1])) / l; return !q.y0 && q.n[0] * g.nx + q.n[1] * g.nz > 0.97 && t > 0.18 && t < l - 0.18 && segD(q.a[0], q.a[1], q.b[0], q.b[1], x, z) < 0.12; })) return; if (P.items.some(function (q) { return !q.flat && !q.hide && (/^(meters|notice)$/.test(q.name) || q.solid && (LVS.Fittings && LVS.Fittings.NAMES[q.name] || { h: 1 }).h > 1.4) && Math.hypot(q.cx - x, q.cz - z) < q.hw + 0.25; })) return; best = [x, z, 1.5]; });
+      [1, -1, 1.35, -1.35].forEach(function (e) { if (best) return; var u = (e > 0 ? 1 : -1) * (d.w / 2 + 0.24 + (Math.abs(e) - 1)), x = g.x + tx * u, z = g.z + tz * u; if (!P.faces.some(function (q) { var l = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), t = ((x - q.a[0]) * (q.b[0] - q.a[0]) + (z - q.a[1]) * (q.b[1] - q.a[1])) / l; var m = P.rooms[q.room]; return !q.y0 && m && !m.flat && q.n[0] * g.nx + q.n[1] * g.nz > 0.97 && t > 0.18 && t < l - 0.18 && segD(q.a[0], q.a[1], q.b[0], q.b[1], x, z) < 0.12; })) return; if (P.items.some(function (q) { return !q.flat && !q.hide && (/^(meters|notice)$/.test(q.name) || q.solid && (LVS.Fittings && LVS.Fittings.NAMES[q.name] || { h: 1 }).h > 1.4) && Math.hypot(q.cx - x, q.cz - z) < q.hw + 0.25; })) return; best = [x, z, 1.5]; });
       if (!best) best = [g.x, g.z, 2.8]; return { flat: id, family: f.id, text: String(f.surname || "").toUpperCase(), x: best[0], y: rec.base + k * rec.fh + best[2], z: best[1], nx: g.nx, nz: g.nz };
     }).filter(Boolean);
   }
