@@ -53,6 +53,11 @@ import "../js/03ze-streetcars.js";  // 🚕 taxis, cars, buses, two-wheelers of 
 import "../js/03zf-streetpeople.js"; // 🚶 the people of the real streets, drawn many at a time
 import "../js/03zd-citylife.js";    // 🚦 traffic, parked rows and people on the real streets
 import "../js/03zc-objects.js";    // 🧩 every building, tree, idol and piece of furniture as an object you can edit
+import "../js/03zg-tajkit.js";      // 🏨 the grand hotel by the Gateway: its marbles, carpets, light
+import "../js/03zg-tajrooms.js";    //    furniture and guest rooms
+import "../js/03zg-tajplan.js";     //    the floors as plain data
+import "../js/03zg-tajbuild.js";    //    halls, galleries, stairs
+import "../js/03zg-taj.js";         //    and all of it joined to the city
 import "../js/03x-gloss.js";        // 🪞 reflections in wet streets, polished floors and water
 import "../js/03zf-sand.js";      // 🏖 sand to look at and underfoot: waves, footprints, tyre tracks
 import "../js/03v-climate.js";      // 🌦 weather, seasons, gravity, loose things

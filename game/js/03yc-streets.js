@@ -268,7 +268,8 @@ LVS.Streets = (function () {
     var D = P.data, coast = P.key === "mumbai", doors = [], out = []; D.b.forEach(function (b) { doors.push([b[5][0] / 100, b[5][1] / 100]); });
     function solid(x, z) { var i = x + 400 | 0, j = z + 400 | 0; return i >= 0 && j >= 0 && i < N && j < N && P.solid[j * N + i]; }
     D.trees.forEach(function (t, i) {
-      var x0 = t[0] / 10, z0 = t[1] / 10, id = P.key + ":g" + t[0] + "_" + t[1], w = LVS.Objects.tweak(id, x0, z0, 0), h = hash(t[0], t[1]), h2 = hash(t[1], t[0] + 5), x = w ? w.x : x0, z = w ? w.z : z0, mn = 9, sx = 0, sz = 0, a, d;
+      var x0 = t[0] / 10, z0 = t[1] / 10, id = P.key + ":g" + t[0] + "_" + t[1], mv = LVS.Taj && LVS.Taj.tree(P.key, x0, z0); if (mv) { x0 = mv[0]; z0 = mv[1]; }      // (out of the hotel's doorway)
+      var w = LVS.Objects.tweak(id, x0, z0, 0), h = hash(t[0], t[1]), h2 = hash(t[1], t[0] + 5), x = w ? w.x : x0, z = w ? w.z : z0, mn = 9, sx = 0, sz = 0, a, d;
       for (a = 0; a < 16; a++) { var c = Math.cos(a * Math.PI / 8), s = Math.sin(a * Math.PI / 8); for (d = 1; d < 9 && !solid(x + c * d, z + s * d); d += 0.75); mn = Math.min(mn, d); sx += c * d; sz += s * d; }
       var kind = T.kindAt(P, x, z), sea = coast && T.shoreD(P, x, z) < 40, dd = 99, k; doors.forEach(function (q) { dd = Math.min(dd, Math.hypot(q[0] - x, q[1] - z)); });
       if (sea) k = h < 0.62 ? "coconut" : h < 0.8 ? "royal" : "fig"; else if (mn < 2.7) k = h < 0.5 ? "ashoka" : h < 0.68 ? "royal" : "fig"; else if (mn < 4.6) k = h < 0.3 ? "ashoka" : h < 0.46 && coast ? "coconut" : h < 0.72 ? "fig" : "rain2"; else k = h < 0.36 ? "rain" : h < 0.58 ? "rain2" : h < 0.72 && dd > 6 && mn > 5 ? "banyan" : h < 0.8 ? (coast ? "royal" : "ashoka") : h < 0.88 && coast ? "coconut" : "fig";
