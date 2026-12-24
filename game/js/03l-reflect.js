@@ -115,6 +115,7 @@ LVS.Reflect = (function () {
   function update(dt) {
     if (!st || !st.scene) return;
     scanT -= dt; if (scanT <= 0 && mode !== "off") { scanT = 4; scan(); }
+    if (st.noDraw) return;                       // a frame not drawn (the loading pace, js/12-main.js): nothing to photograph
     var p = st.player, cx = st.camera ? st.camera.position.x : p.x, cz = st.camera ? st.camera.position.z : p.z;
     if (cube && mode !== "off" && ++frame % MODES[mode].every === 1) {
       cube.position.set(cx, (p.y || 0) + 2.2, cz);

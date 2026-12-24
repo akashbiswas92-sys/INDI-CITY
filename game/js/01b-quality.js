@@ -87,6 +87,7 @@ LVS.Quality = (function () {
     if (!fr.last) { fr.last = now; fr.quiet = now + 6000; return; }
     var dt = now - fr.last; fr.last = now;
     if (dt > 250) { fr.quiet = now + 5000; fr.t = 0; fr.n = 0; return; }     // a hitch (loading, a tab switch): let it settle first
+    if (LVS.Main && LVS.Main.pacing && LVS.Main.pacing()) { fr.quiet = now + 5000; fr.t = 0; fr.n = 0; return; }   // ⏳ frames not all drawn while the city loads (js/12-main.js): not counted
     if (now < fr.quiet) return;
     fr.t += dt; fr.n++;
     if (fr.t < 4000) return;

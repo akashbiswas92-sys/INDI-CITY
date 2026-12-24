@@ -77,29 +77,29 @@ LVS.Blocks = (function () {
   }
   function as(A, s, f) { var o = A.s; A.s = s; f(); A.s = o; }
   // faces: "+x-x+y-y+z-z" (all by default)
+  // (written out face by face, with no arrays made per call: a city's blocks call it some hundred thousand times;
+  //  the corners, their order, normals and uv are exactly those of the table it replaced)
+  function bv(A, x, y, z, nx, ny, nz, uvS) {
+    A.p.push(x, y, z); A.n.push(nx, ny, nz); A.c.push(col.r, col.g, col.b); A.k.push(A.s);
+    // uv: metres, from the face's own plane
+    if (ny) A.u.push(x * uvS, z * uvS); else if (nx) A.u.push(z * uvS, y * uvS); else A.u.push(x * uvS, y * uvS);
+  }
+  // one face: corners a b c d, as the two triangles a b c, a c d
+  function bf(A, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, uvS) {
+    bv(A, ax, ay, az, nx, ny, nz, uvS); bv(A, bx, by, bz, nx, ny, nz, uvS); bv(A, cx, cy, cz, nx, ny, nz, uvS);
+    bv(A, ax, ay, az, nx, ny, nz, uvS); bv(A, cx, cy, cz, nx, ny, nz, uvS); bv(A, dx, dy, dz, nx, ny, nz, uvS);
+  }
   function box(A, hex, x0, x1, y0, y1, z0, z1, faces, uvS) {
     if (x1 - x0 < 1e-4 || y1 - y0 < 1e-4 || z1 - z0 < 1e-4) return;
     faces = faces || "+x-x+y-y+z-z"; uvS = uvS || 0.5;
     if (!col) col = new THREE.Color();
     col.setHex(hex);
-    var F = [
-      ["+x", [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]],
-      ["-x", [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]],
-      ["+z", [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]],
-      ["-z", [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]],
-      ["+y", [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]],
-      ["-y", [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]]
-    ];
-    for (var f = 0; f < 6; f++) {
-      var F1 = F[f]; if (faces.indexOf(F1[0]) < 0) continue;
-      var nn = F1[5];
-      for (var q = 0; q < 6; q++) {
-        var v = F1[1 + [0, 1, 2, 0, 2, 3][q]];
-        A.p.push(v[0], v[1], v[2]); A.n.push(nn[0], nn[1], nn[2]); A.c.push(col.r, col.g, col.b); A.k.push(A.s);
-        // uv: metres, from the face's own plane
-        if (nn[1]) A.u.push(v[0] * uvS, v[2] * uvS); else if (nn[0]) A.u.push(v[2] * uvS, v[1] * uvS); else A.u.push(v[0] * uvS, v[1] * uvS);
-      }
-    }
+    if (faces.indexOf("+x") >= 0) bf(A, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0, uvS);
+    if (faces.indexOf("-x") >= 0) bf(A, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0, uvS);
+    if (faces.indexOf("+z") >= 0) bf(A, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, uvS);
+    if (faces.indexOf("-z") >= 0) bf(A, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, uvS);
+    if (faces.indexOf("+y") >= 0) bf(A, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, uvS);
+    if (faces.indexOf("-y") >= 0) bf(A, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, uvS);
   }
   function cyl(A, hex, x, y0, y1, z, r, seg) {
     var g = new THREE.CylinderGeometry(r, r, y1 - y0, seg || 12).toNonIndexed(); g.translate(x, (y0 + y1) / 2, z);
@@ -115,7 +115,17 @@ LVS.Blocks = (function () {
     g.computeBoundingSphere(); return g;
   }
   function mesh(A, m, shadow) { var g = geo(A); if (!g) return null; var o = new THREE.Mesh(g, m); o.castShadow = !!shadow; o.receiveShadow = true; o.userData.noEdit = true; o.userData.blk = 1; return o; }
-  function joinAcc(list) { var o = Acc(); list.forEach(function (A) { if (!A) return; ["p", "n", "c", "u", "k"].forEach(function (f) { var a = o[f], b = A[f]; for (var i = 0; i < b.length; i++) a.push(b[i]); }); }); return o; }
+  // several accumulators one after the other, straight into typed arrays (the same numbers as before, without the copying
+  // one element at a time into a new list; geo() takes these as they are)
+  function joinAcc(list) {
+    var o = { s: 0 };
+    ["p", "n", "c", "u", "k"].forEach(function (f) {
+      var len = 0; list.forEach(function (A) { if (A) len += A[f].length; });
+      var a = new Float32Array(len), at = 0; list.forEach(function (A) { if (A) { a.set(A[f], at); at += A[f].length; } });
+      o[f] = a;
+    });
+    return o;
+  }
 
   /* ---------------- the building's frame -> the world ---------------- */
   function toW(B, lx, lz) { return { x: B.x + lx * B.c + lz * B.s, z: B.z - lx * B.s + lz * B.c }; }
