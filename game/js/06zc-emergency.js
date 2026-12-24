@@ -231,7 +231,7 @@ LVS.Emergency = (function () {
   var CARE = { pose: { frames: [KN, Object.assign({}, KN, { uArmRX: -1.1, fArmRX: -0.35, headY: 0.15 }), Object.assign({}, KN, { uArmLX: -1.12, uArmRX: -0.75, headY: -0.1 }), KN], duration: 2.2, loop: true } }, STAND = { pose: { frames: [PU, Object.assign({}, PU, { headY: 0.12 }), PU], duration: 3, loop: true } };
 
   /* ================= one call, from start to end ================= */
-  function go(name) { run.p = name; run.t = 0; run.f = null; }
+  function go(name) { run.p = name; run.t = 0; run.f = null; run.out = false; }      // out: the crew has got out, once a stage (not by the clock: a slow phone's first frame is longer than that)
   function begin(k) {
     var W = crew(); if (!W.length) return false; var w = there(k.stop); if (!w) return false; run = { k: k, crew: W, way: w, p: "call", t: 0 }; k.stage = "coming"; W.forEach(function (R, i) { if (hyp(R.x - BAY.x, R.z - BAY.z) > 14 || R.ride) { hold(R); R.x = DOOR.x + (i ? 0.45 : -0.45); R.z = DOOR.z + 1.4 + i; } else hold(R); }); return true;
   }
@@ -245,7 +245,7 @@ LVS.Emergency = (function () {
     call: function (r, dt) { var ok = true; if (r.t < 2.5) return; r.crew.forEach(function (R, i) { var u = C.mesh.userData, s = i ? u.seats[0] : u.driverSeat; if (!r.f) r.f = []; if (!r.f[i]) { var w = loc(s.x + (i ? 0.85 : -0.85), s.z + 0.1); r.f[i] = nav(R.x, R.z, w.x, w.z, 0.22) || [w]; } if (R.ride) return; if (walk(R, r.f[i], 2.6, dt) || r.t > 14) aboard(R, i); else ok = false; }); if (ok) { C.way = { L: r.way.L, i: 0, start: { x: C.mesh.position.x, z: C.mesh.position.z }, sea: !!r.k.stop.sea }; C.sirenOn = true; go("out"); } },
     out: function () { if (drive(run.dt)) { var k = run.k; C.way = null; hang(); go("open"); k.stage = "here"; } },
     open: function (r, dt) {
-      var o = clamp((r.t - 1.2) / 1, 0, 1), k = r.k, b; if (r.t < 0.05) { r.crew.forEach(getOut); return; } swing(o); if (!r.f) r.f = r.crew.map(function (R, i) { var w = loc(i ? 0.75 : -0.75, -4.6); return nav(R.x, R.z, w.x, w.z, 0.22) || [w]; }); r.crew.forEach(function (R, i) { walk(R, r.f[i], 2, dt); });
+      var o = clamp((r.t - 1.2) / 1, 0, 1), k = r.k, b; if (!r.out) { r.out = true; r.crew.forEach(getOut); return; } swing(o); if (!r.f) r.f = r.crew.map(function (R, i) { var w = loc(i ? 0.75 : -0.75, -4.6); return nav(R.x, R.z, w.x, w.z, 0.22) || [w]; }); r.crew.forEach(function (R, i) { walk(R, r.f[i], 2, dt); });
       if (r.t > 2.6) { var e = clamp((r.t - 2.6) / 1.6, 0, 1), z = -1.6 - e * 2.5; b = loc(-0.2 * (1 - e), z); setTray(b.x, b.z, C.yaw + Math.PI, 0.6 + (e > 0.75 ? 0.15 * (e - 0.75) * 4 : 0) + (z > -3.4 ? 0 : 0), undefined); if (e >= 1) { if (!k.held && !claim(k)) return abort(); var q = side(k); r.path = nav(S.x, S.z, q.x, q.z, 0.42) || nav(S.x, S.z, q.x, q.z, 0.3) || [q]; go("reach"); } }
     },
     reach: function (r, dt) { if (wheel(r.path, 1.75, dt) || r.t > 60) { r.y0 = S.yaw; go("care"); } },
@@ -267,7 +267,7 @@ LVS.Emergency = (function () {
     board: function (r, dt) { var ok = true; carry(r.k); r.crew.forEach(function (R, i) { if (R.ride) return; var u = C.mesh.userData, s = i ? u.seats[0] : u.driverSeat; if (!r.f) r.f = []; if (!r.f[i]) { var w = loc(s.x + (i ? 0.85 : -0.85), s.z + 0.1); r.f[i] = nav(R.x, R.z, w.x, w.z, 0.22) || [w]; } if (walk(R, r.f[i], 2.4, dt) || r.t > 10) aboard(R, i); else ok = false; }); if (ok) { r.way.from = r.k.stop.z; C.way = { L: back(r.way), i: 0, start: { x: C.mesh.position.x, z: C.mesh.position.z }, sea: r.way.s !== undefined }; go("home"); } },
     home: function (r) { carry(r.k); if (drive(r.dt)) { C.way = null; C.sirenOn = false; hang(); go("unload"); } },
     unload: function (r, dt) {
-      var k = r.k; if (r.t < 0.05) { r.crew.forEach(getOut); carry(k); return; } if (!r.f) r.f = r.crew.map(function (R, i) { var w = loc(i ? 0.75 : -0.75, -4.6); return nav(R.x, R.z, w.x, w.z, 0.22) || [w]; }); r.crew.forEach(function (R, i) { walk(R, r.f[i], 2, dt); }); swing(clamp((r.t - 1.2) / 1, 0, 1)); if (r.t < 2.4) { carry(k); return; }
+      var k = r.k; if (!r.out) { r.out = true; r.crew.forEach(getOut); carry(k); return; } if (!r.f) r.f = r.crew.map(function (R, i) { var w = loc(i ? 0.75 : -0.75, -4.6); return nav(R.x, R.z, w.x, w.z, 0.22) || [w]; }); r.crew.forEach(function (R, i) { walk(R, r.f[i], 2, dt); }); swing(clamp((r.t - 1.2) / 1, 0, 1)); if (r.t < 2.4) { carry(k); return; }
       k.hide = false; var e = clamp((r.t - 2.4) / 1.8, 0, 1), b = loc(-0.2 * (1 - e), -1.4 - e * 2.7); setTray(b.x, b.z, C.yaw, 0.8 - 0.05 * e); S.g.userData.leg.scale.y = clamp(e * 1.6 - 0.5, 0.12, 1.05); lay(k, S.x, S.z, S.yaw, S.y + 0.07); if (e < 1) return;
       var bed = WARD.filter(function (q) { return !q.who; })[0] || WARD[0]; k.bed = bed; if (bed.who && bed.who !== k) better(bed.who); bed.who = k; k.stage = "ward"; r.path = [{ x: DOOR.x, z: DOOR.z - 3.2 }, { x: DOOR.x, z: DOOR.z + 0.5 }, { x: DOOR.x, z: 23.5 }, { x: DOOR.x - 2.2, z: 23.5 }, { x: bed.foot.x + 1.1, z: bed.foot.z }]; if (b.x < -59.4 || b.x > -56.4) r.path.unshift({ x: b.x, z: DOOR.z - 4.4 }); go("ward");
     },
