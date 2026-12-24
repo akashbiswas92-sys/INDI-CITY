@@ -14,11 +14,12 @@ LVS.World = (function () {
      your feet, swimming and the water's colour all follow this). */
   function shoreX(z) { return 51 + 2.6 * Math.sin(z * 0.043 + 0.7) + 1.4 * Math.sin(z * 0.11 + 2.1) + 0.6 * Math.sin(z * 0.29 + 0.3); }
   function beachY(x, z) {
+    if (LVS.Sand) return LVS.Sand.height(x, z);      // foreshore, berm and dunes (js/03zf-sand.js)
     var d = shoreX(z) - x;
     if (d >= 0) return -0.1 + Math.min(d, 12) * 0.012 + Math.max(0, Math.min(d, 36) - 12) * 0.002 + Math.sin(x * 0.9 + z * 0.37) * Math.sin(z * 0.61 - x * 0.2) * 0.012 * Math.min(1, d / 3);
     return Math.max(-4, -0.1 + d * 0.3);
   }
-  function onBeach(x, z) { return x >= 15.9 && z > -210 && z < 210 && x <= shoreX(z) + 3; }
+  function onBeach(x, z) { return x >= 15.9 && z > -212.01 && z < 210 && x <= shoreX(z) + 3; }
   var ocean = null, oceanBase = null;
   var palms = [], birds = [], boats = [], oceanAmp = null;
 
@@ -83,21 +84,6 @@ LVS.World = (function () {
       }
     }
     return canvasTex(c, 3, 110);
-  }
-
-  function sandTexture() {
-    var c = makeCanvas(128, 128), ctx = c.getContext("2d");
-    ctx.fillStyle = "#dcc49a"; ctx.fillRect(0, 0, 128, 128);
-    grain(ctx, 128, 128, 24);
-    ctx.strokeStyle = "rgba(170,130,90,0.3)";
-    for (var r = 0; r < 8; r++) {
-      ctx.beginPath();
-      var y = 10 + r * 15;
-      ctx.moveTo(0, y);
-      ctx.bezierCurveTo(40, y + 5, 90, y - 5, 128, y + 3);
-      ctx.stroke();
-    }
-    return canvasTex(c, 4, 44);
   }
 
   /* Weathered Indian facade: pastel plaster, window grid with shutters,
@@ -319,11 +305,11 @@ LVS.World = (function () {
 
     // Base ground
     var baseGround = new THREE.Mesh(
-      new THREE.PlaneGeometry(210, 460),            // (stops at the shore, x = 52: swimmers in the bay aren't under it; west, at the rocks)
+      new THREE.PlaneGeometry(178, 440),            // (stops under the sea wall, x = 20: the beach has its own ground; west, at the rocks)
       new THREE.MeshStandardMaterial({ color: 0x6b655e, roughness: 1.0 })
     );
     baseGround.rotation.x = -Math.PI / 2;
-    baseGround.position.set(-53, -0.08, 0);
+    baseGround.position.set(-69, -0.08, -10);         // (from z -230 to the seafront's south end, 210)
     baseGround.receiveShadow = true;
     scene.add(baseGround);
     refs.baseGround = baseGround;
@@ -475,22 +461,9 @@ LVS.World = (function () {
     }
     keepSlots(48 - (scene.children.length - slots0));          // there were 48 tetrapods
 
-    // the beach: sand that falls gently to a wandering waterline and on under the sea;
-    // darker where the waves keep it wet
-    var bgeo = new THREE.PlaneGeometry(58, 420, 87, 210);
-    bgeo.rotateX(-Math.PI / 2); bgeo.translate(45, 0, 0);
-    var bp = bgeo.attributes.position, bcol = new Float32Array(bp.count * 3);
-    for (var bi2 = 0; bi2 < bp.count; bi2++) {
-      var bx = bp.getX(bi2), bz = bp.getZ(bi2), by = beachY(bx, bz), dd = shoreX(bz) - bx;
-      bp.setY(bi2, by);
-      var wet = 1 - Math.max(0, Math.min(1, (dd - 0.5) / 5.5)), spec = 0.93 + 0.07 * Math.sin(bx * 1.7 + bz * 0.9) * Math.sin(bz * 2.3);
-      var k = (1 - wet * 0.34) * spec;
-      bcol[bi2 * 3] = k * (dd < 0 ? 0.8 : 1); bcol[bi2 * 3 + 1] = k * (dd < 0 ? 0.86 : 1); bcol[bi2 * 3 + 2] = k * (dd < 0 ? 0.84 : 1);
-    }
-    bgeo.setAttribute("color", new THREE.BufferAttribute(bcol, 3));
-    bgeo.computeVertexNormals();
-    var beach = new THREE.Mesh(bgeo, new THREE.MeshStandardMaterial({ map: sandTexture(), roughness: 1.0, vertexColors: true }));
-    beach.receiveShadow = true;
+    // the beach: a sloping foreshore, a berm and dunes, going on under the sea; its look and
+    // everything about walking, driving and rolling on it: js/03zf-sand.js
+    var beach = LVS.Sand.cityMesh();
     scene.add(beach);
     refs.beach = beach;
 
@@ -521,30 +494,8 @@ LVS.World = (function () {
     oceanAmp = new Float32Array(opos.count);
     for (var va = 0; va < opos.count; va++) { var wx = opos.getX(va) + 131, wz = opos.getZ(va); oceanAmp[va] = Math.max(0.08, Math.min(1, (wx - shoreX(wz)) / 28)); }
 
-    // surf: broken white water lapping along the waterline, and a line of breakers further out
-    var foamTex = (function () {
-      var c = makeCanvas(64, 256), g = c.getContext("2d");
-      g.clearRect(0, 0, 64, 256);
-      var R = 7; function rr() { R = (R * 16807) % 2147483647; return R / 2147483647; }
-      for (var f = 0; f < 900; f++) {
-        var fx = rr() * 64, fy = rr() * 256, a = Math.sin(fx / 64 * Math.PI);
-        g.fillStyle = "rgba(255,255,255," + (0.15 + 0.5 * a * rr()).toFixed(2) + ")";
-        g.beginPath(); g.ellipse(fx, fy, 1 + rr() * 4 * a, 1 + rr() * 7, 0, 0, Math.PI * 2); g.fill();
-      }
-      var t2 = new THREE.CanvasTexture(c); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.repeat.set(1, 60);
-      return t2;
-    })();
-    function surfStrip(off, w, op) {
-      var g = new THREE.PlaneGeometry(w, 420, 1, 210); g.rotateX(-Math.PI / 2);
-      var P = g.attributes.position;
-      for (var i = 0; i < P.count; i++) P.setX(i, P.getX(i) + shoreX(P.getZ(i)) + off);
-      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: op, depthWrite: false }));
-      m.position.y = -0.04; m.renderOrder = 2; m.userData.noEdit = true;
-      scene.add(m); return m;
-    }
-    ocean.userData.foam = surfStrip(0.6, 2.2, 0.75);
-    ocean.userData.foam2 = surfStrip(5.5, 1.6, 0.4);
-    ocean.userData.foam2.position.y = 0.02;
+    // surf: the wash running up the sand and the breakers behind it (js/03zf-sand.js)
+    scene.add(LVS.Sand.washMesh()); keepSlots(1);
 
     // hazy skyline across the bay (like the reference photo)
     var bayMat = new THREE.MeshBasicMaterial({ color: 0x8794a3 }); // hazy silhouettes across the bay
@@ -757,13 +708,6 @@ LVS.World = (function () {
       }
       pos.needsUpdate = true;
       ocean.geometry.computeVertexNormals();
-      var foam = ocean.userData.foam, foam2 = ocean.userData.foam2;
-      if (foam) {
-        foam.position.x = Math.sin(t * 0.55) * 1.1;              // the wash runs up the sand and back
-        foam.material.opacity = 0.55 + Math.sin(t * 0.55) * 0.2;
-        if (foam.material.map) foam.material.map.offset.y = t * 0.004;
-      }
-      if (foam2) { foam2.position.x = Math.sin(t * 0.4 + 1.5) * 0.8; foam2.material.opacity = 0.3 + Math.sin(t * 0.4 + 1.5) * 0.12; }
       // scrolling wave ripples (normal map added by LVS.WorldAssets)
       var nm = ocean.material.normalMap;
       if (nm) { nm.offset.x = t * 0.011; nm.offset.y = t * 0.017; }

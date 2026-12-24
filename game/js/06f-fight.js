@@ -403,7 +403,7 @@ LVS.Fight = (function () {
   }
   function move(R, ax, az, spd, dt) {
     if (!ax && !az) { R.ctlClip = null; return; }
-    var ox = R.x, oz = R.z;
+    var ox = R.x, oz = R.z; if (LVS.Sand) spd *= LVS.Sand.pace(R.x, R.z, spd > 2.6);
     R.x += ax * spd * dt; R.z += az * spd * dt;
     var rs = PH.resolveCircle(R.x, R.z, 0.25); R.x = rs.x; R.z = rs.z;
     // blocked by a wall for a while: give up

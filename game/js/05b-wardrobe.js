@@ -1226,7 +1226,7 @@ LVS.Wardrobe = (function () {
       else if (pc.kind === "skirt") skirtPiece(rig, body, j, mp, pc);
       else if (pc.kind === "saree" && LVS.Saree) LVS.Saree.dress(rig, body, j, mp, pc, hide.arr, INT);   // 🥻 its own cloth (js/05i-saree.js)
       else if (pc.kind === "glb" && LVS.GlbCloth) { pc._pi = pi; LVS.GlbCloth.add(rig, body, j, mp, pc, hide.arr, function () { spreadHide(D); }); }   // a garment or shoes from a 3D file (js/05d-glbcloth.js)
-      for (var c = n0; c < rig._cloth.length; c++) { rig._cloth[c].userData.piece = pi; rig._cloth[c].userData.item = pc._item; }
+      for (var c = n0; c < rig._cloth.length; c++) { rig._cloth[c].userData.piece = pi; rig._cloth[c].userData.item = pc._item; rig._cloth[c].userData.pieceKind = pc.kind; }
       if (pc.kind !== "glb" && pc.kind !== "saree") {
         var made = rig._cloth.slice(n0);
         shapePiece(body, made, pc, j);

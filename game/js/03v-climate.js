@@ -46,7 +46,7 @@ LVS.Climate = (function () {
   }
   function temp() { var C = CITY[city], m = month(), h = clock().min / 60, k = 0.5 + 0.5 * Math.cos((h - 14.5) / 24 * 2 * Math.PI); return Math.round(C.lo[m] + (C.hi[m] - C.lo[m]) * k - now.r * 4 - now.c); }
   function gravity() { return GRAV[set.grav].g; }
-  function jump() { return Math.sqrt(2 * gravity() * (set.grav === "moon" ? 3.2 : 1.36)); }
+  function jump() { return Math.sqrt(2 * gravity() * (set.grav === "moon" ? 3.2 : 1.36)) * (LVS.Sand ? LVS.Sand.spring() : 1); }
   function wind() { var s = set.on ? CITY[city].wind * now.w * (1 + 0.35 * Math.sin((st ? st.elapsed : 0) * 0.7) * Math.sin((st ? st.elapsed : 0) * 0.23)) : 0; return { x: Math.cos(windA) * s, z: Math.sin(windA) * s, s: s }; }
   function grip() { return set.on ? 1 - 0.38 * wet : 1; }
 
@@ -196,7 +196,8 @@ LVS.Props = (function () {
     var g2 = LVS.Physics.groundY(nx, nz, 0, o.y); if (!sea && g2 - (o.y - k.r) > 0.3 && g2 > gy + 0.3) { o.vx *= -k.e; o.vz *= -k.e; nx = o.x; nz = o.z; }
     var mx = nx - o.x, mz = nz - o.z; o.x = nx; o.z = nz; o.y += o.vy * dt; gy = sea ? -8 : LVS.Physics.groundY(o.x, o.z, 0, o.y);
     if (o.y - k.r <= gy) {
-      o.y = gy + k.r; if (o.vy < 0) o.vy = o.vy < -0.6 ? -o.vy * k.e : 0; var sp = Math.hypot(o.vx, o.vz), dec = k.roll * g / 9.81 * dt; if (sp > dec) { o.vx -= o.vx / sp * dec; o.vz -= o.vz / sp * dec; } else o.vx = o.vz = 0;
+      var sd = LVS.Sand ? LVS.Sand.loose(o, k.r, o.vy) : null;            // sand stops things dead (js/03zf-sand.js)
+      o.y = gy + k.r - (sd ? sd.sink : 0); if (o.vy < 0) o.vy = o.vy < -0.6 ? -o.vy * k.e * (sd ? sd.e : 1) : 0; var sp = Math.hypot(o.vx, o.vz), dec = (k.roll + (sd ? sd.roll : 0)) * g / 9.81 * dt; if (sp > dec) { o.vx -= o.vx / sp * dec; o.vz -= o.vz / sp * dec; } else o.vx = o.vz = 0;
     }
     var ml = Math.hypot(mx, mz); if (ml > 1e-4 && k.k !== "crate") { V.set(mz / ml, 0, -mx / ml); Q.setFromAxisAngle(V, ml / k.r); o.mesh.quaternion.premultiply(Q); }
     o.still = Math.abs(o.vx) + Math.abs(o.vy) + Math.abs(o.vz) < 0.05 ? o.still + dt : 0;

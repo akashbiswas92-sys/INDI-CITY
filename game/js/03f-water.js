@@ -27,15 +27,15 @@ LVS.Water = (function () {
     function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
     for (var k = 0; k < 28; k++) {
       var f = 1 + Math.floor(rnd() * (k < 8 ? 4 : k < 18 ? 9 : 18)), a = rnd() * Math.PI * 2;
-      var kx = Math.round(Math.cos(a) * f), kz = Math.round(Math.sin(a) * f); if (!kx && !kz) kx = 1;
-      waves.push({ kx: kx, kz: kz, amp: 1 / Math.pow(Math.hypot(kx, kz), 1.25), ph: rnd() * 6.283 });
+      var kx = Math.round(Math.cos(a) * f), kz = Math.round(Math.sin(a) * f); if (!kx) kx = 1; if (!kz) kz = 1;      // (never square to the shore)
+      waves.push({ kx: kx, kz: kz, amp: 1 / Math.pow(Math.hypot(kx, kz), 1.25), round: Math.hypot(kx, kz) < 7 ? 0.3 : 0.05, ph: rnd() * 6.283 });
     }
     for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
       var h = 0, fo = 0;
       for (var w = 0; w < waves.length; w++) {
         var W = waves[w], s = (W.kx * x + W.kz * y) / N * 6.283 + W.ph;
-        // sharper crests than a sine: the troughs broad, the peaks narrow
-        h += W.amp * (1 - Math.abs(Math.sin(s * 0.5))) * 1.6;
+        // sharper crests than a sine: the troughs broad, the peaks narrow (the long ones rounded: a knife-edged crest shows as a straight cut in the sky's reflection)
+        h += W.amp * (1 - Math.sqrt(Math.pow(Math.sin(s * 0.5), 2) + W.round)) * 1.6;
         if (w > 10) fo += Math.sin(s * 1.7 + w) * W.amp;
       }
       H[y * N + x] = h; F[y * N + x] = fo;
@@ -64,7 +64,7 @@ LVS.Water = (function () {
     "  #include <fog_vertex>",
     "}"].join("\n");
   var FS = [
-    "uniform float uTime, uChop, uDepthMode, uDay;",
+    "uniform float uTime, uChop, uDepthMode, uDay, uSoft;",
     "uniform sampler2D uNormal, uGround;",
     "uniform vec4 uGroundRect;",
     "uniform vec3 uSunDir, uSunCol, uHorizon, uZenith, uDeep, uShallow;",
@@ -75,7 +75,7 @@ LVS.Water = (function () {
     "void main() {",
     "  vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;",
     "  vec2 p = vW.xz;",
-    "  vec2 n2 = rip(p, 0.045, vec2(0.012, 0.008)) + 0.7 * rip(p, 0.11, vec2(-0.019, 0.014)) + 1.2 * rip(p, 0.011, vec2(0.004, -0.003));",
+    "  vec2 n2 = rip(p, 0.045, vec2(0.012, 0.008)) + 0.7 * rip(p, 0.11, vec2(-0.019, 0.014)) + 1.2 * rip(mat2(0.83, 0.56, -0.56, 0.83) * p, 0.011, vec2(0.004, -0.003));",
     "  n2 *= uChop * 0.75 * (1.0 - clamp(dist / 900.0, 0.0, 0.85));",
     "  vec3 N = normalize(vec3(n2.x, 1.0, n2.y));",
     "  float depth = vDepth, cdepth = -1.0;",
@@ -83,6 +83,8 @@ LVS.Water = (function () {
         "    vec2 uv = (p - uGroundRect.xy) / uGroundRect.zw;",
     "    if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { vec2 gg = texture2D(uGround, uv).rg; depth = min(vDepth, vW.y - mix(" + D0.toFixed(1) + ", " + D1.toFixed(1) + ", gg.r)); cdepth = min(vDepth, vW.y - mix(" + D0.toFixed(1) + ", " + D1.toFixed(1) + ", gg.g)); if (gg.r < 0.003) depth = vDepth; if (gg.g < 0.003) cdepth = vDepth; }",
     "  }",
+    // (off a beach whose depth is known, that is the depth: the islands' map stops at a grid line there, and would cut the water along it)
+    "  float near = smoothstep(3.0, 7.0, vDepth); depth = mix(vDepth, depth, near); cdepth = mix(vDepth, cdepth < 0.0 ? depth : cdepth, near);",
     "  float cosT = max(dot(N, V), 0.0);",
     "  float F = 0.02 + 0.7 * pow(1.0 - cosT, 5.0);",
     "  vec3 R = reflect(-V, N); R.y = abs(R.y);",
@@ -99,8 +101,10 @@ LVS.Water = (function () {
     "  float fnz = texture2D(uNormal, p * 0.21 + vec2(uTime * 0.03, uTime * 0.01)).b;",
     "  fo *= smoothstep(0.35, 0.8, fnz + 0.3 * sin(depth * 10.0 - uTime * 1.7));",
     "  col = mix(col, vec3(0.93, 0.96, 0.97) * (0.15 + 0.85 * uDay), clamp(fo, 0.0, 1.0) * 0.85);",
-    "  float alpha = smoothstep(0.0, 0.35, depth) * mix(0.3, 1.0, smoothstep(0.25, 2.6, depth));",   // clear at the very edge: the waterline follows the sand, not the triangles
+    "  float thick = depth * mix(1.0, clamp(0.45 / max(V.y, 0.03), 1.0, 12.0), uSoft);",      // how much water you look through: at a low angle a lot
+    "  float alpha = smoothstep(0.0, 0.35, depth) * mix(0.3, 1.0, smoothstep(0.25, 2.6, thick));",   // clear at the very edge: the waterline follows the sand, not the triangles
     "  alpha = clamp(max(alpha, F + fo * 0.6), 0.0, 1.0);",
+    "  alpha *= mix(1.0, smoothstep(0.02, 0.27, depth + (fnz - 0.5) * 0.14), uSoft);",      // the sky and the foam in it go too: the last metre up the sand is the wash alone (js/03zf-sand.js)
     "  gl_FragColor = vec4(col, alpha);",
     "  #include <tonemapping_fragment>",
     "  #include <colorspace_fragment>",
@@ -112,7 +116,7 @@ LVS.Water = (function () {
     o = o || {};
     if (!normTex) normTex = makeNormals();
     var u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: { value: 0 }, uChop: { value: o.chop || 1 }, uDepthMode: { value: o.groundTex ? 1 : 0 }, uDay: { value: 1 },
+      uTime: { value: 0 }, uChop: { value: o.chop || 1 }, uDepthMode: { value: o.groundTex ? 1 : 0 }, uDay: { value: 1 }, uSoft: { value: o.soft === undefined ? 1 : o.soft },
       uNormal: { value: null }, uGround: { value: null }, uGroundRect: { value: new THREE.Vector4(0, 0, 1, 1) },
       uSunDir: { value: new THREE.Vector3(0.4, 0.7, -0.3).normalize() }, uSunCol: { value: new THREE.Color(1, 0.95, 0.85) },
       uHorizon: { value: new THREE.Color(0.75, 0.82, 0.88) }, uZenith: { value: new THREE.Color(0.2, 0.42, 0.75) },
@@ -215,7 +219,7 @@ LVS.Water = (function () {
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("aDepth", new THREE.Float32BufferAttribute(dep, 1));
     geo.setIndex(idx); geo.computeBoundingSphere();
-    lakes = new THREE.Mesh(geo, material({ chop: 0.55, shallow: 0x3aa597, deep: 0x175a5e }));
+    lakes = new THREE.Mesh(geo, material({ soft: 0, chop: 0.55, shallow: 0x3aa597, deep: 0x175a5e }));
     lakes.name = "island-lakes"; lakes.renderOrder = 1;
     scene.add(lakes);
   }
@@ -235,7 +239,7 @@ LVS.Water = (function () {
     // the city's sea: deeper away from the beach (it shelves from the waterline at x ≈ 51)
     var ocean = refs.ocean;
     if (ocean) {
-      seaDepthAttr(ocean, function (x, z) { return Math.max(0, (x - LVS.World.shoreX(z)) * 0.3); });     // (the beach: js/03-world.js)
+      seaDepthAttr(ocean, function (x, z) { return LVS.Sand.depthAt(x, z); });     // (the beach: js/03-world.js)
       var old = ocean.material; ocean.material = material({ chop: 1 }); ocean.userData.water = true;
       if (old && old.dispose) old.dispose();
     }
@@ -244,12 +248,13 @@ LVS.Water = (function () {
     if (far) {
       // a hole under the mainland and the city's own sea (which has its own swell)
       var sh = new THREE.Shape([[-4000, -4500], [4500, -4500], [4500, 4000], [-4000, 4000]].map(function (q) { return new THREE.Vector2(q[0], -q[1]); }));
-      sh.holes.push(new THREE.Path([[-158.5, -470], [-158.5, 209], [218, 209], [218, -209], [56, -209], [56, -470]].map(function (q) { return new THREE.Vector2(q[0], -q[1]); })));
+      sh.holes.push(new THREE.Path([[-158.5, -470], [-158.5, 209], [20, 209], [20, 235], [96, 235], [96, 209], [218, 209], [218, -209], [90, -209], [90, -470]].map(function (q) { return new THREE.Vector2(q[0], -q[1]); })));
       var fg = new THREE.ShapeGeometry(sh); fg.rotateX(-Math.PI / 2);
       far.geometry.dispose(); far.geometry = fg;
       far.rotation.set(0, 0, 0); far.position.set(0, -0.08, 0);
       far.material = material({ chop: 1 });
       seaDepthAttr(far, function () { return 30; });
+      sc.add(LVS.Sand.shallows(far.material));                       // off the beach north of the city (js/03zf-sand.js)
     }
     function whenIslands() {
       var I = LVS.Islands;

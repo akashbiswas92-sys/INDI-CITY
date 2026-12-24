@@ -39,6 +39,7 @@ import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside 
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work
 import "../js/03zc-objects.js";    // 🧩 every building, tree, idol and piece of furniture as an object you can edit
 import "../js/03x-gloss.js";        // 🪞 reflections in wet streets, polished floors and water
+import "../js/03zf-sand.js";      // 🏖 sand to look at and underfoot: waves, footprints, tyre tracks
 import "../js/03v-climate.js";      // 🌦 weather, seasons, gravity, loose things
 import "../js/04-vehicles.js";
 import "../js/04b-autos.js";
