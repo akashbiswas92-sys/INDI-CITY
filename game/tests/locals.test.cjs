@@ -1,5 +1,5 @@
 /* 👪 The residents of the real places, living their day (js/06dd-locals.js, js/06de-localsdraw.js). Needs a build being served:
-     SMOKE_URL=http://localhost:4173/ node tests/locals.test.cjs [part ...]      parts: arrive flats day watch meet play back
+     SMOKE_URL=http://localhost:4173/ node tests/locals.test.cjs [part ...]      parts: arrive flats work day watch meet play back
    The game runs by the test's own clock (its frame loop is called by hand, 20 frames a second of game time), so a day of 24
    minutes takes two or three, and nothing depends on how fast the machine is. */
 "use strict";
@@ -54,6 +54,13 @@ let bad = 0; const ok = (v, t, x) => { if (!v) bad++; console.log((v ? "  ok   "
         const ids = {}; L.families().filter(F => F.home.building.rec === id && F.home.k === +k).forEach(F => { const f = F.members[0].flat; if (f === null) T.note(o.bad, "no flat", F.members[0], key); else if (ids[f]) T.note(o.bad, "two families in one flat", F.members[0], key); ids[f] = 1; F.members.forEach(R => { if (R.act !== "sleep") return; o.who++; if (R.hidden) { T.note(o.bad, "not to be seen", R, L._floor(rec, +k).s + " " + R.state); return; } if (!R.lie) T.note(o.bad, "not lying", R, R.state + " " + R.pose); else o.lie++; if (Math.abs(R.floorY - y) > 0.05) T.note(o.bad, "not on the floor", R, (R.floorY - y).toFixed(2)); const c = L._floor(rec, +k), at = c.S.flatAt({ x: R.x, z: R.z }); if (at && at !== R.flat) T.note(o.bad, "in another flat", R, at + " for " + R.flat); if (LVS.Where.of(R) !== F.home.building) T.note(o.bad, "Where says elsewhere", R); }); });
         T.wrong(o.bad); } o.plates = L.plates(V.recs[Object.keys(S)[0].split("|")[0]], +Object.keys(S)[0].split("|")[1]).map(q => q.text); return o; });
     ok(!R.bad["no flat"] && !R.bad["two families in one flat"], "each family has a flat of its own", R.storeys + " storeys"); ok(R.lie === R.who && R.who > 20, "at 23:36 all who sleep lie in their beds", R.lie + " of " + R.who); ok(!Object.keys(R.bad).length, "in their own flat, on its floor, nobody in another's place", R.bad);
+  }
+
+  /* ---- at work, at school ---- */
+  if (on("work")) {
+    console.log("at work"); const R = await play(async () => { const L = LVS.Locals, V = L._(), o = { n: 0, drawn: 0, posts: 0, bad: {}, at: {} }; for (const h of [11.5, 16.2]) { T.clock(h); await T.go(1); const by = {}; T.people().filter(R => (R.act === "work" || R.act === "school") && R.state === "stay").forEach(R => { const k = R.T.rec ? R.T.rec + "|" + R.T.k : "out" + Math.round(R.x / 30) + "," + Math.round(R.z / 30); (by[k] = by[k] || []).push(R); });
+      for (const k in by) { const A = by[k], rec = A[0].T.rec && V.recs[A[0].T.rec]; if (rec) { const d = rec.doors[0]; T.stand(d.x - d.nx * 1.6, d.z - d.nz * 1.6); } else T.stand(A[0].x + 3, A[0].z + 3); await T.go(6); const at = {}; A.forEach(R => { o.n++; const w = T.there(R); if (!R.hidden && (R.lod === "body" || R.lod === "stand")) o.drawn++; else T.note(o.bad, "not drawn", R, R.act + " " + R.lod + (R.hidden ? " hidden " : " ") + (rec ? L._floor(rec, R.T.k).s : "out")); if (w) T.note(o.bad, w, R); if (R.post) o.posts++; else if (R.act === "work" && rec) T.note(o.bad, "no post", R); const s = R.T.spot; if (s) { if (at[s.key]) T.note(o.bad, "two in one place", R, s.key); at[s.key] = 1; } }); o.at[h + " " + (rec ? rec.use : "street") + " " + k.slice(-12)] = A.length; } } return o; });
+    ok(R.n > 40 && R.drawn >= R.n * 0.97, "whoever is at work or in class is to be seen there", R.drawn + " of " + R.n + ", " + R.posts + " at a counter, a desk, a stall or a blackboard"); ok(!R.bad["two in one place"] && !R.bad["not at the place"], "each in a place of their own", { bad: R.bad, at: R.at });
   }
 
   /* ---- a whole day by the corner where they live ---- */
