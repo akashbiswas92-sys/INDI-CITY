@@ -35,6 +35,7 @@ LVS.Terrain = (function () {
     return tex;
   }
 
+  function scan(id) { return load()[id + "_diff"]; }      // (the beaches use the same picture: js/03zf-sand.js)
   var none = new THREE.DataTexture(new Float32Array([-1e5]), 1, 1, THREE.RedFormat, THREE.FloatType); none.needsUpdate = true;
   var ROADU = { tRoadM: { value: none }, uRoadR: { value: new THREE.Vector4(0, 0, 1, 1) } };
   function roadMask(t, rect) { var old = ROADU.tRoadM.value; ROADU.tRoadM.value = t; ROADU.uRoadR.value.copy(rect); if (old && old !== none && old.dispose) old.dispose(); }
@@ -57,7 +58,7 @@ LVS.Terrain = (function () {
     "uniform sampler2D tSand, tGrass, tForest, tRock, tShore, nSand, nGrass, nForest, nRock, nShore;",
     "#endif",
     "uniform float uSea, uFar;",
-    "uniform sampler2D tRoadM; uniform vec4 uRoadR;",
+    "uniform sampler2D tRoadM, sRip; uniform vec4 uRoadR; uniform float uT, uRain;",
     // a scan at two scales, mixed, so its repeat doesn't show
     "vec3 two(sampler2D t, vec2 p, float s) { return mix(texture2D(t, p * s).rgb, texture2D(t, p * s * 0.237 + 0.31).rgb, 0.42); }",
     "vec2 nrm(sampler2D t, vec2 p, float s) { return texture2D(t, p * s).rg * 2.0 - 1.0; }",
@@ -85,8 +86,8 @@ LVS.Terrain = (function () {
     "  float dark = 1.0 - smoothstep(0.03, 0.11, lum);",
     "  float wForest = green * mix(0.35, 1.0, dark) * (0.6 + 0.6 * n1);",
     "  float wGrass = green * (1.0 - dark) * 0.9 + pale * (0.55 + 0.5 * n1);",
-    "  float wSand = tanP * (0.35 + 0.6 * n2);",
-    "  wGrass += tanP * (0.45 + 0.7 * n1);",                     // the painted desert: sandy soil with dry grass through it
+    "  float wSand = tanP * (0.55 + 0.7 * n2);",
+    "  wGrass += tanP * (0.15 + 0.75 * n1);",                     // the painted desert: sandy soil with dry grass through it
     "  float wRock = (1.0 - green) * (1.0 - tanP) * (1.0 - pale) * 0.9 + pale * 0.35;",
     // the ground's lie beats its paint: steep is bare rock, the strand is sand
     "  float steep = smoothstep(0.42 + n2 * 0.12, 0.62 + n2 * 0.12, slope);",
@@ -102,8 +103,9 @@ LVS.Terrain = (function () {
     "  vec3 rock = two(tRock, vTW.zy, 0.11) * bw.x + two(tRock, vTW.xz, 0.11) * bw.y + two(tRock, vTW.xy, 0.11) * bw.z;",
     "  vec3 sand = two(tSand, p, 0.3);",
     // damp at the water's edge, dry and pale above it (the damp scan, lifted and bleached)
-    "  float damp = 1.0 - smoothstep(0.05, 0.55 + n2 * 0.25, y);",
-    "  sand = mix(sand * vec3(1.16, 1.08, 0.94) + 0.015, sand * vec3(0.74, 0.72, 0.7), damp);",
+    "  float damp = 1.0 - smoothstep(0.05, 0.55 + n2 * 0.25, y - 0.16 * max(0.0, sin(uT * 0.7854 + p.x * 0.06 + p.y * 0.045))); damp = max(damp, uRain * 0.85);",      // the wash comes up it and drains away
+    "  vec4 rp = texture2D(sRip, vec2(0.94 * p.x + 0.34 * p.y, 0.94 * p.y - 0.34 * p.x) * 0.5 + n1 * 1.2), rq = texture2D(sRip, p.yx * 0.071); float rk = (1.0 - damp) * smoothstep(0.3, 0.7, n2 + 0.25);",
+    "  sand = pow(sand / vec3(0.153, 0.117, 0.074), vec3(0.85)) * vec3(0.30, 0.232, 0.152) * (0.82 + 0.3 * n1) * mix(1.0, 0.8 + 0.4 * rp.b, rk); sand *= mix(vec3(1.0), vec3(0.47, 0.44, 0.42), damp);",
     "  vec3 col = sand * wSand + two(tGrass, p, 0.24) * mix(vec3(0.95, 1.05, 0.8), vec3(1.25, 1.1, 0.7), tanP) * wGrass + mix(two(tForest, p, 0.2), two(tGrass, p * 0.83, 0.24) * vec3(0.8, 0.95, 0.7), 0.45) * wForest + rock * wRock + two(tShore, p, 0.16) * wShore;",
     // under the sea the bed takes the water's turquoise as it deepens, so the shallows run on from the waterline without a seam
     "  col = mix(col, col * vec3(0.55, 0.95, 0.95) + vec3(0.0, 0.05, 0.06), smoothstep(0.05, -1.2, y));",
@@ -113,7 +115,8 @@ LVS.Terrain = (function () {
     "  col = mix(col, c * 1.08, far * 0.4 * (1.0 - pale) * (1.0 - steep));",     // (never the painted snow: that stays rock and grass)
     "  diffuseColor.rgb = col;",
     // the detail normal (world space): planar layers tilt in x/z, rock by its dominant side
-    "  vec2 dn = nrm(nSand, p, 0.3) * wSand + nrm(nGrass, p, 0.24) * wGrass + nrm(nForest, p, 0.2) * wForest + nrm(nShore, p, 0.16) * wShore;",
+    "  vec2 ra = (rp.rg * 2.0 - 1.0) * rk, rs = (rq.rg * 2.0 - 1.0) * 0.6; rs = vec2(0.94 * ra.x - 0.34 * ra.y, 0.94 * ra.y + 0.34 * ra.x) * 0.85 + rs.yx;",      // wind ripples (js/03zf-sand.js)
+    "  vec2 dn = vec2(rs.x, -rs.y) * wSand + nrm(nGrass, p, 0.24) * wGrass + nrm(nForest, p, 0.2) * wForest + nrm(nShore, p, 0.16) * wShore;",
     "  vec2 rx = nrm(nRock, vTW.zy, 0.11), ry = nrm(nRock, vTW.xz, 0.11), rz = nrm(nRock, vTW.xy, 0.11);",
     "  tNW = vec3(dn.x, 0.0, -dn.y) * 0.9 * (1.0 - far) + (vec3(0.0, rx.y, rx.x) * bw.x + vec3(ry.x, 0.0, -ry.y) * bw.y + vec3(rz.x, rz.y, 0.0) * bw.z) * wRock * 1.1 * (1.0 - far);",
     "}"].join("\n");
@@ -138,7 +141,8 @@ LVS.Terrain = (function () {
       tRock: { value: T.rock_face_03_diff }, tShore: { value: T.coast_sand_rocks_02_diff },
       nSand: { value: T.damp_beach_sand_nor }, nGrass: { value: T.leafy_grass_nor }, nForest: { value: T.forest_floor_nor },
       nRock: { value: T.rock_face_03_nor }, nShore: { value: T.coast_sand_rocks_02_nor },
-      uSea: { value: opts.sea || 0 }, uFar: { value: low ? 380 : 900 }, tRoadM: ROADU.tRoadM, uRoadR: ROADU.uRoadR
+      uSea: { value: opts.sea || 0 }, uFar: { value: low ? 380 : 900 }, tRoadM: ROADU.tRoadM, uRoadR: ROADU.uRoadR,
+      sRip: LVS.Sand.uniforms().sRip, uT: LVS.Sand.uniforms().uT, uRain: LVS.Sand.uniforms().uRain
     };
     var mode = level();                     // 2: all ten scans; 1: the phone's five; 0: the model's own paint
     m.userData.lvsTerrainMode = mode;
@@ -256,5 +260,5 @@ LVS.Terrain = (function () {
     return m;
   }
 
-  return { island: island, textures: load, rockGeo: rockGeo, rockMat: rockMat, roadMask: roadMask };
+  return { scan: scan, island: island, textures: load, rockGeo: rockGeo, rockMat: rockMat, roadMask: roadMask };
 })();

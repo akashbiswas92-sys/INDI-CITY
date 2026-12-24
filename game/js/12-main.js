@@ -711,6 +711,8 @@ LVS.Main = (function () {
     // ⚖ heavy objects added to your body (🦴 Rig Studio → ➕ Add object): you turn and speed up a little slower (js/09b-modelparts.js)
     var LD = LVS.ModelParts ? LVS.ModelParts.load(p) : null;
     if (LD) spd = LVS.ModelParts.ramp(p, LD, spd, dt); else p._mpSpd = spd;
+    var firm = spd, SA = LVS.Sand && !p.swim && !p.ferry && !(p.lv > 0) ? LVS.Sand : null; st._sandRun = spd > 6;      // 🏖 sand under your feet: slower, and they sink in (js/03zf-sand.js)
+    if (SA) spd *= SA.pace(p.x, p.z, spd > 6);
     // in the sea: the water moves and poses you (js/03o-swim.js); on the ferry's deck: it carries you (js/03n-ferry.js)
     if (p.swim && LVS.Swim && LVS.Swim.player(st, p, dt, ix, iz, mag, sprint)) return;
     if (LVS.Climb && LVS.Climb.player(st, p, dt, ix, iz, mag)) return;            // 🧗 on a wall, a tree, over a fence (js/11e-climb.js)
@@ -732,11 +734,11 @@ LVS.Main = (function () {
       var rc = LVS.Physics.resolveCircle(p.x, p.z, 0.35, p.y - LVS.Physics.groundY(p.x, p.z, p.lv, p.y), p.lv, p.y);   // in the air you clear low things; upstairs only that storey's walls (js/03m-storeys.js)
       p.x = rc.x; p.z = rc.z;
       stepT += dt * (sprint ? 3.2 : 2.1);
-      if (stepT > 1 && p.onGround) { stepT = 0; LVS.Audio.step(); }
+      if (stepT > 1 && p.onGround) { stepT = 0; var sg = SA && SA.at(p.x, p.z); if (sg) LVS.Audio.sand(sg.wet, sprint); else LVS.Audio.step(); }
     }
 
     if (st.camMode === 4 && mag <= 0.08 && !st.focus && !st.fightLock) p.yaw = st.camYaw + Math.PI;   // 📷 first person: you face where you look
-    var gy = LVS.Physics.groundY(p.x, p.z, p.lv, p.y);
+    var gy = LVS.Physics.groundY(p.x, p.z, p.lv, p.y) - (SA ? SA.sink(p.x, p.z) : 0);
     if (aboard) { /* the deck holds you up */ }
     else if (!p.onGround || p.vy > 0) {
       p.vy -= (LVS.Climate ? LVS.Climate.gravity() : 18) * dt; p.y += p.vy * dt;
@@ -747,7 +749,7 @@ LVS.Main = (function () {
     if (st.emoteTimer > 0) st.emoteTimer -= dt;
     p.airT = p.onGround ? 0 : (p.airT || 0) + dt;      // a model's own jump clip plays from take-off
 
-    var mode = !p.onGround ? "jump" : (st.emoteTimer > 0 ? "emote" : (spd > 6 ? "sprint" : (spd > 0.3 ? "walk" : "idle")));
+    var mode = !p.onGround ? "jump" : (st.emoteTimer > 0 ? "emote" : (firm > 6 ? "sprint" : (firm > 0.3 ? "walk" : "idle")));
     if (p.root) {
       p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw;
       // never left upside down: a half-turn roll or pitch only comes from a rotation written as
@@ -821,6 +823,10 @@ LVS.Main = (function () {
       st.camera.lookAt(p.x + Math.sin(L) * 3, ey - tilt * (tilt < 0 ? 3.4 : 2.2) - 0.25, p.z + Math.cos(L) * 3);   // tilted right down: up at the sky
       return;
     }
+    // in the rooms of a home (js/03wc-flatdraw.js) it follows close behind your shoulder and never leaves the room
+    var RC = !st.focus && !p.inVehicle && (M === 0 || M === 1) && LVS.FlatDraw && LVS.FlatDraw.camera ? LVS.FlatDraw.camera(st.camera, ang, tilt, zoom) : null;
+    if (RC) { st.camIndoor = 0; if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), 0.016)) return; st.camera.lookAt(RC.x, RC.y, RC.z); return; }
+    if (st.camera.fov === 66) { st.camera.fov = 60; st.camera.updateProjectionMatrix(); }
     // 📷 Top: straight down from above (indoors that's the roof lifted off)
     var topT = M === 3 ? 1 : 0;
     st.camIndoor = (st.camIndoor || 0) + (topT - (st.camIndoor || 0)) * 0.08;
@@ -832,13 +838,16 @@ LVS.Main = (function () {
     // drag up or down (Page Up / Down) tilts the camera over you or down low
     var pit = Math.max(-1.35, Math.min(1.25, tilt)) * (1 - st.camIndoor), hd = dist * Math.cos(pit), vu = up + dist * Math.sin(pit);
     // ☁ tilted below -0.5 (outdoors): the camera stays just over the ground and looks up past you at the sky
-    var sky = !indoor && pit < -0.5 ? Math.min(0.85, -pit - 0.5) : 0;
+    var inS = null, sky = !indoor && pit < -0.5 ? Math.min(0.85, -pit - 0.5) : 0;
     // indoors, the chase, wide and front views come in close and stay this side of the walls
     if (indoor && st.camIndoor < 0.5) {
       hd = Math.min(hd, 2.4 * zoom); vu = Math.min(vu, 1.1 + hd * Math.sin(Math.max(0, pit)));
       var k = 1, n = 12;
       for (var si = 1; si <= n; si++) { var f = si / n, sx = tx - Math.sin(ang) * hd * f, sz = tz - Math.cos(ang) * hd * f; if (PH.resolveCircle(sx, sz, 0.18, 0, st.player.lv).hit) { k = Math.max(0.12, (si - 1) / n); break; } }
       hd *= k;
+      // the camera at a person's height, under the doors' lintels: it can stand in a doorway behind you; close in, it looks over your shoulder
+      vu = Math.min(vu, (hd < 0.9 ? 0.56 : 0.36) + Math.max(0, pit) * 0.35);
+      if (hd < 1.1 && !st.focus) { var sh = 0.34 * (1 - hd / 1.6), rx = -Math.cos(ang), rz = Math.sin(ang); if (PH.resolveCircle(tx + rx * sh, tz + rz * sh, 0.12, 0, p.lv).hit) { rx = -rx; rz = -rz; } if (!PH.resolveCircle(tx + rx * sh, tz + rz * sh, 0.12, 0, p.lv).hit) { inS = [rx * sh, rz * sh]; } }
     }
     // in an island road tunnel (js/03d-islands.js) the camera stays under the vault and inside the bore
     var IS = LVS.Islands, tr0 = !indoor && IS && IS.roadAt ? IS.roadAt(p.x, p.z) : null;
@@ -849,7 +858,9 @@ LVS.Main = (function () {
     // 🤿 diving (js/03o-swim.js): the camera follows you down under the surface
     var dv = !st.focus && p.swim && (p.swim.diveY || 0) < -0.4;
     if (dv) { ty = p.y + 0.5; vu = Math.min(vu, 0.8); hd = Math.min(hd, 3.6 * zoom); }
+    if (inS) { tx += inS[0]; tz += inS[1]; }
     st.camera.position.set(tx - Math.sin(ang) * hd, ty + vu, tz - Math.cos(ang) * hd);
+    if (!indoor && LVS.Bayfront && LVS.Bayfront.roofAt) st.camera.position.y = Math.min(st.camera.position.y, LVS.Bayfront.roofAt(st.camera.position.x, st.camera.position.z));    // (under the bus shelter's roof, not through it)
     if (dv) st.camera.position.y = Math.min(st.camera.position.y, -0.35);
     else if (LVS.Bharat && LVS.Bharat.current() && !topT) LVS.Bharat.camera(st.camera, tx, ty, tz);
     if (st.camIndoor > 0.6) st.camera.position.y = Math.max(st.camera.position.y, ty + 1);
@@ -861,6 +872,7 @@ LVS.Main = (function () {
     // a face close-up after tapping a person (js/06g-face.js)
     var now = performance.now(), cdt = Math.min(0.1, (now - (st._camT || now)) / 1000); st._camT = now;
     if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), cdt)) return;
+    if (indoor && !topT && M !== 1 && !st.focus) { var ah = 1.7 * Math.max(0, 1 - hd / 2.6) + 0.3; tx += Math.sin(ang) * ah; tz += Math.cos(ang) * ah; ty -= 0.25; }       // (close behind you in a small room: it looks ahead, not down on your hair)
     st.camera.lookAt(tx, ty, tz);
   }
 
@@ -908,6 +920,7 @@ LVS.Main = (function () {
     if (LVS.Quality) LVS.Quality.init(st);                // ⚙ graphics by device: shadows, resolution, draw distance (js/01b-quality.js)
     if (LVS.Islands) LVS.Islands.build(st.scene, st);      // the islands, the sea link, the outskirts
     if (LVS.Temple) LVS.Temple.build(st.scene, st);        // Shri Jagannath Mandir
+    if (LVS.Sand) LVS.Sand.init(st);                        // 🏖 the beaches (js/03zf-sand.js)
     if (LVS.Water) LVS.Water.init(st.scene, st);           // the sea, lakes and rivers (js/03f-water.js)
     if (LVS.IslandLife) LVS.IslandLife.init(st.scene, st); // the islands' trees, towns and villages (js/03g-islandlife.js)
     if (LVS.Settlements) LVS.Settlements.init(st.scene, st); // their buildings and people (js/03h-settlements.js)
@@ -1047,6 +1060,7 @@ LVS.Main = (function () {
           if (LVS.Minds) LVS.Minds.update(dt);
           if (LVS.Cast) LVS.Cast.update(dt);
           LVS.World.update(dt, st);
+          if (LVS.Sand) LVS.Sand.update(dt);           // 🏖 the waves, prints, tracks and blown sand (js/03zf-sand.js)
           if (LVS.Temple) LVS.Temple.update(dt);
           if (LVS.Water) LVS.Water.update(dt);
           if (LVS.IslandLife) LVS.IslandLife.update(dt);

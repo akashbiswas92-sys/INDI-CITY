@@ -591,18 +591,18 @@ LVS.Vehicles = (function () {
   function build(scene, st) {
     ensureShared();
     st.cars = []; st.police = [];
-    // common Indian road mix: lots of white & silver, one red hatch, grey SUV
+    // the seafront's mix: kaali-peeli taxis, white and silver cars, a grey SUV, buses
     var fleet = [
       { mk: function () { return makeCar(paint(0xeef0f2), "sedan"); }, enter: true, desc: "white sedan" },
       { mk: function () { return makeCar(paint(0xa9adb3), "suv"); }, enter: true, desc: "silver SUV" },
       { mk: makeTaxi, enter: true, desc: "black-and-yellow taxi" },
-      { mk: function () { return makeCar(paint(0x7c0f0c, 0.3), "hatch"); }, enter: true, desc: "red hatchback" },
+      { mk: makeTaxi, enter: true, desc: "black-and-yellow taxi" },
       { mk: function () { return makeCar(paint(0x22303f), "suv"); }, enter: true, desc: "dark blue SUV" },
       { mk: makeBus, enter: true, bus: true, desc: "city bus" },
       { mk: makeBus, enter: true, bus: true, desc: "city bus" },
       { mk: makeBus, enter: true, bus: true, desc: "city bus" },
       { mk: function () { return makeCar(paint(0xc9c4b8), "hatch"); }, enter: true, desc: "beige hatchback" },
-      { mk: function () { return makeCar(paint(0x2b2c30), "sedan"); }, enter: true, desc: "black sedan" }
+      { mk: makeTaxi, enter: true, desc: "black-and-yellow taxi" }
     ];
     for (var i = 0; i < fleet.length; i++) {
       var lane = i % 2 === 0 ? (i % 4 === 0 ? -6.3 : -2.2) : (i % 4 === 1 ? 6.3 : 2.2);
@@ -814,7 +814,7 @@ LVS.Vehicles = (function () {
       if (!s.ok && Math.abs(c.speed) > 3 && I.sea && I.sea(tx, tz) && !(tz > -211 && tx < 56)) s = { x: tx, z: tz, ok: true };
       if (!s.ok) c.speed *= Math.pow(0.05, dt);
       m.x = s.x; m.z = s.z;
-      if (m.z > -195 && m.z < 195 && m.x < 56) m.x = Math.max(-150, Math.min(15, m.x));   // the city strip: off the beach. Beyond it the islands' ground decides (I.step)
+      if (m.z > -195 && m.z < 195 && m.x < 56) m.x = Math.max(-150, Math.min(LVS.Sand ? LVS.Sand.carEdge(m.z) : 15, m.x));   // the city strip: down to the water's edge (js/03zf-sand.js). Beyond it the islands' ground decides (I.step)
     } else { m.x = Math.max(-150, Math.min(15, m.x)); m.z = Math.max(-195, Math.min(195, m.z)); }
     var dw = waterDepth(m.x, m.z);
     if (dw > 0.55) { startSink(c, dw); sinkStep(c, dt); return; }
@@ -881,7 +881,7 @@ LVS.Vehicles = (function () {
     if (c.sunk) { sinkStep(c, dt); return; }
     var m = c.mesh.position, PH = LVS.Physics, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     var gy = PH.groundY(m.x, m.z, 0, m.y), gf = PH.groundY(m.x + fx * 1.2, m.z + fz * 1.2, 0, m.y), gb = PH.groundY(m.x - fx * 1.2, m.z - fz * 1.2, 0, m.y);
-    m.y += (Math.max(gy, (gf + gb) / 2) - m.y) * Math.min(1, dt * 12);
+    m.y += (Math.max(gy, (gf + gb) / 2) - (LVS.Sand ? LVS.Sand.sink(m.x, m.z, 1.2) : 0) - m.y) * Math.min(1, dt * 12);
     // a wheelbase reads the slope; a kerb, a bank or a ledge under one end never tips it on its nose
     var pitch = Math.max(-0.3, Math.min(0.3, Math.atan2(gb - gf, 2.4)));
     c.mesh.rotation.x += (pitch - c.mesh.rotation.x) * Math.min(1, dt * 8);
@@ -906,7 +906,7 @@ LVS.Vehicles = (function () {
   // you at the wheel: ⛽ GAS and 🛑 BRAKE (the two big buttons, or W / S, Space brakes too),
   // the stick or A / D only steers. Weight, grip and brakes by the kind of vehicle.
   function driveMine(c, dt, st) {
-    var playerSpeeding = false, H = handlingOf(c), grip = LVS.Climate ? LVS.Climate.grip() : 1;     // wet roads: longer stops, wider turns
+    var playerSpeeding = false, H = handlingOf(c), grip = (LVS.Climate ? LVS.Climate.grip() : 1) * (LVS.Sand ? LVS.Sand.grip(c) : 1);     // wet roads: longer stops, wider turns
     var gas = st.gas || st.keys["KeyW"] || st.keys["ArrowUp"] ? 1 : 0;
     var brk = st.brake || st.keys["KeyS"] || st.keys["ArrowDown"] || st.keys["Space"] ? 1 : 0;
     var turn = Math.max(-1, Math.min(1, (st.keys["KeyA"] || st.keys["ArrowLeft"] ? 1 : 0) - (st.keys["KeyD"] || st.keys["ArrowRight"] ? 1 : 0) - st.joyX));
@@ -921,6 +921,7 @@ LVS.Vehicles = (function () {
     }
     if (!gas && !brk) v -= Math.sign(v) * Math.min(Math.abs(v), (0.9 + 0.0016 * v * v) * dt);   // coasting: rolling and air drag
     v -= v * Math.abs(v) * 0.0006 * dt;                                                 // air drag at speed
+    if (LVS.Sand) v = LVS.Sand.drag(c, v, gas || brk, v < 0 ? H.acc * 0.55 : H.acc * Math.max(0.2, 1 - Math.pow(v / H.top, 2)), dt);      // 🏖 sand drags at the wheels
     c.speed = Math.max(-H.rev, Math.min(H.top, v));
     // steering: the wheel turns over a moment, full lock at walking pace, less and less as it goes faster
     var want = turn * H.lock / (1 + Math.pow(Math.abs(c.speed) / (13 * grip), 2));
@@ -950,6 +951,7 @@ LVS.Vehicles = (function () {
     var playerSpeeding = false;
 
     st.cars.forEach(function (c) {
+      if (c.passing) return;          // the seafront's through traffic (js/03yf-seatraffic.js)
       if (c.onFerry) return;          // carried across the bay (js/03n-ferry.js)
       if (c.sunk && !c.isPlayer) { sinkStep(c, dt); return; }   // gone down in the water
       if (c.isPlayer) {

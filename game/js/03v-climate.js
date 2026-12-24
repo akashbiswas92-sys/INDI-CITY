@@ -46,7 +46,7 @@ LVS.Climate = (function () {
   }
   function temp() { var C = CITY[city], m = month(), h = clock().min / 60, k = 0.5 + 0.5 * Math.cos((h - 14.5) / 24 * 2 * Math.PI); return Math.round(C.lo[m] + (C.hi[m] - C.lo[m]) * k - now.r * 4 - now.c); }
   function gravity() { return GRAV[set.grav].g; }
-  function jump() { return Math.sqrt(2 * gravity() * (set.grav === "moon" ? 3.2 : 1.36)); }
+  function jump() { return Math.sqrt(2 * gravity() * (set.grav === "moon" ? 3.2 : 1.36)) * (LVS.Sand ? LVS.Sand.spring() : 1); }
   function wind() { var s = set.on ? CITY[city].wind * now.w * (1 + 0.35 * Math.sin((st ? st.elapsed : 0) * 0.7) * Math.sin((st ? st.elapsed : 0) * 0.23)) : 0; return { x: Math.cos(windA) * s, z: Math.sin(windA) * s, s: s }; }
   function grip() { return set.on ? 1 - 0.38 * wet : 1; }
 
@@ -55,15 +55,16 @@ LVS.Climate = (function () {
     var low = LVS.Quality && LVS.Quality.effective() === "low";
     var m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, defines: { OCT: low ? 3 : 5 },
-      uniforms: { t: { value: 0 }, cover: { value: 0 }, lit: { value: 1 }, haze: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, wnd: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector3(0, 1, 0) } },
+      uniforms: { t: { value: 0 }, cover: { value: 0 }, lit: { value: 1 }, haze: { value: 0 }, dark: { value: 0 }, real: { value: 0 }, flash: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, wnd: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector3(0, 1, 0) } },
       vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-      fragmentShader: "varying vec3 d; uniform float t, cover, lit, haze, dark, flash; uniform vec3 tint, sun; uniform vec2 wnd;" +
+      fragmentShader: "varying vec3 d; uniform float t, cover, lit, haze, dark, flash, real; uniform vec3 tint, sun; uniform vec2 wnd;" +
         "float h(vec2 p){ p = fract(p*vec2(123.34,345.45)); p += dot(p,p+34.345); return fract(p.x*p.y); }" +
         "float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }" +
         "float fb(vec2 p){ float a=0.5,s=0.0; for(int i=0;i<OCT;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.3; a*=0.5; } return s; }" +
         "void main(){ vec3 v=normalize(d); float up=max(v.y,0.0), day=lit, sd=max(dot(v,sun),0.0), low=(1.0-smoothstep(0.1,0.5,sun.y))*smoothstep(0.02,0.3,day);" +
         // clear air
         " vec3 zen=mix(vec3(0.006,0.010,0.030),vec3(0.055,0.170,0.500),day), hor=mix(vec3(0.020,0.028,0.060),vec3(0.420,0.600,0.820),day);" +
+        " zen=mix(zen,mix(vec3(0.004,0.007,0.022),vec3(0.115,0.265,0.560),day),real); hor=mix(hor,mix(tint,vec3(0.40,0.56,0.74)*day,0.35),real);" +      // (the real places: a softer blue, milky towards the horizon)
         " hor=mix(hor,vec3(0.95,0.50,0.24),low*(0.25+0.75*pow(sd,3.0))); vec3 c=mix(hor,zen,pow(up,0.45));" +
         " c+=vec3(1.0,0.90,0.70)*(pow(sd,8.0)*0.10+pow(sd,90.0)*0.35)*day; float disc=smoothstep(0.99965,0.9998,sd)*step(0.05,day); c+=vec3(6.0,5.4,4.4)*disc*day;" +
         " vec2 sp=vec2(atan(v.z,v.x)*90.0,asin(v.y)*90.0), g=floor(sp); c+=step(0.985,h(g+3.7))*smoothstep(0.14,0.02,length(fract(sp)-0.5))*(1.0-day)*(1.0-day)*step(0.05,v.y)*(0.6+0.4*sin(t*3.0+h(g)*40.0));" +
@@ -74,7 +75,7 @@ LVS.Climate = (function () {
         // rain cloud: slate, darker underneath, rolling
         " vec3 st=mix(vec3(0.085,0.098,0.120),vec3(0.27,0.30,0.34),clamp(fb(q*1.7+wnd*0.6)*1.5-0.25,0.0,1.0))*mix(0.06,1.0,day); cl=mix(cl,st,dark);" +
         " c=mix(c,cl,k*smoothstep(0.0,0.10,v.y)*0.96); c=mix(c,cl,dark*0.85*smoothstep(0.0,0.1,v.y));" +
-        " float ed=1.0-smoothstep(-0.01,0.16,v.y); c=mix(c,mix(tint,hor*mix(1.0,0.45,dark),0.35),ed*0.8*(1.0-0.3*low)); c=mix(c,tint,clamp(haze*(1.35-v.y*1.1),0.0,1.0));" +
+        " float ed=1.0-smoothstep(-0.01,0.16,v.y); c=mix(c,mix(tint,hor*mix(1.0,0.45,dark),0.35),ed*0.8*(1.0-0.3*low)); c=mix(c,tint,clamp(haze*(1.35-v.y*1.1),0.0,1.0)); c=mix(c,tint,real*(1.0-smoothstep(0.012,0.24,v.y)*(1.0-0.45*exp(-max(v.y,0.0)*5.0))));" +
         " c+=flash*vec3(0.55,0.6,0.75)*(0.35+0.65*f); gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}"
     });
     dome = new THREE.Mesh(new THREE.SphereGeometry(2700, 32, 18), m); dome.renderOrder = -10; dome.frustumCulled = false; dome.name = "climate-sky"; dome.userData.noEdit = true; dome.raycast = function () {}; st.scene.add(dome);
@@ -127,6 +128,7 @@ LVS.Climate = (function () {
       sc.fog.density = BASE_FOG + now.f + (LVS.Bharat && LVS.Bharat.current() ? 0.0011 : 0);
       var k = (0.12 + 0.88 * f) * (1 - 0.52 * gl), g = new THREE.Color(0.62 * k, 0.65 * k, 0.69 * k).lerp(new THREE.Color(0.72 * k, 0.5 * k, 0.3 * k), Math.min(1, now.d)); sc.fog.color.lerp(g, Math.min(1, now.c * 0.55 + now.f * 60 + now.d));
     }
+    if (LVS.Streets) LVS.Streets.light(f, sun, sc, ren, now, gl, sunV ? sunV.y : 1);      // the real places' own air (js/03yc-streets.js)
   }
   function wetten() {
     var refs = st.worldRefs || {}, L = [refs.road && refs.road.material, refs.paverMat].concat(LVS.Bharat ? LVS.Bharat.wetMaterials() : []);
@@ -143,7 +145,7 @@ LVS.Climate = (function () {
     flash = Math.max(0, flash - dt * 4.5);
     if (kind === "storm" && now.r > 0.5 && set.on && (boltT -= dt) < 0) { boltT = 5 + Math.random() * 14; flash = 1; thunder(0.4 + Math.random() * 2.5); }
     var cp = st.camera.position, W = wind(), u = dome.material.uniforms; dome.visible = set.on && !(st.scene.fog && st.scene.fog.density === 0.09); dome.position.copy(cp);
-    u.t.value = st.elapsed; u.cover.value = now.c; u.dark.value = gloom(); if (sunV) u.sun.value.copy(sunV); u.lit.value = 1 - night; u.flash.value = flash; u.haze.value = Math.min(1, now.f * 45 + now.d * 0.7); if (st.scene.fog) u.tint.value.copy(st.scene.fog.color); u.wnd.value.x -= (W.x + Math.cos(windA) * 2.5) * dt * 0.0045; u.wnd.value.y -= (W.z + Math.sin(windA) * 2.5) * dt * 0.0045;
+    u.t.value = st.elapsed; u.cover.value = now.c; u.dark.value = gloom(); u.real.value = LVS.Streets && LVS.Streets.here() ? 1 : 0; if (sunV) u.sun.value.copy(sunV); u.lit.value = 1 - night; u.flash.value = flash; u.haze.value = Math.min(1, now.f * 45 + now.d * 0.7); if (st.scene.fog) { u.tint.value.copy(st.scene.fog.color); if (u.real.value) u.tint.value.convertSRGBToLinear(); } u.wnd.value.x -= (W.x + Math.cos(windA) * 2.5) * dt * 0.0045; u.wnd.value.y -= (W.z + Math.sin(windA) * 2.5) * dt * 0.0045;
     rain.visible = now.r > 0.03 && !indoors() && cp.y > 0;
     if (rain.visible) { u = rain.material.uniforms; u.cam.value.copy(cp); u.fall.value.x += W.x * dt; u.fall.value.z += W.z * dt; u.fall.value.y -= 9 * dt; ["x", "y", "z"].forEach(function (k, i) { u.fall.value[k] %= [26, 15, 26][i]; }); u.w.value.set(W.x, W.z); u.o.value = (0.16 + 0.3 * now.r) * (0.35 + 0.65 * (1 - night)); }
     var bl = Math.max(0, Math.min(1, (W.s - 3) / 6)) * (1 - 0.7 * now.r) + now.d; bits.visible = set.on && bl > 0.02 && !indoors() && cp.y > 0;
@@ -181,7 +183,7 @@ LVS.Props = (function () {
   }
   function clear() { L.forEach(function (o) { st.scene.remove(o.mesh); }); L.length = 0; }
   function add(k, x, y, z) { var kd = KIND.filter(function (q) { return q.k === k; })[0]; var o = { d: kd, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, mesh: make(kd), still: 0 }; o.mesh.position.set(x, y, z); st.scene.add(o.mesh); L.push(o); return o; }
-  function place(c) { if (!st) return; clear(); if (!c) c = { x: -12.3, z: 6 }; for (var i = 0; i < 14; i++) { var a = i * 2.4, r = 3 + i * 0.75, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (LVS.Islands && !LVS.Islands.stand(x, z)) continue; var q = LVS.Physics.resolveCircle(x, z, 0.3); add(KIND[i % 4].k, q.x, LVS.Physics.groundY(q.x, q.z) + 1, q.z); } }
+  function place(c) { if (!st) return; clear(); if (c && LVS.Streets && LVS.Streets.here()) { LVS.Streets.loose().forEach(function (q) { add(q[0], q[1], LVS.Physics.groundY(q[1], q[2]) + 0.4, q[2]); }); return; } if (!c) c = { x: -12.3, z: 6 }; var home = !c.y && c.x === -12.3 && LVS.Bayfront; for (var i = 0; i < 14; i++) { var a = i * 2.4, r = 3 + i * 0.75, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (home) { var hs = LVS.Bayfront.loose(i); x = hs.x; z = hs.z; } if (LVS.Islands && !LVS.Islands.stand(x, z)) continue; var q = LVS.Physics.resolveCircle(x, z, 0.3); add(KIND[i % 4].k, q.x, LVS.Physics.groundY(q.x, q.z) + 1, q.z); } }
   function hit(o, x, z, r, vx, vz, m) {
     var dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz), R = r + o.d.r; if (d >= R || d < 1e-4) return; dx /= d; dz /= d; o.x = x + dx * R; o.z = z + dz * R;
     var rel = (vx - o.vx) * dx + (vz - o.vz) * dz; if (rel <= 0) return; var j = rel * (1 + o.d.e) * m / (m + o.d.m); o.vx += dx * j; o.vz += dz * j; o.vy += Math.min(3, j * 0.22); o.still = 0;
@@ -196,7 +198,8 @@ LVS.Props = (function () {
     var g2 = LVS.Physics.groundY(nx, nz, 0, o.y); if (!sea && g2 - (o.y - k.r) > 0.3 && g2 > gy + 0.3) { o.vx *= -k.e; o.vz *= -k.e; nx = o.x; nz = o.z; }
     var mx = nx - o.x, mz = nz - o.z; o.x = nx; o.z = nz; o.y += o.vy * dt; gy = sea ? -8 : LVS.Physics.groundY(o.x, o.z, 0, o.y);
     if (o.y - k.r <= gy) {
-      o.y = gy + k.r; if (o.vy < 0) o.vy = o.vy < -0.6 ? -o.vy * k.e : 0; var sp = Math.hypot(o.vx, o.vz), dec = k.roll * g / 9.81 * dt; if (sp > dec) { o.vx -= o.vx / sp * dec; o.vz -= o.vz / sp * dec; } else o.vx = o.vz = 0;
+      var sd = LVS.Sand ? LVS.Sand.loose(o, k.r, o.vy) : null;            // sand stops things dead (js/03zf-sand.js)
+      o.y = gy + k.r - (sd ? sd.sink : 0); if (o.vy < 0) o.vy = o.vy < -0.6 ? -o.vy * k.e * (sd ? sd.e : 1) : 0; var sp = Math.hypot(o.vx, o.vz), dec = (k.roll + (sd ? sd.roll : 0)) * g / 9.81 * dt; if (sp > dec) { o.vx -= o.vx / sp * dec; o.vz -= o.vz / sp * dec; } else o.vx = o.vz = 0;
     }
     var ml = Math.hypot(mx, mz); if (ml > 1e-4 && k.k !== "crate") { V.set(mz / ml, 0, -mx / ml); Q.setFromAxisAngle(V, ml / k.r); o.mesh.quaternion.premultiply(Q); }
     o.still = Math.abs(o.vx) + Math.abs(o.vy) + Math.abs(o.vz) < 0.05 ? o.still + dt : 0;

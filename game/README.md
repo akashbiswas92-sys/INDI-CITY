@@ -1418,6 +1418,23 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
 - **🧩 Objects** (`js/03zc-objects.js`): 🎛 Studios → 🏗 World Studio → 🇮🇳 Objects here. Every building, tree, idol and
   piece of furniture has an id and can be moved, turned, resized, hidden and put back; only the changes are saved
   (`lvs-place-objects-v1`). The same pieces are in World Studio's library.
+- **🏚 Fronts** (`js/03ya-fronts.js`, `js/03yc-monuments.js`): every building in Colaba has a type (chawl, art deco, basalt, 1970s block,
+  tower…) with real relief, shops with depth and tinted glass you see through. Near you the window is a real opening
+  (`rec.win`, `rec.glaze`); further off it is a tinted, reflecting picture of a room.
+- **🛣 Streets** (`js/03yc-streets.js`, pictures by `tools/bharat/streets.py`): ground, trees, lamps, wires, hedges, stalls, skyline and haze.
+- **🚕 Street life** (`js/03zd-citylife.js`, `03ze-streetcars.js`, `03zf-streetpeople.js`): traffic, parked rows and people, drawn many
+  at a time. The models are made by `tools/vehicles` and `tools/people`. Check: `node tests/citylife.test.cjs mumbai`.
+- **🏠 Flats** (`js/03wa-flats.js` plans, `js/03wc-flatdraw.js` draws, `src/flat-worker.js` runs the plan off the main thread): every
+  residential storey is divided into flats of 1 to 4 bedrooms with kitchens and attached bathrooms. Check:
+  `node tests/flats.test.cjs mumbai` (`FULL=1` for every home).
+- **🛋 Fittings** (`js/03wb-fittings.js`): beds, sofas, wardrobes, kitchens, toilets, basins and doors, shared by flats, hotels, wards and
+  the bayfront's homes. **🛏 Rooms** (`js/03zi-rooms.js`): hotel floors become guest rooms with bathrooms, hospital floors wards.
+- **🏨 The grand hotel by the Gateway** (`js/03zg-taj.js`, `03zg-tajkit.js`, `03zg-tajrooms.js`): walk in at the main entrance facing the sea and up to
+  the top guest floor: lobby, grand staircase, atrium, dining room, rooms and bathrooms. Check: `node tests/taj.test.cjs`.
+- **🏖 Sand** (`js/03zf-sand.js`): how the beaches look and behave: feet sink, walking is slower, footprints and tyre tracks stay until a
+  wave or time takes them, wheels lose grip, balls stop. Check: `node tests/sand.test.cjs`.
+- **🌊 Mumbai Bayfront** (`js/03yd-bayfront.js`, `03ye-homes.js`, `03yf-seatraffic.js`): the home seafront's fronts, homes of 1 RK to 4 BHK
+  and its traffic. Check: `node tests/homes.test.cjs`.
 - **Check:** `npm run bharat` (needs `npm run preview`) walks through every door, up every stair and
   rides every lift.
 

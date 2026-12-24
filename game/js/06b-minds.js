@@ -69,7 +69,7 @@ LVS.Minds = (function () {
     for (var z = -168; z <= 168; z += 32) {
       if (Math.abs(z + 22) < 7) continue;
       places.push({ id: "bench" + z, kind: "bench", label: "Sea-view bench", serves: { rest: 1.0, fun: 0.4 },
-        x: 14.0, z: z, face: Math.PI / 2, side: 1, spread: 0.6, quality: 0.7 + rng(z) * 0.3, occ: 0 });
+        x: 13.65, z: z, face: Math.PI / 2, side: 1, spread: 0.6, quality: 0.7 + rng(z) * 0.3, occ: 0 });
     }
     places.push({ id: "bus", kind: "bus", label: "Bus stop", serves: { rest: 0.7, social: 0.3 },
       x: 11.3, z: -22, face: Math.PI / 2, side: 1, spread: 2.5, quality: 0.75, occ: 0 });
@@ -498,7 +498,7 @@ LVS.Minds = (function () {
     if (moving) {
       var vx = tx - p.x, vz = tz - p.z, l = Math.sqrt(vx * vx + vz * vz);
       if (l > 0.05) {
-        var s = Math.min(speed, l / Math.max(dt, 1e-3));
+        var s = Math.min(speed, l / Math.max(dt, 1e-3)) * (LVS.Sand ? LVS.Sand.pace(p.x, p.z, speed > 2.6) : 1);
         p.vx = vx / l * s; p.vz = vz / l * s;
         m.face = Math.atan2(vx, vz);
       }

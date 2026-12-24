@@ -169,7 +169,6 @@ LVS.WorldAssets = (function () {
   function surfaces(refs) {
     pbr(refs.road && refs.road.material, "asphalt", 3.6, 84, 0.8);
     pbr(refs.paverMat, "pavers", 4, 262, 1);
-    pbr(refs.beach && refs.beach.material, "sand", 14.5, 105, 1);
     pbr(refs.baseGround && refs.baseGround.material, "concrete", 55, 115, 0.6);
     pbr(refs.wallMat, "concrete", 1, 1, 1);
     pbr(refs.tetMat, "concrete", 1, 1, 1.2);
@@ -199,6 +198,7 @@ LVS.WorldAssets = (function () {
   }
 
   function trees(scene, refs) {
+    if (!refs.cityTrees.length) return Promise.resolve();      // (the seafront's trees are js/03yd-bayfront.js's)
     return loadGLB("tree.glb").then(function (root) {
       root.traverse(function (o) {
         if (!o.isMesh) return;
@@ -274,7 +274,7 @@ LVS.WorldAssets = (function () {
     var jobs = [];
 
     // split AC units on every facade (clean and rusted variants)
-    jobs.push(loadGLB("exterior_aircon_unit.glb").then(function (root) {
+    if (refs.acUnits.length) jobs.push(loadGLB("exterior_aircon_unit.glb").then(function (root) {
       var clean = variant(root.clone(), "exterior_aircon_unit");
       var rusty = variant(root, "exterior_aircon_unit_rusted");
       var a = [], b = [];
@@ -289,7 +289,7 @@ LVS.WorldAssets = (function () {
 
     // roller shutters: shuttered stalls along every shopfront, and one
     // shop in three closed for the day
-    jobs.push(loadGLB("rollershutter_door.glb").then(function (root) {
+    if (refs.shopFronts.length) jobs.push(loadGLB("rollershutter_door.glb").then(function (root) {
       var plain = variant(root.clone(), "rollershutter_door");
       var graff = variant(root, "rollershutter_door_graffiti");
       var p = [], g = [];
@@ -308,8 +308,8 @@ LVS.WorldAssets = (function () {
       var pl = [];
       for (var z = -168; z <= 168; z += 32) {
         if (Math.abs(z + 22) < 7) continue; // bus stop
-        pl.push({ x: 14.7, y: 0.17, z: z, ry: Math.PI / 2, s: 1.15 });
-        PH.addBox(14.7, z, 0.7, 1.4, null, 0.95);    // a bench: jump over it
+        pl.push({ x: 14.35, y: 0.17, z: z, ry: Math.PI / 2, s: 1.15 });
+        PH.addBox(14.35, z, 0.7, 1.4, null, 0.95);    // a bench: jump over it
       }
       instance(scene, variant(root, "painted_wooden_bench"), pl, "bench");
     }));

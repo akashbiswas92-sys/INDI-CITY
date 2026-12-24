@@ -10,3 +10,9 @@ Elevation: Copernicus DEM GLO-30, (c) DLR e.V. 2010-2014 and (c) Airbus Defence 
   2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 Most building heights, all building fronts and the landmark models are this game's own.
 No Google Maps or Street View content is used.
+
+street/ (ground, trees, far skyline of the real places), made by tools/bharat/streets.py
+  Leaves, twigs, bark and asphalt: from CC0 scans by Poly Haven (polyhaven.com) already in this game:
+  island_tree_02 (assets/world/tree.glb), palm_bark (assets/nature), asphalt (assets/world).
+  Pavers, stone slabs, road marks and stains, windows of the skyline: this game's own, drawn from noise.
+  The adverts and shop names on boards and stalls are invented.

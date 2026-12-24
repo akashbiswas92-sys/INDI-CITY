@@ -640,7 +640,7 @@ LVS.Pedestrians = (function () {
           p.x += (home - p.x) * dt * 0.25;
         }
 
-        var gy = PH.groundY(p.x, p.z);
+        var gy = PH.groundY(p.x, p.z) - (LVS.Sand ? LVS.Sand.sink(p.x, p.z) : 0);
         p.mesh.position.x = p.x;
         p.mesh.position.y = gy;
         p.mesh.position.z = p.z;

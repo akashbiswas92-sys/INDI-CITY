@@ -34,12 +34,32 @@ import "../js/03q-food.js";
 import "../js/03p-civic.js";
 import "../js/03u-bharat.js";       // 🇮🇳 real places in India from open map data
 import "../js/03w-interiors.js";    // 🚪 inside them: rooms, stairs, lifts, roofs
+import "../js/03wa-flats.js";       // 🏠 flats of 1 to 4 bedrooms with kitchens and bathrooms, planned for every residential storey
+import "./flat-planner.js";         //    …in a worker
+import "../js/03wc-flatdraw.js";    // 🛋 and those flats to look at: walls, tiles, windows, light, furniture
 import "../js/03y-temples.js";      // 🛕 their temples: spires, halls, sanctums
+import "../js/03ya-fronts.js";     // 🏚 the outsides of a real place's buildings: fronts, balconies, shops, roofs
+import "../js/03yc-monuments.js"; // 🏛 the Gateway's carving, the Taj's turrets and domes
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
+import "../js/03wb-fittings.js";    // 🛋 what stands in a home: beds, sofas, wardrobes, kitchens, bathrooms, doors
+import "../js/03yd-bayfront.js";   // 🌊 the seafront: weathered fronts, road, parapet, tetrapods, palms, lamps, signs, skyline
+import "../js/03yf-seatraffic.js"; // 🚕 the seafront road kept busy: taxis and cars going up and down it
+import "../js/03ye-homes.js";      // 🚪 1 RK to 4 BHK homes on every storey of the blocks
+import "../js/03yc-streets.js";    // 🛣 their ground, roads, trees, street furniture, skyline and haze
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work
+import "../js/03zi-rooms.js";      // 🛏 hotel floors divided into guest rooms with bathrooms, hospital floors into wards
+import "../js/03ze-streetcars.js";  // 🚕 taxis, cars, buses, two-wheelers of the real streets, drawn many at a time
+import "../js/03zf-streetpeople.js"; // 🚶 the people of the real streets, drawn many at a time
+import "../js/03zd-citylife.js";    // 🚦 traffic, parked rows and people on the real streets
 import "../js/03zc-objects.js";    // 🧩 every building, tree, idol and piece of furniture as an object you can edit
+import "../js/03zg-tajkit.js";      // 🏨 the grand hotel by the Gateway: its marbles, carpets, light
+import "../js/03zg-tajrooms.js";    //    furniture and guest rooms
+import "../js/03zg-tajplan.js";     //    the floors as plain data
+import "../js/03zg-tajbuild.js";    //    halls, galleries, stairs
+import "../js/03zg-taj.js";         //    and all of it joined to the city
 import "../js/03x-gloss.js";        // 🪞 reflections in wet streets, polished floors and water
+import "../js/03zf-sand.js";      // 🏖 sand to look at and underfoot: waves, footprints, tyre tracks
 import "../js/03v-climate.js";      // 🌦 weather, seasons, gravity, loose things
 import "../js/04-vehicles.js";
 import "../js/04b-autos.js";

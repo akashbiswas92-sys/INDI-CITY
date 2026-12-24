@@ -1445,7 +1445,7 @@ LVS.Population = (function () {
             R.path.shift();
             if (!R.path.length) arrive(R);
           } else {
-            var sp = R.act === "play" ? R.speed * 1.6 : R.speed;
+            var sp = (R.act === "play" ? R.speed * 1.6 : R.speed) * (LVS.Sand ? LVS.Sand.pace(R.x, R.z, false) : 1);
             var ox = R.x, oz = R.z, stepL = Math.min(dl, sp * dt);
             R.vx = tx / dl * sp; R.vz = tz / dl * sp;
             R.x += tx / dl * stepL; R.z += tz / dl * stepL;
@@ -1472,7 +1472,7 @@ LVS.Population = (function () {
         vis = ex * ex + ez * ez < 16;
       }
       var lying = !!(R.lie && R.state === "stay"), kl = R.ctl ? (R.ctlLie || 0) : 0;   // kl: knocked down
-      R.y = R.ride ? (R.rideY || 0) : PH.groundY(R.x, R.z) + (lying ? R.lie + 0.1 * R.root.scale.y / 0.97 : 0.12 * kl);
+      R.y = R.ride ? (R.rideY || 0) : PH.groundY(R.x, R.z) - (LVS.Sand && !R.inside ? LVS.Sand.sink(R.x, R.z, lying ? 0.5 : 1) : 0) + (lying ? R.lie + 0.1 * R.root.scale.y / 0.97 : 0.12 * kl);
       if (vis) { sph.center.set(R.x, R.y + 0.9, R.z); vis = frustum.intersectsSphere(sph); }
       var bare = !!((R.bathing || R.undressed) && !R.body && R.bare), draw = bare ? R.bare : R.rig;
       R.root.visible = vis && !bare;
