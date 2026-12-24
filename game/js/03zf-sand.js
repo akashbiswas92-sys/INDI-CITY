@@ -66,7 +66,9 @@ LVS.Sand = (function () {
   function meshOf(g) {
     var n = (g.nx + 1) * (g.nz + 1), P = new Float32Array(n * 3), S = new Float32Array(n * 2), uv = new Float32Array(n * 2), I = [], w = g.nx + 1, Y = g.Y;
     for (var j = 0; j <= g.nz; j++) for (var i = 0; i <= g.nx; i++) {
-      var k = j * w + i, x = g.x0 + i * g.dx, z = g.z0 + j * g.dz; P[k * 3] = x; P[k * 3 + 1] = Y[k]; P[k * 3 + 2] = z; uv[k * 2] = x; uv[k * 2 + 1] = z;
+      var k = j * w + i, x = g.x0 + i * g.dx, z = g.z0 + j * g.dz;
+      if (i === g.nx) x = 215; if (z > ZE - 0.1) z = 320;      // the last strip is the sea bed running on out, so you never look under the beach's edge through the shallows
+      P[k * 3] = x; P[k * 3 + 1] = Y[k]; P[k * 3 + 2] = z; uv[k * 2] = x; uv[k * 2 + 1] = z;
       // baked shade: hollows a little darker, crests a little lighter, dark under the sea wall
       var a = 0; [[-2, 0], [2, 0], [0, -1], [0, 1]].forEach(function (o) { var ii = clamp(i + o[0], 0, g.nx), jj = clamp(j + o[1], 0, g.nz); a += Y[jj * w + ii] / 4; });
       var d = inland(x, z), ao = clamp(1 - Math.max(-0.02, a - Y[k]) * 5.5 * sm(2, 6, d), 0.72, 1.08); if (z > ZC) ao *= 0.72 + 0.28 * sm(16, 18, x);
@@ -429,7 +431,7 @@ LVS.Sand = (function () {
     // a cloud: lit on the side the sun is on, darker on the other, ragged; a grain (seed below 0): small, solid
     dust = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 600 }, lit: { value: 1 }, uS: { value: new THREE.Vector3(0, 1, 0) }, sRip: { value: tex().rip } },
       vertexShader: "attribute vec3 q; uniform float px; varying float a, sd; void main() { vec4 v = viewMatrix * vec4(position, 1.0); sd = q.z; a = q.y * smoothstep(0.3, 1.2, -v.z); gl_Position = q.y > 0.0 ? projectionMatrix * v : vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = clamp(px * q.x / max(0.3, -v.z), sd < 0.0 ? 1.6 : 1.0, 420.0); }",
-      fragmentShader: "varying float a, sd; uniform float lit; uniform vec3 uS; uniform sampler2D sRip; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p), k = a; vec3 c = vec3(0.30, 0.23, 0.15); if (sd < 0.0) { if (r > 1.0) discard; } else { float n = texture2D(sRip, gl_PointCoord * 0.3 + sd).a * 0.6 + texture2D(sRip, gl_PointCoord * 0.9 + sd).a * 0.4; k *= smoothstep(1.0, 0.15, r + (n - 0.5) * 1.5); vec3 nn = vec3(p.x, -p.y, sqrt(max(0.0, 1.0 - r * r))); c = vec3(0.70, 0.60, 0.46) * (0.55 + 0.75 * dot(nn, uS) + (n - 0.5) * 0.35); } if (k < 0.01) discard; gl_FragColor = vec4(c * lit, k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" }));
+      fragmentShader: "varying float a, sd; uniform float lit; uniform vec3 uS; uniform sampler2D sRip; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p), k = a; vec3 c = vec3(0.30, 0.23, 0.15); if (sd < 0.0) { if (r > 1.0) discard; } else { float n = texture2D(sRip, gl_PointCoord * 0.3 + sd).a * 0.6 + texture2D(sRip, gl_PointCoord * 0.9 + sd).a * 0.4; k *= smoothstep(1.0, 0.15, r + (n - 0.5) * 1.5); vec3 nn = vec3(p.x, -p.y, sqrt(max(0.0, 1.0 - r * r))); c = vec3(0.70, 0.60, 0.46) * clamp(0.80 + 0.45 * dot(nn, uS) + (n - 0.5) * 0.3, 0.62, 1.3); } if (k < 0.01) discard; gl_FragColor = vec4(c * lit, k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" }));
     dust.frustumCulled = false; dust.visible = false; dust.renderOrder = 18; dust.name = "sand-dust"; dust.userData.noEdit = true; dust.raycast = function () {}; scene.add(dust);
   }
   function puff(x, y, z, n, k, vx, vz) {     // n puffs, k how hard; vx, vz the way they are thrown; with every puff a few grains
