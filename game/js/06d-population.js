@@ -1567,6 +1567,10 @@ LVS.Population = (function () {
     snap.root.visible = true;
     R.meshes = []; snap.root.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; R.meshes.push(o); } });
     R.shadow = true;
+    // 🛡 a child now lives in a body whose saree was made a grown-up's: it is made again, a child's (js/00c-children.js rigWornByChild)
+    if (snap.rig && snap.rig._sareeChild === false && LVS.Children.rigWornByChild(snap.rig)) {
+      try { LVS.Wardrobe.dress(snap.rig, snap.joints, snap.rig._outfit); } catch (e) { if (window.console) console.warn("Saree:", e.message); }
+    }
     return true;
   }
   function restoreBody(R) {

@@ -360,6 +360,7 @@ LVS.Cast = (function () {
       if (na) na.clipMap = clipMapOf(def.id) || def.clipMap || null;
       // the character's saved Rig Studio settings, or its own skeleton, or a fresh auto-rig
       var d = LVS.Main.buildSavedRig(src), rig = d.rig;
+      rig._castDef = def;              // 🥻 whose body it is while it is dressed, before it joins the cast (js/00c-children.js sareeGrownUp)
       LVS.Main.prepCustomRig(rig, d.joints, src);
       rig._charId = def.id;
       if (def.nails && LVS.Wardrobe.paintNails) LVS.Wardrobe.paintNails(rig);     // red polish on her toe and finger nails
