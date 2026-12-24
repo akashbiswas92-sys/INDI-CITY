@@ -458,7 +458,8 @@ LVS.Locals = (function () {
   function on(g, d) { var S = g.S, i = Math.max(1, g.i || 1), a, b, l, t; while (i > 1 && S[i - 1] > d) i--; while (i < S.length - 1 && S[i] < d) i++; g.i = i; a = g.pts[i - 1]; b = g.pts[i]; l = S[i] - S[i - 1] || 1e-6; t = clamp((d - S[i - 1]) / l, 0, 1); O.x = a.x + (b.x - a.x) * t; O.z = a.z + (b.z - a.z) * t; O.ux = (b.x - a.x) / l; O.uz = (b.z - a.z) / l; O.i = i; O.y = b.y === undefined ? undefined : a.y + (b.y - a.y) * t; return O; }
   function left(q) { var n = 0; for (var i = q.i; i < q.legs.length; i++) n += q.legs[i].len - q.legs[i].d; return n; }
   // … as far as the end of the street: how families keep together, whoever goes further in
-  function toDoor(q) { var j = -1, n = 0, i; for (i = 0; i < q.legs.length; i++) if (q.legs[i].t === "out") j = i; if (j < 0) return null; if (q.i > j) return -q.legs.slice(j + 1, q.i + 1).reduce(function (n, g) { return n + (g.t === undefined ? 0 : g.d); }, 0); for (i = q.i; i <= j; i++) n += q.legs[i].len - q.legs[i].d; return n; }
+  // (o: whom they are measured against. Until one's own way along the street is laid out its length is only a guess: then the other's holds)
+  function toDoor(q, o) { var j = -1, n = 0, i, w; for (i = 0; i < q.legs.length; i++) if (q.legs[i].t === "out") j = i; if (j < 0) return null; if (o && q.i < j && !q.legs[j].pts) { w = o.legs.filter(function (g) { return g.t === "out"; }).pop(); if (w && w.pts) n = w.len - q.legs[j].len; } if (q.i > j) return -q.legs.slice(j + 1, q.i + 1).reduce(function (n, g) { return n + (g.t === undefined ? 0 : g.d); }, 0); for (i = q.i; i <= j; i++) n += q.legs[i].len - q.legs[i].d; return n; }
 
   /* ================= walking ================= */
   function mayHurry(R) {
@@ -486,13 +487,18 @@ LVS.Locals = (function () {
     }
     if (R.hidden && g.t === "out" && g.d < 0.3 && typeof g.a !== "string" && LVS.LocalsDraw.coming(R) && (q.held = (q.held || 0) + dt) < 1.5) { on(g, 0); set(R, O.x, O.z, land(O.x, O.z, R.floorY)); return; }      // (their body is on its way: then the door opens)
     if (quick) {
-      v = rate(R, q); if (L && L !== R && g.t === "out" && L.trip2 && L.group && L.group.lead === L) { var la = toDoor(L.trip2), me = toDoor(q); if (la !== null && me !== null && me < la + 0.3) v = 0; }      // (nobody runs ahead of whoever takes them)
+      v = rate(R, q); if (L && L !== R && g.t === "out" && L.trip2 && L.group && L.group.lead === L) { var la = toDoor(L.trip2, q), me = toDoor(q, L.trip2); if (la !== null && me !== null && me < la + 0.3) v = 0; }      // (nobody runs ahead of whoever takes them)
       if (L && L !== R && L.trip2 && L.trip2.legs[L.trip2.i] && L.trip2.legs[L.trip2.i].t === "out" && g.t === "out" && L.trip2.legs[L.trip2.i].pts) { var lg = L.trip2.legs[L.trip2.i]; g.d = Math.max(g.d, Math.min(g.len, lg.d - lg.len + g.len - behind(G, g, lg.d - lg.len + g.len))); } R.lat = G && g.t === "out" ? G.side : 0; pass(R, q, g, v * dt); return;
+    }
+    // a little one who fell behind (or whose grown-up is in already): beside them again, as soon as nobody can see it
+    if (small(R) && g.t === "out" && G && L !== R && !R.sees && st.elapsed - R.seenT > 0.5 && (q.gapT = (q.gapT || 0) - dt) < 0) {
+      q.gapT = 0.5; var b1 = L && L.trip2 ? toDoor(L.trip2, q) : 0, a1 = toDoor(q, L && L.trip2), d1 = b1 === null ? g.d : clamp(g.d + a1 - b1 - 0.6, 0, g.len - 0.05);
+      if (b1 !== null && Math.abs(a1 - b1) > 6 && Math.abs(d1 - g.d) > 2) { on(g, d1); var y1 = land(O.x, O.z, R.floorY); if (!sight(O.x, y1, O.z, null)) { g.d = d1; R.lat = 0; set(R, O.x, O.z, y1); q.still = q.lag = 0; g.over = pt1(g); } }
     }
     // at their own pace, minding the others
     v = g.t === "free" && R.act === "play" ? R.speed * 1.5 : pace(R, q.act); var dl, wait = false, lat = 0, i;
-    if (G && L && L !== R && L.trip2 && !L.talk) { var a = toDoor(q), b = toDoor(L.trip2); if (a !== null && b !== null) { v = clamp(L.v + (a - b - behind(G, g, g.d)) * 0.8, 0, Math.max(R.speed * 1.5, L.v * 1.3)); if (L.trip2.door) v = pace(R, q.act); else if (g.t === "out" && g.d > 2.5 && g.len - g.d > 3) lat = G.side; } }
-    else if (G && L === R && G.all) { v = G.pace; var b0 = toDoor(q); for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2) : null; if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (dl > (small(M) && (b0 < 4 || M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t !== "out") ? 3 : 6)) { wait = true; if (small(M) && (q.long = (q.long || 0) + dt) < 150) q.slow = 0; } else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = q.long = 0; }
+    if (G && L && L !== R && L.trip2 && !L.talk) { var a = toDoor(q, L.trip2), b = toDoor(L.trip2, q); if (a !== null && b !== null) { v = clamp(L.v + (a - b - behind(G, g, g.d)) * 0.8, 0, Math.max(R.speed * 1.5, L.v * 1.3)); if (L.trip2.door) v = pace(R, q.act); else if (g.t === "out" && g.d > 2.5 && g.len - g.d > 3) lat = G.side; } }
+    else if (G && L === R && G.all) { v = G.pace; var b0 = 0; for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2, q) : null; if (a0 !== null) b0 = toDoor(q, M.trip2); if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (dl > (small(M) && (b0 < 4 || M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t !== "out") ? 3 : 6)) { wait = true; if (small(M) && (q.long = (q.long || 0) + dt) < 150) q.slow = 0; } else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = q.long = 0; }
     on(g, g.d); var pt = g.pts[O.i], c0 = g.S[O.i - 1];
     if (seen && g.t === "out" && pt.cross && g.over !== O.i && g.d < c0 + 0.5) { if ((q.look = (q.look || 0) - dt) < 0) { q.look = 0.35; q.kerb = (q.kerb || 0) + 0.35; if (q.kerb > 9 || V.shown.some(function (M) { return M !== R && M.crossing && M.v > 0.3 && hyp(M.x - R.x, M.z - R.z) < 5 && (M.vx || 0) * O.ux + (M.vz || 0) * O.uz > 0.2; }) || G && L && L !== R && L.trip2 && L.trip2.legs[L.trip2.i] && L.trip2.legs[L.trip2.i].t === "out" && toDoor(L.trip2) < g.len - g.d - 0.8 || LVS.CityLife.mayCross(R.x, R.z, pt.x, pt.z)) { g.over = O.i; q.kerb = 0; } } if (g.over !== O.i) { v = 0; R.face = Math.atan2(O.ux, O.uz); } } R.crossing = !!(pt.cross && g.over === O.i);
     // no way forward for a good while (others in the way, and they in each other's): they squeeze past
@@ -513,6 +519,7 @@ LVS.Locals = (function () {
   function aside(R, g, o, dx, dz, dt) {
     var a = R.x - o.x, b = R.z - o.z, l = hyp(a, b) || 1, e, i, m = Math.max(0.5, R.speed * 0.6) * dt, c; a /= l; b /= l; e = dx * -b + dz * a >= 0 ? 1 : -1; for (i = 0; i < 2; i++, e = -e) { var x = R.x + (-b * e + a * 0.25) * m, z = R.z + (a * e + b * 0.25) * m; if (bumps(R, x, z)) continue; if (g.rec) { if (wallAt(g.rec, x, z, R.floorY, 0.22)) continue; } else { c = LVS.Physics.resolveCircle(x, z, 0.24); if (c.hit || LVS.Bharat.ground(x, z) === null) continue; } return { x: x, z: z }; } return null;
   }
+  function pt1(g) { return g.pts[g.i] && g.pts[g.i].cross ? g.i : g.over; }
   // how far behind the leader: side by side on the street, one after the other at its ends
   function behind(G, g, d) { return g.t !== "out" || d < 3.2 || g.len - d < 3.6 ? Math.max(G.back, G.n * 0.95) : G.back; }
   function heights(R, g, dt) { var y = g.t === "out" || g.t === "free" ? land(R.x, R.z, (R.floorY || 0) + 0.4) : g.t === "up" ? floorY(g.rec, R.x, R.z, O.y === undefined ? R.floorY : O.y + 0.05) : g.rec.base + g.k * g.rec.fh; if (g.t !== "up" && g.rec && (g.rec.ground)) y = floorY(g.rec, R.x, R.z, y + 0.3); if (g.t === "up" && O.y !== undefined && Math.abs(y - O.y) > 0.6) y = O.y; R.floorY = dt && Math.abs(y - R.floorY) < 1.2 ? R.floorY + (y - R.floorY) * Math.min(1, dt * 14) : y; }

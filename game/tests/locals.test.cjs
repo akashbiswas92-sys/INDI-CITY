@@ -41,11 +41,11 @@ let bad = 0; const ok = (v, t, x) => { if (!v) bad++; console.log((v ? "  ok   "
   const play = (f, a) => page.evaluate(f, a);
 
   /* ---- getting there ---- */
-  let asked = 0; if (on("arrive")) await page.route(/\.ways\.json/, r => asked++ ? r.continue() : r.abort());      // (the connection fails once, just as they load their footpaths)
+  let asked = 0; if (on("arrive")) await page.route(/\.ways\.json/, r => asked++ < 2 ? r.abort() : r.continue());      // (the connection fails, on arriving and on arriving again, just as they load their footpaths)
   const A = await play(async () => { const L = LVS.Locals, P = LVS.Population, o = {}; P.clock.min = 12 * 60; o.home = { residents: P.residents().length, near: P.near().length }; let ms = 0; const a = L.arrive; const t = performance.now(); o.ok = await L.travel("mumbai"); o.go = Math.round(performance.now() - t); const D = LVS.Bharat._cur(); const t1 = performance.now(); await L.arrive(D); o.ms = Math.round(performance.now() - t1); await T.hand(); await T.go(1); const h = P.hourNow(); o.n = L.people().length; o.act = L.people().filter(R => R.act !== P.wanted(R, h) && !R.trip2).map(T.name); o.net = L.people()[0].loc.net; return o; });
   if (on("arrive")) {
     const net = await play(async () => { await T.go(25); await T.wait(1500); await T.go(1); return LVS.Locals.people()[0].loc.net; });
-    console.log("arriving"); ok(A.ok && A.n > 0, "the place has residents", A); ok(!A.net && net && asked >= 2, "their footpaths failed to load, and are asked for again", { first: A.net, then: net, asked }); ok(A.ms < 3100, "ready within 3 s", A.ms); ok(!A.act.length, "everybody does what their day has them do", A.act);
+    console.log("arriving"); ok(A.ok && A.n > 0, "the place has residents", A); ok(!A.net && net && asked >= 3, "their footpaths failed to load, and are asked for again", { first: A.net, then: net, asked }); ok(A.ms < 3100, "ready within 3 s", A.ms); ok(!A.act.length, "everybody does what their day has them do", A.act);
     const R = await play(async () => { const o = {}; T.at(-42, 200); await T.go(3); const q = {}; T.wrong(q); for (const h of [6.2, 7.9, 9.5, 12, 14.4, 16, 18.6, 20.3, 23]) { T.clock(h); await T.go(1.2); T.wrong(q); T.people().forEach(R => { if (R.state === "stay") { const w = T.there(R); if (w) T.note(q, w.split(":")[0], R, h + " " + R.act); } }); } o.wrong = q; o.near = LVS.Locals.near().length; o.high = LVS.Locals.near().filter(R => Math.abs(R.floorY - LVS.State.state.player.y) > 1.6).length; return o; });
     ok(!Object.keys(R.wrong).length, "nobody in the sea, in a wall, in a shut house or in somebody's arms, whatever the hour", R.wrong); ok(!R.high, "near(): nobody on another storey");
   }
