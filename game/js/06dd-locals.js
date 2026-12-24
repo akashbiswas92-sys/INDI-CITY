@@ -492,7 +492,7 @@ LVS.Locals = (function () {
     }
     // a little one who fell behind (or whose grown-up is in already): beside them again, as soon as nobody can see it
     if (small(R) && g.t === "out" && G && L !== R && !R.sees && st.elapsed - R.seenT > 0.5 && (q.gapT = (q.gapT || 0) - dt) < 0) {
-      q.gapT = 0.5; var b1 = L && L.trip2 ? toDoor(L.trip2, q) : 0, a1 = toDoor(q, L && L.trip2), d1 = b1 === null ? g.d : clamp(g.d + a1 - b1 - 0.6, 0, g.len - 0.05);
+      q.gapT = 0.5; var b1 = L && L.trip2 ? toDoor(L.trip2, q) : 0, a1 = toDoor(q, L && L.trip2), d1 = b1 === null ? g.d : clamp(g.d + a1 - b1 - 0.6, 0, Math.max(0, g.len - 1.4));
       if (b1 !== null && Math.abs(a1 - b1) > 6 && Math.abs(d1 - g.d) > 2) { on(g, d1); var y1 = land(O.x, O.z, R.floorY); if (!sight(O.x, y1, O.z, null)) { g.d = d1; R.lat = 0; set(R, O.x, O.z, y1); q.still = q.lag = 0; g.over = pt1(g); } }
     }
     // at their own pace, minding the others
