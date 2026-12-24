@@ -129,6 +129,7 @@ LVS.Daily = (function () {
     if (clear) [true, false].forEach(function (at) { if (!A.reach()) items = items.filter(function (it) { if (!!it.at !== at) return true; it.walls.forEach(function (w) { w.on = false; }); return false; }); });      // the way to the stairs and the lift stays open
     // and the way to every room: what stands near a door that can't be reached gives way, then the rest of the hall
     if (rooms.length) [2.6, 6, 1e9].forEach(function (m) { var ways = rooms.ways(), shut = rooms.filter(function (q, i) { return !ways[i]; }).map(function (q) { return q.at(q.W / 2, q.D + 0.6); }); if (shut.length) items = items.filter(function (it) { if (it.room || !it.w || !shut.some(function (p) { return Math.hypot(p[0] - it.w.x, p[1] - it.w.z) < m; })) return true; it.walls.forEach(function (w) { w.on = false; }); return false; }); });
+    R.seats = (R.seats || []).filter(function (q) { return q.k !== k; });     // (and where they sit in class)
     R.posts = (R.posts || []).filter(function (q) { return q.k !== k; });      // where somebody can work here (js/06dd-locals.js): behind a counter, at a stove, on the chair of a desk
     R.objs = R.objs || []; items.forEach(function (it) {
       var w = it.w, d = it.d, big = Math.max(d[0], it.at ? d[1] : d[1] / 2), mid = it.at ? 0 : d[1] / 2, cx = w ? it.W(0, mid) : [it.x, it.z], c0 = Math.cos(it.ry), s0 = Math.sin(it.ry); R.objs.push({ id: it.id, name: (O.NAMES[it.kind] || it.kind[0] === "=" && it.kind[1].toUpperCase() + it.kind.slice(2) || it.kind) + " · " + (R.useName || R.name), cat: "room", x: cx[0], z: cx[1], x0: it.x + mid * s0, z0: it.z + mid * c0, y: A.y, yaw0: it.ry, r: big, h: 1.6, how: "room", R: R, part: it.kind }); if (!w) return;
@@ -136,6 +137,8 @@ LVS.Daily = (function () {
       if (up.do[0] === it.kind) { var p = it.W(0, d[1] + 0.35), sit = d[2] && [it.W(d[2][0], d[2][1]), w.yaw + d[2][2]]; hot(R, p[0], p[1], A.y, 1.15, up.do, sit); }
       if (/counter|teller|display/.test(it.kind) && !k) { var q0 = it.W(0, 0.35); pushed.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); R.posts.push(pushed[pushed.length - 1]); }
       else if (/desk|office/.test(it.kind) && d[2]) { q0 = it.W(d[2][0], d[2][1]); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }
+      else if (it.kind === "board") { q0 = it.W(-0.75, d[1] + 0.4); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); }
+      else if (it.kind === "bench2" && d[2]) { q0 = it.W(d[2][0], d[2][1]); R.seats.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }
       else if (it.kind === "stove") { q0 = it.W(0, d[1] + 0.35); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + Math.PI, k: k, kind: it.kind, sit: false }); }
     });
     if (!R.hots || !R.hots.some(function (h) { return h.y === A.y; })) { var d = R.doors[0]; if (!k) hot(R, d.x - d.nx * 1.4, d.z - d.nz * 1.4, A.y, 1.2, up.do, null); }     // too small for its furniture: ask at the door

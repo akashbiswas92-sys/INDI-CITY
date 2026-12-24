@@ -77,6 +77,7 @@ import "../js/06d-population.js";
 import "../js/06da-where.js";        // 📍 which room or building somebody is in, at home and in the real places
 import "../js/06db-localsdata.js";   // 👪 who lives in the real places
 import "../js/06dc-localsnav.js";    // 🧭 their ways: footpaths, stairs, rooms
+import "../js/06de-localsdraw.js";   // 🧍 …how they are seen: bodies, and those far off in the crowd
 import "../js/06dd-locals.js";       // 👪 …and their life (the contract between these modules is at its top)
 import "../js/06r-hinglish.js";
 import "../js/06e-talk.js";

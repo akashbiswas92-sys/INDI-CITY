@@ -1,0 +1,98 @@
+/* =========================================================================
+   LVS.LocalsDraw — 🧍 how the residents of the real places are seen: who
+   has a body of their own just now, and who is one of the street crowd
+   Used by js/06dd-locals.js only (its contract says what lod means).
+   - A body is dear, so there are only so many (CAP). Whoever is near, in
+     view, talked to or watched has one; it goes back when they are over
+     60 m away or have been out of view for 3 seconds. Nobody within 25 m
+     loses theirs to somebody else.
+   - Without one they are drawn as somebody of the street crowd (kinds and
+     colours after what they wear), but nobody changes from the one into
+     the other under your eyes nearer than 55 m.
+   - Clothes are fitted behind the curtain (wardrobe). In play a body is
+     only ever copied from what is ready, one at a time.
+   ========================================================================= */
+"use strict";
+window.LVS = window.LVS || {};
+
+LVS.LocalsDraw = (function () {
+  var st = null, Pop = null, CAP = { low: 6, medium: 10, high: 14 }, FAR = 55, KEEP = 60, next = 0, frame = 0;
+  function hyp(a, b) { return Math.sqrt(a * a + b * b); }
+  function init(s, P) { st = s; Pop = P; }
+  function cap() { return CAP[LVS.Quality.effective()] || 10; }
+  function form(R) { return Pop.formOf(R); }
+  function dressed(R) { return Pop.dressed(form(R), R.outfit); }
+  function lent(R) { return !!(R.body || R.personal || R.own); }      // a body that isn't the crowd's: their own, or one swapped into
+
+  /* ---------------- bodies ---------------- */
+  function embody(R) {
+    if (R.root) { if (!R.root.parent) st.scene.add(R.root); return true; } if (!dressed(R)) return false;
+    R.y = R.floorY; try { Pop.embody(R); } catch (e) { if (window.console) console.warn("Locals:", R.id, e.message); return false; } R.root.visible = false; R.clips = {}; return true;
+  }
+  // give the body back. Lent ones are only put away: they are somebody's work, or somebody else's
+  function drop(R) {
+    if (R.played || !R.root) return; if (R.root.parent) R.root.parent.remove(R.root); if (R.lod === "body") R.lod = "ghost"; if (lent(R)) return;
+    if (R.faceParts) { R.faceParts.g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); R.faceParts = null; }
+    var S = []; R.root.traverse(function (o) { if (o.isSkinnedMesh && o.skeleton && S.indexOf(o.skeleton) < 0) S.push(o.skeleton); }); S.forEach(function (s) { s.dispose(); });
+    R.root = null; R.rig = null; R.meshes = null; R.clips = {}; R.shadow = undefined;
+  }
+  function leave(L) { L.forEach(function (R) { if (R.played) return; drop(R); R.who = null; R.wantT = -1e9; }); }
+  /* fit the clothes they will be seen in, the nearest people first, while nobody is looking */
+  async function wardrobe(L, ms) {
+    var t = performance.now(), p = st.player, seen = {}, Q = []; L.slice().sort(function (a, b) { return hyp(a.family.home.x - p.x, a.family.home.z - p.z) - hyp(b.family.home.x - p.x, b.family.home.z - p.z); }).forEach(function (R) { var f = form(R), k = f + ":" + R.outfit; if (seen[k] || Pop.dressed(f, R.outfit)) return; seen[k] = 1; Q.push([f, R.outfit]); });
+    while (Q.length && performance.now() - t < ms) { try { Pop.ensureTemplate(Q[0][0], Q[0][1]); } catch (e) { if (window.console) console.warn("Locals:", e.message); } Q.shift(); await new Promise(function (r) { setTimeout(r, 0); }); }
+    return Q.length;
+  }
+  // this one, now (they are to be played): somebody farther off gives theirs up
+  function make(R, V) {
+    if (!R.root) { try { Pop.ensureTemplate(form(R), R.outfit); } catch (e) { return false; } var L = holders(R.loc.people); if (L.length >= cap()) { L.sort(function (a, b) { return dist(b) - dist(a); }); if (L[0]) drop(L[0]); } }
+    if (!embody(R)) return false; R.lod = "body"; R.wantT = st.elapsed; R.soonT = st.elapsed; return true;
+  }
+  function holders(L) { return L.filter(function (R) { return R.root && R.root.parent && !R.played; }); }
+  function dist(R) { var e = LVS.Bharat.eye(); return hyp(R.x - e.x, R.z - e.z); }
+  function has(R) { return !!R.root || LVS.StreetPeople.ready(); }
+  // at a street door about to open: is a body still to come for them?
+  function coming(R) { R.soonT = st.elapsed; return !(R.root && R.root.parent) && dist(R) < FAR && dressed(R); }
+
+  /* who should have one, the most pressing first */
+  function press(R, V) {
+    var e = V.eye, d = R._d = hyp(R.x - e.x, R.z - e.z), mine = !!(R.root && R.root.parent), now = st.elapsed; if (R.talk || R.ctl || R.gest || LVS.Locals.watched() === R) return -100 + d; if (now - (R.soonT || -9) < 2) return d;
+    if (R.rec) { var B = V.recs[R.rec]; if (!B || !LVS.Interiors.isLive(B)) return 1e9; var up = Math.abs(R.floorY - e.y); if (up > B.fh * 1.6 && !(V.eye.up && V.eye.rec === B)) return 1e9; if (d > 40) return 1e9; d += up * 3; if (R.hidden) d += 8; } else if (R.hidden) return 1e9;
+    if (d > (mine ? KEEP + 6 : KEEP)) return 1e9; if (mine && d < 25) d -= 40; if (!R.sees) d += 14; return mine ? d - 8 : d;
+  }
+  function step(dt, L, V) {
+    var now = st.elapsed, i, R, n = 0, Q, C = cap(), B = [], got = 0; frame++;
+    for (i = 0; i < L.length; i++) { R = L[i]; if (R.played) continue; R._p = press(R, V); if (R._p < 1e8) R.wantT = now; if (R.root && R.root.parent) got++; }
+    // one at a time: hand back, copy
+    if (now >= next) {
+      Q = L.filter(function (R) { return !R.played && R._p < 1e8; }).sort(function (a, b) { return a._p - b._p; }); R = null; for (i = 0; i < Math.min(Q.length, C) && !R; i++) if (!(Q[i].root && Q[i].root.parent) && dressed(Q[i]) && may(Q[i])) R = Q[i];
+      var H = holders(L), old = H.filter(function (o) { return (R || got > C) && (o._p > 1e8 || got > C && Q.indexOf(o) >= C) && loose(o, now); }).sort(function (a, b) { return b._d - a._d; })[0]; if (!old && R && got >= C) old = H.filter(function (o) { return o._d > 25 && o._p > R._p + 15 && loose(o, now, true); }).sort(function (a, b) { return b._p - a._p; })[0];
+      if (!old) old = H.filter(function (o) { return now - (o.wantT || 0) > 3 && loose(o, now); })[0]; if (old && (got >= C || !R)) { drop(old); got--; next = now + 0.03; } else if (R && got < C) { if (embody(R)) got++; next = now + 0.12; }
+    }
+    for (i = 0; i < L.length; i++) {
+      R = L[i]; if (R.played) continue; var body = !!(R.root && R.root.parent), was = R.lod; if (!R.hidden && R._hid) { R.freshT = now; was = "ghost"; } R._hid = R.hidden;
+      if (R.hidden) R.lod = "ghost"; else if (body) { if (was !== "body" && change(R, now)) R.lod = "body"; } else R.lod = was === "stand" || change(R, now) || was === "body" ? R.lie || R.seatH ? "ghost" : "stand" : "ghost";
+      if (R.lod === "body") { n++; B.push(R); } else { if (R.root) R.root.visible = false; if (R.faceParts) R.faceParts.g.visible = false; R.y = R.floorY; }
+      if (R.lod === "stand" && R.v > 0) R.step = (R.step || 0) + R.v * dt / LVS.StreetPeople.stride(kind(R).kind, "walk");
+    }
+    B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4; R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
+  }
+  function may(R) { return R.lod !== "stand" || R._d >= FAR || !R.sees; }
+  // may they be drawn another way just now?
+  function change(R, now) { return R._d >= FAR || !R.sees && now - R.seenT > 0.3 || now - (R.freshT || -9) < 0.8 && R.lod !== "stand"; }
+  // can their body go (without them being missed)?
+  function loose(R, now) { return !R.talk && !R.ctl && !R.gest && (R.hidden || R.lod !== "body" || R._d >= FAR || now - R.seenT > 3 && R._d > 25 || !R.sees && R._p > 1e8); }
+
+  /* ---------------- one of the crowd ---------------- */
+  var KIND = { "Shirt & trousers": "office", "Half sleeves": "shirt", "Kurta pyjama": "kurta", "T-shirt & jeans": "polo", "Vest & lungi": "kurta", "Police khaki": "shirt", "Doctor's coat": "office", "Saree": "saree", "Cotton saree": "saree", "Chiffon saree": "saree", "Salwar kameez": "kurti", "Kurti & jeans": "kurti" },
+    HEAD = { saree: [10, 11], kurti: [12, 13], boy: [14], girl: [15] };
+  function rgb(h) { return [h >> 16, h >> 8, h].map(function (v) { return Math.pow((v & 255) / 255, 2.2); }); }
+  function kind(R) {
+    if (R.who && R.whoFit === R.outfit) return R.who; var O = Pop.residentOutfits(R)[R.outfit], k = R.kind === "boy" || R.kind === "girl" ? R.kind : KIND[O.name] || (R.kind === "woman" ? "kurti" : "shirt"), T = null, B = null, H = HEAD[k] || [0, 1, 2, 3, 4, 5, 6, 7], h = Pop.KINDS[R.kind];
+    if (R.kind === "woman" && k === "office") k = "kurti"; O.pieces.forEach(function (p) { if (p.kind === "saree") { T = { color: p.color3 || p.color }; B = p; } else if (p.kind === "top") T = p; else if (p.kind === "bottom" || p.kind === "skirt") B = p; }); T = T || B || { color: 0xd8d0c0 }; B = B || T; var t = rgb(T.color), b = rgb(B.color);
+    if (R.kind === "woman" && HEAD[k]) H = HEAD[k]; R.whoFit = R.outfit; return (R.who = { kind: k, face: H[R.seed % H.length], top: t, bottom: b, trim: B.kind === "saree" && B.color2 ? rgb(B.color2) : b, skin: Math.max(0.1, Math.min(0.9, 0.12 + (1 - R.skin) / 0.38 * 0.6)), size: R.kind === "boy" || R.kind === "girl" ? (h.h || 1.3) / 1.3 * R.height : R.height, wide: R.build || 1 });
+  }
+  function draw(C, ox, oz, L) { for (var i = 0; i < L.length; i++) { var R = L[i]; if (R.played || R.hidden || R.lod !== "stand") continue; var go = R.v > 0.1; C.add(kind(R), R.x - ox, R.floorY, R.z - oz, R.yaw, go ? "walk" : R.talk ? "talk" : "idle", go ? R.step || 0 : st.elapsed * 0.3 + R.seed * 0.13, !!R.rec); } }
+
+  return { init: init, step: step, draw: draw, wardrobe: wardrobe, make: make, drop: drop, leave: leave, has: has, coming: coming, cap: cap, holders: holders, look: kind };
+})();
