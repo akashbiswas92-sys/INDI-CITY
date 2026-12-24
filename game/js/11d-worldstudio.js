@@ -112,6 +112,8 @@ LVS.WorldStudio = (function () {
   ];
 
   if (LVS.Objects) LIB = LIB.concat(LVS.Objects.library());
+  // 🚗 the Indian vehicles (js/04e-indiafleet.js): cars, police, ambulances, buses, scooters, motorcycles, all drivable
+  if (LVS.Fleet) Object.keys(LVS.Fleet.models()).forEach(function (id) { var D = LVS.Fleet.model(id), ic = { police: "🚓", ambulance: "🚑", bus: "🚌", scooter: "🛵", bike: "🏍", taxi: "🚕", army: "🪖" }; LIB.push({ id: "fleet-" + id, name: (ic[D.role] || ic[D.kind] || "🚗") + " " + D.name, cat: "vehicle", kind: "fleet", fleet: id, role: D.role || D.kind || "car", size: D.L }); });
 
   /* ---------------- your files (IndexedDB) ---------------- */
   var dbP = null;
@@ -228,10 +230,17 @@ LVS.WorldStudio = (function () {
           render();
         });
       }).catch(function (e) { toast("Could not load " + (L.name || "the model") + ": " + (e && e.message ? e.message : e)); });
+    } else if (L.kind === "fleet") {
+      // 🚗 a detailed vehicle: its own number plate (kept with it), paint and driving
+      if (!it.plate) { it.plate = LVS.Fleet.regNo("ws" + it.id, LVS.Fleet.model(L.fleet).state); setTimeout(save, 0); }
+      var FD = LVS.Fleet.model(L.fleet), fc = { mesh: LVS.Fleet.make(L.fleet, { plate: it.plate, color: it.tint ? parseInt(it.tint.slice(1), 16) : undefined, seed: it.id }), lane: it.x, isPlayer: false, isPolice: false, enterable: true, parked: true, speed: 0, cruise: 0, yaw: it.yaw || 0, radius: 1.5, ws: it.id, key: "ws-" + it.id, half: FD.L / 2, twoWheeler: !!FD.bike, desc: it.name || FD.name };
+      fc.radius = fc.mesh.userData.radius; fc.mesh.rotation.order = "YXZ"; fc.mesh.position.set(it.x, y, it.z); fc.mesh.rotation.y = fc.yaw; fc.mesh.userData.noEdit = true; st.scene.add(fc.mesh); st.cars.push(fc); it._car = fc;
+      fc.onExit = function (v) { it.x = v.mesh.position.x; it.z = v.mesh.position.z; it.yaw = v.yaw; it.y = null; it.gnd = true; save(); };
+      it._size = [FD.W * 2, FD.H, FD.L];
     } else if (L.kind === "drive" || (L.kind === "glb" && L.cat === "vehicle" && it.drive)) {
       // 🚗 a vehicle you can drive (🚗 ENTER VEHICLE): parked where you put it, and where you leave it
       var kind = vehicleKind(it, L), SP = LVS.GlbVehicles.specs[kind];
-      var car = { mesh: LVS.GlbVehicles.make(kind), lane: it.x, isPlayer: false, isPolice: false, enterable: true, parked: true, siren: !!SP.siren, speed: 0, cruise: 0, yaw: it.yaw || 0, radius: SP.radius, ws: it.id,
+      var car = { mesh: LVS.GlbVehicles.make(kind), lane: it.x, isPlayer: false, isPolice: false, enterable: true, parked: true, siren: !!SP.siren, speed: 0, cruise: 0, yaw: it.yaw || 0, radius: SP.radius, ws: it.id, plate: it.plate || (it.plate = LVS.Fleet ? LVS.Fleet.regNo("ws" + it.id) : null), key: "ws-" + it.id,
         desc: it.name || (L.name || "vehicle").replace(/^\S+\s/, "").replace(/ \(.*\)$/, "") };
       car.mesh.position.set(it.x, y, it.z); car.mesh.rotation.y = car.yaw; car.mesh.userData.noEdit = true;
       st.scene.add(car.mesh); st.cars.push(car); it._car = car;
@@ -313,7 +322,7 @@ LVS.WorldStudio = (function () {
   }
   /* 🎨 paint: the model's colours shifted toward yours (it.tint, how much: it.tintK) */
   function tint(it) {
-    var root = it._car ? it._car.mesh : it._g; if (!root) return;
+    var root = it._car ? it._car.mesh : it._g; if (!root || root.userData.fleet) return;           // (LVS.Fleet paints its own bodywork)
     var col = it.tint ? new THREE.Color(it.tint) : null, k = it.tintK === undefined ? 0.5 : it.tintK;
     root.traverse(function (q) {
       if (!q.isMesh || !q.material || Array.isArray(q.material)) return;
@@ -402,7 +411,7 @@ LVS.WorldStudio = (function () {
     var o = {}; for (var k in sel) if (k[0] !== "_") o[k] = JSON.parse(JSON.stringify(sel[k] === undefined ? null : sel[k]));
     var w = sel._size ? Math.max(sel._size[0], sel._size[2]) + 1 : 3, yaw = sel.yaw || 0;
     o.id = "w" + Date.now().toString(36) + Math.floor(Math.random() * 1e4); o.x = sel.x + Math.cos(yaw) * w; o.z = sel.z - Math.sin(yaw) * w;
-    if (o.gnd) o.y = null;
+    if (o.gnd) o.y = null; delete o.plate;                 // (every vehicle has its own number)
     items.push(o); realize(o); sel = o; save(); render(); toast("📋 Copied — move it with the arrows");
   }
   var snap = false;
@@ -636,6 +645,7 @@ LVS.WorldStudio = (function () {
     var lib = LIB.filter(function (L) { return L.cat === tab; }), mine = myFiles().filter(function (f) { return f.cat === tab; });
     h += '<div style="margin:6px 0">' + lib.map(function (L) { return '<button data-place="' + L.id + '" style="' + BTN + '">' + esc(L.name) + "</button>"; }).join("") +
       mine.map(function (f) { return '<span style="white-space:nowrap"><button data-place="' + f.id + '" style="' + BTN + 'background:rgba(39,120,90,0.9)">⬆ ' + esc(f.name) + '</button><button data-delfile="' + f.id + '" title="remove this upload" style="' + BTN + 'padding:6px 7px">🗑</button></span>'; }).join("") + "</div>";
+    if (tab === "vehicle") h += vehicleList();
     // upload
     h += '<details style="margin:6px 0 8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.06)"><summary style="cursor:pointer;font-weight:600">⬆ Load your own model (.glb / .gltf)</summary>' +
       '<div style="display:grid;gap:5px;margin-top:6px">' +
@@ -682,9 +692,21 @@ LVS.WorldStudio = (function () {
     }).join("") : '<div style="opacity:.6;font-size:12px">Nothing yet.</div>');
     panel.innerHTML = h;
   }
+  /* 🔢 a new number on a vehicle: no two alike */
+  function fitPlate(c, no, it) {
+    var r = c ? LVS.FleetCity.setPlate(c, no) : "empty";
+    toast(r === "taken" ? "🔢 Another vehicle already has that number" : r ? "🔢 Type a number, like MH 01 AB 1234" : "🔢 Number plate fitted: " + c.mesh.userData.plate);
+    if (!r && it) { it.plate = c.mesh.userData.plate; save(); } render();
+  }
+  // every vehicle in the world, nearest first: its name, its number, how far
+  function vehicleList() {
+    if (!LVS.FleetCity) return ""; var p = st.player, L = LVS.FleetCity.list().map(function (v, i) { v.i = i; v.d = Math.round(Math.hypot(v.x - p.x, v.z - p.z)); return v; }).sort(function (a, b) { return a.d - b.d; });
+    return '<details open style="margin:6px 0;padding:6px 8px;border-radius:10px;background:rgba(90,160,220,0.14)"><summary style="cursor:pointer;font-weight:600">🔢 Vehicles in the world (' + L.length + ')</summary>' + L.map(function (v) {
+      return '<div data-vehicle="' + esc(v.kind) + '" style="font-size:12px;margin-top:4px">' + esc(v.name) + ' <span style="opacity:.6">' + v.d + ' m</span><br><input value="' + esc(v.plate) + '" placeholder="no plate yet" maxlength="13" style="width:112px;padding:3px;border-radius:6px;border:0;font-weight:700"><button data-vplate="' + v.i + '" style="' + BTN + 'padding:3px 7px">Fit</button></div>'; }).join("") + "</details>";
+  }
   /* 🛠 the building tools for the selected thing: copy, snap, exact numbers, paint, glass and wheels, walk-in, food */
   function tools(it, L) {
-    var I = "padding:3px;border-radius:6px;border:0;width:58px", h = "", Lk = L.kind, veh = Lk === "drive" || (Lk === "glb" && L.cat === "vehicle"), up = !!L.idb;
+    var I = "padding:3px;border-radius:6px;border:0;width:58px", h = "", Lk = L.kind, veh = Lk === "drive" || Lk === "fleet" || (Lk === "glb" && L.cat === "vehicle"), up = !!L.idb;
     var sz = it._size ? it._size.map(function (v) { return v.toFixed(1); }).join(" × ") + " m <span style='opacity:.6'>(wide × high × deep)</span>" : "…";
     h += '<div style="margin-top:6px;font-size:11px">📏 ' + sz + (it.lv ? " · storey " + it.lv : "") + "</div>";
     h += '<div><button data-a="dup" style="' + BTN + '">📋 Duplicate</button><button data-a="snap" style="' + BTN + (snap ? "background:rgba(224,69,123,0.8);" : "") + '">🧲 Snap to grid: ' + (snap ? "on" : "off") + '</button>' +
@@ -698,8 +720,9 @@ LVS.WorldStudio = (function () {
     if (Lk !== "civic") h += '<div style="font-size:12px;margin-top:4px">🎨 Paint <input id="ws-tint" type="color" value="' + (it.tint || "#c0392b") + '" style="width:36px;height:24px;border:0;background:none"> <input id="ws-tintk" type="range" min="0.1" max="1" step="0.05" value="' + (it.tintK || 0.5) + '" style="width:70px;vertical-align:middle">' +
       '<button data-a="tint" style="' + BTN + '">Paint</button>' + (it.tint ? '<button data-a="untint" style="' + BTN + '">✖ Own colours</button>' : "") + "</div>";
     if (veh) {
-      var drv = Lk === "drive" || it.drive, v = it.veh || {}, GL = LVS.GlbVehicles ? LVS.GlbVehicles.GLASS : [];
+      var drv = Lk !== "fleet" && (Lk === "drive" || it.drive), v = it.veh || {}, GL = LVS.GlbVehicles ? LVS.GlbVehicles.GLASS : [];
       h += '<div style="margin-top:6px;padding:6px;border-radius:10px;background:rgba(90,160,220,0.14);border:1px solid rgba(90,160,220,0.4)"><b>🚗 Vehicle</b> ';
+      if (it._car && LVS.FleetCity) h += '<div style="font-size:12px;margin:3px 0">🔢 Number plate <input id="ws-plate" value="' + esc(it.plate) + '" maxlength="13" style="width:112px;padding:3px;border-radius:6px;border:0;font-weight:700"><button data-a="plate" style="' + BTN + '">Fit</button></div>';
       if (up) h += '<button data-a="drive" style="' + BTN + (it.drive ? "background:rgba(39,120,90,0.95);" : "") + '">' + (it.drive ? "✔ Drivable (🚗 ENTER VEHICLE)" : "Make it drivable") + "</button>";
       if (drv) {
         h += '<div style="font-size:11px;opacity:.75;margin:3px 0">🪟 Glass: pick the colour its windows are painted, and where they are, to make them see-through</div>' +
@@ -747,6 +770,8 @@ LVS.WorldStudio = (function () {
         if (nr !== null) it.yaw = nr * Math.PI / 180; if (ns !== null) it.scale = Math.max(0.1, Math.min(12, ns));
       }); return;
     }
+    if (a === "plate") { fitPlate(sel._car, panel.querySelector("#ws-plate").value, sel); return; }
+    if (t.dataset.vplate) { var vc = LVS.FleetCity.list()[+t.dataset.vplate]; if (vc) fitPlate(vc.car, t.previousElementSibling.value, items.filter(function (q) { return q._car === vc.car; })[0]); return; }
     if (a === "tint") { change(function (it) { it.tint = panel.querySelector("#ws-tint").value; it.tintK = +panel.querySelector("#ws-tintk").value; }); return; }
     if (a === "untint") { change(function (it) { delete it.tint; }); return; }
     if (a === "drive") { change(function (it) { it.drive = !it.drive; }); if (sel.drive) toast("🚗 Walk up to it and 🚗 ENTER VEHICLE — set its glass and wheels here"); return; }

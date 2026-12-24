@@ -815,6 +815,7 @@ LVS.Main = (function () {
     var ang = M === 2 ? p.yaw : (st.camYaw + Math.PI);
     var up = M === 1 ? 2.4 : 1.3;
     var indoor = !!(((LVS.City && LVS.City.indoor()) || (LVS.Civic && LVS.Civic.indoor()) || (LVS.Blocks && LVS.Blocks.indoor())) && (!p.inVehicle || st.focus));
+    if (M === 4 && !st.focus && p.inVehicle && LVS.FleetDrive && LVS.FleetDrive.eye(st)) return;      // 📷 from the driver's seat
     // 📷 First person: from your eyes, looking where the camera points (drag to look round and up or down)
     if (M === 4 && !st.focus && !p.inVehicle) {
       st.camIndoor = 0;
@@ -948,6 +949,7 @@ LVS.Main = (function () {
     LVS.Vehicles.build(st.scene, st);
     if (LVS.Autos) LVS.Autos.build(st.scene, st);          // auto-rickshaws with drivers and passengers
     if (LVS.Traffic) LVS.Traffic.init(st);                  // 🚗🚌 owners and drivers, the whole road network, bus lines (js/04d-traffic.js)
+    if (LVS.FleetCity) LVS.FleetCity.park(st);              // 🚗 parked vehicles along the kerbs (js/04h-fleetdrive.js)
     if (LVS.Bharat) LVS.Bharat.init(st);                    // 🇮🇳 real places in India, by train (js/03u-bharat.js)
     if (LVS.Climate) { LVS.Climate.init(st); LVS.Props.init(st); }   // 🌦 weather, seasons, gravity (js/03v-climate.js)
     if (LVS.WorldMap) LVS.WorldMap.init(st);               // tap the minimap: the whole world, routes, tracking
@@ -1053,9 +1055,11 @@ LVS.Main = (function () {
           LVS.Vehicles.update(dt, st);
           if (LVS.Autos) LVS.Autos.update(dt);
           if (LVS.Traffic) LVS.Traffic.update(dt);
+          if (LVS.Crash) LVS.Crash.update(dt, st); LVS.Dents.update(dt, st); LVS.Garage.update(dt, st); LVS.Emergency.update(dt, st); LVS.Blood.update(dt);         // 💥 vehicles against each other and the walls (js/04i-crash.js)
+          if (LVS.FleetDrive) { LVS.FleetCity.update(); LVS.FleetDrive.update(dt, st); }      // wheels, springs, lamps (js/04h-fleetdrive.js)
           if (LVS.WorldMap) LVS.WorldMap.update(dt);
           LVS.Pedestrians.update(dt, st);
-          if (LVS.Population) LVS.Population.update(dt);
+          if (LVS.Population) { LVS.Population.update(dt); LVS.Emergency.late(); }
           if (LVS.Skills) LVS.Skills.update(dt);
           if (LVS.Minds) LVS.Minds.update(dt);
           if (LVS.Cast) LVS.Cast.update(dt);

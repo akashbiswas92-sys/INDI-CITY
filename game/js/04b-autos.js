@@ -68,12 +68,29 @@ LVS.Autos = (function () {
         proto.wheels.push({ geo: sub(parts[i]), c: c, r: (w.c[1] + 0.64) * K, front: !!w.front, n: parts[i].length / 3 });
       });
       proto.mat.side = THREE.FrontSide;
+      if (LVS.Fleet) windscreen(proto);
     });
+  }
+  /* 🪟 the windscreen: the painted grey pane is cut out of the model's front and real tinted glass set in
+     its curve (js/04e-indiafleet.js), so you see the driver through it and the street in it. The frame, the
+     rubber and the wiper stay as they are. */
+  function windscreen(P) {
+    P.bodyMat = P.mat.clone();
+    P.bodyMat.onBeforeCompile = function (sh) {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAu;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAu = position;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vAu;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (vAu.z > 0.56 && vAu.y > 1.235 && vAu.y < 1.655 && abs(vAu.x) < 0.53) { vec3 au = pow(diffuseColor.rgb, vec3(0.4545)); float lo = min(au.r, min(au.g, au.b)), hi = max(au.r, max(au.g, au.b)); if (hi - lo < 0.09 && lo > 0.165) discard; }");
+    };
+    P.bodyMat.customProgramCacheKey = function () { return "auto-windscreen"; };
+    // how far forward the pane stands: by height (rows) and from the middle out (columns), measured from the model
+    var Y = [1.23, 1.32, 1.42, 1.52, 1.62, 1.66], X = [0, 0.24, 0.36, 0.48, 0.53], Z = [[0.90, 0.89, 0.86, 0.78, 0.72], [0.85, 0.85, 0.83, 0.74, 0.69], [0.79, 0.78, 0.77, 0.70, 0.65], [0.73, 0.73, 0.72, 0.65, 0.60], [0.68, 0.68, 0.67, 0.62, 0.57], [0.66, 0.66, 0.66, 0.60, 0.55]];
+    P.pane = LVS.Fleet.pane(8, 5, function (a, b, i, j) { var k = i - 4, m = Math.abs(k); return [(k < 0 ? -1 : 1) * X[m], Y[j], Z[j][m] - 0.004]; }, 0.3);
   }
   function makeMesh() {
     var g = new THREE.Group(), wheels = [], steer = null;
     if (proto) {
-      var b = new THREE.Mesh(proto.body, proto.mat); b.castShadow = true; b.receiveShadow = true; g.add(b);
+      var b = new THREE.Mesh(proto.body, proto.bodyMat || proto.mat); b.castShadow = true; b.receiveShadow = true; g.add(b);
+      if (proto.pane) { var gl = new THREE.Mesh(proto.pane, LVS.Fleet.glass()); gl.renderOrder = 3; gl.name = "windscreen"; g.add(gl); }
       proto.wheels.forEach(function (w) {
         var pivot = new THREE.Group(); pivot.position.copy(w.c);
         var holder = pivot;
@@ -137,6 +154,7 @@ LVS.Autos = (function () {
       var p = a.car.mesh.position, q = a.path[0], r = a.path[1];
       if ((q.x - p.x) * (r.x - q.x) + (q.z - p.z) * (r.z - q.z) < 0 && Math.hypot(q.x - p.x, q.z - p.z) < 25) a.pi = 1;
     }
+    a.path = LVS.Crash.viaGaps(a.car, a.path.slice(a.pi)); a.pi = 0;
   }
   function routeMetres(fromNode, toNode) { var ids = I().route(fromNode, toNode); return ids.length ? I().routeLength(ids) : 1e9; }
   function fareFor(m) { return Math.round((FARE0 + FARE_KM * m / 1000) / 5) * 5; }
@@ -282,8 +300,7 @@ LVS.Autos = (function () {
     }
     var p = st.player;
     if (!p.inVehicle && !st.away && test(p.x, p.z, 0.35)) return "player";      // (🎬 away in a studio: not there)
-    if (p.inVehicle && p.inVehicle !== a.car && test(p.inVehicle.mesh.position.x, p.inVehicle.mesh.position.z, 1)) return "car";
-    for (var i = 0; i < st.cars.length; i++) { var c = st.cars[i]; if (c !== a.car && test(c.mesh.position.x, c.mesh.position.z, 0.9)) return "car"; }
+    var veh = LVS.Crash.ahead(a.car, 1.3 + Math.abs(a.car.speed) * 0.9, st.cars.concat(st.police || [])); if (veh) { a.round = veh.side; return "car"; }      // bumper to bumper (js/04i-crash.js)
     if (st.peds) for (var j = 0; j < st.peds.length; j++) { var q = st.peds[j]; if (!q.off && !q.studioAway && test(q.x, q.z, 0.3)) return "ped"; }
     var R = st.residents || [];
     for (var k = 0; k < R.length; k++) { var r = R[k]; if (!r.ride && !r.inside && !r.studioAway && test(r.x, r.z, 0.3)) return "ped"; }
@@ -295,16 +312,17 @@ LVS.Autos = (function () {
     if (tgt) {
       var dx = tgt.x - m.x, dz = tgt.z - m.z, d = Math.hypot(dx, dz);
       var last = a.pi >= a.path.length - 1;
-      if (d < (last ? 1.2 : 3.2)) {
+      if (d < (tgt.r || (last ? 1.2 : 3.2))) {
         a.pi++;
         if (a.pi >= a.path.length) { a.path = []; var th = a.then; a.then = null; c.speed *= 0.3; if (th) th(); return; }
         tgt = a.path[a.pi]; dx = tgt.x - m.x; dz = tgt.z - m.z; d = Math.hypot(dx, dz);
       }
-      var want = Math.atan2(dx, dz); err = Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw));
+      var want = Math.atan2(dx, dz) + (a.nudgeT > 0 && a.round ? a.round * 0.55 : 0); err = Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw));
       var cruise = tgt.kind === "track" ? 7 : 9.5;
       // slow for the bend ahead and the stop at the end
       var rem = d; for (var k = a.pi + 1; k < a.path.length && rem < 40; k++) rem += Math.hypot(a.path[k].x - a.path[k - 1].x, a.path[k].z - a.path[k - 1].z);
       v = Math.min(cruise, 1.5 + rem * 0.5) * Math.max(0.25, 1 - Math.abs(err) / 1.6);
+      if (tgt.slow) v = Math.min(v, tgt.slow + Math.max(0, d - 4) * 0.5);
       if (Math.abs(err) > 2.3) v = 1.6;                              // turning round
       var look = 3.5 + Math.abs(c.speed) * 0.9, bl = blockedAhead(a, look);
       // something that won't move (a parked car, a crowd, an auto waiting at the same stop): after a while, edge past it
@@ -312,6 +330,7 @@ LVS.Autos = (function () {
       else if (!bl) a.blockT = 0;
       if (a.nudgeT > 0) { a.nudgeT -= dt; if (bl !== "player") { v = Math.min(v, 1.4); bl = false; } }
       a.why = bl;
+      c.why = bl;
       // nearly there and the stop is taken (another auto waiting at it): this will do
       if (bl === "car" && last && d < 14 && Math.abs(c.speed) < 0.5) { a.path = []; var th2 = a.then; a.then = null; c.speed = 0; if (th2) th2(); return; }
       if (bl) {
@@ -319,6 +338,7 @@ LVS.Autos = (function () {
         if (bl === "player" && a.horn > 1.6) { a.horn = 0; if (Math.hypot(st.player.x - m.x, st.player.z - m.z) < 30) LVS.Audio.horn ? LVS.Audio.horn() : LVS.Audio.ring(); }
       } else a.horn = 0;
       var rate = 1.7 * Math.min(1, 0.35 + Math.abs(c.speed) / 5);
+      if (c.backT > 0) { v = -1.8; err = -err; }                  // wedged: backing off (js/04i-crash.js)
       c.yaw += Math.max(-rate * dt, Math.min(rate * dt, err * Math.min(1, dt * 4) * 3));
     }
     c.speed += (v - c.speed) * Math.min(1, dt * (v < c.speed ? 3.2 : 1.4));
@@ -336,7 +356,7 @@ LVS.Autos = (function () {
     if (a.state === "cruise" && !a.path.length) { a.state = "idle"; a.idleT = 20 + Math.random() * 40; }
   }
   // the last few metres to a kerbside spot (off the lane)
-  function driveToPoint(a, x, z, then) { a.path = [{ x: x, z: z + 4, kind: "road" }, { x: x, z: z, kind: "road" }]; a.pi = 0; a.then = then; }
+  function driveToPoint(a, x, z, then) { a.path = [{ x: x, z: z + 4, kind: "road" }, { x: x, z: z, kind: "road" }]; a.path = LVS.Crash.viaGaps(a.car, a.path); a.pi = 0; a.then = then; }
 
   function update(dt) {
     if (!st || !autos.length) return;
@@ -637,7 +657,7 @@ LVS.Autos = (function () {
 
   return {
     build: build, update: update, request: request, cancel: cancel, jack: jack, boardDriver: boardDriver, endShift: endShift, driverSpot: driverSpot,
-    autos: function () { return autos; }, list: function () { return autos; }, count: N, callAuto: callAuto, goTo: goTo, toggleUI: toggleUI,
+    stands: function () { return STAND; }, autos: function () { return autos; }, list: function () { return autos; }, count: N, callAuto: callAuto, goTo: goTo, toggleUI: toggleUI,
     fareFor: fareFor, routeMetres: routeMetres, playerRequest: function () { return playerReq; }
   };
 })();

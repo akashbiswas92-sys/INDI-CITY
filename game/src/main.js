@@ -62,6 +62,16 @@ import "../js/03x-gloss.js";        // 🪞 reflections in wet streets, polished
 import "../js/03zf-sand.js";      // 🏖 sand to look at and underfoot: waves, footprints, tyre tracks
 import "../js/03v-climate.js";      // 🌦 weather, seasons, gravity, loose things
 import "../js/04-vehicles.js";
+import "../js/04e-indiafleet.js";      // 🚗 the Indian vehicles: the kit, cars, police and ambulances, buses, two-wheelers
+import "../js/04f-indiacars.js";
+import "../js/04fb-indiacarkinds.js";
+import "../js/04fc-indiaclassics.js";
+import "../js/04fd-indiabuses.js";
+import "../js/04g-indiabikes.js";
+import "../js/04i-crash.js";           // vehicles are solid to one another and to walls
+import "../js/04j-dents.js";           // 🔨 bodywork that gives way, and stays so until it is repaired
+import "../js/03zj-garage.js";          // 🔧 roadside garages: a mechanic beats the dents out
+import "../js/04h-fleetdrive.js";      // how they drive, and which the city has
 import "../js/04b-autos.js";
 import "../js/04c-glbvehicles.js";
 import "../js/04d-traffic.js";
@@ -95,6 +105,8 @@ import "../js/06w-animset.js";
 import "../js/06x-scenes.js";          // 👥 actions for many people at once (made in 🎞 Keyframe Studio)
 import "../js/06z-skills.js";          // 🎯 skills residents learn by trying (throw, catch …), remembered by the whole city
 import "../js/06za-skillkit.js";       // 🦵 kicking, jumping, lifting & carrying: learned when a day needs it; skill packs (also inside models)
+import "../js/06zb-blood.js";          // 🩸 a hard knock draws blood (grown-ups only)
+import "../js/06zc-emergency.js";      // 🚑 the 108 ambulance: crew, stretcher, casualty, ward
 import "../js/05e-fashionstudio.js";
 import "../js/05h-inventory.js";     // 🎒 each character's inventory: their clothes, shoes, hair, accessories (wear on / off)
 import "../js/05i-saree.js";        // 🥻 sarees: the Nivi drape, and cloth that moves with her legs

@@ -38,7 +38,7 @@ LVS.OwnMoves = (function () {
     if (!draw || !draw.native) return null;
     var c = R.ctl;
     if (c) {
-      if (c.mode === "down") return null;
+      if (c.mode === "down" || c.ems) return null;
       if (c.hitT > 0) return part(draw, "Hit_Reaction", (0.42 - c.hitT) / 0.42);
       if (o.moving) return null;
       if (c.move) return part(draw, c.move.name === "kick" ? "Kick" : "Punch", c.move.t / Math.max(0.1, c.move.dur));

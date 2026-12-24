@@ -35,7 +35,7 @@ LVS.Editor = (function () {
     });
   }
   function keyFor(obj) {
-    for (var i = 0; i < st.cars.length; i++) if (st.cars[i].mesh === obj) return "car" + i;
+    for (var i = 0; i < st.cars.length; i++) if (st.cars[i].mesh === obj) return st.cars[i].key ? "car:" + st.cars[i].key : "car" + (i - st.cars.slice(0, i).filter(function (c) { return c.key; }).length);     // (keyed vehicles don't shift the numbers of the rest)
     for (var j = 0; j < st.peds.length; j++) if (st.peds[j].mesh === obj) return "ped" + j;
     var R = residentOf(obj); if (R) return "res" + R.id;      // city residents, by who they are
     if (st.player.root === obj) return "player";
@@ -48,8 +48,9 @@ LVS.Editor = (function () {
 
   function resolveKey(k) {
     if (!k) return null;
+    if (k.indexOf("car:") === 0) { var kc = st.cars.filter(function (c) { return c.key === k.slice(4); })[0]; return kc ? kc.mesh : null; }
     var m = /^car(\d+)$/.exec(k);
-    if (m) return st.cars[+m[1]] ? st.cars[+m[1]].mesh : null;
+    if (m) { var pl = st.cars.filter(function (c) { return !c.key; })[+m[1]]; return pl ? pl.mesh : null; }
     m = /^ped(\d+)$/.exec(k);
     if (m) return st.peds[+m[1]] ? st.peds[+m[1]].mesh : null;
     if (k === "player") return st.player.root;

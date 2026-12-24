@@ -151,6 +151,7 @@ LVS.SoftBody = (function () {
           // no extra vertex attributes (bodies with morph targets have no slots to spare): each
           // vertex's weight comes from its rest position in the skeleton's bind space
           sh.uniforms.uSoftB = this.userData.softU.uSoftB; sh.uniforms.uSoftS = this.userData.softU.uSoftS;
+          if (sh.vertexShader.indexOf("uSoftO[") >= 0) return;            // a copied material brings the first patch along: once is enough
           sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uSoftO[" + NS + "];\nuniform vec4 uSoftC[" + NS + "];\nuniform vec4 uSoftB[" + NS + "];\nuniform float uSoftS[" + NS + "];")
             .replace("#include <skinning_vertex>", "#include <skinning_vertex>\n#ifdef USE_SKINNING\n{ vec3 p0 = transformed; vec3 bp = (bindMatrix * vec4(position, 1.0)).xyz; vec3 add = vec3(0.0);\n" +
               "for (int i = 0; i < " + NS + "; i++) { float r = uSoftB[i].w; if (r <= 0.0) continue; vec3 d = bp - uSoftB[i].xyz;\n" +
@@ -254,16 +255,21 @@ LVS.SoftBody = (function () {
   }
 
   /* ---------------- the springs ---------------- */
+  function riding(sb) { var p = st.player, R = sb.who && sb.who.R; return p.rig === sb.rig ? !!(p.inVehicle || p.riding) : !!(R && R.ride && !R.ride.swim); }
   var acc3 = null, wp = null, inv = null, a0 = null, a1 = null;
   function step(sb, dt) {
     if (!acc3) { acc3 = new THREE.Vector3(); wp = new THREE.Vector3(); inv = new THREE.Matrix4(); a0 = new THREE.Vector3(); a1 = new THREE.Vector3(); }
     var body = sb.body, H = sb.M.H * Math.abs(body.matrixWorld.elements[5] || 1), cfg = sb.cfg;
     sb.rig.root.updateMatrixWorld(true);
     sb.t += dt;
+    // in a vehicle the seat carries the body: what the road does to the car doesn't throw or swell
+    // it, so you are the same shape at the wheel as on foot
+    var ride = riding(sb); if (ride !== !!sb.ride) { sb.ride = ride; sb.spr.forEach(function (S) { S.w = null; S.p.set(0, 0, 0); S.v.set(0, 0, 0); }); if (sb.ev.last) sb.ev.last = null; }
     // events
     var root = sb.rig.root, rp = root.getWorldPosition(a0), ev = sb.ev;
     if (!ev.last) ev.last = rp.clone();
-    var vx = (rp.x - ev.last.x) / dt, vy = (rp.y - ev.last.y) / dt, vz = (rp.z - ev.last.z) / dt, sp = Math.hypot(vx, vz); ev.last.copy(rp);
+    var vx = (rp.x - ev.last.x) / dt, vy = (rp.y - ev.last.y) / dt, vz = (rp.z - ev.last.z) / dt; ev.last.copy(rp); if (ride) vx = vy = vz = 0;
+    var sp = Math.hypot(vx, vz);
     ev.sp = (ev.sp || 0) + (Math.min(sp, 12) - (ev.sp || 0)) * Math.min(1, dt * 4);
     var E = {
       none: 0,
@@ -291,7 +297,7 @@ LVS.SoftBody = (function () {
       var g = sb.regs[s], S = sb.spr[s], Uo = sb.U.uSoftO.value[s], Uc = sb.U.uSoftC.value[s];
       if (!g || sb.anchors[s] < 0) { Uo.set(0, 0, 0); Uc.set(0, 0, 0, 0); continue; }
       var pt = cfg.parts[g.group], F = FEEL[pt.feel]; if (!F) { Uo.set(0, 0, 0); Uc.set(0, 0, 0, 0); continue; }
-      wp.fromBufferAttribute(body.geometry.attributes.position, sb.anchors[s]); body.applyBoneTransform(sb.anchors[s], wp); var local = a1.copy(wp); wp.applyMatrix4(body.matrixWorld);
+      wp.fromBufferAttribute(body.geometry.attributes.position, sb.anchors[s]); body.applyBoneTransform(sb.anchors[s], wp); var local = a1.copy(wp); wp.applyMatrix4(body.matrixWorld); if (ride) root.worldToLocal(wp);       // (riding: its movement in the seat)
       if (!S.w) { S.w = wp.clone(); S.wv.set(0, 0, 0); }
       var nv = acc3.copy(wp).sub(S.w).divideScalar(Math.max(dt, 1e-3));
       var ax = (nv.x - S.wv.x) / Math.max(dt, 1e-3), ay = (nv.y - S.wv.y) / Math.max(dt, 1e-3), az = (nv.z - S.wv.z) / Math.max(dt, 1e-3);
@@ -309,6 +315,7 @@ LVS.SoftBody = (function () {
       var e = E[pt.ev] || 0; S.scale += ((pt.evs || 0) * e - S.scale) * Math.min(1, dt * 6);
       // into the mesh's own space
       inv.copy(body.matrixWorld).invert ? inv.copy(body.matrixWorld).invert() : inv.getInverse(body.matrixWorld);
+      if (ride) root.localToWorld(wp);
       a0.copy(wp).add(S.p).applyMatrix4(inv).sub(local);
       Uo.copy(a0); Uc.set(local.x, local.y, local.z, S.scale);
     }

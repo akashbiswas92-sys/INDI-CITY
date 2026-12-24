@@ -774,6 +774,8 @@ window.LVS = window.LVS || {};
   function mayHoldGrudge(R) { return R.role !== KID_ROLE; }
   // 🚗 a car hitting a child: they are shaken and cry, never hurt (js/03j-collide.js)
   function carHurts(who) { return who.role !== KID_ROLE; }
+  // 🩸 blood, and lying hurt till an ambulance comes: grown-ups only (js/06zb-blood.js, js/06zc-emergency.js)
+  function mayBleed(who) { return !!who && !childByLabel(who); }
   // 🌊 a child you play never drowns (a lifeguard helps them out); children never swim in the sea (js/03o-swim.js)
   function neverDrowns(R) { return !!(R && R.role === KID_ROLE); }
   function maySwim(R) { return R.role !== KID_ROLE; }
@@ -873,7 +875,7 @@ window.LVS = window.LVS || {};
     mayLove: mayLove, canKiss: canKiss, pairMovesOk: pairMovesOk, mayBeSeenUndressedBy: mayBeSeenUndressedBy, mayUndressAtAll: mayUndressAtAll, asksComfort: asksComfort,
     KID_REACTS: KID_REACTS, kidSafeReact: kidSafeReact, kidReactOk: kidReactOk, ROMANTIC: ROMANTIC, doerRefused: doerRefused, mayReceive: mayReceive,
     mayBeInScene: mayBeInScene, mayStayOnStage: mayStayOnStage, actionTargetOk: actionTargetOk, animationsRefused: animationsRefused,
-    mayBeHit: mayBeHit, mayHoldGrudge: mayHoldGrudge, carHurts: carHurts, neverDrowns: neverDrowns, maySwim: maySwim, aiMayReactToBare: aiMayReactToBare,
+    mayBeHit: mayBeHit, mayHoldGrudge: mayHoldGrudge, carHurts: carHurts, mayBleed: mayBleed, neverDrowns: neverDrowns, maySwim: maySwim, aiMayReactToBare: aiMayReactToBare,
     NO_OBJECTS: NO_OBJECTS,
     // 10. skills
     ADULT_MOVE: ADULT_MOVE, NO_KID_GESTURES: NO_KID_GESTURES, gestureKidSafe: gestureKidSafe, actionKidSafe: actionKidSafe, refForChild: refForChild,

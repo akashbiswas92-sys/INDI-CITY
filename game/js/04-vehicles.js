@@ -606,9 +606,9 @@ LVS.Vehicles = (function () {
     ];
     for (var i = 0; i < fleet.length; i++) {
       var lane = i % 2 === 0 ? (i % 4 === 0 ? -6.3 : -2.2) : (i % 4 === 1 ? 6.3 : 2.2);
-      var m = mergeStatic(fleet[i].mk());
+      var fm = LVS.FleetCity ? LVS.FleetCity.road(fleet[i].desc) : null, m = fm || mergeStatic(fleet[i].mk());      // the detailed Indian models (js/04e-indiafleet.js)
       m.position.set(lane, 0, -100 + i * 28);
-      if (fleet[i].bus && LVS.GlbVehicles) LVS.GlbVehicles.dress(m, "bus");      // the user's bus model (js/04c-glbvehicles.js)
+      if (!fm && fleet[i].bus && LVS.GlbVehicles) LVS.GlbVehicles.dress(m, "bus");      // the user's bus model (js/04c-glbvehicles.js)
       m.rotation.y = lane < 0 ? 0 : Math.PI;
       scene.add(m);
       st.cars.push({
@@ -620,12 +620,13 @@ LVS.Vehicles = (function () {
       });
     }
     for (var p = 0; p < 2; p++) {
-      var pm = makePoliceSUV(); mergeStatic(pm, [pm.userData.lb1, pm.userData.lb2]);
+      var fp = LVS.FleetCity ? LVS.FleetCity.police(p) : null, pm = fp || makePoliceSUV(); if (!fp) mergeStatic(pm, [pm.userData.lb1, pm.userData.lb2]);
       pm.position.set(p === 0 ? -6.3 : 6.3, 0, -140 + p * 260);
-      if (LVS.GlbVehicles) LVS.GlbVehicles.dress(pm, "police");                   // the Mumbai Police jeep model
+      if (!fp && LVS.GlbVehicles) LVS.GlbVehicles.dress(pm, "police");                   // the Mumbai Police jeep model
       scene.add(pm);
       st.police.push({ mesh: pm, speed: 0, yaw: 0, isPolice: true, radius: 1.5, desc: "police jeep" });
     }
+    if (LVS.FleetCity) { st.scene = st.scene || scene; LVS.FleetCity.riders(st); }        // 🛵 scooters and motorcycles in the traffic
     // police helicopter
     var box = new THREE.BoxGeometry(1, 1, 1);
     var hg = new THREE.Group();
@@ -737,18 +738,12 @@ LVS.Vehicles = (function () {
      along buildings/walls; heavy correction scrubs speed. */
   function moveWithCollision(c, dt) {
     var m = c.mesh, f = footprint(c), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
-    var nx = m.position.x + sy * c.speed * dt;
-    var nz = m.position.z + cy * c.speed * dt;
-    // the body is a row of circles, nose to tail: a trunk, a post or a wall corner stops whichever part meets it
-    var w = Math.max(0.55, f.hx * 0.95), reach = Math.max(0, f.hz - w), hit = false;
-    var probes = [f.cz + reach, f.cz + reach * 0.5, f.cz, f.cz - reach * 0.5, f.cz - reach];
-    for (var pass = 0; pass < 2; pass++) {
-      for (var k = 0; k < probes.length; k++) {
-        var px = nx + sy * probes[k], pz = nz + cy * probes[k];
-        var r = LVS.Physics.resolveCircle(px, pz, w);
-        if (r.hit) { hit = true; nx += r.x - px; nz += r.z - pz; }
-      }
-    }
+    var sl = c.isPlayer && c.slide ? c.slide * dt : 0;              // tyres slipping sideways (js/04h-fleetdrive.js)
+    // fast: in short steps, so a thin wall is never jumped over
+    var far = Math.hypot(c.speed * dt, sl), cut = Math.min(8, Math.ceil(far / 0.5)); if (cut > 1) { for (var q = 0; q < cut; q++) { var was = c.speed; moveWithCollision(c, dt / cut); if (c.speed * was <= 0) return; } return; }
+    var nx = m.position.x + sy * c.speed * dt + cy * sl;
+    var nz = m.position.z + cy * c.speed * dt - sy * sl;
+    var out = pushOut(f, nx, nz, sy, cy), hit = out.hit; nx = out.x; nz = out.z;
     if (hit) {
       // head-on into a trunk, a post or a wall: it stops dead (a little bounce), it doesn't squeeze round it;
       // a glancing blow scrapes along
@@ -756,12 +751,38 @@ LVS.Vehicles = (function () {
       var pl = Math.hypot(px0, pz0), dir = c.speed >= 0 ? 1 : -1;
       if (pl > 1e-4 && -(px0 * sy + pz0 * cy) * dir > 0.6 * pl) {
         if (Math.abs(c.speed) > 6 && LVS.Audio && LVS.Audio.click) try { LVS.Audio.click(); } catch (e) {}
+        wallHit(c, px0 / pl, pz0 / pl, Math.abs(c.speed));
         nx = m.position.x + px0 * 0.5; nz = m.position.z + pz0 * 0.5; c.speed *= -0.15;
-      } else c.speed *= Math.pow(0.02, dt); // scrub speed on contact
+      } else { if (pl > 1e-4 && Math.abs(c.speed) > 5 && performance.now() - (c.scrapeT || 0) > 500) { c.scrapeT = performance.now(); wallHit(c, px0 / pl, pz0 / pl, Math.abs(c.speed) * 0.35); } c.speed *= Math.pow(0.02, dt); } // scrub speed on contact
     }
     m.position.x = nx;
     m.position.z = nz;
   }
+
+  // the side of it that met the wall gives way (js/04j-dents.js); n: the way out of the wall
+  function wallHit(c, nx, nz, v) {
+    if (!LVS.Dents) return; var f = footprint(c), y = c.mesh.rotation.y, s = Math.sin(y), k = Math.cos(y), lx = nx * k - nz * s, lz = nx * s + nz * k, q = function (a) { return Math.max(-1, Math.min(1, -a * 1.5)); };
+    var x = q(lx) * f.hx + f.cx, z = q(lz) * f.hz + f.cz, m = c.mesh.position; LVS.Dents.hit(c, m.x + x * k + z * s, null, m.z - x * s + z * k, nx, nz, v);
+  }
+
+  /* out of whatever wall, trunk or post its body is in. The body is a row of circles nose to tail,
+     as wide as it is, and a small one in each corner: the wheels and bumpers stop too */
+  function pushOut(f, nx, nz, sy, cy) {
+    var w = Math.max(0.2, f.hx), reach = Math.max(0, f.hz - w), n = Math.max(1, Math.ceil(reach * 2 / (w * 0.9))), e = Math.min(0.26, w * 0.8), P = [], hit = false, k;
+    for (k = 0; k <= n; k++) P.push([f.cx, f.cz + reach - 2 * reach * k / n, w]);
+    [e, 0.07].forEach(function (r) { for (k = 0; k < 4; k++) P.push([f.cx + (k & 1 ? 1 : -1) * (f.hx - r), f.cz + (k & 2 ? 1 : -1) * (f.hz - r), r]); });
+    for (var pass = 0; pass < 3; pass++) {
+      var any = false;
+      for (k = 0; k < P.length; k++) {
+        var q = P[k], px = nx + q[0] * cy + q[1] * sy, pz = nz - q[0] * sy + q[1] * cy, r = LVS.Physics.resolveCircle(px, pz, q[2]);
+        if (r.hit) { hit = any = true; nx += r.x - px; nz += r.z - pz; }
+      }
+      if (!any) break;
+    }
+    return { x: nx, z: nz, hit: hit };
+  }
+  // a vehicle others move (traffic, one that was knocked): out of the walls. → was it in one?
+  function clearWalls(c) { var m = c.mesh.position, y = c.mesh.rotation.y, o = pushOut(footprint(c), m.x, m.z, Math.sin(y), Math.cos(y)); if (o.hit) { m.x = o.x; m.z = o.z; } return o.hit; }
 
   /* where a driven vehicle may go: the city's roads (not the beach), the
      outskirts, the sea link and the islands (js/03d-islands.js); it follows
@@ -910,6 +931,7 @@ LVS.Vehicles = (function () {
     var gas = st.gas || st.keys["KeyW"] || st.keys["ArrowUp"] ? 1 : 0;
     var brk = st.brake || st.keys["KeyS"] || st.keys["ArrowDown"] || st.keys["Space"] ? 1 : 0;
     var turn = Math.max(-1, Math.min(1, (st.keys["KeyA"] || st.keys["ArrowLeft"] ? 1 : 0) - (st.keys["KeyD"] || st.keys["ArrowRight"] ? 1 : 0) - st.joyX));
+    if (!(LVS.FleetDrive && LVS.FleetDrive.drive(c, dt, gas, brk, turn, grip))) {      // engine, gears, tyres and lean (js/04h-fleetdrive.js); below: the simpler way, for the rest
     var v = c.speed || 0;
     if (gas) {
       if (v < -0.3) v = Math.min(0, v + H.brk * grip * dt);                                 // rolling back: stop first
@@ -927,6 +949,7 @@ LVS.Vehicles = (function () {
     var want = turn * H.lock / (1 + Math.pow(Math.abs(c.speed) / (13 * grip), 2));
     c.steer = (c.steer || 0) + (want - (c.steer || 0)) * Math.min(1, dt * 5);
     c.yaw += c.speed / H.wb * Math.tan(c.steer) * dt;
+    }
     c.mesh.rotation.y = c.yaw;
     var ox = c.mesh.position.x, oz = c.mesh.position.z;
     moveWithCollision(c, dt);
@@ -1038,6 +1061,8 @@ LVS.Vehicles = (function () {
   function footprint(c) {
     var now = performance.now();
     if (c._fp && now - c._fp.t < 1000) return c._fp;
+    var FD = c.mesh.userData.fleet && c.mesh.userData.fleet.D;             // a model of LVS.Fleet knows its own size (its shadow and lights are no part of it)
+    if (FD) return (c._fp = { hx: FD.W * (c.mesh.scale.x || 1), hz: FD.L / 2 * (c.mesh.scale.z || 1), cx: 0, cz: 0, sc: c.mesh.scale.x || 1, n: -1, t: now });
     var nk = 0; c.mesh.traverse(function () { nk++; });                    // a GLB body that loads later: measure again
     if (c._fp && c._fp.n === nk) { c._fp.t = now; return c._fp; }
     var m = c.mesh, q = m.quaternion.clone(), ps = m.position.clone();
@@ -1062,5 +1087,5 @@ LVS.Vehicles = (function () {
     if (ex < ez) { ax = lx < 0 ? -1 : 1; pen = ex; } else { az = lz < 0 ? -1 : 1; pen = ez; }
     return { nx: ax * cy + az * sy, nz: -ax * sy + az * cy, pen: pen };
   }
-  return { boardVehicle: boardVehicle, boardTarget: boardTarget, boxHit: boxHit, footprint: footprint, build: build, update: update, toggleEnterExit: toggleEnterExit, settle: settle, carStep: carStep, waterDepth: waterDepth, sunk: function (c) { return !!(c && c.sunk); }, ensureShared: function () { ensureShared(); return sm; }, makeWheel: function (R, w, side) { ensureShared(); return makeWheel(R, w, side, sm.rimDark); }, makeAuto: makeAuto, groundShadow: groundShadow };
+  return { boardVehicle: boardVehicle, boardTarget: boardTarget, boxHit: boxHit, footprint: footprint, clearWalls: clearWalls, _move: moveWithCollision, build: build, update: update, toggleEnterExit: toggleEnterExit, settle: settle, carStep: carStep, waterDepth: waterDepth, sunk: function (c) { return !!(c && c.sunk); }, ensureShared: function () { ensureShared(); return sm; }, makeWheel: function (R, w, side) { ensureShared(); return makeWheel(R, w, side, sm.rimDark); }, makeAuto: makeAuto, groundShadow: groundShadow };
 })();

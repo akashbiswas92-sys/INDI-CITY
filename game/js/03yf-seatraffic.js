@@ -69,14 +69,20 @@ LVS.SeaTraffic = (function () {
     V.forEach(function (v) {
       var turn = Math.abs(v.z) > Z - 6, want = turn ? 3.4 : v.cruise; v.look = (v.look || 0) - dt; if (v.look <= 0) { v.look = 0.12; v.free = clear(v, 6 + v.v * 1.6); }
       var room = v.free - 2.2; if (room < v.v * 1.4) want = Math.min(want, Math.max(0, room / 1.4)); if (room <= 0.2) want = 0;
+      var c = v.c, q = c.off || (c.off = { x: 0, z: 0, r: 0 });
+      // a knock (js/04i-crash.js): its speed goes, it stands where it was pushed to; then the driver eases back into the lane
+      if (c.pv !== undefined && Math.abs(c.pv - v.v) > 0.05) { if (v.v - c.pv > 2) v.halt = 5; v.v = Math.max(0, c.pv); }
+      if (c.ax !== undefined) { q.x += c.mesh.position.x - c.ax; q.z += c.mesh.position.z - c.az; q.r += c.mesh.rotation.y - c.ar; if (Math.abs(q.x) + Math.abs(q.z) > 9) q.x = q.z = q.r = 0; }
+      if (!turn && want === v.cruise && LVS.Emergency && LVS.Emergency.behind(v.x, v.z, v.yaw)) want = 14.5;            // 🚑 a siren behind: they get a move on
+      if (v.halt > 0) { v.halt -= dt; want = 0; } else if (q.x || q.z || q.r) { var ez = Math.exp(-dt * 0.22 * Math.min(4, v.v)); q.x *= ez; q.z *= ez; q.r *= ez * ez; if (Math.abs(q.x) + Math.abs(q.z) + Math.abs(q.r) < 0.02) q.x = q.z = q.r = 0; want = Math.min(want, 4); }
       v.brake = want < v.v - 0.5; v.v += Math.max(-7 * dt, Math.min(2.2 * dt, want - v.v)); if (v.v < 0.05 && !want) v.v = 0; v.free -= v.v * dt; v.s = (v.s + v.v * dt) % loop(v.r); v.spin += v.v * dt / 0.3; at(v);
-      var m = v.c.mesh; m.position.set(v.x, 0, v.z); m.rotation.y = v.yaw; v.c.yaw = v.yaw; v.c.speed = v.x < 0 ? v.v : -v.v; v.c.lane = v.x;
+      v.x += q.x; v.z += q.z; v.yaw += q.r; var m = c.mesh; m.position.set(v.x, 0, v.z); m.rotation.y = v.yaw; c.ax = v.x; c.az = v.z; c.ar = v.yaw; c.pv = v.v; v.c.yaw = v.yaw; v.c.speed = v.x < 0 ? v.v : -v.v; v.c.lane = v.x;
       if (!F && im && (v.x - cam.x) * cam.fx + (v.z - cam.z) * cam.fz > -8) { var q = v.kind === "taxi" || v.kind === "bus" ? 0 : 1, k = q ? n1++ : n0++; m4.makeRotationY(v.yaw); m4.setPosition(v.x, 0, v.z); im[q].setMatrixAt(k, m4); if (q) { C = C || new THREE.Color(); im[1].setColorAt(k, C.setRGB(Math.sqrt(v.tint[0]) * 0.95, Math.sqrt(v.tint[1]) * 0.95, Math.sqrt(v.tint[2]) * 0.95)); } }
     });
     if (F) {
       var dq = LVS.Quality ? LVS.Quality.draw() : 1; F.begin(st.camera, dq);
       O.rank.forEach(function (o, i) { F.add("taxi", o.x, 0, o.z, o.ry, { plate: 12 + i % 12, grime: i % 9, driver: i % 3 === 0, noShade: true }); });
-      V.forEach(function (v) { F.add(v.kind, v.x, 0, v.z, v.yaw, { tint: v.kind === "taxi" || v.kind === "bus" ? null : v.tint, spin: v.spin, steer: Math.abs(v.z) > Z ? 0.4 : 0, driver: true, lights: night, brake: v.brake, plate: v.kind === "taxi" ? 12 + v.i % 12 : v.i % 12, grime: v.i % 9 }); });
+      V.forEach(function (v) { F.add(v.kind, v.x, 0, v.z, v.yaw, { tint: v.kind === "taxi" || v.kind === "bus" ? null : v.tint, spin: v.spin, steer: Math.abs(v.z) > Z ? 0.4 : 0, driver: true, lights: night, brake: v.brake, plate: v.kind === "taxi" ? 12 + v.i % 12 : v.i % 12, grime: v.i % 9, dent: LVS.Dents ? LVS.Dents.one(v.c) : null }); });
       F.end();
     } else if (im) { im[0].count = n0; im[1].count = n1; im.forEach(function (m) { m.instanceMatrix.needsUpdate = true; }); if (im[1].instanceColor) im[1].instanceColor.needsUpdate = true; }
   }
