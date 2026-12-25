@@ -193,7 +193,9 @@ LVS.FlatDraw = (function () {
     L.forEach(function (Q) { if (Q === R || !Q.glazed) return; var d = LVS.Interiors.dist(Q.rings[0], x, z); if (d > d1) { d1 = d; far1 = Q; } }); if (!far1) return; far1.glaze(false); R.glaze(true); fresh(far1); fresh(R);
   }
   function fresh(R) { Object.keys(R.fd || {}).forEach(function (k) { R.fd[k].units.forEach(function (u) { if (!u.on) return; (u.m || []).forEach(function (m) { m.geometry.dispose(); if (m.parent) m.parent.remove(m); }); u.m = []; u.on = false; }); }); }
-  function inside(R) { return LVS.Interiors.has(R.rings[0], st.player.x, st.player.z); }
+  // where you look on from: the resident you watch in a real place, else you yourself
+  function eye() { return LVS.Bharat && LVS.Bharat.eye ? LVS.Bharat.eye() : st.player; }
+  function inside(R, q) { q = q || eye(); return LVS.Interiors.has(R.rings[0], q.x, q.z); }
   function load(R, k) {
     var D = R.fd || (R.fd = {}); if (D[k]) return; var S = D[k] = { k: k, units: [], walls: [], objs: [], G: null }; plans(R, k, function (P) { if (R.fd !== D || D[k] !== S || !R.group) return; S.P = P; S.ready = true; if (P) begin(R, S); if (k + 1 < R.fl && inside(R)) plans(R, k + 1, function () { }); });
   }
@@ -214,14 +216,14 @@ LVS.FlatDraw = (function () {
   }
   // the rooms went up while you were standing there: if a wall or a bed came down on you, to the nearest free floor
   function aside(R, S) {
-    var p = st.player, y = R.base + S.k * R.fh; if (p.inVehicle || Math.abs(p.y - y) > 1.2 || !inside(R)) return; var L = S.walls.filter(function (w) { return Math.min(w.ax, w.bx) < p.x + 6 && Math.max(w.ax, w.bx) > p.x - 6 && Math.min(w.az, w.bz) < p.z + 6 && Math.max(w.az, w.bz) > p.z - 6; });
+    var p = st.player, y = R.base + S.k * R.fh; if (p.inVehicle || Math.abs(p.y - y) > 1.2 || !inside(R, p)) return; var L = S.walls.filter(function (w) { return Math.min(w.ax, w.bx) < p.x + 6 && Math.max(w.ax, w.bx) > p.x - 6 && Math.min(w.az, w.bz) < p.z + 6 && Math.max(w.az, w.bz) > p.z - 6; });
     function clear(x, z) { return L.every(function (w) { var dx = w.bx - w.ax, dz = w.bz - w.az, t = Math.max(0, Math.min(1, ((x - w.ax) * dx + (z - w.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - w.ax - dx * t, z - w.az - dz * t) > 0.36 + w.t; }) && !S.P.items.some(function (it) { if (!it.solid || it.hide) return false; var c = Math.cos(it.ry), s = Math.sin(it.ry), a = x - it.cx, b = z - it.cz; return Math.abs(a * c - b * s) < it.hw + 0.3 && Math.abs(a * s + b * c) < it.hd + 0.3; }); }
     if (clear(p.x, p.z)) return; var g = S.P.grid, C = Math.cos(g.th), s = Math.sin(g.th), a = p.x - g.x0, b = p.z - g.z0, i0 = Math.floor((a * C + b * s - g.u0) * 4), j0 = Math.floor((b * C - a * s - g.v0) * 4), best = null; for (var j = j0 - 16; j <= j0 + 16; j++) for (var i = i0 - 16; i <= i0 + 16; i++) { if (i < 0 || j < 0 || i >= g.nx || j >= g.ny || g.lab[j * g.nx + i] < 0) continue; var d = Math.hypot(i - i0, j - j0); if (best && d >= best[0]) continue; var u = g.u0 + (i + 0.5) / 4, v = g.v0 + (j + 0.5) / 4, x = g.x0 + u * C - v * s, z = g.z0 + u * s + v * C; if (clear(x, z)) best = [d, x, z]; }
     if (best) { p.x = best[1]; p.z = best[2]; LVS.Interiors.note(); }
   }
   var LABEL = { bed_double: "Double bed", bed_single: "Single bed", bunk: "Bunk bed", cot_charpai: "Charpai", wardrobe: "Wardrobe", wardrobe_sliding: "Sliding wardrobe", nightstand: "Bedside table", dresser_mirror: "Dressing table", study_desk: "Desk", office_chair: "Desk chair", bookshelf: "Bookshelf", sofa3: "Sofa", sofa2: "Two-seat sofa", armchair: "Armchair", coffee_table: "Coffee table", tv_unit: "Television", dining4: "Dining table", dining6: "Dining table", dining_chair: "Dining chair", shoe_rack: "Shoe rack", pooja: "Pooja shelf", kitchen_counter: "Kitchen counter", kitchen_corner: "Kitchen counter", kitchen_sink: "Kitchen sink", kitchen_hob: "Gas hob", fridge: "Fridge", washing_machine: "Washing machine", gas_cylinder: "Gas cylinder", wc_western: "Toilet", wc_indian: "Indian toilet", washbasin: "Washbasin", plant: "Plant" };
   function drop(R, k) {
-    var S = R.fd && R.fd[k]; if (!S) return; delete R.fd[k]; S.units.forEach(bare); S.units.forEach(function (u) { (u.m || []).forEach(function (m) { m.geometry.dispose(); }); }); if (S.sign) S.sign.geometry.dispose(); if (S.G && S.G.parent) S.G.parent.remove(S.G);
+    var S = R.fd && R.fd[k]; if (!S) return; delete R.fd[k]; S.units.forEach(bare); S.units.forEach(function (u) { (u.m || []).forEach(function (m) { m.geometry.dispose(); }); }); if (S.sign) S.sign.geometry.dispose(); if (S.plate) { S.plate.geometry.dispose(); S.plate.material.map.dispose(); S.plate.material.dispose(); } if (S.G && S.G.parent) S.G.parent.remove(S.G);
     if (R.walls && S.walls.length) R.walls = R.walls.filter(function (w) { return S.walls.indexOf(w) < 0; }); if (R.objs && S.objs.length) R.objs = R.objs.filter(function (o) { return S.objs.indexOf(o) < 0; });
   }
   function bare(u) { if (u.fit) { u.fit.userData.dispose(); if (u.fit.parent) u.fit.parent.remove(u.fit); u.fit = null; } }
@@ -230,7 +232,8 @@ LVS.FlatDraw = (function () {
     var y = R.base + S.k * R.fh, b = shell(S.P, u.id, y, R, S.k); u.on = true; u.m = []; [[b.room, mats.room], [b.shade, mats.shade]].forEach(function (q) { if (!q[0].i.length) return; var m = new THREE.Mesh(geo(q[0], S.ox, S.oz), q[1]); m.userData.noEdit = true; if (q[1] === mats.shade) m.renderOrder = 1; S.G.add(m); u.m.push(m); });
   }
   function furnish(R, S, u) {
-    var y = R.base + S.k * R.fh, L = []; var hx = st.player.x, hz = st.player.z; u.at = [hx, hz]; S.P.items.forEach(function (it) { var front = it.name === "door_main" || it.name === "doormat"; if ((front ? S.P.lob : it.flat) !== u.id || it.hide || front && !u.id && Math.hypot(it.x - hx, it.z - hz) > 17) return; L.push({ name: it.sill && LVS.Fittings.NAMES[it.name + "_sill"] ? it.name + "_sill" : it.name, x: it.x, y: y + (it.y || 0) + (it.dy || 0) + (/rug|doormat/.test(it.name) ? 0.016 : it.y ? 0 : 0.008), z: it.z, ry: it.ry, variant: it.variant, w: it.w, s: it.s }); });
+    var y = R.base + S.k * R.fh, L = []; var hx = eye().x, hz = eye().z; u.at = [hx, hz]; S.P.items.forEach(function (it) { var front = it.name === "door_main" || it.name === "doormat"; if ((front ? S.P.lob : it.flat) !== u.id || it.hide || front && !u.id && Math.hypot(it.x - hx, it.z - hz) > 17) return; var Z = LVS.Fittings.NAMES[it.name], mid = it.solid && Z && !Z.wall;      // (what stands free, a charpai, a plant, is built round its middle, also when it was put against a wall)
+      L.push({ name: it.sill && LVS.Fittings.NAMES[it.name + "_sill"] ? it.name + "_sill" : it.name, x: mid ? it.cx : it.x, y: y + (it.y || 0) + (it.dy || 0) + (/rug|doormat/.test(it.name) ? 0.016 : it.y ? 0 : 0.008), z: mid ? it.cz : it.z, ry: it.ry, variant: it.variant, w: it.w, s: it.s }); });
     u.fit = LVS.Fittings.place(L, S.ox, S.oz, { later: true }); S.G.add(u.fit);
   }
   // one step for a building you're near; the most pressing thing first
@@ -238,7 +241,7 @@ LVS.FlatDraw = (function () {
     if (!R.group || !is(R)) return false; var D = R.fd || (R.fd = {}), h = (y - R.base + 0.35) / R.fh, kp = Math.max(0, Math.min(R.fl - 1, Math.floor(h))), want = [kp], k, i, on = false; if (inside && R.shaft && R.shaft.F) { var q = R.shaft.F.inv(x, z); on = Math.abs(q[0]) < R.shaft.w / 2 && q[1] > -0.4 && q[1] < R.shaft.l; } if (on && h - Math.floor(h) > 0.2 && kp + 1 < R.fl) want.push(kp + 1); if (R.lift && R.lift.to !== undefined && inside && R.lift.at === -1) { want = [R.lift.to]; if (D[kp]) want.push(kp); } if (y > R.top + 1.5 && !on) want = []; if (inside) glass(R, x, z);
     want = want.filter(function (e) { return at(R, e); }); want.forEach(function (e) { load(R, e); }); for (k in D) if (want.indexOf(+k) < 0 && (Math.abs(+k - kp) > 1 || !on && +k !== kp)) drop(R, +k);
     for (i = 0; i < want.length; i++) {
-      var S = D[want[i]]; if (!S || !S.ready || !S.G) continue; var L = S.units.map(function (u) { return [far(u, x, z) + (u.id ? 0.3 : 0), u]; }).sort(function (a, b) { return a[0] - b[0]; }), n = 0, did = false, hm = want[i] === kp ? home(R, x, y, z) : null, here = hm && hm.flat ? hm.flat.id : 0;
+      var S = D[want[i]]; if (!S || !S.ready || !S.G) continue; if (S.plate === undefined) S.plate = plates(R, S); var L = S.units.map(function (u) { return [far(u, x, z) + (u.id ? 0.3 : 0), u]; }).sort(function (a, b) { return a[0] - b[0]; }), n = 0, did = false, hm = want[i] === kp ? home(R, x, y, z) : null, here = hm && hm.flat ? hm.flat.id : 0;
       for (var j = 0; j < L.length; j++) { var d = L[j][0], u = L[j][1]; if (!u.on && d < 24) { build(R, S, u); if (!fast) return true; did = true; } if (!LVS.Fittings) continue; var need = u.id ? here ? u.id === here : n < 1 && d < 4.5 : d < 20; if (u.id && need) n++; if (u.fit && !u.id && Math.hypot(u.at[0] - x, u.at[1] - z) > 6) { var old = u.fit; u.fit = null; furnish(R, S, u); setTimeout(function () { old.userData.dispose(); if (old.parent) old.parent.remove(old); }, 500); if (!fast) return true; } if (need && !u.fit) { furnish(R, S, u); if (!fast) return true; did = true; } else if (u.fit && !need && (d > 6 || here)) bare(u); }
       if (did) return true;
     } return false;
@@ -247,16 +250,18 @@ LVS.FlatDraw = (function () {
   function home(R, x, y, z) {
     var k = Math.floor((y - R.base + 0.35) / R.fh), S = R.fd && R.fd[k]; if (!S || !S.P || !S.P.flats.length) return null; var g = S.P.grid, a = x - g.x0, b = z - g.z0, C = Math.cos(g.th), s = Math.sin(g.th), i = Math.floor((a * C + b * s - g.u0) * 4), j = Math.floor((b * C - a * s - g.v0) * 4), r = i < 0 || j < 0 || i >= g.nx || j >= g.ny ? null : S.P.rooms[g.lab[j * g.nx + i]]; if (!r) return null; var f = S.P.flats.filter(function (q) { return q.id === r.flat; })[0]; return { room: r.type, flat: f || null, text: f ? (f.home ? "House" + (R.name ? " · " + R.name : "") : "Flat " + f.no + " · " + f.name) : "" };
   }
+  // the name of a house with residents is the one they give it (js/06db-localsdata.js), as in 👥 Cast
+  function house(W) { var F = LVS.Locals && LVS.Locals.families && LVS.Locals.families().filter(function (q) { return q.home.building.rec === W.id; })[0]; return F ? F.home.label.split(", ")[1] : ""; }
   function update(dt, live, recs) {
-    if (!mats) return; tick -= dt; var p = st.player, i; if (p.inVehicle) return; light(); for (i = 0; i < live.length; i++) if (step(live[i], p.x, p.y, p.z, LVS.Interiors.has(live[i].rings[0], p.x, p.z), false)) break;
-    if (tick > 0) return; tick = 0.4; ahead(recs, p.x, p.z); var W = LVS.Interiors.where(), h = W && is(W) ? home(W, p.x, p.y, p.z) : null, t = h && h.flat ? h.text + (W.name && !h.flat.home ? " · " + W.name : "") : ""; hood = h; if (t !== said) { said = t; if (t && !h.flat.home && window.showToast) window.showToast("🏠 " + t, 2200); }
+    if (!mats) return; tick -= dt; var p = eye(), me = p !== st.player, i; if (p.inVehicle) return; light(); for (i = 0; i < live.length; i++) if (!(me && LVS.Interiors.dist(live[i].rings[0], p.x, p.z) > 14.5 && !inside(live[i], p)) && step(live[i], p.x, p.y, p.z, LVS.Interiors.has(live[i].rings[0], p.x, p.z), false)) break;
+    if (tick > 0) return; tick = 0.4; ahead(recs, p.x, p.z); var W = LVS.Interiors.where(), h = W && is(W) ? home(W, p.x, p.y, p.z) : null, t = h && h.flat ? h.text + (house(W) ? " · " + house(W) : W.name && !h.flat.home ? " · " + W.name : "") : ""; hood = h; if (t !== said) { said = t; if (t && !h.flat.home && window.showToast) window.showToast("🏠 " + t, 2200); }
   }
   /* ---------------- looking over your shoulder in small rooms ----------------
      the camera stays in the room you are in, at the height of your eyes, a step behind and a little to the right; it is drawn in
      by walls and furniture, and where there's no room for that at all you look through your own eyes */
   var arm = 0, eyes = false;
   function camera(cam, yaw, tilt, zoom) {
-    var p = st.player, W = LVS.Interiors.where(), S = W && is(W) && W.fd ? W.fd[Math.floor((p.y - W.base + 0.35) / W.fh)] : null, g = S && S.P && S.P.grid; if (!g) { arm = 0; return null; }
+    var p = eye(); if (p !== st.player) return beside(cam, p, yaw, tilt, zoom); var W = LVS.Interiors.where(), S = W && is(W) && W.fd ? W.fd[Math.floor((p.y - W.base + 0.35) / W.fh)] : null, g = S && S.P && S.P.grid; if (!g) { arm = 0; return null; }
     var C = Math.cos(g.th), s = Math.sin(g.th), id = lab(p.x, p.z); if (id < 0) return null; function lab(x, z) { x -= g.x0; z -= g.z0; var i = Math.floor((x * C + z * s - g.u0) * 4), j = Math.floor((z * C - x * s - g.v0) * 4); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : g.lab[j * g.nx + i]; }
     var hs = p.root ? p.root.scale.y / 0.97 : 1, fy = W.base + S.k * W.fh, ey = p.y + 1.56 * hs, bx = -Math.sin(yaw), bz = -Math.cos(yaw), rx = bz, rz = -bx, want = Math.max(1.1, Math.min(2.4, 1.75 * zoom)), pit = Math.max(-0.5, Math.min(0.9, tilt || 0)), best = 0, side = 0;
     function open(x, z, y) { return LVS.Interiors.clear(p.x, ey, p.z, x, y, z); }
@@ -265,6 +270,65 @@ LVS.FlatDraw = (function () {
     best = Math.min(best, want); if (eyes ? best < 0.95 : best < 0.72) { eyes = true; arm = 0.7; } else eyes = false; arm = best < arm ? best : arm + (best - arm) * 0.12; if (cam.fov !== 66) { cam.fov = 66; cam.updateProjectionMatrix(); }
     if (eyes) { cam.position.set(p.x - bx * 0.2, ey + 0.02, p.z - bz * 0.2); return { x: p.x - bx * 3, y: ey - (tilt || 0) * 2.2 - 0.3, z: p.z - bz * 3 }; }
     var kk = Math.min(1, arm / 0.7) * side, cy = Math.max(fy + 0.35, Math.min(fy + H - 0.22, ey + 0.12 + Math.sin(pit) * arm)); cam.position.set(p.x + bx * arm + rx * kk, cy, p.z + bz * arm + rz * kk); return { x: p.x - bx * 2.2 + rx * kk, y: ey - 0.28 - Math.sin(pit) * 2.2, z: p.z - bz * 2.2 + rz * kk };
+  }
+  /* somebody else at home, the one you watch: from the side you turned to if there is room, else from the nearest side where there
+     is; always from the room they are in. Lying or sitting, they are looked down on, whatever stands behind them */
+  var turn = 0, look = null;
+  // does a door standing open (L: [[ax, az, bx, bz] ..]) hide b from a, or is it right before a's eyes?
+  function leaves(L, ax, az, bx, bz, m) {
+    return L.some(function (q) {
+      var x = bx - ax, z = bz - az, ex = q[2] - q[0], ez = q[3] - q[1], d = x * ez - z * ex, px = q[0] - ax, pz = q[1] - az, t, u; if (Math.abs(d) > 1e-6) { t = (px * ez - pz * ex) / d; u = (px * z - pz * x) / d; if (t > 0 && t < 1 && u > -m && u < 1 + m) return true; }
+      u = Math.max(0, Math.min(1, -(px * ex + pz * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(px + ex * u, pz + ez * u) < 0.3 + m; });
+  }
+  function beside(cam, p, yaw, tilt, zoom) {
+    var W = LVS.Interiors.where(), k = W ? Math.floor((p.y - W.base + 0.35) / W.fh) : 0, S = W && is(W) && W.fd ? W.fd[k] : null, g = S && S.P && S.P.grid, Q = LVS.Locals && LVS.Locals.watched && LVS.Locals.watched(); if (!g) { arm = 0; look = null; return about(cam, p, W, Q, yaw, tilt, zoom); } if (Q && Q.lie && Q.state === "stay") p = { x: p.x - Math.sin(Q.yaw) * 0.7, y: p.y, z: p.z - Math.cos(Q.yaw) * 0.7 };      // (lying, they are where their feet are: look at the middle of them)
+    var C = Math.cos(g.th), s = Math.sin(g.th), id = lab(p.x, p.z), low = Q && !(Q.vx || Q.vz) && Q.state === "stay" ? Q.lie ? 2 : Q.seatH ? 1 : 0 : 0, fy = W.base + S.k * W.fh, ey = fy + (low === 2 ? 1.85 : 1.62), want = Math.max(1.3, Math.min(2.8, 2.15 * zoom)), pit = Math.max(-0.4, Math.min(0.8, tilt || 0)), i, a, m, best = -9, to = 0; if (id < 0) { arm = 0; look = null; return about(cam, p, W, Q, yaw, tilt, zoom); } seen = null;
+    function lab(x, z) { x -= g.x0; z -= g.z0; var i = Math.floor((x * C + z * s - g.u0) * 4), j = Math.floor((z * C - x * s - g.v0) * 4); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : g.lab[j * g.nx + i]; }
+    if (!S.leaf) S.leaf = S.P.items.filter(function (it) { return it.door; }).map(function (it) { var g = it.name === "door_right" ? 0.45 : -0.45, c = Math.cos(it.ry), e = Math.sin(it.ry); return [it.x + g * c, it.z - g * e, it.x + g * c + 0.95 * e, it.z - g * e + 0.95 * c]; });      // the doors standing open: not in anybody's way, but in the way of a look
+    function past(q, x, z) { var ax = q[0] - p.x, az = q[1] - p.z, ex = q[2] - q[0], ez = q[3] - q[1], d = x * ez - z * ex; if (Math.abs(d) < 1e-6) return 9; var t = (ax * ez - az * ex) / d, u = (ax * z - az * x) / d; return t > 0 && u > -0.12 && u < 1.12 ? t : 9; }      // how far off along (x, z) a door leaf is
+    function room(a) { var x = -Math.sin(a), z = -Math.cos(a), f = LVS.Interiors.clear(p.x, ey, p.z, p.x + x * (want + 0.2), ey + 0.15, p.z + z * (want + 0.2)) * (want + 0.2), t = 0.15; while (t < f && lab(p.x + x * t, p.z + z * t) === id) t += 0.15; S.leaf.forEach(function (q) { f = Math.min(f, past(q, x, z)); }); return Math.max(0, Math.min(want, Math.min(t, f) - 0.22)); }
+    function half(a) {                                // what would hide some of them: a corner of the wall, a wardrobe
+      var x = -Math.sin(a), z = -Math.cos(a), l = Math.max(0.35, room(a)), y1 = fy + (low === 2 ? Q.lie + 0.25 : low ? 0.95 : 1.1), y2 = ey + 0.1, n = 0, w = low === 2 ? 0.5 : 0.2; [w, 0, -w].forEach(function (o) { if (LVS.Interiors.clear(p.x + z * o, y1, p.z - x * o, p.x + x * l + z * 0.1 * Math.sign(o), y2, p.z + z * l - x * 0.1 * Math.sign(o)) < 0.99 || leaves(S.leaf, p.x + x * l, p.z + z * l, p.x + z * o, p.z - x * o, 0.05)) n++; }); return n; }
+    if (!look || look.id !== id || look.k !== S.k || look.R !== Q || (look.n = (look.n + 1) % 8) === 0) { for (i = 0; i < 16; i++) { a = i / 16 * Math.PI * 2; a = Math.atan2(Math.sin(a), Math.cos(a)); m = Math.min(room(yaw + a), 1.9) - half(yaw + a) * 0.6 - Math.abs(a) * 0.22 + (look && Math.abs(Math.atan2(Math.sin(a - turn), Math.cos(a - turn))) < 0.3 ? 0.35 : 0); if (m > best) { best = m; to = a; } } if (!look || look.id !== id || look.k !== S.k || look.R !== Q) { turn = to; arm = 0; } look = { id: id, k: S.k, R: Q, n: 1, to: to }; }
+    turn += Math.atan2(Math.sin(look.to - turn), Math.cos(look.to - turn)) * 0.12; a = yaw + turn; m = room(a); arm = m < arm || !arm ? m : arm + (m - arm) * 0.12; var r = Math.max(0.35, arm); if (cam.fov !== 66) { cam.fov = 66; cam.updateProjectionMatrix(); }
+    cam.position.set(p.x - Math.sin(a) * r, Math.max(fy + 0.5, Math.min(fy + H - 0.25, ey + 0.1 + (low ? 0.15 : 0) + Math.sin(pit) * r)), p.z - Math.cos(a) * r); return { x: p.x, y: fy + (low === 2 ? Q.lie + 0.15 : low ? 0.85 : 1.15), z: p.z };
+  }
+
+  /* … and on the stairs, in a stair hall, a lobby or a shop, where there is no plan of rooms. On a flight: from the landing they are
+     coming to, along the flight, then from the next one. Elsewhere: from the side with the freest view, never through a wall */
+  var seen = null;
+  function about(cam, p, W, Q, yaw, tilt, zoom) {
+    if (!W || !Q || Q.hidden || !W.fh) { seen = null; return null; } var s = W.shaft, F = s && s.F, q = F ? F.inv(p.x, p.z) : null, I = LVS.Interiors, i, a, m, x, z, y, ring = W.ringAt ? W.ringAt(Math.max(0, Math.min(W.fl - 1, Math.floor((p.y - W.base + 0.3) / W.fh)))) : W.rings[0];
+    if (!seen || seen.R !== Q || seen.W !== W) seen = { R: Q, W: W, n: null, turn: 0, to: 0, c: 0, arm: 0, was: 0 }; function clear(X, Y, Z) { return (I.clear(X, Y, Z, p.x, p.y + 1.5, p.z) >= 0.99 ? 1 : 0) + (I.clear(X, Y, Z, p.x, p.y + 0.95, p.z) >= 0.99 ? 1 : 0); } function wide() { if (cam.fov !== 66) { cam.fov = 66; cam.updateProjectionMatrix(); } }
+    if (q && Math.abs(q[0]) < s.w / 2 + 0.05 && q[1] > -0.15 && q[1] < s.l + 0.1) {
+      var h = W.fh / 2, t = (p.y - W.base) / h, n0 = Math.floor(t + 0.04), e = F.inv(p.x + Q.vx, p.z + Q.vz)[1] - q[1], best = null, bs = -9;
+      [n0 - 1, n0, n0 + 1, n0 + 2].forEach(function (n) {          // (n: landings, two to a storey; the odd ones are half way up, at the far end)
+        if (n < 0 || n > W.fl * 2 - 2) return; var far = n & 1, low = n < t - 0.02 ? n : n - 1, side = low & 1 ? 1 : -1, v = far ? s.l - 0.32 : -1.05, o = F(side * s.w / 4, v), Y = W.base + n * h + 1.72, d = Math.hypot(o[0] - p.x, o[1] - p.z), c = clear(o[0], Y, o[1]); if (!I.has(ring, o[0], o[1]) || Math.abs(n - t) > 1.35) return;
+        var sc = c * 2 + Math.min(d, 2.6) * 0.8 - (d < 1.1 ? 3 : 0) + (seen.n === n ? 1 : 0) + ((far ? e : -e) > 0.1 ? 0.5 : 0) - (Math.abs(n - t) > 1.02 ? 1.5 : 0); if (sc > bs) { bs = sc; best = [o[0], Y, o[1], n]; } });
+      if (best) { seen.n = best[3]; seen.arm = 0; wide(); cam.position.set(best[0], best[1], best[2]); return { x: p.x, y: p.y + 1, z: p.z }; }
+    }
+    if (!W.ajar) W.ajar = (W.doors || []).filter(function (d) { return !d.glass; }).map(function (d) { var f = I.frame(d.x, d.z, Math.atan2(-d.nz, -d.nx)), o = f(-0.6, 0.05), e = f(-0.6, 1.12); return [o[0], o[1], e[0], e[1]]; });      // (its doors stand open)
+    seen.n = null; var want = Math.max(1.6, Math.min(3.4, 2.7 * zoom)), ey = p.y + 1.62, pit = Math.max(-0.4, Math.min(0.8, tilt || 0));
+    function room(a) { var X = -Math.sin(a), Z = -Math.cos(a), f = I.clear(p.x, ey, p.z, p.x + X * (want + 0.25), ey + 0.1, p.z + Z * (want + 0.25)) * (want + 0.25), t, r; for (t = 0.4; t < f; t += 0.3) { if (!I.has(ring, p.x + X * t, p.z + Z * t)) break; r = F ? F.inv(p.x + X * t, p.z + Z * t) : null; if (r && Math.abs(r[0]) < s.w / 2 + 0.1 && r[1] > -0.1 && r[1] < s.l + 0.1) break; } return Math.max(0, Math.min(want, Math.min(t, f) - 0.25)); }
+    function hid(a) { var X = -Math.sin(a), Z = -Math.cos(a), l = Math.max(0.35, room(a)), n = 0; [0.2, 0, -0.2].forEach(function (o) { if (I.clear(p.x + Z * o, p.y + 1, p.z - X * o, p.x + X * l, ey + 0.1, p.z + Z * l) < 0.99 || leaves(W.ajar, p.x + X * l, p.z + Z * l, p.x + Z * o, p.z - X * o, 0.35)) n++; }); return n; }
+    var now = room(yaw + seen.turn) < 0.6 || hid(yaw + seen.turn) > 1 ? seen.was + 1 : 0; seen.was = now; if (!seen.arm || now > 8 || (seen.c = (seen.c + 1) % 10) === 0) { var top = -9; for (i = 0; i < 16; i++) { a = Math.atan2(Math.sin(i / 8 * Math.PI), Math.cos(i / 8 * Math.PI)); m = Math.min(room(yaw + a), 2.3) - hid(yaw + a) * 0.7 - Math.abs(a) * 0.15 + (seen.arm && Math.abs(Math.atan2(Math.sin(a - seen.turn), Math.cos(a - seen.turn))) < 0.3 ? 0.45 : 0); if (m > top) { top = m; seen.to = a; } } if (!seen.arm || now > 8) { seen.turn = seen.to; seen.was = 0; seen.arm = 0; } }
+    seen.turn += Math.atan2(Math.sin(seen.to - seen.turn), Math.cos(seen.to - seen.turn)) * 0.1; a = yaw + seen.turn; m = room(a); seen.arm = m < seen.arm || !seen.arm ? m : seen.arm + (m - seen.arm) * 0.1; m = Math.max(0.35, seen.arm); wide(); y = Math.min(p.y + Math.max(2.1, W.fh - 0.4), ey + 0.15 + Math.sin(pit) * m); x = p.x - Math.sin(a) * m; z = p.z - Math.cos(a) * m; cam.position.set(x, Math.max(p.y + 0.4, y), z); return { x: p.x, y: p.y + 1.1, z: p.z };
+  }
+
+  /* ---------------- the names by the doors ----------------
+     a brass plate with the family's name beside the front door of every flat with residents (js/06dd-locals.js says which):
+     one mesh a storey, its letters in one small picture, gone with the storey */
+  function plates(R, S) {
+    var L = LVS.Locals && LVS.Locals.plates ? LVS.Locals.plates(R, S.k) : null; if (!L || !L.length) return null; var n = Math.min(16, L.length), cv = document.createElement("canvas"), b = Buf(), W = 0.3, T = 0.1; cv.width = 384; cv.height = 128 * n; var g = cv.getContext("2d"); g.textAlign = "center"; g.textBaseline = "middle";
+    L.slice(0, n).forEach(function (q, i) {
+      var y = i * 128, gr = g.createLinearGradient(0, y, 384, y + 128), sz = 58; gr.addColorStop(0, "#d2ab5c"); gr.addColorStop(0.45, "#ecd08c"); gr.addColorStop(1, "#b98d42"); g.fillStyle = gr; g.fillRect(0, y, 384, 128); g.strokeStyle = "#5d4117"; g.lineWidth = 4; g.strokeRect(12, y + 12, 360, 104); g.fillStyle = "#6a4c1e"; [[26, 26], [358, 26], [26, 102], [358, 102]].forEach(function (e) { g.beginPath(); g.arc(e[0], y + e[1], 5, 0, 7); g.fill(); });
+      do g.font = "700 " + sz + "px Georgia, serif"; while (g.measureText(q.text).width > 312 && (sz -= 3) > 18); g.fillStyle = "#2a1a0a"; g.fillText(q.text, 192, y + 67);
+      var tx = q.nz, tz = -q.nx, v0 = 1 - (i + 1) / n, v1 = 1 - i / n; function box(d0, d1, w, h, face, c) { var A = function (u, v, d) { return [q.x + tx * u + q.nx * d, q.y + v, q.z + tz * u + q.nz * d]; }, P = function (c4, uv, col, nn) { var o = b.p.length / 3; c4.forEach(function (e, j) { b.p.push(e[0], e[1], e[2]); b.n.push(nn[0], nn[1], nn[2]); b.c.push(col, col * 0.98, col * 0.94); b.u.push(uv[j][0], uv[j][1]); }); b.i.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+        var e = [[0.01, v0 + 0.01], [0.02, v0 + 0.01], [0.02, v0 + 0.02 / n], [0.01, v0 + 0.02 / n]]; if (face) P([A(-w, -h, d1), A(w, -h, d1), A(w, h, d1), A(-w, h, d1)], [[0, v0], [1, v0], [1, v1], [0, v1]], c, [q.nx, 0, q.nz]);
+        P([A(-w, h, d1), A(w, h, d1), A(w, h, d0), A(-w, h, d0)], e, c * 1.05, [0, 1, 0]); P([A(-w, -h, d0), A(w, -h, d0), A(w, -h, d1), A(-w, -h, d1)], e, c * 0.5, [0, -1, 0]); P([A(w, -h, d1), A(w, -h, d0), A(w, h, d0), A(w, h, d1)], e, c * 0.75, [tx, 0, tz]); P([A(-w, -h, d0), A(-w, -h, d1), A(-w, h, d1), A(-w, h, d0)], e, c * 0.75, [-tx, 0, -tz]); }
+      box(0.002, 0.016, W / 2, T / 2, true, 0.86);
+    });
+    var t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; var m = new THREE.Mesh(geo(b, S.ox, S.oz), new THREE.MeshBasicMaterial({ map: t, vertexColors: true })); m.name = "name-plates"; m.userData.noEdit = true; S.G.add(m); return m;
   }
   function opened(R) { if (!is(R)) return; R.seed0 = LVS.Flats.seedOf(R.id || "home"); R.fd = {}; }
   function closed(R) { if (R.fd) { Object.keys(R.fd).forEach(function (k) { drop(R, +k); }); R.fd = null; } }

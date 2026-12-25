@@ -339,6 +339,16 @@ js/04-vehicles.js     lofted car bodies (sedan/hatch/SUV/taxi/police), auto-
                       rickshaws, bus; AI traffic, police chase, helicopter
 js/04b-autos.js       auto-rickshaws (auto.glb): spinning wheels, drivers,
                       passengers, the auto stand, 🛺 calling and riding one
+js/04e-indiafleet.js  LVS.Fleet: the kit for the detailed Indian vehicles (paint,
+                      tinted glass, wheels, number plates, near and far bodies)
+js/04f … 04fd         its cars, police and ambulances, classics, buses
+js/04g-indiabikes.js  its scooters and motorcycles
+js/04h-fleetdrive.js  how they drive (LVS.FleetDrive), which the city has (LVS.FleetCity)
+js/04i-crash.js       vehicles are solid to one another, to walls and to people (LVS.Crash)
+js/04j-dents.js       bodywork bends where it was hit, paint scraped, glass cracked, smoke; until repaired (LVS.Dents)
+js/03zj-garage.js     two roadside garages and the mechanics' work (LVS.Garage)
+js/06zb-blood.js      spatter and pools when a grown-up is hit hard (LVS.Blood)
+js/06zc-emergency.js  the 108 ambulance: crew, stretcher, casualty, the ward (LVS.Emergency)
 js/05-character.js    default hero + .glb/.gltf/.obj importer & normalizer
 js/05b-wardrobe.js    modern outfits: garment shells, hems, fabric shaders
 js/05c-outfitphoto.js outfit generator from a photo (MediaPipe pose + mask)
@@ -947,9 +957,40 @@ The island model's flat coloured hills now carry a living landscape:
   walking about, spawned as you come near. Every building can be walked
   into, and "where am I" and the residents' minds know their names.
 
-The user's **city bus** and **Mumbai Police jeep** models (`js/04c-glbvehicles.js`)
-have see-through window glass with a driver and passengers (constables in the
+The user's **city bus** and **Mumbai Police jeep** models (`js/04c-glbvehicles.js`, now in the
+🏗 World Studio library; the road has the ones of `js/04fd` and `js/04fc`) have see-through window glass with a driver and passengers (constables in the
 jeep) visible inside.
+
+## 🚗 The Indian vehicles (`js/04e-indiafleet.js` … `js/04h-fleetdrive.js`)
+
+43 models drawn in code at real size: hatchbacks, saloons, SUVs, an MPV, a pickup, taxis,
+police cars and jeeps, ambulances, army vehicles, buses, scooters and motorcycles. No maker's
+badges: the names are generic.
+
+- **To scale**: wheelbase, tyres and seat heights as on the real ones; a grown-up fits under the
+  roof. Riders are posed by measuring their own body until hands and feet meet grips and pegs.
+- **Wheels** roll by the distance travelled (angle = distance / radius), the outer one further in a
+  bend; the front ones steer, and each follows the road under it.
+- **Driving**: power through the gears, grip shared between pulling, braking and cornering, drag and
+  slope; the body dives, squats and rolls, two-wheelers lean. Brake lamps, indicators, headlamps at
+  night, reversing lamps and beacons work. 📷 First person sits you in the driver's seat.
+- **Bodies** have hard shoulder lines, hollowed doors, flared arches and real panel joints (`Skin`,
+  `joints` in js/04f; creased panels for two-wheelers: `hull` in js/04g).
+- **Light**: the shade in every nook and on the road underneath is worked out per kind when it is first
+  built (`voxels`, `shade`, `underMat`); paint, chrome and glass mirror a road, a horizon and a row of
+  buildings that stand still in the world (`STREET`), with metal flakes and road dust in the paint.
+- **Collisions** (`LVS.Crash`): each vehicle is a box the size of its body. They push apart by weight,
+  trade momentum, spin and slide; walls stop every corner, wheels included; someone hit at speed is
+  knocked down. Drivers keep their distance bumper to bumper, turn round through the divider's gaps
+  and back off when wedged. `tests/crash.test.cjs` checks it.
+- **Riders** keep their own shape: soft-body movement (js/05f) is measured in the seat, not on the road.
+- **Glass** is tinted, see-through and mirrors the sky; the autos' windscreen is real glass too.
+- **Number plates**: every vehicle has its own, coloured by kind (white private, yellow commercial,
+  green electric). 🏗 World Studio → 🚗 Vehicle has all the models to place and lists every vehicle
+  in the world with its number, which you can change; it is kept.
+- **Cost**: the nearest few are drawn in full, the rest simply (`LVS.Fleet.update`, by quality).
+- Add one: `LVS.FleetCar.car(id, name, shape, look, options)`; `node tests/fleet.test.cjs` checks
+  that its wheels are round and roll true, people fit, and it accelerates, stops and turns.
 
 ## 🏗 World Studio (`js/11d-worldstudio.js`)
 
@@ -1172,6 +1213,26 @@ Make a move do things. 🎛 Studios → 🤝 Action Studio, or right inside 🎬
   land (saved on this device).
 - Saved in `lvs-actions`; objects in `lvs-objects`. MoCap captures are now
   saved too (`lvs-mocap-clips`), so a reload doesn't lose them.
+
+## 🔨 Dents, 🔧 garages, 🩸 blood and 🚑 the ambulance
+
+- **Dents** (`js/04j-dents.js`): a knock pushes the metal in where it landed, as deep as it was hard (about 12 cm
+  at 35 km/h, never more than 32 cm). The real shape of that one vehicle is bent (wings, doors, bonnet, lamps,
+  number plate), the paint scraped to primer and steel, panes near it cracked. A badly beaten engine smokes and
+  loses power. Everything stays until it is repaired. The through traffic of the seafront and of the real streets
+  is drawn many at a time: each of those shows its one worst dent.
+- **Garages** (`js/03zj-garage.js`): Sai Motor Garage beside City Hospital on the avenue, and Raju Puncture &
+  Denting further north on the same side. Drive in (or stand by the vehicle there) and ✋ USE (U): "🔧 REPAIR ₹…".
+  The mechanic, a resident with that job, walks to each dent and beats it out. The price goes by the damage.
+- **Blood** (`js/06zb-blood.js`): hit by a vehicle at more than about 22 km/h, a grown-up falls, bleeds and stays
+  down. The pool dries and is gone after three and a half minutes. Switch it off (or the dents) in 🎛 Studios → 🧱 Collisions.
+- **The ambulance** (`js/06zc-emergency.js`): 108 is called by itself. The pilot and the paramedic (residents) drive
+  from the casualty door of City Hospital with lamp and siren, bring the stretcher on foot, lift the patient on, and
+  take them to a bed on the big ward. Nearly two minutes later they get up and go on with their day. It takes one
+  patient at a time; others wait their turn. Someone too far from any road, or on an island, gets up by themselves.
+- **Children** are never knocked down, never bleed and never need the ambulance (`js/00c-children.js`: `carHurts`,
+  `mayBleed`).
+- Tests: `tests/dents.test.cjs`. Scans and iron sheets: `tools/fetch-garage.mjs`.
 
 ## 🧱 Collisions (`js/03j-collide.js`)
 
@@ -1431,6 +1492,13 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   the bayfront's homes. **🛏 Rooms** (`js/03zi-rooms.js`): hotel floors become guest rooms with bathrooms, hospital floors wards.
 - **🏨 The grand hotel by the Gateway** (`js/03zg-taj.js`, `03zg-tajkit.js`, `03zg-tajrooms.js`): walk in at the main entrance facing the sea and up to
   the top guest floor: lobby, grand staircase, atrium, dining room, rooms and bathrooms. Check: `node tests/taj.test.cjs`.
+- **👪 Residents** (`js/06db-localsdata.js`, `06dc-localsnav.js`, `06dd-locals.js`, `06de-localsdraw.js`): 16 families, 52 people, live in four
+  blocks of Colaba, with flats, beds, work, school, meals and evenings by the sea. 👥 Cast lists them: Watch (indoors too), Play, Walk to;
+  away from Colaba the train takes you there first. They are kept apart from the people of the bayfront: ask `Population.near()`, `folk()` or
+  `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first. To change who lives where, edit `06db`
+  and run `node tools/bharat/people.mjs mumbai <port>` on a served build: it makes their footpaths anew and checks them. People, houses and house
+  names are invented. Another place needs an entry in `06db` and a ways file. Check: `npm run locals`, `localspeople`, `localsin`, and
+  `localshome` (the bayfront's people live exactly as before).
 - **🏖 Sand** (`js/03zf-sand.js`): how the beaches look and behave: feet sink, walking is slower, footprints and tyre tracks stay until a
   wave or time takes them, wheels lose grip, balls stop. Check: `node tests/sand.test.cjs`.
 - **🌊 Mumbai Bayfront** (`js/03yd-bayfront.js`, `03ye-homes.js`, `03yf-seatraffic.js`): the home seafront's fronts, homes of 1 RK to 4 BHK

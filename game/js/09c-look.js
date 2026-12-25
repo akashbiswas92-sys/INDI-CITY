@@ -1255,7 +1255,7 @@ LVS.Look = (function () {
   function gcCrowd(extra) {
     var used = new Set(), P = LVS.Population;
     var mark = function (r) { if (r && r._lkVR) used.add(r._lkVR); };
-    if (P && P.all) P.all().forEach(function (R) { mark(R.rig); if (R.own) mark(R.own.rig); if (R.personal) mark(R.personal.rig); });
+    if (P && P.everyone) P.everyone().forEach(function (R) { mark(R.rig); if (R.own) mark(R.own.rig); if (R.personal) mark(R.personal.rig); });
     (extra || []).forEach(mark);
     JOBS.forEach(function (j) { if (j.VR) used.add(j.VR); if (j.keepVR) used.add(j.keepVR); });
     var n = 0;
@@ -1323,7 +1323,7 @@ LVS.Look = (function () {
       if (L || cu.rig._lkSS || cu.rig._lookC) { try { applyLook(who, L); } catch (e) { warn("cast", e); } }
     });
     var P = LVS.Population;
-    if (P && P.ready && P.ready() && P.all) P.all().forEach(function (R) {
+    if (P && P.ready && P.ready() && P.everyone) P.everyone().forEach(function (R) {
       var rig = R.rig; if (!rig || !R.root || !R.root.parent || R.played || rig.isProcedural || (p && rig === p.rig)) return;
       if (rig._sharedGeo) { if (R._lkGen !== gen) { try { crowd(R, rig, formOfR(R)); } catch (e) { warn("crowd", e); } } return; }
       var src = (R.personal && R.personal.rig === rig && R.personal.customSrc) || (R.body && R.body.customSrc) || null;

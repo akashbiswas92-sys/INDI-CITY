@@ -18,6 +18,11 @@ Textures (assets/city/):
   surfaces = patches of the above textures and of rock_face_03, concrete and the models' own textures, evened out
   (tools/bharat/surfaces.mjs)
 
+Roadside garages (props/garage.glb, iron_diff.jpg; tools/fetch-garage.mjs), Poly Haven, CC0:
+  old_tyre, metal_tool_chest, oil_tin, metal_jerrycan, old_military_compressor, bench_vice_01, wheelchair_01,
+  metal_toolbox, Barrel_01, combination_wrench, plastic_jerrycan, metal_stool_01, tire_pump;
+  iron = corrugated_iron_03
+
 Vehicles of the real streets (vehicles-*.bin): our own work, modelled in numbers (tools/vehicles/); invented makes,
   number plates, bus company, school and tea.
 People of the real streets (people.bin, people-moves.bin, people-body.webp, people-head.webp): the RocketBox bodies and

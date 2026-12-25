@@ -64,13 +64,23 @@ LVS.Ages = (function () {
     if (s === "middle" && !R._ageMid) { R._ageMid = 1; R.build = (R.build || 1) + 0.04; R.speed = (R.speed || 1.2) * 0.93; }
     if (s === "elder" && !R._ageOld) { R._ageOld = 1; R.grey = true; if (hasStick(R)) R.speed = Math.min(R.speed || 0.9, 0.82); }
   }
+  // the colour that makes a dark brown strand picture grey: from its own mean, channel by channel (once a picture)
+  function greyOf(map) {
+    var im = map && map.image, G = map && map.userData && map.userData.greyOf; if (G) return G; G = [3.2, 3.1, 3.0]; if (!im || !im.width) return G;
+    try {
+      var c = document.createElement("canvas"), g, d, i, k, m = [0, 0, 0], n = 0; c.width = c.height = 32; g = c.getContext("2d"); g.drawImage(im, 0, 0, 32, 32); d = g.getImageData(0, 0, 32, 32).data;
+      for (i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { n++; for (k = 0; k < 3; k++) m[k] += Math.pow(d[i + k] / 255, 2.2); }
+      if (n) G = m.map(function (v, k) { return Math.max(1, Math.min(24, [0.185, 0.18, 0.172][k] / Math.max(1e-3, v / n))); });
+    } catch (e) { /* a picture that can't be read */ }
+    map.userData = map.userData || {}; map.userData.greyOf = G; return G;
+  }
   function hair(rig, s) {
     if (s !== "middle" && s !== "elder") return;
     rig.root.traverse(function (o) {
       if (!(o.isMesh || o.isSkinnedMesh) || !o.material || Array.isArray(o.material) || o.userData.isCloth) return;
       if (!/^Hair/.test(o.material.name || "")) return;
       if (!o.material._ageOwn) { o.material = o.material.clone(); o.material._ageOwn = true; }
-      if (s === "elder") o.material.color.setRGB(3.2, 3.1, 3.0);       // the strand texture is dark: lift it to grey
+      if (s === "elder") o.material.color.fromArray(greyOf(o.material.map));
       else o.material.color.setRGB(1.75, 1.7, 1.66);                    // salt and pepper
     });
   }
@@ -186,7 +196,7 @@ LVS.Ages = (function () {
   /* ---------------- walking sticks ---------------- */
   function boneW(rig, i, out) { var b = rig.bones && rig.bones[i]; if (!b) return null; return b.getWorldPosition(out); }
   function updateSticks(Pp, px, pz) {
-    var all = Pp.all();
+    var all = Pp.everyone();
     for (var i = 0; i < all.length; i++) {
       var R = all[i], S = sticks[R.id], rig = R.rig;
       var want = !!(rig && rig.gait && rig.gait.stick && R.root && !R.body && !R.played);
@@ -216,6 +226,7 @@ LVS.Ages = (function () {
       v2.set(R.x - rx * 0.42 + fx * 0.15, R.y + 0.01, R.z - rz * 0.42 + fz * 0.15);
       v4.set(v2.x - rx * 0.12 + fx * 0.05, R.y + 0.86 * Math.min(1.1, sy / 0.9), v2.z - rz * 0.12 + fz * 0.05);
       if (R.lie) { v2.y = v4.y = -100; }
+      if (R.ctl && R.ctlLie > 0.3) { var gy = PH.groundY(v2.x, v2.z) + 0.02; v2.y = gy; v4.set(v2.x - rx * 0.5 - fx * 0.7, gy, v2.z - rz * 0.5 - fz * 0.7); }        // fell with them: on the ground
       placeStick(S, v2, v4, R.yaw);
     }
   }
@@ -404,7 +415,7 @@ LVS.Ages = (function () {
     // someone who turned 45 or 60: their look follows
     if ((stageT += dt) > 2) {
       stageT = 0;
-      Pp.all().forEach(function (R) { if (R.rig && R._stage !== undefined && R._stage !== stage(R)) restyle(R); });
+      Pp.everyone().forEach(function (R) { if (R.rig && R._stage !== undefined && R._stage !== stage(R)) restyle(R); });
     }
     try { updateSticks(Pp, px, pz); } catch (e) { if (window.console) console.warn("Ages sticks:", e.message); }
     if ((thinkT += dt) > 0.3) { thinkT = 0; try { thinkBabies(Pp); } catch (e) { if (window.console) console.warn("Ages babies:", e.message); } }

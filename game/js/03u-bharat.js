@@ -478,13 +478,14 @@ LVS.Bharat = (function () {
     return new Promise(function (r) { setTimeout(r, 380); });
   }
   function unload(P) {
-    if (!P) return; P.dead = true; LVS.Interiors.reset(); if (LVS.Taj) LVS.Taj.leave(P); LVS.Daily.leave(); LVS.Objects.left(); if (LVS.CityLife && P === cur) LVS.CityLife.leave(); if (P.fronts) LVS.Fronts.unload(P); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
+    if (!P) return; P.dead = true; LVS.Interiors.reset(); if (LVS.Taj) LVS.Taj.leave(P); LVS.Daily.leave(); LVS.Objects.left(); if (LVS.Locals && P === cur) LVS.Locals.leave(); if (LVS.CityLife && P === cur) LVS.CityLife.leave(); if (P.fronts) LVS.Fronts.unload(P); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
     P.group.traverse(function (o) { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); P.own.forEach(function (m) { if (m && m.dispose) m.dispose(); });
     if (P.waterMat) P.waterMat.visible = false; P.map = P.kind = null;
   }
   function move(x, z, yaw) {
     var p = st.player, v = p.inVehicle, gy; p.swim = null; p.ferry = null; p.climbing = false; p.lv = 0; p.vy = 0; p.onGround = true; st.autoWalk = null;
-    p.x = x; p.z = z; gy = LVS.Physics.groundY(x, z); p.y = gy; p.yaw = yaw; st.camYaw = yaw;
+    p.x = x; p.z = z; gy = LVS.Physics.groundY(x, z); p.y = gy; p.yaw = yaw; st.camYaw = yaw + Math.PI;      // (the camera behind you: you see what you came for)
+   
     if (p.root) p.root.position.set(x, gy, z);
     if (v) { v.mesh.position.set(x, gy, z); v.yaw = yaw; v.mesh.rotation.y = yaw; v.speed = 0; }
   }
@@ -509,6 +510,7 @@ LVS.Bharat = (function () {
       if (P) { var s = again ? [again.x - P.ox, again.z - P.oz, again.yaw] : P.def.spawn, sp = LVS.Physics.resolveCircle(P.ox + s[0], P.oz + s[1], st.player.inVehicle ? 1.6 : 0.5); move(sp.x, sp.z, s[2]); } else move(home.x, home.z, home.yaw);
       if (LVS.Climate) LVS.Climate.arrive(P ? key : "mumbai");
       if (LVS.CityLife && P) await LVS.CityLife.arrive(P);      // traffic and people (js/03zd-citylife.js)
+      if (LVS.Locals && P) try { await LVS.Locals.arrive(P); } catch (e) { if (window.console) console.warn("Locals:", e.message); }      // its residents (js/06dd-locals.js)
       if (LVS.Props) LVS.Props.place(P ? { x: st.player.x, z: st.player.z } : null);
       say(P ? P.def.icon + " " + P.def.name + ", " + P.def.city : "🏠 Back in the city"); return true;
     } catch (e) { if (window.console) console.warn("Bharat:", e.message); say("The line is blocked: couldn't load that place (" + e.message + ")"); return false; }
@@ -530,8 +532,16 @@ LVS.Bharat = (function () {
     if (P.boats) P.boats.forEach(function (b, k) { b.L.forEach(function (l, i) { DUM.position.set(l[0], Math.sin(t * 1.1 + i * 1.7 + k) * 0.09 * rough, l[2]); DUM.scale.setScalar(l[3]); DUM.rotation.set(Math.sin(t * 0.9 + i) * 0.035 * rough, l[4], Math.sin(t * 0.7 + i * 2) * 0.02 * rough); DUM.updateMatrix(); b.m.setMatrixAt(i, DUM.matrix); }); b.m.instanceMatrix.needsUpdate = true; });
   }
   // the camera stays on this side of the walls in the narrow lanes
+  // watching somebody in a shop, a school or a lobby: from the nearest side with room to see them from
+  var side = 0, sideTo = 0, sideOf = null, sideN = 0;
+  function aside(c, tx, ty, tz) {
+    var R = LVS.Locals && LVS.Locals.watched(), W = R && LVS.Interiors.where(), post = R && !W && R.act === "work" && R.state === "stay" && R.pose !== "counter"; if (!W && !post) { sideOf = null; return; } var a0 = Math.atan2(c.x - tx, c.z - tz), l = Math.min(post ? 4 : 2.8, Math.hypot(c.x - tx, c.z - tz)), i, a, m, best = -9, was = sideOf === R;
+    if (post) { if (!was) { side = sideTo = Math.atan2(Math.sin(R.yaw + 0.5 - a0), Math.cos(R.yaw + 0.5 - a0)); sideOf = R; } }      // (at a post out of doors, a doorman say: from the front, not through the door behind)
+    else if (!was || (sideN = (sideN + 1) % 15) === 0) { for (i = 0; i < 12; i++) { a = i / 6 * Math.PI; if (a > Math.PI) a -= Math.PI * 2; m = LVS.Interiors.clear(tx, ty, tz, tx + Math.sin(a0 + a) * l, ty + 0.4, tz + Math.cos(a0 + a) * l) * l - Math.abs(a) * 0.25 + (was && Math.abs(a - sideTo) < 0.1 ? 0.4 : 0); if (m > best) { best = m; sideTo = a; } } if (!was) side = sideTo; sideOf = R; }
+    a = sideTo - side; side += Math.atan2(Math.sin(a), Math.cos(a)) * 0.1; c.x = tx + Math.sin(a0 + side) * l; c.z = tz + Math.cos(a0 + side) * l; c.y = Math.min(c.y, ty + 0.55);
+  }
   function camera(cam, tx, ty, tz) {
-    if (!cur) return; var c = cam.position, dx = c.x - tx, dz = c.z - tz, n = 10, k = 1;
+    if (!cur) return; aside(cam.position, tx, ty, tz); var c = cam.position, dx = c.x - tx, dz = c.z - tz, n = 10, k = 1;
     for (var i = 2; i <= n; i++) { var q = LVS.Physics.inPoly(tx + dx * i / n, tz + dz * i / n, 0.25, ty + (c.y - ty) * i / n - landY(cur, tx - cur.ox, tz - cur.oz)); if (q) { k = (i - 1) / n; break; } }
     var ck = LVS.Interiors.clear(tx, ty, tz, c.x, c.y, c.z); if (ck < 1) k = Math.min(k, Math.max(0.08, ck - 0.06));
     var W = LVS.Interiors.where(); if (W) { var fy = W.base + Math.max(0, Math.floor((ty - 1.45 - W.base + 0.4) / W.fh)) * W.fh; c.y = Math.min(c.y, ty + 1.05, fy + (W.shaft && Math.abs(ty - 1.45 - fy) > 0.25 ? 99 : W.fh - 0.35)); }
@@ -567,6 +577,8 @@ LVS.Bharat = (function () {
     st = state; scene = st.scene; tl = new THREE.TextureLoader(); extendIslands(); LVS.Gloss.init(st); LVS.Interiors.init(st); LVS.Daily.init(st); LVS.Objects.init(st); if (LVS.CityLife) LVS.CityLife.init(st);
     var b = document.createElement("button"); b.id = "btn-bharat"; b.type = "button"; b.textContent = "🇮🇳 India"; b.style.cssText = "background:rgba(27,30,39,0.85);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:18px;padding:7px 14px;font:600 13px system-ui;cursor:pointer;"; b.onclick = function () { toggle(); }; LVS.State.sideButton(b, 1);
   }
+  // where you look on from: beside a resident of this place while you watch them (js/06dd-locals.js), else you
+  function eye() { return cur && LVS.Locals && LVS.Locals.eye() || st.player; }
   function shore() { return cur ? shoreD(cur, st.player.x - cur.ox, st.player.z - cur.oz) : 1e9; }
-  return { reload: reload, shore: shore, waterMat: function () { return cur && cur.waterMat; }, init: init, go: go, update: update, camera: camera, drawMap: drawMap, toggle: toggle, isOpen: isOpen, current: function () { return cur && cur.key; }, busy: function () { return busy; }, ground: ground, wetMaterials: function () { return cur ? cur.wet : []; }, PLACES: PLACES, _cur: function () { return cur; } };
+  return { reload: reload, shore: shore, eye: eye, waterMat: function () { return cur && cur.waterMat; }, init: init, go: go, update: update, camera: camera, drawMap: drawMap, toggle: toggle, isOpen: isOpen, current: function () { return cur && cur.key; }, busy: function () { return busy; }, ground: ground, wetMaterials: function () { return cur ? cur.wet : []; }, PLACES: PLACES, _cur: function () { return cur; } };
 })();

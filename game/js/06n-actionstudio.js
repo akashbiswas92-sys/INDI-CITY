@@ -163,7 +163,7 @@ LVS.ActionStudio = (function () {
   function nearestPerson(reach) {
     var P = LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null; if (!P) return null;
     var p = st.player, best = null, bd = 1e9, fx = Math.sin(p.yaw || 0), fz = Math.cos(p.yaw || 0);
-    P.residents().forEach(function (R) {
+    P.near().forEach(function (R) {
       if (!adult(R) || !R.root || !R.root.visible || !R.rig || R.inCar || R.driving || R.state === "ride" || R.lie || R.bathing) return;     // grown-ups only, never a child; not someone riding, lying down or bathing
       var dx = R.x - p.x, dz = R.z - p.z, d = Math.hypot(dx, dz); if (d > reach) return;
       var ahead = (dx * fx + dz * fz) / (d || 1), score = d - ahead * 0.6;
@@ -319,6 +319,7 @@ LVS.ActionStudio = (function () {
   function grab(R, part, hand, back) {
     var rig = st.player.rig, b = palm(rig, hand, v3()), q = partPos(R.rig, part, v3()); if (!b || !q) return;
     if (R.gest) { try { LVS.Gestures.end(R); } catch (e) {} }
+    if (R.loc) LVS.Locals.touch(R);
     rig.root.updateMatrixWorld(true);
     var at = v3(); palm(rig, hand, at);
     // where the part sits relative to the palm, in the palm bone's own frame
@@ -362,7 +363,8 @@ LVS.ActionStudio = (function () {
         if (now) {
           var dx = want.x - tmpB.x, dy = want.y - tmpB.y, dz = want.z - tmpB.z;
           R.root.position.x += dx; R.root.position.z += dz;
-          var gy = LVS.Physics.groundY(R.root.position.x, R.root.position.z);
+          if (R.loc) { var q = LVS.Locals.step(R, R.root.position.x, R.root.position.z); R.root.position.x = q.x; R.root.position.z = q.z; }      // (a real place: along their floor, never through a wall)
+          var gy = R.loc ? LVS.Locals.floor(R) : LVS.Physics.groundY(R.root.position.x, R.root.position.z);
           R.root.position.y = Math.max(gy, R.root.position.y + dy);
           if (grip.lift > 0) R.root.position.y = Math.max(R.root.position.y, gy + grip.lift * Math.min(1, grip.t / 0.5));   // feet off the ground
           R.x = R.root.position.x; R.z = R.root.position.z;
@@ -378,7 +380,7 @@ LVS.ActionStudio = (function () {
     slides = slides.filter(function (s) {
       s.t -= dt; if (s.t <= 0 || !s.R.root) return false;
       var k = Math.min(1, s.t / 0.5), nx = s.R.x + s.vx * k * dt, nz = s.R.z + s.vz * k * dt;
-      var rs = LVS.Physics.resolveCircle(nx, nz, 0.25); s.R.x = rs.x; s.R.z = rs.z;
+      var rs = s.R.loc ? LVS.Locals.step(s.R, nx, nz) : LVS.Physics.resolveCircle(nx, nz, 0.25); s.R.x = rs.x; s.R.z = rs.z;
       return true;
     });
     // dropped and thrown things fall and come to rest

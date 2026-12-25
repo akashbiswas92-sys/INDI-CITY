@@ -284,9 +284,9 @@ LVS.CityLife = (function () {
   function hid(a, x0, z0, x, z) { var d = hyp(x - x0, z - z0), n = Math.ceil(d / 1.6), out = false; for (var i = 0; i < n; i++) { var b = built(a.P, x0 + (x - x0) * i / n, z0 + (z - z0) * i / n, 0); if (!b) out = true; else if (out) return true; } return false; }
   function choose(a) { var L = MIX[a.P.key] || MIX.mumbai, r = a.R(), i; for (i = 0; i < L.length; i++) if ((r -= L[i][1]) < 0) break; var k = L[Math.min(i, L.length - 1)][0], h = mins() / 60; if (k === "school" && (h < 6.5 || h > 17)) k = "hatch"; return k; }
   // the stretches within reach of you, looked up now and then
-  function around(a, L, r, k) { var c = a[k], p = st.player, x = p.x - a.P.ox, z = p.z - a.P.oz; if (c && a.t - c.t < 1.5 && hyp(c.x - x, c.z - z) < 12) return c.L; c = a[k] = { t: a.t, x: x, z: z, L: L.filter(function (g) { for (var i = 0; i < g.n; i += 3) if (hyp(g.X[i] - x, g.Z[i] - z) < r) return true; return hyp(g.X[g.n - 1] - x, g.Z[g.n - 1] - z) < r; }) }; return c.L; }
+  function around(a, L, r, k) { var c = a[k], p = LVS.Bharat.eye(), x = p.x - a.P.ox, z = p.z - a.P.oz; if (c && a.t - c.t < 1.5 && hyp(c.x - x, c.z - z) < 12) return c.L; c = a[k] = { t: a.t, x: x, z: z, L: L.filter(function (g) { for (var i = 0; i < g.n; i += 3) if (hyp(g.X[i] - x, g.Z[i] - z) < r) return true; return hyp(g.X[g.n - 1] - x, g.Z[g.n - 1] - z) < r; }) }; return c.L; }
   function spawn(a, first) {
-    var p = st.player, px = p.x - a.P.ox, pz = p.z - a.P.oz, D = around(a, a.G.drive, 118, "nd"), t, g, s, k = choose(a), near = 0, i; for (i = 0; i < a.movers.length; i++) if (hyp(a.movers[i].x - px, a.movers[i].z - pz) < 62) near++; var want = near < a.quota && a.R() < 0.6, H = want ? around(a, a.G.drive, 58, "nh") : D; if (H.length) D = H;
+    var p = LVS.Bharat.eye(), px = p.x - a.P.ox, pz = p.z - a.P.oz, D = around(a, a.G.drive, 118, "nd"), t, g, s, k = choose(a), near = 0, i; for (i = 0; i < a.movers.length; i++) if (hyp(a.movers[i].x - px, a.movers[i].z - pz) < 62) near++; var want = near < a.quota && a.R() < 0.6, H = want ? around(a, a.G.drive, 58, "nh") : D; if (H.length) D = H;
     var K = LVS.StreetCars.kind(k), big = K.len > 5.6; if (!D.length) return false;
     for (t = 0; t < 22; t++) {      // most of them where you are: on your own road and round the next corner
       if (t === 12 && (big || !TWOW[k])) { k = MIX[a.P.key][1][0]; if (a.P.key === "mumbai" || !fits(k, { e: { r: { w: 0 } } })) k = a.R() < 0.5 ? "bike" : "scooter"; K = LVS.StreetCars.kind(k); big = false; }
@@ -354,7 +354,7 @@ LVS.CityLife = (function () {
   }
   var cnt = 0;
   function drive(a, dt) {
-    var M = a.movers, i, m, p = st.player, px = p.x - a.P.ox, pz = p.z - a.P.oz, S = a.G.segs, dark = night(); for (i = 0; i < S.length; i++) if (S[i].on.length) S[i].on.length = 0; for (i = 0; i < M.length; i++) { if (M[i].n0 === undefined) M[i].n0 = cnt++; M[i].g.on.push(M[i]); }
+    var M = a.movers, i, m, p = LVS.Bharat.eye(), px = p.x - a.P.ox, pz = p.z - a.P.oz, S = a.G.segs, dark = night(); for (i = 0; i < S.length; i++) if (S[i].on.length) S[i].on.length = 0; for (i = 0; i < M.length; i++) { if (M[i].n0 === undefined) M[i].n0 = cnt++; M[i].g.on.push(M[i]); }
     for (i = M.length - 1; i >= 0; i--) {
       m = M[i]; var g = m.g, d = hyp(m.x - px, m.z - pz); if (d > 168 || m.over || d > 122 && !seen(a, m.x, m.z) || m.still > (m.why === "red" ? 40 : 14) && d > 22 && !seen(a, m.x, m.z) || m.still > 70 && d > 40) { gone(a, m); M.splice(i, 1); continue; }
       var top = g.v * m.pace; if (m.k === "bus" || m.k === "school" || m.k === "truck") top *= 0.82; if (m.k === "cart" || m.k === "cart2") top = 1.05; if (m.v > 0.3) m.by = null; if (LVS.Climate && LVS.Climate.wet() > 0.4) top *= 0.85;
@@ -374,9 +374,9 @@ LVS.CityLife = (function () {
   /* ---------------- walking ---------------- */
   function rain() { var k = LVS.Climate && LVS.Climate.kind ? LVS.Climate.kind() : "clear"; return LVS.Climate && LVS.Climate.KINDS[k] ? LVS.Climate.KINDS[k].r : 0; }
   function walker(a, first) {
-    var p = st.player, px = p.x - a.P.ox, pz = p.z - a.P.oz, t, g, s, near = 0, i; for (i = 0; i < a.walkers.length; i++) if (hyp(a.walkers[i].x - px, a.walkers[i].z - pz) < 30) near++; var want = near < a.crowded, W = around(a, a.W.ways, want ? 30 : 66, want ? "nc" : "nw"); if (!W.length) { W = around(a, a.W.ways, 85, "nw"); want = false; } if (!W.length) return false;
+    var p = LVS.Bharat.eye(), px = p.x - a.P.ox, pz = p.z - a.P.oz, t, g, s, near = 0, i; for (i = 0; i < a.walkers.length; i++) if (hyp(a.walkers[i].x - px, a.walkers[i].z - pz) < 30) near++; var want = near < a.crowded, W = around(a, a.W.ways, want ? 30 : 66, want ? "nc" : "nw"); if (!W.length) { W = around(a, a.W.ways, 85, "nw"); want = false; } if (!W.length) return false;
     for (t = 0; t < 20; t++) {      // most of them within a stone's throw of you
-      g = W[a.R() * W.length | 0]; if (g.on > g.len / 4 + 1) continue; s = a.R() * g.len; at(g, s, O); var d = hyp(O.x - px, O.z - pz); if (d > (want ? 32 : 82) || d < (first ? 4 : 13) || !want && a.R() * 70 < d - 26 || !first && d < 70 && seen(a, O.x, O.z)) continue; if (a.walkers.some(function (q) { return hyp(q.x - O.x, q.z - O.z) < 1.1; }) || a.here.some(function (q) { return hyp(q.x - O.x, q.z - O.z) < 1; })) continue;
+      g = W[a.R() * W.length | 0]; if (g.on > g.len / 4 + 1) continue; s = a.R() * g.len; at(g, s, O); var d = hyp(O.x - px, O.z - pz); if (d > (want ? 32 : 82) || d < (first ? 4 : 13) || !want && a.R() * 70 < d - 26 || !first && d < 70 && seen(a, O.x, O.z)) continue; if (a.walkers.some(function (q) { return hyp(q.x - O.x, q.z - O.z) < 1.1; }) || a.here.some(function (q) { return hyp(q.x - O.x, q.z - O.z) < 1; }) || locals().some(function (q) { return hyp(q.x - a.P.ox - O.x, q.z - a.P.oz - O.z) < 1; })) continue;
       var R = a.R, dir = R() < 0.5 ? 1 : -1, me = { x: O.x, z: O.z }, who = other(a.walkers, a.walkers.length, me, function () { return LVS.StreetPeople.person(R, a.P.key); }), w = { g: g, s: s, dir: dir, x: O.x, z: O.z, y: high(a.P, O.x, O.z), yaw: Math.atan2(O.dx * dir, O.dz * dir), v: 1, pace: 0.95 + R() * 0.5, off: (R() - 0.5) * 0.5, ph: R(), who: who, wait: 0, still: 0, go: null }; if (/boy|girl/.test(w.who.kind)) w.pace *= 0.95; w.size = (LVS.StreetPeople.kind(w.who.kind) || {}).h || 1.6; w.tr = w.off; g.on++; a.walkers.push(w); return true;
     } return false;
   }
@@ -386,21 +386,24 @@ LVS.CityLife = (function () {
   function safe(a, w) {                 // look right, look left
     var t = w.go, dx = t.x - w.x, dz = t.z - w.z, l = hyp(dx, dz) || 1, need = l / 1.4 + 1; for (var i = 0; i < a.movers.length; i++) { var m = a.movers[i], mx = m.x - w.x, mz = m.z - w.z, d = hyp(mx, mz); if (d > 45) continue; var s = Math.sin(m.yaw), c = Math.cos(m.yaw), k; if (m.v < 0.4) { for (k = 0.5; k < l; k += 0.7) { var x = w.x + dx * k / l - m.x, z = w.z + dz * k / l - m.z, f = x * s + z * c, q = Math.abs(x * c - z * s); if (f > -m.tail - 0.7 && f < m.nose + 0.7 && q < m.K.wid / 2 + 0.5) return false; } continue; } for (k = 0.5; k < l; k += 1) { x = w.x + dx * k / l - m.x; z = w.z + dz * k / l - m.z; f = x * s + z * c; q = Math.abs(x * c - z * s); if (f > -m.tail - 1 && f < m.nose + Math.max(5, m.v * need) && q < m.K.wid / 2 + 1) return false; } } return true;
   }
+  // the residents of the place who are out of doors (js/06dd-locals.js; world coordinates)
+  var NONE = [];
+  function locals() { return LVS.Locals ? LVS.Locals.outdoor() : NONE; }
   function walk(a, dt) {
-    var L = a.walkers, i, j, w, p = st.player, px = p.x - a.P.ox, pz = p.z - a.P.oz, wet = rain(), cp = st.camera.position, cx = cp.x - a.P.ox, cz = cp.z - a.P.oz; a.cross.length = 0;
+    var L = a.walkers, N = locals(), i, j, w, p = st.player, eye = LVS.Bharat.eye(), qx = p.x - a.P.ox, qz = p.z - a.P.oz, px = eye.x - a.P.ox, pz = eye.z - a.P.oz, wet = rain(), cp = st.camera.position, cx = cp.x - a.P.ox, cz = cp.z - a.P.oz; a.cross.length = 0; for (i = 0; i < N.length; i++) if (N[i].crossing) a.cross.push({ x: N[i].x - a.P.ox, z: N[i].z - a.P.oz });
     for (i = L.length - 1; i >= 0; i--) {
       w = L[i]; var d = hyp(w.x - px, w.z - pz), tx, tz; if (d > 102 || d > 72 && !seen(a, w.x, w.z) || w.still > 12 && !seen(a, w.x, w.z) && d > 14) { w.g.on--; L.splice(i, 1); continue; }
       if (w.go) { tx = w.go.x; tz = w.go.z; w.go.t += dt; if (w.go.cross && !w.go.wait) a.cross.push(w); if (hyp(tx - w.x, tz - w.z) < 0.45) { w.g.on--; w.g = w.go.g; w.g.on++; w.dir = w.go.dir; w.s = w.go.s; w.go = null; } else if (w.go.wait) { if ((w.wait -= dt) < 0) { w.wait = 0.35 + a.R() * 0.3; if (safe(a, w)) w.go.wait = false; else if (w.go.t > 14 && a.R() < 0.2) { w.go = null; w.dir = -w.dir; } } } }
       if (!w.go) { at(w.g, w.s + w.dir * 1.3, O); tx = O.x + O.dz * w.off * w.dir; tz = O.z - O.dx * w.off * w.dir; if (w.dir > 0 ? w.s > w.g.len - 0.5 : w.s < 0.5) { onward(a, w); if (w.go) { tx = w.go.x; tz = w.go.z; } } }
       // whom to step round
       var dx = tx - w.x, dz = tz - w.z, l = hyp(dx, dz) || 1, ux = dx / l, uz = dz / l, pace = w.pace * (wet > 0.3 && !w.who.brolly ? 1.2 : 1), side = 0, slow = 1; if (w.go && w.go.wait) pace = 0;
-      { for (j = 0; j < L.length; j++) if (j !== i) { var q = L[j], ex = q.x - w.x, ez = q.z - w.z; if (ex > 2 || ex < -2 || ez > 2 || ez < -2) continue; meet(ex, ez, 0.62); } for (j = 0; j < a.here.length; j++) { q = a.here[j]; ex = q.x - w.x; ez = q.z - w.z; if (ex < 2 && ex > -2 && ez < 2 && ez > -2) meet(ex, ez, 0.66); } if (p.inVehicle !== w) meet(px - w.x, pz - w.z, 0.75); }
-      function close(q) { var ex = nx - q.x, ez = nz - q.z; if (ex > 0.5 || ex < -0.5 || ez > 0.5 || ez < -0.5) return; var e = hyp(ex, ez) || 0.01; if (e < 0.5) { fx += ex / e * (0.55 - e) * 9 + uz * 0.4; fz += ez / e * (0.55 - e) * 9 - ux * 0.4; } }
+      { for (j = 0; j < L.length; j++) if (j !== i) { var q = L[j], ex = q.x - w.x, ez = q.z - w.z; if (ex > 2 || ex < -2 || ez > 2 || ez < -2) continue; meet(ex, ez, 0.62); } for (j = 0; j < a.here.length; j++) { q = a.here[j]; ex = q.x - w.x; ez = q.z - w.z; if (ex < 2 && ex > -2 && ez < 2 && ez > -2) meet(ex, ez, 0.66); } for (j = 0; j < N.length; j++) { ex = N[j].x - a.P.ox - w.x; ez = N[j].z - a.P.oz - w.z; if (ex < 2 && ex > -2 && ez < 2 && ez > -2) meet(ex, ez, 0.66); } if (p.inVehicle !== w) meet(qx - w.x, qz - w.z, 0.75); }
+      function close(q, ox, oz) { var ex = nx - q.x + (ox || 0), ez = nz - q.z + (oz || 0); if (ex > 0.5 || ex < -0.5 || ez > 0.5 || ez < -0.5) return; var e = hyp(ex, ez) || 0.01; if (e < 0.5) { fx += ex / e * (0.55 - e) * 9 + uz * 0.4; fz += ez / e * (0.55 - e) * 9 - ux * 0.4; } }
       function meet(ex, ez, r) { var e = hyp(ex, ez); if (e > 1.9) return; var f = ex * ux + ez * uz, h = ex * uz - ez * ux; if (f > -0.1 && Math.abs(h) < r) { side += (h >= 0 ? -1 : 1) * (1 - e / 1.9) * 1.5; if (e < r) slow = Math.min(slow, 0.15); } else if (e < 0.4) side += h >= 0 ? -0.6 : 0.6; }
       side = clamp(side, -1.1, 1.1); ux += dz / l * side; uz -= dx / l * side; var yaw = Math.atan2(ux, uz), da = Math.atan2(Math.sin(yaw - w.yaw), Math.cos(yaw - w.yaw)); if (pace > 0 || w.go) w.yaw += clamp(da, -dt * 4.5, dt * 4.5); pace *= slow * clamp(1.25 - Math.abs(da) * 0.7, 0.15, 1); w.v += clamp(pace - w.v, -dt * 5, dt * 3); if (w.v < 0.03) w.v = 0;
       var ox = w.x, oz = w.z, nx = ox + Math.sin(w.yaw) * w.v * dt, nz = oz + Math.cos(w.yaw) * w.v * dt; if (d < 30 || (a.fr + i) % 2 === 0 || side) { var c = hits(a.P, nx, nz, 0.3); if (c.hit) { nx = c.x - a.P.ox; nz = c.z - a.P.oz; } if (!dry(a.P, nx, nz) || shut(a.P, nx, nz) && !shut(a.P, ox, oz)) { nx = ox; nz = oz; w.dir = -w.dir; w.go = null; } }
       // nobody steps off the kerb to let somebody by, and nobody walks through anybody
-      { var ko = kind(a.P, nx, nz); if (ko === 1 && !w.go && kind(a.P, ox, oz) !== 1) { nx = ox; nz = oz; w.off *= 0.5; } var fx = 0, fz = 0; for (j = 0; j < L.length; j++) if (j !== i) close(L[j]); for (j = 0; j < a.here.length; j++) close(a.here[j]); if (fx || fz) { var fl = hyp(fx, fz), fm = Math.min(fl, 1.1) * dt / (fl || 1), gx = nx + fx * fm, gz = nz + fz * fm; if (!hits(a.P, gx, gz, 0.26).hit && !shut(a.P, gx, gz) && dry(a.P, gx, gz) && (kind(a.P, gx, gz) !== 1 || ko === 1)) { nx = gx; nz = gz; } else { nx = ox; nz = oz; } } }
+      { var ko = kind(a.P, nx, nz); if (ko === 1 && !w.go && kind(a.P, ox, oz) !== 1) { nx = ox; nz = oz; w.off *= 0.5; } var fx = 0, fz = 0; for (j = 0; j < L.length; j++) if (j !== i) close(L[j]); for (j = 0; j < a.here.length; j++) close(a.here[j]); for (j = 0; j < N.length; j++) close(N[j], a.P.ox, a.P.oz); if (fx || fz) { var fl = hyp(fx, fz), fm = Math.min(fl, 1.1) * dt / (fl || 1), gx = nx + fx * fm, gz = nz + fz * fm; if (!hits(a.P, gx, gz, 0.26).hit && !shut(a.P, gx, gz) && dry(a.P, gx, gz) && (kind(a.P, gx, gz) !== 1 || ko === 1)) { nx = gx; nz = gz; } else { nx = ox; nz = oz; } } }
       w.x = nx; w.z = nz; var went = hyp(nx - ox, nz - oz); w.still = went < 0.15 * dt && !(w.go && w.go.wait) ? w.still + dt : Math.max(0, w.still - dt); if (w.still > 3 && a.R() < dt) { w.go = null; w.dir = -w.dir; w.still = 1; }
       if (!w.go) { var ds = (nx - ox) * O.dx + (nz - oz) * O.dz; w.s = clamp(w.s + ds, 0, w.g.len); at(w.g, w.s, O2); if (hyp(O2.x - nx, O2.z - nz) > 2.6) { w.s = clamp(w.s + w.dir * 0.4 * dt, 0, w.g.len); } }
       if (d < 70 || (a.fr + i) % 4 === 0) { var y = high(a.P, nx, nz); w.y += (y - w.y) * Math.min(1, dt * 12); } w.move = w.v < 0.12 ? "idle" : wet > 0.25 && w.who.brolly && w.off > -0.22 ? "brolly" : w.who.tote ? "bag" : "walk"; w.who.umbrella = w.move === "brolly" || wet > 0.25 && w.off > -0.22 && w.v < 0.12 ? w.who.brolly : null; if (w.who.umbrella && w.v < 0.12) { w.move = "brolly"; } else if (w.move === "idle") w.ph += dt * 0.35; if (w.v >= 0.12) w.ph += went / (LVS.StreetPeople.stride(w.who.kind, w.move) * (w.who.size || 1));
@@ -409,9 +412,9 @@ LVS.CityLife = (function () {
 
   // those who stand and sit: the nearest of them, coming and going when you are not looking
   function standing(a, most) {
-    var S = a.W.spots, px = st.player.x - a.P.ox, pz = st.player.z - a.P.oz, h = mins() / 60, wet = rain(), few = h > 23.5 || h < 5 ? 0.08 : night() ? 0.4 : 0.9, i, m, L; if ((a.pick = (a.pick || 0) - a.dt) < 0) {
-      a.pick = 0.4; L = []; for (i = 0; i < S.length; i++) { m = S[i]; m.d = hyp(m.x - px, m.z - pz); if (m.d < 90 && m.hr < few && !(wet > 0.25 && m.move === "sit")) L.push(m); } L.sort(function (u, v) { return u.d - v.d; }); if (L.length > most) L.length = most;
-      var keep = a.here.filter(function (q) { return L.indexOf(q) >= 0 || q.d < 60 && q.hr < few && seen(a, q.x, q.z); }); L.forEach(function (q) { if (keep.length >= most + 4 || keep.indexOf(q) >= 0) return; if (!a.fresh && q.d < 55 && seen(a, q.x, q.z)) return; if (a.walkers.some(function (w) { return hyp(w.x - q.x, w.z - q.z) < 0.7; })) return; keep.push(q); }); a.here = keep; a.fresh = false;
+    var S = a.W.spots, e = LVS.Bharat.eye(), px = e.x - a.P.ox, pz = e.z - a.P.oz, h = mins() / 60, wet = rain(), few = h > 23.5 || h < 5 ? 0.08 : night() ? 0.4 : 0.9, i, m, L; if ((a.pick = (a.pick || 0) - a.dt) < 0) {
+      a.pick = 0.4; L = []; for (i = 0; i < S.length; i++) { m = S[i]; m.d = hyp(m.x - px, m.z - pz); if (!m.held && m.d < 90 && m.hr < few && !(wet > 0.25 && m.move === "sit")) L.push(m); } L.sort(function (u, v) { return u.d - v.d; }); if (L.length > most) L.length = most;
+      var keep = a.here.filter(function (q) { return !q.held && (L.indexOf(q) >= 0 || q.d < 60 && q.hr < few && seen(a, q.x, q.z)); }); L.forEach(function (q) { if (keep.length >= most + 4 || keep.indexOf(q) >= 0) return; if (!a.fresh && q.d < 55 && seen(a, q.x, q.z)) return; if (a.walkers.some(function (w) { return hyp(w.x - q.x, w.z - q.z) < 0.7; })) return; keep.push(q); }); a.here = keep; a.fresh = false;
     } a.stand = a.here.length; for (i = 0; i < a.here.length; i++) { m = a.here[i]; if (m.move !== "sit" && hyp(m.x - px, m.z - pz) < 0.9) { var x = m.x + (m.x - px) * 0.1, z = m.z + (m.z - pz) * 0.1; if (!hits(a.P, x, z, 0.28).hit) { m.x = x; m.z = z; } } m.who.umbrella = wet > 0.25 && m.hr < 0.6 ? m.who.brolly : null; }
   }
 
@@ -428,10 +431,11 @@ LVS.CityLife = (function () {
     if (strays) strays.list.forEach(function (c) { var v = c.car; if (!v.isPlayer || !TWOW[c.k]) return; var g = v.mesh.position, s = Math.sin(v.yaw), k = Math.cos(v.yaw), b = c.k === "bike", z = b ? -0.26 : -0.24, l = -Math.sin(c.look.roll || 0) * 0.8; C.add(YOU, g.x - a.P.ox + s * z + k * l, g.y + (b ? 0.8 : 0.745), g.z - a.P.oz + k * z - s * l, v.yaw, b ? "ride" : "scoot", 0, true); });      // you, in the saddle
     for (i = 0; i < a.walkers.length; i++) { m = a.walkers[i]; C.add(m.who, m.x, m.y, m.z, m.yaw, m.move || "idle", m.ph); }
     for (i = 0; i < a.here.length; i++) { m = a.here[i]; C.add(m.who, m.x, m.y, m.z, m.yaw, m.who.umbrella ? "brolly" : m.move, m.who.umbrella ? 0.1 : m.ph + wtime * (m.move === "talk" ? 0.3 : 0.36), m.move === "sit"); }
+    if (LVS.Locals) LVS.Locals.draw(C, a.P.ox, a.P.oz);      // the residents far off, in the same crowd
     F.end(); C.end();
   }
   /* how many: more on a stronger machine, fewer at night and in a storm */
-  function many() { var q = LVS.Quality.draw(), h = mins() / 60, k = h < 5 ? 0.25 : h < 7 ? 0.6 : h > 22.5 ? 0.5 : 1, w = rain() > 0.5 ? 0.6 : 1; return { cars: Math.round((32 + 14 * q) * k * (A && A.P.key !== "mumbai" ? 0.85 : 1)), folk: Math.round((30 + 20 * q) * k * w), stand: Math.round(26 * (0.5 + 0.5 * k)), near: Math.round(17 * k), crowd: Math.round(11 * k * w) }; }
+  function many() { var q = LVS.Quality.draw(), h = mins() / 60, k = h < 5 ? 0.25 : h < 7 ? 0.6 : h > 22.5 ? 0.5 : 1, w = rain() > 0.5 ? 0.6 : 1; return { cars: Math.round((32 + 14 * q) * k * (A && A.P.key !== "mumbai" ? 0.85 : 1)), folk: Math.max(0, Math.round((30 + 20 * q) * k * w) - locals().length), stand: Math.round(26 * (0.5 + 0.5 * k)), near: Math.round(17 * k), crowd: Math.round(11 * k * w) }; }
   function update(dt, P) {
     if (!st || !LVS.StreetCars.ready()) return; var t0 = performance.now();
     if (A && A.P === P && A.ready && !P.dead) {
@@ -441,6 +445,8 @@ LVS.CityLife = (function () {
       standing(a, n.stand); walk(a, dt); drive(a, dt); reach(a, dt); draw(a);
     } mine(dt); spent = spent * 0.95 + (performance.now() - t0) * 0.05;
   }
+  // may somebody cross from here to there now? (world coordinates)
+  function mayCross(x0, z0, x1, z1) { var a = A; return !a || !a.ready || safe(a, { x: x0 - a.P.ox, z: z0 - a.P.oz, go: { x: x1 - a.P.ox, z: z1 - a.P.oz } }); }
   function init(s) { st = s; }
-  return { init: init, warm: warm, arrive: arrive, leave: leave, update: update, many: many, on: function (v) { off = !v; if (off) leave(); }, _: function () { return A; }, _strays: function () { return strays; }, cost: function () { return spent; } };
+  return { init: init, warm: warm, arrive: arrive, leave: leave, update: update, many: many, mayCross: mayCross, on: function (v) { off = !v; if (off) leave(); }, _: function () { return A; }, _strays: function () { return strays; }, cost: function () { return spent; } };
 })();

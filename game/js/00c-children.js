@@ -173,7 +173,7 @@ window.LVS = window.LVS || {};
     var ud = (src && src.userData) || {};
     if (ud.bodyKind && childBodyLine(ud.bodyKind)) return true;
     if (CHILD_FILE.test(String(ud.srcUrl || "")) || CHILD_FILE.test(String(ud.fileName || ""))) return true;
-    var P = LVS.Population, Rs = P && P.all ? P.all() : [];
+    var P = LVS.Population, Rs = P && P.all ? P.all().concat(LVS.Locals ? LVS.Locals.people() : []) : [];
     if (ud.residentId !== undefined) for (var i = 0; i < Rs.length; i++) if (Rs[i].id === ud.residentId && childPerson(Rs[i])) return true;
     var c = /^cast:(.+)$/.exec(modelId);
     if (c) for (var j = 0; j < Rs.length; j++) if (Rs[j].bodyOf === c[1] && childPerson(Rs[j])) return true;
@@ -462,7 +462,7 @@ window.LVS = window.LVS || {};
      js/06d-population.js setBody) has it made again, so rigWornByChild decides then. */
   function rigWearers(rig, st) {
     var P = LVS.Population, Cast = LVS.Cast, p = st && st.player, out = { res: [], castId: null, src: null, player: !!(p && p.rig === rig) };
-    if (P && P.all) P.all().forEach(function (R) { if (R && (R.rig === rig || (R.body && R.body.rig === rig))) out.res.push(R); });
+    if (P && P.all) P.all().concat(LVS.Locals ? LVS.Locals.people() : []).forEach(function (R) { if (R && (R.rig === rig || (R.body && R.body.rig === rig))) out.res.push(R); });
     if (out.player && p.resident && out.res.indexOf(p.resident) < 0) out.res.push(p.resident);
     if (Cast && Cast.recs) {
       if (rig._charId && Cast.recs[rig._charId]) out.castId = rig._charId;
@@ -519,7 +519,7 @@ window.LVS = window.LVS || {};
         var P = LVS.Population, cid = w.castId, cdef = (Cast.recs[cid] && Cast.recs[cid].def) || rig._castDef || null;
         if (cdef && (childFileNamed(cdef.fileName) || childFileNamed(cdef.file))) return false;     // its file says a child's (also while it is loaded)
         if (!src && cdef) src = { userData: { charId: cid, fileName: cdef.fileName, srcUrl: cdef.file } };
-        if (P && P.all && P.all().some(function (R) { return R && R.bodyOf === cid && !grownPerson(R, st); })) return false;
+        if (P && P.all && P.all().concat(LVS.Locals ? LVS.Locals.people() : []).some(function (R) { return R && R.bodyOf === cid && !grownPerson(R, st); })) return false;
         if (!MP || !MP.childModel || MP.childModel("cast:" + cid, src)) return false;
         known = true;
       }
@@ -625,7 +625,7 @@ window.LVS = window.LVS || {};
   function namesAChild(text, adultOf) {
     var t = Date.now(), P = LVS.Population;
     if (t - kidNames.at > 10000 && P) {
-      var n = P.all().filter(function (O) { return !adultOf(O) && O.first; }).map(function (O) { return O.first.replace(/[^\w]/g, ""); }).filter(Boolean);
+      var n = P.all().concat(LVS.Locals ? LVS.Locals.people() : []).filter(function (O) { return !adultOf(O) && O.first; }).map(function (O) { return O.first.replace(/[^\w]/g, ""); }).filter(Boolean);
       kidNames = { at: t, re: n.length ? new RegExp("\\b(" + n.join("|") + ")\\b", "i") : null };
     }
     return !!(kidNames.re && kidNames.re.test(text));
@@ -774,6 +774,8 @@ window.LVS = window.LVS || {};
   function mayHoldGrudge(R) { return R.role !== KID_ROLE; }
   // 🚗 a car hitting a child: they are shaken and cry, never hurt (js/03j-collide.js)
   function carHurts(who) { return who.role !== KID_ROLE; }
+  // 🩸 blood, and lying hurt till an ambulance comes: grown-ups only (js/06zb-blood.js, js/06zc-emergency.js)
+  function mayBleed(who) { return !!who && !childByLabel(who); }
   // 🌊 a child you play never drowns (a lifeguard helps them out); children never swim in the sea (js/03o-swim.js)
   function neverDrowns(R) { return !!(R && R.role === KID_ROLE); }
   function maySwim(R) { return R.role !== KID_ROLE; }
@@ -873,7 +875,7 @@ window.LVS = window.LVS || {};
     mayLove: mayLove, canKiss: canKiss, pairMovesOk: pairMovesOk, mayBeSeenUndressedBy: mayBeSeenUndressedBy, mayUndressAtAll: mayUndressAtAll, asksComfort: asksComfort,
     KID_REACTS: KID_REACTS, kidSafeReact: kidSafeReact, kidReactOk: kidReactOk, ROMANTIC: ROMANTIC, doerRefused: doerRefused, mayReceive: mayReceive,
     mayBeInScene: mayBeInScene, mayStayOnStage: mayStayOnStage, actionTargetOk: actionTargetOk, animationsRefused: animationsRefused,
-    mayBeHit: mayBeHit, mayHoldGrudge: mayHoldGrudge, carHurts: carHurts, neverDrowns: neverDrowns, maySwim: maySwim, aiMayReactToBare: aiMayReactToBare,
+    mayBeHit: mayBeHit, mayHoldGrudge: mayHoldGrudge, carHurts: carHurts, mayBleed: mayBleed, neverDrowns: neverDrowns, maySwim: maySwim, aiMayReactToBare: aiMayReactToBare,
     NO_OBJECTS: NO_OBJECTS,
     // 10. skills
     ADULT_MOVE: ADULT_MOVE, NO_KID_GESTURES: NO_KID_GESTURES, gestureKidSafe: gestureKidSafe, actionKidSafe: actionKidSafe, refForChild: refForChild,

@@ -78,6 +78,8 @@ LVS.Sight = (function () {
 
   /* ---------------- who is where ---------------- */
   function bldg(x, z) { return LVS.City && LVS.City.buildingAt ? LVS.City.buildingAt(x, z) : null; }
+  function real() { return !!LVS.Where && LVS.Where.place(); }      // in a real place with residents of its own?
+  function room(X, x, z) { return real() ? LVS.Where.of(X) : bldg(x, z); }      // (a real place: its rooms, js/06da-where.js)
   var _sid = 0;
   function idOf(X) {
     var s = S();
@@ -93,11 +95,11 @@ LVS.Sight = (function () {
     if (isPlayer(X)) {
       var p = s.player, car = p.inVehicle, m = car && car.mesh;
       var x = m ? m.position.x : p.x, z = m ? m.position.z : p.z;
-      return { x: x, z: z, y: (m ? m.position.y : p.y || 0), lv: car ? 0 : p.lv || 0, inside: car ? null : bldg(x, z) };
+      return { x: x, z: z, y: (m ? m.position.y : p.y || 0), lv: car ? 0 : p.lv || 0, inside: car ? null : room("player", x, z) };
     }
-    if (X && X.mesh && X.mesh.position && X.x === undefined) return { x: X.mesh.position.x, z: X.mesh.position.z, y: X.mesh.position.y, lv: 0, inside: bldg(X.mesh.position.x, X.mesh.position.z) };
-    var ins = X.inside !== undefined && X.first ? X.inside : bldg(X.x, X.z);
-    return { x: X.x, z: X.z, y: X.y || 0, lv: X.lv || 0, inside: ins || null };
+    if (X && X.mesh && X.mesh.position && X.x === undefined) return { x: X.mesh.position.x, z: X.mesh.position.z, y: X.mesh.position.y, lv: 0, inside: room(X.mesh.position, X.mesh.position.x, X.mesh.position.z) };
+    var ins = X.inside !== undefined && X.first ? X.inside : room(X, X.x, X.z);
+    return { x: X.x, z: X.z, y: X.y === undefined && X.mesh && real() ? X.mesh.position.y : X.y || 0, lv: X.lv || 0, inside: ins || null };
   }
   function yawOf(O) {
     if (isPlayer(O)) return S().player.yaw || 0;
@@ -112,7 +114,8 @@ LVS.Sight = (function () {
 
   /* ---------------- light ---------------- */
   // the main road and its footpaths, under the street lights (js/03-world.js)
-  function litAt(x, z) { return Math.abs(x) < 16 && Math.abs(z) < 165; }
+  // (a real place: its streets all have lamps)
+  function litAt(x, z) { return real() || Math.abs(x) < 16 && Math.abs(z) < 165; }
   function light(x, z, inside, h) {
     if (h === undefined) h = hour();
     if (inside) return h >= 0.5 && h < 5 ? { range: 7, word: "in the dim light of a dark room" } : { range: 14, word: "with the lights on indoors" };
@@ -132,6 +135,7 @@ LVS.Sight = (function () {
     var PH = LVS.Physics;
     if (!PH || !PH.segBlocked) return false;
     stats.segs++;
+    if (real()) return !LVS.Where.open(a, b);           // (its walls stand by the height, js/06da-where.js)
     return PH.segBlocked(a.x, a.z, b.x, b.z, a.lv || 0, opaque);
   }
 
@@ -142,7 +146,7 @@ LVS.Sight = (function () {
     var rel = Math.atan2(dx, dz) - yawOf(O); rel = Math.atan2(Math.sin(rel), Math.cos(rel));
     var ang = Math.abs(rel) * 180 / Math.PI, r = { seen: false, how: null, d: d, angle: ang, side: rel, light: L.word, range: L.range };
     if (d > Math.max(L.range, loud) && d > NEAR) return r;
-    var same = a.inside === b.inside && (a.lv || 0) === (b.lv || 0), zone = null, bl = blind(O);
+    var same = a.inside === b.inside && (a.lv || 0) === (b.lv || 0) && (!real() || LVS.Where.level(a, b)), zone = null, bl = blind(O);
     if (!bl && same) {
       if (ang <= CLEAR && d <= L.range) zone = "clear";
       else if (ang <= PERI && d <= L.range * 0.5) zone = "glimpse";
@@ -543,8 +547,9 @@ LVS.Sight = (function () {
   }
   function walkTo(R, x, z, faceYaw) {
     if (!free(R)) return false;
+    if (R.loc) { var q = LVS.Locals.step(R, x, z); x = q.x; z = q.z; if (Math.hypot(x - R.x, z - R.z) < 0.4) return turn(R, faceYaw, 6); LVS.Locals.touch(R); }      // (as far as the floor goes)
     var pp = LVS.Population; if (pp && pp.release) pp.release(R);
-    R.path = [{ x: x, z: z }]; R.state = "walk"; R.then = { act: R.act, face: faceYaw }; R.stuck = 0;
+    R.path = R.loc ? R.loc.approachPath(x, z, R) : [{ x: x, z: z }]; R.state = "walk"; R.then = { act: R.act, face: faceYaw }; R.stuck = 0;
     R._sightWalk = true; resume(R, 14);
     return true;
   }
@@ -594,7 +599,7 @@ LVS.Sight = (function () {
     var s = S(), out = { who: R.name || R.first || "someone", light: light(R.x, R.z, R.inside).word, range: light(R.x, R.z, R.inside).range, yaw: +yawOf(R).toFixed(2), face: R.sx ? R.sx.n + " " + level(R).toFixed(2) : "", sees: [] };
     var add = function (label, T) { var r = compute(R, T, { loud: 10 }); if (r.seen || r.how) out.sees.push({ who: label, how: r.how, d: +r.d.toFixed(1), angle: Math.round(r.angle), where: where(r) }); };
     if (s && !s.away) add("you", "player");
-    if (LVS.Population && LVS.Population.residents) LVS.Population.residents().forEach(function (O) { if (O !== R && O.root && !O.studioAway && Math.hypot(O.x - R.x, O.z - R.z) < 30) add(O.name, O); });
+    if (LVS.Population && LVS.Population.residents) (LVS.Population.near ? LVS.Population.near() : LVS.Population.residents()).forEach(function (O) { if (O !== R && O.root && !O.studioAway && Math.hypot(O.x - R.x, O.z - R.z) < 30) add(O.name, O); });
     ((s && s.peds) || []).forEach(function (q, i) { if (!q.off && Math.hypot(q.x - R.x, q.z - R.z) < 30) add("passer-by " + i, q); });
     return out;
   }

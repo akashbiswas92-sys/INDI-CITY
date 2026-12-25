@@ -77,7 +77,7 @@ LVS.Population = (function () {
     return f;
   }
   // a resident free to change body now (not played, bathing, undressed, riding, gone, in a borrowed or their own body)
-  function freeToRefit(R) { return !(R.played || R.bathing || R.undressed || R.state === "ride" || R.gone || R.body || R.bodyOf || (R.personal && R.personal.customSrc)); }
+  function freeToRefit(R) { return !(R.played || R.bathing || R.undressed || R.swim || R.gone || R.body || R.bodyOf || (R.personal && R.personal.customSrc)); }
   function refit(R) {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
@@ -141,7 +141,20 @@ LVS.Population = (function () {
         { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.95, hem: -0.1, fit: 0.016, fabric: "cotton", pal: "shirt", ci: [0] },
         { kind: "bottom", style: "trousers", waist: 0.8, leg: 1.0, fit: 0.024, fabric: "suit", pal: "pants", ci: [0] },
         { kind: "top", style: "blazer", neck: "v", vDepth: 0.3, sleeve: 0.97, hem: -0.7, fit: 0.04, fabric: "cotton", color: 0xf7f7f5, color2: 0xd0d0d0 },
-        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] }
+        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] },
+      // 🏥🚑🔧 (new uniforms go at the end: residents keep the number of theirs)
+      { name: "Nurse's whites", job: "nurse", pieces: [
+        { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.35, hem: -0.12, fit: 0.018, fabric: "canvas", color: 0xf6f7f6 },
+        { kind: "bottom", style: "trousers", waist: 0.82, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0xf2f3f2 },
+        { kind: "shoes", style: "loafer", color: 0xf0f0ee, color2: 0xe4e4e0 }] },
+      { name: "108 crew uniform", job: "paramedic", pieces: [
+        { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.35, hem: -0.12, fit: 0.018, fabric: "canvas", color: 0x9fc0dc },
+        { kind: "bottom", style: "trousers", waist: 0.82, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x1c2742 },
+        { kind: "shoes", style: "boot", color: 0x15161a, color2: 0x0c0d10 }] },
+      { name: "Mechanic's overalls", job: "mechanic", pieces: [
+        { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.35, hem: -0.12, fit: 0.018, fabric: "canvas", color: 0x33445c },
+        { kind: "bottom", style: "trousers", waist: 0.82, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x2a3444 },
+        { kind: "shoes", style: "sandal", color: 0x2a2018, color2: 0x2a2018 }] }
     ],
     woman: [
       // 🥻 the drape, the pleats and the pallu (js/05i-saree.js); colours: body, border, blouse
@@ -168,7 +181,19 @@ LVS.Population = (function () {
         { kind: "top", style: "tee", neck: "v", vDepth: 0.12, sleeve: 0.62, hem: -0.6, fit: 0.02, fabric: "cotton", pal: "salwar", ci: [0, 2] },
         { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.98, fit: 0.03, fabric: "cotton", pal: "salwar", ci: [1] },
         { kind: "top", style: "blazer", neck: "v", vDepth: 0.3, sleeve: 0.97, hem: -0.75, fit: 0.045, fabric: "cotton", color: 0xf7f7f5, color2: 0xd0d0d0 },
-        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] }
+        { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] },
+      { name: "Nurse's whites", job: "nurse", pieces: [
+        { kind: "top", style: "tee", neck: "crew", sleeve: 0.35, hem: -0.6, fit: 0.02, fabric: "canvas", color: 0xf6f7f6 },
+        { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0xf2f3f2 },
+        { kind: "shoes", style: "loafer", color: 0xf0f0ee, color2: 0xe4e4e0 }] },
+      { name: "108 crew uniform", job: "paramedic", pieces: [
+        { kind: "top", style: "tee", neck: "crew", sleeve: 0.35, hem: -0.12, fit: 0.02, fabric: "canvas", color: 0x9fc0dc },
+        { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x1c2742 },
+        { kind: "shoes", style: "boot", color: 0x15161a, color2: 0x0c0d10 }] },
+      { name: "Mechanic's overalls", job: "mechanic", pieces: [
+        { kind: "top", style: "tee", neck: "crew", sleeve: 0.35, hem: -0.12, fit: 0.02, fabric: "canvas", color: 0x33445c },
+        { kind: "bottom", style: "trousers", waist: 0.9, leg: 0.99, fit: 0.024, flare: 0.02, fabric: "canvas", color: 0x2a3444 },
+        { kind: "shoes", style: "sandal", color: 0x2a2018, color2: 0x2a2018 }] }
     ],
     boy: [
       { name: "T-shirt & shorts", pieces: [
@@ -398,7 +423,7 @@ LVS.Population = (function () {
     rig.root.position.set(R.x, R.y, R.z);
     rig.root.rotation.y = R.yaw;
     st.scene.add(rig.root);
-    R.rig = rig; R.root = rig.root;
+    R.rig = rig; R.root = rig.root; R.clips = {};       // (seat poses are fitted to the body: a new one is measured afresh)
     R.meshes = [];
     rig.root.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; R.meshes.push(o); } });
     R.shadow = true;
@@ -590,10 +615,12 @@ LVS.Population = (function () {
   /* ---------------- families ---------------- */
   function placesOf(kind) { return LVS.City.places().filter(function (p) { return p.kind === kind; }); }
 
-  function person(fam, kind, role, first, seed) {
+  /* one person, not yet anybody's neighbour: person() below adds them to the home district,
+     js/06dd-locals.js to a real place (R.loc: every function here hands them over to it) */
+  function make(fam, kind, role, first, seed, id) {
     var r = seeded(seed);
     var R = {
-      id: "r" + residents.length, family: fam, kind: kind, role: role, seed: seed,
+      id: id, family: fam, kind: kind, role: role, seed: seed,
       first: first, name: first + " " + fam.surname,
       skin: fam.skin * (0.96 + r() * 0.08), grey: role === "elder",
       height: (role === "elder" ? 0.96 : 0.95) + r() * 0.09, build: 0.94 + r() * 0.14,
@@ -603,6 +630,10 @@ LVS.Population = (function () {
     };
     var list = OUT[kind].filter(function (o) { return !o.job && (role === "elder" || !o.elder); });
     R.outfit = pick(r, list).idx;
+    return R;
+  }
+  function person(fam, kind, role, first, seed) {
+    var R = make(fam, kind, role, first, seed, "r" + residents.length);
     residents.push(R); fam.members.push(R);
     return R;
   }
@@ -670,6 +701,13 @@ LVS.Population = (function () {
       if (sl.job === "police" && Q.kind === "man") Q.outfit = OUT.man.filter(function (o) { return o.job === "police"; })[0].idx;
       LVS.Traffic.own(sl.i, Q);
     });
+    // the hospital's nurse, the 108 ambulance's pilot and paramedic (js/06zc-emergency.js), the garages' mechanics
+    // (js/03zj-garage.js): after everyone else, so that nobody already here changes jobs
+    var hosp = placesOf("hospital")[0], more = [];
+    if (hosp) more.push(["nurse", { place: hosp, sd: { via: [[4.5, 6], [4.5, 0.3], [14, 0.3], [14, -3.2]], spot: [12.4, -4.6, 0], pref: "woman" } }]);
+    if (hosp && LVS.Emergency) LVS.Emergency.posts().forEach(function (q) { more.push(["paramedic", q]); });
+    if (LVS.Garage) LVS.Garage.posts().forEach(function (q) { more.push(["mechanic", q]); });
+    more.forEach(function (q) { var H = hire(q[1].place, q[1].sd, q[0]); if (H) H.outfit = OUT[H.kind].filter(function (o) { return o.job === q[0]; })[0].idx; });
     // household roles: who cooks, the order of the morning baths, beds
     families.forEach(function (fam) {
       var M = fam.members;
@@ -740,7 +778,7 @@ LVS.Population = (function () {
   }
   // a move to another household (newlyweds); a family left empty is gone and its home free
   function movePerson(R, fam, famRole) {
-    var old = R.family; if (!fam || old === fam) return false;
+    var old = R.family; if (!fam || old === fam || R.loc) return false;
     var j = old.members.indexOf(R); if (j >= 0) old.members.splice(j, 1);
     if (old.cook === R) old.cook = old.members.filter(function (o) { return o.role !== "kid"; })[0] || old.members[0] || null;
     if (!old.members.length) { var k = families.indexOf(old); if (k >= 0) families.splice(k, 1); }
@@ -755,6 +793,7 @@ LVS.Population = (function () {
   }
   // a new body of R's kind (a child grown up, or into another age's body): the old one goes, the new one comes in the queue
   function rebody(R, keepForm) {
+    if (R.loc) return R.loc.rebody(R, keepForm);
     if (R.played) return false;
     if (!keepForm) R.form = null;               // chosen again for who they are now (js/06a-bodies.js)
     if (R.root && R.root.parent) R.root.parent.remove(R.root);
@@ -763,7 +802,7 @@ LVS.Population = (function () {
     return true;
   }
   function removePerson(R) {
-    if (!R || R.played) return false;
+    if (!R || R.played || R.loc) return false;
     release(R);
     var q = queue.indexOf(R); if (q >= 0) queue.splice(q, 1);
     var i = residents.indexOf(R); if (i >= 0) residents.splice(i, 1);
@@ -861,6 +900,33 @@ LVS.Population = (function () {
 
   /* ---------------- poses (clip frames for the animator) ---------------- */
   function F(o, base) { var f = Object.assign({}, base || {}); for (var k in o) f[k] = o[k]; return f; }
+  // astride a scooter or motorcycle: feet on its pegs, hands on its grips. The body is posed and measured,
+  // and the joints corrected until they meet, so it fits whatever the machine and the rider's size
+  function astride(rig, s, id, what, seat, hy) {
+    var D = LVS.Fleet && LVS.Fleet.model(id), S = D ? what === "drive" ? D.driver : D.seats[0] || D.driver : null; if (!S) return null;
+    var pg = S.bike.peg, hd = what === "drive" ? S.bike.hand : null, V = new THREE.Vector3(), W = new THREE.Vector3(), sit = D.kind === "scooter";
+    var f = { hipsY: hy, spineX: hd ? 0.1 : 0.05, headPitch: 0, thLX: -1.05, thLZ: sit ? 0.02 : 0.16, shLX: 1.2, uArmLX: hd ? -0.7 : -0.45, uArmLZ: 0.12, fArmLX: hd ? -0.5 : -0.75 };
+    function both(o) { o.thRX = o.thLX; o.thRZ = -o.thLZ; o.shRX = o.shLX; o.uArmRX = o.uArmLX; o.uArmRZ = -o.uArmLZ; o.fArmRX = o.fArmLX; o.headPitch = -o.spineX * 0.8; return o; }
+    function at(i, j) { rig.bones[i].getWorldPosition(V); if (j && rig.bones[j]) V.lerp(rig.bones[j].getWorldPosition(W), 0.6); return rig.root.worldToLocal(V).toArray().map(function (v) { return v * s; }); }
+    function pose() { LVS.Animator.update(rig, "pose", 0, rig._rp, { pose: { frames: [both(f), f], duration: 7, loop: true } }); rig.root.updateMatrixWorld(true); }
+    function fit(keys, lim, i, j, to) {        // damped least squares over three joint angles → how far off it ends (m)
+      var it, a, b, c, e, p, q, err = 9;
+      for (it = 0; it < 7; it++) {
+        pose(); p = at(i, j); e = to.map(function (v, n) { return v - p[n]; }); err = Math.hypot(e[0], e[1], e[2]); if (err < 0.012) break;
+        var J = keys.map(function (k) { var o = f[k]; f[k] = o + 0.05; pose(); q = at(i, j); f[k] = o; return q.map(function (v, n) { return (v - p[n]) / 0.05; }); });
+        var M = [0, 1, 2].map(function (r) { return [0, 1, 2].map(function (n) { return J[r][0] * J[n][0] + J[r][1] * J[n][1] + J[r][2] * J[n][2] + (r === n ? 0.002 : 0); }).concat(J[r][0] * e[0] + J[r][1] * e[1] + J[r][2] * e[2]); });
+        for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) if (b !== a) { q = M[b][a] / M[a][a]; for (c = a; c < 4; c++) M[b][c] -= M[a][c] * q; }
+        keys.forEach(function (k, n) { f[k] = Math.max(lim[n][0], Math.min(lim[n][1], f[k] + Math.max(-0.5, Math.min(0.5, M[n][3] / M[n][n])))); });
+      }
+      return err;
+    }
+    if (rig.root && rig.bones && rig.bones[19]) {
+      fit(["thLX", "thLZ", "shLX"], [[-1.9, -0.1], [-0.05, 0.5], [0.05, 2.4]], 19, 0, [pg[0], pg[1] + 0.085, pg[2] - S.z - 0.05]);
+      if (hd) for (var k = 0; k < 9 && fit(["uArmLX", "uArmLZ", "fArmLX"], [[-2.2, 0.3], [-0.3, 0.7], [-2, 0]], 13, 15, [hd[0], hd[1] + 0.02, hd[2] - S.z]) > 0.03; k++) f.spineX += 0.08;       // (short arms, a long tank: they lean forward)
+      both(f); if (hd) { f.fingL = f.fingR = 1.25; f.thumbL = f.thumbR = 0.6; }        // (fingers round the grips)
+    } else both(f);
+    return { pose: { frames: [f, Object.assign({}, f, { headY: 0.16 }), Object.assign({}, f, { headY: -0.12 }), f], duration: 7, loop: true } };
+  }
   // rig: the skeleton to pose (clothed or bare); s: its world scale
   function poseClip(cache, rig, s, name, seat) {
     var key = name + ":" + (seat || 0);
@@ -870,6 +936,7 @@ LVS.Population = (function () {
       uArmLX: -0.45, uArmRX: -0.45, fArmLX: -0.95, fArmRX: -0.95 };
     // "car…": a low car seat, legs stretched forward into the footwell (js/04d-traffic.js)
     if (name.indexOf("car") === 0) { name = name.slice(3); sit.thLX = sit.thRX = -1.55; sit.shLX = sit.shRX = 0.3; sit.spineX = -0.1; }
+    var bk = /^bike:(.+):(\w+)$/.exec(name); if (bk) { cache[key] = astride(rig, s, bk[1], bk[2], seat, hy); return cache[key]; }      // on a two-wheeler
     var stand = { hipsY: 0, spineX: 0, uArmLX: 0, uArmRX: 0, fArmLX: -0.15, fArmRX: -0.15 };
     var fr, dur = 3;
     if (name === "tv") { fr = [F({ headY: 0.06 }, sit), F({ headY: -0.04, spineX: 0.0 }, sit)]; dur = 7; }
@@ -900,6 +967,7 @@ LVS.Population = (function () {
       var nm = { uArmLX: -0.45, uArmRX: -0.45, uArmLZ: -0.25, uArmRZ: 0.25, fArmLX: -2.2, fArmRX: -2.2, headPitch: 0.15, spineX: 0.12 };
       fr = [F(nm, stand), F(F({ spineX: 0.32, headPitch: 0.3 }, nm), stand), F(nm, stand)]; dur = 5;
     } else if (name === "sleep") { fr = [F({ fArmLX: -0.3, fArmRX: -0.3 }, stand), F({ spineX: 0.03, fArmLX: -0.3, fArmRX: -0.3 }, stand)]; dur = 4.5; }
+    else if (name === "rest") { var fl = { headPitch: 0.1, uArmLX: 0.1, uArmRX: 0.1, uArmLZ: 0.1, uArmRZ: -0.1, fArmLX: 0.02, fArmRX: 0.02 }; fr = [F(fl, stand), F(F({ spineX: 0.03 }, fl), stand)]; dur = 4.5; }      // flat on the back, arms down on the bed (the residents of the real places)
     else return null;
     cache[key] = { pose: { frames: fr.concat([fr[0]]), duration: dur, loop: true } };
     return cache[key];
@@ -907,10 +975,11 @@ LVS.Population = (function () {
 
   /* ---------------- the daily schedule ---------------- */
   function within(h, a, b) { return h >= a && h < b; }
-  var JOB_HOURS = { shopkeeper: [9, 20], doctor: [8, 17], teacher: [8, 14.5], police: [8, 19], driver: [7, 21.5], motorist: [8, 20], busdriver: [6.5, 21.5] };
+  var JOB_HOURS = { shopkeeper: [9, 20], doctor: [8, 17], teacher: [8, 14.5], police: [8, 19], driver: [7, 21.5], motorist: [8, 20], busdriver: [6.5, 21.5], nurse: [8, 20], paramedic: [7, 21.5], mechanic: [8.5, 20] };
   // a trip out of the city by auto (js/04b-autos.js): to the temple, or an outing on the islands
   function tripDay(R, n, k) { return (clock.day + R.seed) % n === (k || 0) && !(R.noTripDay === clock.day); }
   function wanted(R, h) {
+    if (R.loc) return R.loc.wanted(R, h);      // someone of a real place (js/06dd-locals.js); so too in the functions below
     var j = R.jit || 0, cook = R.family.cook === R;
     if (R.goHome) return "tv";                 // heading home to get dressed (js/06l-react.js, js/06k-brain.js)
     var so = LVS.Society && LVS.Society.override ? LVS.Society.override(R, h) : null;   // an instructor's order, hunger, tiredness (js/06p-society.js)
@@ -977,6 +1046,7 @@ LVS.Population = (function () {
     }
  if (R.job.custom) return R.job.custom.name.toLowerCase() + " at " + (R.job.place.label || "work") + (R.job.custom.floor ? ", floor " + R.job.custom.floor : "");
     return k === "shopkeeper" ? "minding the " + (R.job.place.label || "shop").toLowerCase()
+      : k === "nurse" ? "looking after the ward at City Hospital" : k === "paramedic" ? "on call with the 108 ambulance" : k === "mechanic" ? "working at " + R.job.place.label
       : k === "doctor" ? "on duty at the hospital" : k === "teacher" ? "teaching at the school" : "on duty at the police station";
   }
   function nearestNode(h, x, z) {
@@ -988,6 +1058,7 @@ LVS.Population = (function () {
   /* 🚶 the way from (x, z) to a person: out of where you are, along the footpaths, in at their door,
      through the rooms (js/06c-cast.js "Approach") */
   function approachPath(x, z, T) {
+    if (T.loc) return T.loc.approachPath(x, z, T);
     var me = { x: x, z: z, exitPts: null, exitIn: null }, tb = LVS.City && LVS.City.buildingAt ? LVS.City.buildingAt(T.x, T.z) : null;
     var inCity = function (px, pz) { return pz > -211 && pz < 211 && px < 55 && px > -160; };
     if (!inCity(x, z) || !inCity(T.x, T.z)) return [{ x: T.x, z: T.z }];         // the islands: straight there
@@ -1029,6 +1100,7 @@ LVS.Population = (function () {
     return list[list.length - 1];
   }
   function release(R) {
+    if (R.loc) return R.loc.release(R);
     if (R.spotKey && R.spotHome && R.spotHome.occ && R.spotHome.occ[R.spotKey] === R) delete R.spotHome.occ[R.spotKey];
     var home = R.family.home.building;
     if (home.bathBy === R) home.bathBy = null;
@@ -1168,6 +1240,7 @@ LVS.Population = (function () {
   }
 
   function begin(R, act, teleport) {
+    if (R.loc) return R.loc.begin(R, act, teleport);
     if (R.ride && R.ride.driver) { if (act !== "work") { if (R.ride.traffic && LVS.Traffic) LVS.Traffic.endShift(R); else if (LVS.Autos) LVS.Autos.endShift(R); } return; }   // finishing the shift first
     if (R.ride) return;                                                                   // in the back of an auto: it carries on
     // undressed (js/06l-react.js): home and nowhere else (no errand, shift or plan sends them out) until dressed
@@ -1213,7 +1286,7 @@ LVS.Population = (function () {
       pts = toStand(R, end);
     } else if (act === "work") {
       var b = R.job.place.building, ib = intoBuilding(b, R.job.sd);
-      then = { act: act, at: b, exit: ib.exit, face: ib.face, pose: R.job.kind === "teacher" ? "teach" : "counter" };
+      then = { act: act, at: b, exit: ib.exit, face: ib.face, pose: R.job.sd && R.job.sd.pose || (R.job.kind === "teacher" ? "teach" : "counter") };
       end = ib.pts[ib.pts.length - 1];
       if (!teleport) pts = tripTo(R, R.job.place, ib);
     } else if (act === "school") {
@@ -1247,6 +1320,7 @@ LVS.Population = (function () {
     R.doing = doingText(R);
   }
   function arrive(R) {
+    if (R.loc) return R.loc.arrive(R);
     var t = R.then || {};
     R.state = "stay"; R.path = [];
     if (t.exit) { R.exitPts = t.exit; R.exitIn = t.at; }
@@ -1271,6 +1345,7 @@ LVS.Population = (function () {
     R.doing = doingText(R);
   }
   function doingText(R) {
+    if (R.loc) return R.loc.doingText(R);
     var a = R.act, walking = R.state === "walk";
     if (R.ride && R.ride.driver) return jobText(R);
     if (R.trip) {
@@ -1324,6 +1399,7 @@ LVS.Population = (function () {
     return D.shut(R.bathDoor) || R.bathWait > 4;
   }
   function startBath(R) {
+    if (R.loc) return false;                                       // nobody of a real place undresses, of any age
     if (KIDS.hasKidRole(R) || !R.root || R.played) return;         // 🛡 children never undress (js/00c-children.js)
     if (R.body) {                                                // a 3D body (theirs, or one they live in): clothes off
       if (!R.body.rig || !LVS.Wardrobe) return;
@@ -1361,6 +1437,67 @@ LVS.Population = (function () {
   }
 
   /* ---------------- per frame ---------------- */
+  /* a body where they are, doing what they do. i: their number in the list (spreads the work over the frames); d2: how far
+     off, squared; vis: near enough and not shut away in a building. For the people of a real place (js/06dd-locals.js) the
+     floor under them is R.floorY, and R.every (animated each so many frames) and R.shade (casts a shadow) are theirs to set.
+     Uses this frame's view, so only after update() has begun. */
+  function paint(R, i, d2, vis, dt) {
+    var shade = R.loc ? !!R.shade : d2 < 900;
+    var lying = !!(R.lie && R.state === "stay"), kl = R.ctl ? (R.ctlLie || 0) : 0;   // kl: knocked down
+    R.y = R.ride ? (R.rideY || 0) : (R.loc ? R.floorY : PH.groundY(R.x, R.z)) - (LVS.Sand && !R.inside ? LVS.Sand.sink(R.x, R.z, lying ? 0.5 : 1) : 0) + (lying ? R.lie + 0.1 * R.root.scale.y / 0.97 : 0.12 * kl);
+    if (kl && !R.ride && !(R.loc && R.inside)) { var kg = PH.groundY(R.x, R.z), kx = Math.sin(R.yaw), kz = Math.cos(R.yaw); R.y += (Math.max(kg, PH.groundY(R.x - kx * 0.85, R.z - kz * 0.85), PH.groundY(R.x - kx * 1.65, R.z - kz * 1.65)) - kg) * kl; }      // lying across a kerb: on it, not through it
+    R.here = vis;                      // on the street or in your room, in the picture or not (js/03j-collide.js)
+    if (vis) { sph.center.set(R.x, R.y + 0.9, R.z); vis = frustum.intersectsSphere(sph); }
+    var bare = !!((R.bathing || R.undressed) && !R.body && R.bare), draw = bare ? R.bare : R.rig;
+    R.root.visible = vis && !bare;
+    if (R.bare) R.bare.root.visible = vis && bare;
+    if (R.water) { R.water.visible = vis; if (vis) animateWater(R, st.elapsed + i * 0.37); }
+    if (!vis) return;
+    draw.root.rotation.order = "YXZ";
+    draw.root.position.set(R.x, R.y, R.z);
+    draw.root.rotation.set(lying ? -Math.PI / 2 : (R.swim && R.swimPitch !== undefined ? R.swimPitch : -Math.PI / 2 * kl), R.yaw, R.ride && R.ride.traffic && R.ride.traffic.c.lean || 0);      // (a rider leans with the bike)
+    var GF = !R.ctl && R.gest && LVS.Gestures ? LVS.Gestures.frame(R) : null;
+    var moving = R.ctl ? !!R.ctlMove : GF ? GF.moving : (R.state === "walk" && (R.vx || R.vz));
+    var spd = moving ? (R.ctl ? R.ctlSpeed : GF ? GF.speed : (R.act === "play" ? R.speed * 1.6 : R.speed)) : 0;
+    R.animT += dt * (moving ? Math.max(0.6, Math.min(1.6, spd / 1.3)) : 1);
+    // a body with its own clips does its day with them (js/06v-ownmoves.js)
+    // 🎞 your choices (js/06w-animset.js; never for a child), else the body's own clips
+    var us = LVS.AnimSet ? LVS.AnimSet.forResident(R, draw, { moving: moving, spd: spd, GF: GF, lying: lying }) : null;
+    var own = us ? (us.native ? us : null) : (LVS.OwnMoves && draw.native ? LVS.OwnMoves.pick(R, draw, { moving: moving, GF: GF, lying: lying }) : null);
+    var every = R.loc && R.every ? R.every : d2 < 625 ? 1 : (d2 < 2500 ? 2 : 4), fresh = false;
+    if (us && us.frames) {
+      if ((frame + i) % every === 0) {
+        LVS.Animator.update(draw, "pose", us.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: us.frames });
+        if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
+      }
+      var shu = shade; if (shu !== R.shadow) { R.shadow = shu; R.meshes.forEach(function (m) { m.castShadow = shu; }); }
+      return;
+    }
+    if (own) {
+      if ((frame + i) % every === 0) {
+        LVS.Animator.update(draw, "pose", own.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: { native: own.name, hipsY: own.hipsY } });
+        fresh = true;
+        if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
+      }
+      if (own.flat && !LVS.OwnMoves.place(R, draw, own, fresh) && !own.user) own = null;   // (your choice stays, as laid)
+      if (own) { var sh0 = shade; if (sh0 !== R.shadow) { R.shadow = sh0; R.meshes.forEach(function (m) { m.castShadow = sh0; }); } return; }
+    }
+    if ((frame + i) % every === 0) {
+      var clips = null, at = R.animT;
+      if (R.ctl) { clips = R.ctlClip || null; if (clips) at = R.ctlT; }
+      else if (GF && GF.clip) { clips = GF.clip; at = GF.t; }
+      else if (R.swim && LVS.Swim) clips = LVS.Swim.clip(R.swim.pose);         // swimming, treading water, thrashing
+      else if (!moving && (R.state === "stay" || R.state === "ride") && R.pose && !(R.talk && !R.seatH)) {
+        if (bare) clips = poseClip(R.bareClips, draw, draw.root.scale.y, R.pose, R.seatH);
+        else clips = poseClip(R.clips || (R.clips = {}), draw, draw.root.scale.y, R.loc && R.pose === "sleep" ? "rest" : R.pose, R.seatH);
+      }
+      LVS.Animator.update(draw, moving ? (spd > 2 ? "sprint" : "walk") : (clips ? "pose" : "idle"), at, R.body ? R.body.restPose : kinds[formOf(R)].restPose, clips);
+      if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);     // blinking, talking, looking (js/06e-talk.js)
+    }
+    var sh = shade;
+    if (sh !== R.shadow) { R.shadow = sh; R.meshes.forEach(function (m) { m.castShadow = sh; }); }
+  }
+
   var thinkT = 0;
   function update(dt) {
     if (!st) return;
@@ -1471,58 +1608,9 @@ LVS.Population = (function () {
         var ex = Math.max(bb.minX - px, 0, px - bb.maxX), ez = Math.max(bb.minZ - pz, 0, pz - bb.maxZ);
         vis = ex * ex + ez * ez < 16;
       }
-      var lying = !!(R.lie && R.state === "stay"), kl = R.ctl ? (R.ctlLie || 0) : 0;   // kl: knocked down
-      R.y = R.ride ? (R.rideY || 0) : PH.groundY(R.x, R.z) - (LVS.Sand && !R.inside ? LVS.Sand.sink(R.x, R.z, lying ? 0.5 : 1) : 0) + (lying ? R.lie + 0.1 * R.root.scale.y / 0.97 : 0.12 * kl);
-      if (vis) { sph.center.set(R.x, R.y + 0.9, R.z); vis = frustum.intersectsSphere(sph); }
-      var bare = !!((R.bathing || R.undressed) && !R.body && R.bare), draw = bare ? R.bare : R.rig;
-      R.root.visible = vis && !bare;
-      if (R.bare) R.bare.root.visible = vis && bare;
-      if (R.water) { R.water.visible = vis; if (vis) animateWater(R, st.elapsed + i * 0.37); }
-      if (!vis) continue;
-      draw.root.rotation.order = "YXZ";
-      draw.root.position.set(R.x, R.y, R.z);
-      draw.root.rotation.set(lying ? -Math.PI / 2 : (R.swim && R.swimPitch !== undefined ? R.swimPitch : -Math.PI / 2 * kl), R.yaw, 0);
-      var GF = !R.ctl && R.gest && LVS.Gestures ? LVS.Gestures.frame(R) : null;
-      var moving = R.ctl ? !!R.ctlMove : GF ? GF.moving : (R.state === "walk" && (R.vx || R.vz));
-      var spd = moving ? (R.ctl ? R.ctlSpeed : GF ? GF.speed : (R.act === "play" ? R.speed * 1.6 : R.speed)) : 0;
-      R.animT += dt * (moving ? Math.max(0.6, Math.min(1.6, spd / 1.3)) : 1);
-      // a body with its own clips does its day with them (js/06v-ownmoves.js)
-      // 🎞 your choices (js/06w-animset.js; never for a child), else the body's own clips
-      var us = LVS.AnimSet ? LVS.AnimSet.forResident(R, draw, { moving: moving, spd: spd, GF: GF, lying: lying }) : null;
-      var own = us ? (us.native ? us : null) : (LVS.OwnMoves && draw.native ? LVS.OwnMoves.pick(R, draw, { moving: moving, GF: GF, lying: lying }) : null);
-      var every = d2 < 625 ? 1 : (d2 < 2500 ? 2 : 4), fresh = false;
-      if (us && us.frames) {
-        if ((frame + i) % every === 0) {
-          LVS.Animator.update(draw, "pose", us.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: us.frames });
-          if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
-        }
-        var shu = d2 < 900; if (shu !== R.shadow) { R.shadow = shu; R.meshes.forEach(function (m) { m.castShadow = shu; }); }
-        continue;
-      }
-      if (own) {
-        if ((frame + i) % every === 0) {
-          LVS.Animator.update(draw, "pose", own.t, R.body ? R.body.restPose : kinds[formOf(R)].restPose, { pose: { native: own.name, hipsY: own.hipsY } });
-          fresh = true;
-          if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);
-        }
-        if (own.flat && !LVS.OwnMoves.place(R, draw, own, fresh) && !own.user) own = null;   // (your choice stays, as laid)
-        if (own) { var sh0 = d2 < 900; if (sh0 !== R.shadow) { R.shadow = sh0; R.meshes.forEach(function (m) { m.castShadow = sh0; }); } continue; }
-      }
-      if ((frame + i) % every === 0) {
-        var clips = null, at = R.animT;
-        if (R.ctl) { clips = R.ctlClip || null; if (clips) at = R.ctlT; }
-        else if (GF && GF.clip) { clips = GF.clip; at = GF.t; }
-        else if (R.swim && LVS.Swim) clips = LVS.Swim.clip(R.swim.pose);         // swimming, treading water, thrashing
-        else if (!moving && (R.state === "stay" || R.state === "ride") && R.pose && !(R.talk && !R.seatH)) {
-          if (bare) clips = poseClip(R.bareClips, draw, draw.root.scale.y, R.pose, R.seatH);
-          else clips = poseClip(R.clips || (R.clips = {}), draw, draw.root.scale.y, R.pose, R.seatH);
-        }
-        LVS.Animator.update(draw, moving ? (spd > 2 ? "sprint" : "walk") : (clips ? "pose" : "idle"), at, R.body ? R.body.restPose : kinds[formOf(R)].restPose, clips);
-        if (LVS.Talk && d2 < 625) LVS.Talk.face(R, draw, dt, d2);     // blinking, talking, looking (js/06e-talk.js)
-      }
-      var sh = d2 < 900;
-      if (sh !== R.shadow) { R.shadow = sh; R.meshes.forEach(function (m) { m.castShadow = sh; }); }
+      paint(R, i, d2, vis, dt);
     }
+    if (LVS.Locals) LVS.Locals.update(dt, px, pz);      // the people of the real places (js/06dd-locals.js)
     if (LVS.Talk) LVS.Talk.update(dt);
     if (LVS.Fight) LVS.Fight.update(dt);
     if (LVS.Ages) LVS.Ages.update(dt, px, pz);          // walking sticks, babies and toddlers (js/06q-ages.js)
@@ -1592,6 +1680,7 @@ LVS.Population = (function () {
   }
   /* ---------------- undressed by choice (an adult, at home, js/06k-brain.js comfort) ---------------- */
   function undress(R) {
+    if (R && R.loc) return false;                                // nobody of a real place undresses, of any age
     if (!R || KIDS.hasKidRole(R) || R.played || !R.root || R.bathing || R.undressed) return false;     // 🛡 children never undress (js/00c-children.js)
     if (R.personal && R.personal.customSrc) {                    // their own body: take the outfit off
       try { localStorage.setItem("lvs-outfit-name-res-" + R.id, ""); LVS.Wardrobe.removeCloth(R.personal.rig); } catch (e) { return false; }
@@ -1636,6 +1725,17 @@ LVS.Population = (function () {
   }
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
 
+  /* ---------------- who is about: home, and the real places ----------------
+     near(), folk(): the people of the world you are in (without, with the one you play). At home exactly residents() and
+     all(); in a real place with residents of its own, those of them who are there to be met: with a body, on your storey.
+     everyone(), everyFamily(): everybody anywhere, for looking somebody up. residents(), all() and families() stay home only. */
+  function there() { var L = LVS.Locals; return L && L.present() ? L : null; }
+  function unplayed() { return residents.filter(function (R) { return !R.played; }); }
+  function near() { var L = there(); return L ? L.near() : unplayed(); }
+  function folk() { var L = there(); return L ? L.folk() : residents; }
+  function everyone() { return LVS.Locals ? residents.concat(LVS.Locals.people()) : residents; }
+  function everyFamily() { return LVS.Locals ? families.concat(LVS.Locals.families()) : families; }
+
   /* ---------------- start ---------------- */
   function init(state) {
     if (started) return;
@@ -1677,6 +1777,7 @@ LVS.Population = (function () {
         queue.sort(function (a, b) { return Math.hypot(a.x - st.player.x, a.z - st.player.z) - Math.hypot(b.x - st.player.x, b.z - st.player.z); });
         ready = true;
         setTimeout(loadSlots, 3000);
+        if (LVS.Locals) LVS.Locals.init(st, LVS.Population);
         if (LVS.Talk) LVS.Talk.init(st, LVS.Population);
         if (LVS.Fight) LVS.Fight.init(st, LVS.Population);
       });
@@ -1685,10 +1786,13 @@ LVS.Population = (function () {
 
   return { init: init, update: update, ready: function () { return ready; },
     // talk, fights and faces never pick the resident you are playing
-    residents: function () { return residents.filter(function (R) { return !R.played; }); }, all: function () { return residents; },
+    residents: unplayed, all: function () { return residents; },
+    near: near, folk: folk, everyone: everyone, everyFamily: everyFamily,
+    // for js/06dd-locals.js: a person, their body, drawing it; is their outfit's body dressed and ready to copy?
+    make: make, embody: embody, paint: paint, dressed: function (k, oi) { return !!(kinds[k] && templates[tkey(k, oi)]); },
     families: function () { return families; }, kindRest: function (k) { return kinds[k] ? kinds[k].restPose : {}; }, kindOf: function (k) { return kinds[k]; },
     // back to the day's schedule (a driver whose auto is parked for the night)
-    resume: function (R) { R.ride = null; R.state = "stay"; begin(R, wanted(R, hourNow()), false); },
+    resume: function (R) { if (R.loc) return R.loc.resume(R); R.ride = null; R.state = "stay"; begin(R, wanted(R, hourNow()), false); },
     // a seated pose for any rig (you, riding in the back of an auto)
     rideClip: function (rig, s, name, seat) { return poseClip(rig._rideClips || (rig._rideClips = {}), rig, s, name, seat); },
     tripThere: tripThere, tripHome: tripHome,

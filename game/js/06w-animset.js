@@ -93,6 +93,7 @@ LVS.AnimSet = (function () {
       if (c.hitT > 0) return { slot: "hit", frac: (0.42 - c.hitT) / 0.42 };
       if (o.moving) return { slot: o.spd > 2 ? "run" : "walk" };
       if (c.move) return { slot: c.move.name === "kick" ? "kick" : "punch", frac: c.move.t / Math.max(0.1, c.move.dur) };
+      if (c.ems) return null;                     // (treating someone, pushing a stretcher, mending a car)
       if (R.ctlClip && c.mode !== "flee") return { slot: "guard" };
       return null;
     }
@@ -201,7 +202,7 @@ LVS.AnimSet = (function () {
     var r = resolve(A.v, p.rig); if (!r || r.game) return false;
     pAct = { v: A.v, start: st.elapsed, dur: Math.max(1.2, r.dur < 2 ? r.dur * 2 : r.dur) };
     if (A.pair && LVS.Population && LVS.Population.all) {      // a grown-up right beside you joins in
-      var near = LVS.Population.all().filter(function (O) { return O !== p.resident && idle(O) && !isChild(O) && Math.hypot(O.x - p.x, O.z - p.z) < 2.5; })
+      var near = LVS.Population.folk().filter(function (O) { return O !== p.resident && idle(O) && LVS.Where.level(O, "player") && !isChild(O) && Math.hypot(O.x - p.x, O.z - p.z) < 2.5; })
         .sort(function (a, b) { return Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z); })[0];
       if (near) { var mine = actionOf(near, A.name), v = (mine && mine.v) || A.v, rr = resolve(v, bodyOf(near));
         near.gest = { name: "x:" + A.name, xact: rr && !rr.game ? v : null, xname: A.name, clip: null, t: 0, dur: pAct.dur, face: { x: p.x, z: p.z }, keepTalk: !!near.talk }; }
@@ -245,7 +246,7 @@ LVS.AnimSet = (function () {
      w: "all" (every grown-up resident), "res:<id>" (one resident),
         "cast:<id>" (a 3D character you play), "play:<id>" (a resident you play) */
   var SEL = "width:100%;padding:5px 6px;border-radius:8px;background:#221d33;color:#fff;border:1px solid rgba(255,255,255,0.22);font:12px system-ui;";
-  function people() { var P = LVS.Population; return P && P.all ? P.all().filter(function (R) { return !isChild(R) && !R.gone; }) : []; }
+  function people() { var P = LVS.Population; return P && P.all ? P.all().concat(LVS.Locals ? LVS.Locals.people() : []).filter(function (R) { return !isChild(R) && !R.gone; }) : []; }
   function resById(id) { return people().filter(function (R) { return String(R.id) === String(id); })[0] || null; }
   function isPl(w) { return w.indexOf("cast:") === 0 || w.indexOf("play:") === 0; }
   function allowed(w) { return w === "all" || isPl(w) && !(w.indexOf("play:") === 0 && !resById(w.slice(5))) || w.indexOf("res:") === 0 && !!resById(w.slice(4)); }

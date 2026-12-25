@@ -68,6 +68,8 @@ LVS.Fight = (function () {
     block: { u: [0.15, -0.3, 0.95], f: [-0.4, 0.92, 0.05], n: [-0.25, 0, -1] },
     punch: { u: [-0.06, 0.1, 1], f: [-0.06, 0.12, 1], n: [0, -1, 0] },
     hook: { u: [0.7, 0.05, 0.7], f: [-0.85, 0.12, 0.5], n: [0, -1, 0] },
+    push: { u: [0.12, -0.86, 0.36], f: [-0.05, -0.38, 0.92], n: [0, -1, 0] },      // pushing a stretcher, and guiding its front (js/06zc-emergency.js)
+    pull: { u: [0.2, -0.95, -0.24], f: [0.02, -0.97, -0.2], n: [-1, 0, 0] },
     hang: null
   };
   function armsFor(name, t, dur, hitAt) {
@@ -198,7 +200,7 @@ LVS.Fight = (function () {
   // people you can hit: adults standing up (never children)
   function targets() {
     var out = [];
-    if (P) P.residents().forEach(function (R) {
+    if (P) P.near().forEach(function (R) {
       if (!R.root || !KIDS.mayBeHit(R) /* 🛡 js/00c-children.js */ || R.bathing || (R.lie && R.state === "stay") || (R.ctl && R.ctlLie > 0.2)) return;
       out.push({ x: R.x, z: R.z, R: R });
     });
@@ -215,6 +217,7 @@ LVS.Fight = (function () {
       if (d > range) return;
       var a = Math.atan2(dx, dz) - p.yaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
       if (a > cone) return;
+      if (t.R && t.R.loc && !LVS.Where.open("player", t.R)) return;      // (not through a wall)
       var s = d + a * 0.8;
       if (s < bs) { bs = s; best = t; }
     });
@@ -253,17 +256,24 @@ LVS.Fight = (function () {
     seen(by && by.first ? (me.byPolice ? "police officer " + by.name + " beat {you} down and arrested them" : by.name + " knocked {you} out cold") : "{you} collapsed, knocked out", p.x, p.z);
     if (by && by.first) shout(by, by.ctl && by.ctl.police ? "Got you. You're coming to the station." : pickR(["That'll teach you!", "Don't mess with us again!", "Stay down!"]));
   }
+  // in a real place: its own clinic or police station if its residents have one, else where the train sets you down
+  function wakeAt(police) {
+    var B = LVS.Bharat, k = B && B.current(), D = k && B.PLACES[k]; if (!D) return null;
+    var q = LVS.Locals && LVS.Locals.place(police ? "police" : "clinic"), x = q ? q.x : D.ox + D.spawn[0], z = q ? q.z : D.oz + D.spawn[1], c = PH.resolveCircle(x, z, 0.4);
+    return { x: c.x, z: c.z, label: q && q.label };
+  }
   function wakeUp() {
-    var p = st.player, P2 = LVS.City.places(), police = me.byPolice;
-    var pl = P2.filter(function (q) { return q.kind === (police ? "police" : "hospital"); })[0];
+    var p = st.player, P2 = LVS.City.places(), police = me.byPolice, far = wakeAt(police);
+    var pl = far || P2.filter(function (q) { return q.kind === (police ? "police" : "hospital"); })[0];
     var fee = police ? 250 : 100;
     st.cash = Math.max(0, (st.cash || 0) - fee);
     var cp = LVS.State.$("cash-pill"); if (cp) cp.textContent = "$" + st.cash.toLocaleString();
-    if (pl) { p.x = pl.x; p.z = pl.z + 0.0; p.y = PH.groundY(p.x, p.z); p.yaw = Math.PI; }
+    if (pl) { p.x = pl.x; p.z = pl.z + 0.0; p.y = PH.groundY(p.x, p.z); p.yaw = Math.PI; if (far) p.lv = 0; }
     me.hp = me.max; me.down = 0; me.lie = 0;
     st.wanted = 0; st.wantedTimer = 0;
     fighters.slice().forEach(function (R) { release(R); });
-    showOverlay(police ? "🚓 Arrested. Fined ₹250 at the police station." : "🏥 You were knocked out. Treated at City Hospital — ₹100.");
+    if (far) showOverlay(police ? "🚓 Arrested. Fined ₹250 at " + (far.label || "the nearest police station") + "." : "🏥 You were knocked out. Treated at " + (far.label || "the nearest clinic") + " — ₹100.");
+    else showOverlay(police ? "🚓 Arrested. Fined ₹250 at the police station." : "🏥 You were knocked out. Treated at City Hospital — ₹100.");
   }
 
   /* ================= residents ================= */
@@ -288,8 +298,13 @@ LVS.Fight = (function () {
     R.ctl = null; R.ctlLie = 0; R.ctlMove = false; R.ctlClip = null; R.state = "stay";
     try { P._begin(R, P._wanted(R, hour()), false); } catch (e) {}
   }
+  // to (x, z), or as near as the walls let them: someone of a real place stays on their own floor, in their own building
+  function put(R, x, z) {
+    var q = R.loc ? LVS.Locals.step(R, x, z) : PH.resolveCircle(x, z, 0.25); R.x = q.x; R.z = q.z;
+  }
   function hitResident(R, dmg, px, pz) {
-    if (R.ride) return;          // in an auto's seat (driving it, or a fare): never hit, knocked down or sent running there
+    if (R.loc) LVS.Locals.touch(R);
+    if (R.ride || R.ctl && R.ctl.ems) return;          // (at work with the ambulance or a repair) in an auto's seat (driving it, or a fare): never hit, knocked down or sent running there
     lastTarget = R; lastTargetT = now();
     var fresh = !R.ctl;
     if (fresh) {
@@ -304,14 +319,21 @@ LVS.Fight = (function () {
     var c = R.ctl;
     if (LVS.SoftBody && R.rig) LVS.SoftBody.poke(R.rig, Math.min(2, 0.5 + dmg / 15));
     c.hp -= dmg; c.hitT = 0.4; c.move = null; c.calm = 0;
-    R.x += px; R.z += pz;
-    var rs = PH.resolveCircle(R.x, R.z, 0.25); R.x = rs.x; R.z = rs.z;
+    put(R, R.x + px, R.z + pz);
     if (c.hp <= 0 && c.mode !== "down") {
       c.mode = "down"; c.downT = 7 + Math.random() * 4; c.hitT = 0;
       seen("{you} knocked " + R.name + " to the ground", R.x, R.z);
       st.wanted = Math.min(3, (st.wanted || 0) + 1); st.wantedTimer = 0;
       if (LVS.Audio.thud) LVS.Audio.thud();
+      if (LVS.Blood) LVS.Blood.hurt(R, R.x, R.z, px, pz, 0.1);
     } else if (!fresh && c.mode !== "fight" && c.mode !== "down" && Math.random() < 0.15) shout(R, "Stop! Please!");
+  }
+  // knocked off their feet with nobody to blame: by the traffic (js/03j-collide.js)
+  function floor(w, px, pz) {
+    if (!w || !KIDS.mayBeHit(w) || w.ride || w.ctl && (w.ctl.ems || w.ctl.mode === "down")) return false; px = px || 0; pz = pz || 0;
+    if (w.mesh && !w.first) { if (w.ko) return false; w.x += px; w.z += pz; w.ko = { t: 0, dur: 8, yaw: w.mesh.rotation.y }; w.off = true; koPeds.push(w); }
+    else { take(w, "down"); w.ctl.mode = "down"; w.ctl.hp = 0; w.ctl.downT = 9; w.ctl.hitT = 0; if (w.loc) LVS.Locals.touch(w); put(w, w.x + px, w.z + pz); }
+    if (LVS.Audio.thud) LVS.Audio.thud(); return true;
   }
   /* family steps in; bystanders shout and keep away; children run.
      👁 With real sight (js/06s-sight.js) only those who see the fight, or hear it (a fight is
@@ -319,7 +341,8 @@ LVS.Fight = (function () {
   function rally(V) {
     var said = 0, kidSaid = 0, SG = LVS.Sight && LVS.Sight.on() ? LVS.Sight : null;
     function say(O, t, kid) { if (kid ? kidSaid++ < 1 : said++ < 3) shout(O, t); }
-    P.residents().forEach(function (O) {
+    P.near().forEach(function (O) {
+      if (V.loc && !LVS.Where.level(O, V)) return;
       if (O === V || !O.root || O.ctl || O.ride || O.bathing || O.studioAway || (O.lie && O.state === "stay")) return;
       var d = Math.hypot(O.x - V.x, O.z - V.z);
       if (SG && d < 22) {
@@ -341,7 +364,7 @@ LVS.Fight = (function () {
   function callPolice() {
     if (!(st.wanted > 0) || st.away) return;                  // 🎬 away in a studio: nobody knows where you are
     var p = st.player;
-    P.residents().forEach(function (R) {
+    P.near().forEach(function (R) {
       if (!R.root || !R.job || R.job.kind !== "police" || R.ctl || R.ride || (R.lie && R.state === "stay") || R.bathing) return;
       if (Math.hypot(R.x - p.x, R.z - p.z) > 160) return;
       take(R, "fight", { police: true, hp: 90, max: 90 });
@@ -405,12 +428,11 @@ LVS.Fight = (function () {
   function move(R, ax, az, spd, dt) {
     if (!ax && !az) { R.ctlClip = null; return; }
     var ox = R.x, oz = R.z; if (LVS.Sand) spd *= LVS.Sand.pace(R.x, R.z, spd > 2.6);
-    R.x += ax * spd * dt; R.z += az * spd * dt;
-    var rs = PH.resolveCircle(R.x, R.z, 0.25); R.x = rs.x; R.z = rs.z;
+    put(R, R.x + ax * spd * dt, R.z + az * spd * dt);
     // blocked by a wall for a while: give up
     var c = R.ctl;
     if (c) { if (Math.hypot(R.x - ox, R.z - oz) < spd * dt * 0.3) c.stuck = (c.stuck || 0) + dt; else c.stuck = 0; if (c.stuck > 2.5) { release(R); return; } }
-    var so = st.instructor || st.away ? null : PH.separate(R.x, R.z, 0.25, st.player.x, st.player.z, 0.35); if (so) { R.x = so.x; R.z = so.z; }
+    var so = st.instructor || st.away ? null : PH.separate(R.x, R.z, 0.25, st.player.x, st.player.z, 0.35); if (so && R.loc) put(R, so.x, so.z); else if (so) { R.x = so.x; R.z = so.z; }
     if (LVS.Islands && LVS.Islands.stand && !LVS.Islands.stand(R.x, R.z)) { R.x = ox; R.z = oz; }      // never off into the sea
     R.face = Math.atan2(ax, az);
     R.ctlMove = true; R.ctlSpeed = spd; R.ctlClip = null;
@@ -433,12 +455,13 @@ LVS.Fight = (function () {
   }
   function stepPeds(dt) {
     for (var i = koPeds.length - 1; i >= 0; i--) {
-      var q = koPeds[i], k = q.ko;
+      var q = koPeds[i], k = q.ko; if (!k) { koPeds.splice(i, 1); continue; } if (k.held) continue;      // (in the ambulance crew's hands)
       k.t += dt;
       var lie = k.t < k.dur - 0.6 ? Math.min(1, k.t * 2.5) : Math.max(0, (k.dur - k.t) / 0.6);
       q.mesh.rotation.order = "YXZ";
       q.mesh.rotation.set(-Math.PI / 2 * lie, k.yaw, 0);
-      q.mesh.position.set(q.x, PH.groundY(q.x, q.z) + 0.12 * lie, q.z);
+      var kx = Math.sin(k.yaw), kz = Math.cos(k.yaw), g0 = PH.groundY(q.x, q.z), g1 = Math.max(g0, PH.groundY(q.x - kx * 0.85, q.z - kz * 0.85), PH.groundY(q.x - kx * 1.65, q.z - kz * 1.65));
+      q.mesh.position.set(q.x, g0 + (g1 - g0 + 0.12) * lie, q.z);
       if (k.t >= k.dur) {
         q.mesh.rotation.set(0, k.yaw, 0); q.ko = null; q.off = false; q.fightHp = 40;
         if (q.mind) { q.mind.state = "flee"; q.mind.fleeT = 4; }
@@ -550,6 +573,7 @@ LVS.Fight = (function () {
     for (var i = fighters.length - 1; i >= 0; i--) {
       var R = fighters[i];
       if (!R.ctl) { fighters.splice(i, 1); continue; }
+      if (R.loc && (LVS.Locals.present() !== R.plKey || !R.root)) { release(R); continue; }      // their place is gone
       stepResident(R, dt);
     }
     fighters.forEach(function (R) {
@@ -607,5 +631,5 @@ LVS.Fight = (function () {
   function provoke(R) { if (!R || !KIDS.mayBeHit(R) /* 🛡 a child never fights: js/00c-children.js */ || R.ctl || R.ride) return; take(R, "fight"); }
   function flee(R) { if (!R || R.ctl || R.ride) return; take(R, "flee"); }
   return { init: init, update: update, punch: punch, act: act, playerAnim: playerAnim, provoke: provoke, flee: flee, calmAll: function () { fighters.slice().forEach(function (R) { release(R); }); },
-    _me: me, _fighters: function () { return fighters; }, _hitResident: hitResident, _hurtPlayer: hurtPlayer };
+    _me: me, _fighters: function () { return fighters; }, _hitResident: hitResident, _hitPed: hitPed, floor: floor, poseArms: poseArms, CLIP: CLIP, _hurtPlayer: hurtPlayer };
 })();

@@ -2086,7 +2086,7 @@ LVS.Face = (function () {
       if (q.off || !q.cust || !q.cust.rig || !q.mesh || !q.mesh.visible) return;
       list.push({ kind: "ped", ref: q, rig: q.cust.rig, yaw: function () { return q.mesh.rotation.y; } });
     });
-    var res = LVS.Population && LVS.Population.residents ? LVS.Population.residents() : [];
+    var res = LVS.Population && LVS.Population.near ? LVS.Population.near() : [];
     res.forEach(function (R) {
       if (!R.rig || !R.root || !R.root.visible || R.bathing) return;
       list.push({ kind: "res", ref: R, rig: R.rig, yaw: function () { return R.root.rotation.y; } });

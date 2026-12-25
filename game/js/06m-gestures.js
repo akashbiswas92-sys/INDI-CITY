@@ -159,6 +159,8 @@ LVS.Gestures = (function () {
     if (R.state === "walk") { R.gestResume = true; R.vx = R.vz = 0; }
     return Promise.resolve(true);
   }
+  // someone of a real place only moves along the floor they are on, never through a wall (js/06dd-locals.js); anybody else as ever
+  function shift(R, dx, dz) { if (!R.loc) { R.x += dx; R.z += dz; return; } var q = LVS.Locals.step(R, R.x + dx, R.z + dz); R.x = q.x; R.z = q.z; }
   function posOf(T) { return T === "player" ? { x: st.player.x, z: st.player.z } : { x: T.x, z: T.z }; }
   function interact(R, T, kind) {
     var P = PAIRS[norm(kind)];
@@ -187,7 +189,7 @@ LVS.Gestures = (function () {
       if (T === "player") {
         if (!st.player.inVehicle) { st.player.x += dx / d * P.shove; st.player.z += dz / d * P.shove; }
       } else if (T.root) {
-        T.x += dx / d * P.shove; T.z += dz / d * P.shove;
+        shift(T, dx / d * P.shove, dz / d * P.shove);
         if (LVS.Talk && LVS.Talk.shout && Math.random() < 0.8) LVS.Talk.shout(T, ["Hey! Don't push me!", "Arre! What's your problem?", "Oye! Watch it!"][Math.floor(Math.random() * 3)]);
       }
     }, LIB[P.me].dur * 450);
@@ -201,11 +203,11 @@ LVS.Gestures = (function () {
     if (G.approach) {
       var T = G.target, q = posOf(T), dx = q.x - R.x, dz = q.z - R.z, d = Math.hypot(dx, dz);
       G.t += dt;
-      if ((T !== "player" && busy(T)) || G.t > 9 || d > 25) { end(R); return; }
+      if ((T !== "player" && busy(T)) || G.t > 9 || d > 25 || !LVS.Where.level(T, R)) { end(R); return; }
       if (d <= G.pair.reach) { R.face = Math.atan2(dx, dz); startPair(R); return; }
       var sp = Math.min(d - G.pair.reach + 0.01, (R.speed || 1.2) * dt);
       R.vx = dx / d * R.speed; R.vz = dz / d * R.speed;
-      R.x += dx / d * sp; R.z += dz / d * sp;
+      shift(R, dx / d * sp, dz / d * sp);
       R.face = Math.atan2(dx, dz);
       G.moving = true;
       return;

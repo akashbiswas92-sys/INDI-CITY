@@ -712,7 +712,7 @@ LVS.ModelParts = (function () {
     var P = LVS.Population;
     if (P && P.ready && P.ready() && P.all) {
       var cand = [];
-      P.all().forEach(function (R) {
+      P.everyone().forEach(function (R) {
         if (!R.rig || !R.root || R.played || !R.root.parent || R.rig.isProcedural || (p && R.rig === p.rig)) return;
         if (kidR(R)) return;                                   // 🛡 (and refused again when put on: sync, makeInst, every frame)
         var src = (R.body && R.body.customSrc) || (R.personal && R.personal.customSrc) || null, id = src ? modelIdOf(src) : "body:" + (R.form || R.kind), c = lv[id];

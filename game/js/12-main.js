@@ -430,6 +430,7 @@ LVS.Main = (function () {
       if (window.showToast) window.showToast("Children stay dressed", 1600);
       return;
     }
+    if (p.resident && p.resident.loc && isBare(o)) { if (window.showToast) window.showToast("They stay dressed here", 1600); return; }      // (nobody of a real place undresses, js/06dd-locals.js)
     localStorage.setItem(outfitKey(), o ? o.name : "");
     if (!o) removeCloth(p.rig); else dressHero(p.rig, p.joints, o);
     renderWardrobe();
@@ -623,6 +624,7 @@ LVS.Main = (function () {
   function autoStep(st, p, aw, dt) {
     var R = aw.R, P = LVS.Population;
     if (!R || R.x == null || R.played || p.inVehicle) { st.autoWalk = null; return null; }
+    if (R.loc) return walkToLocal(st, p, aw, dt);
     var dR = Math.hypot(R.x - p.x, R.z - p.z);
     if (dR < 1.3) { st.autoWalk = null; p.yaw = Math.atan2(R.x - p.x, R.z - p.z); if (window.showToast) window.showToast("You're next to " + R.first + " (T to talk)", 1800); return null; }
     aw.plan -= dt;
@@ -647,27 +649,61 @@ LVS.Main = (function () {
     st.sprintAuto = dR > 40;
     return { ix: Math.sin(a), iz: Math.cos(a), mag: 1 };
   }
+  /* 🚶 to a resident of a real place (js/06dd-locals.js): from one point of the way to the next, a door, the stairs, their
+     storey. Heights count: under their feet is not beside them. Never through a wall or a floor: when stuck, the way is
+     asked for again from where you are, and after a while you stand and are told where they are. */
+  function walkToLocal(st, p, aw, dt) {
+    var R = aw.R, L = LVS.Locals, say = function (t) { st.autoWalk = null; if (window.showToast) window.showToast(t, 2600); return null; };
+    if (L.present() !== R.plKey) { st.autoWalk = null; return null; }
+    L.touch(R); aw.plan -= dt;
+    if (!aw.g || aw.plan <= 0) { aw.g = L.goal(R, p); aw.plan = 0.3; }
+    var g = aw.g, at = R.inside && R.inside.label ? R.first + " is inside: " + R.inside.label : R.first + " can't be reached just now";
+    if (!g) return say(at);
+    var d = Math.hypot(g.x - p.x, g.z - p.z), level = Math.abs(g.y - p.y) < 1.2;
+    if (!g.leg && level && d < 1.3) { p.yaw = Math.atan2(R.x - p.x, R.z - p.z); return say("You're next to " + R.first + " (T to talk)"); }
+    // at the last point there is and it isn't them (a flat not open to us yet): wait there a little
+    if (d < 0.5) { aw.wait = (aw.wait || 0) + dt; if (aw.wait > 6) return say(at); return { ix: 0, iz: 0, mag: 0 }; }
+    aw.wait = Math.max(0, (aw.wait || 0) - dt * 0.5);
+    aw.t += dt;
+    if (aw.t > 1.5) {
+      var mv = Math.hypot(p.x - aw.lx, p.z - aw.lz); aw.lx = p.x; aw.lz = p.z; aw.t = 0;
+      if (mv < 0.5) { aw.side = -(aw.side || 1); aw.plan = 0; if (++aw.stuck >= 8) return say("Can't find the way. " + at); } else aw.stuck = Math.max(0, aw.stuck - 1);
+    }
+    var dir = Math.atan2(g.x - p.x, g.z - p.z), PH = LVS.Physics;
+    var free = function (a) { return !PH.resolveCircle(p.x + Math.sin(a) * 0.5, p.z + Math.cos(a) * 0.5, 0.26, 0, 0, p.y).hit; };
+    if (d > 0.6 && !free(dir)) {
+      var side = aw.side || 1, turns = [0.4, 0.8, 1.2, 1.7, 2.3];
+      for (var i = 0; i < turns.length * 2; i++) { var tr = turns[i >> 1] * (i & 1 ? -side : side); if (free(dir + tr)) { dir += tr; break; } }
+    }
+    var a = dir - st.camYaw;
+    st.sprintAuto = d > 40 && !R.inside;
+    return { ix: Math.sin(a), iz: Math.cos(a), mag: d < 1.2 ? 0.55 : 1 };
+  }
   /* Safety net: if anything (a shove, a knock-back, a bad animation frame) leaves you somewhere
      you could never walk to (open sea, NaN, far off the map), you're put back where you last stood. */
   var safeP = null;
   function keepSafe(st, p) {
-    var bad = !isFinite(p.x) || !isFinite(p.z) || !isFinite(p.y) || Math.abs(p.x) > 5000 || Math.abs(p.z) > 5000 || p.y < -20;
+    var bad = !isFinite(p.x) || !isFinite(p.z) || !isFinite(p.y) || Math.abs(p.x) > 6000 || Math.abs(p.z) > 5000 || p.y < -20;
     // off the land: on the ferry's deck (js/03n-ferry.js), or in the sea, swimming (js/03o-swim.js)
     if (!bad && LVS.Islands && LVS.Islands.stand && !LVS.Islands.stand(p.x, p.z) && !p.ferry && !p.swim &&
       !(LVS.Swim && LVS.Islands.sea && LVS.Islands.sea(p.x, p.z) && LVS.Swim.begin(st, p))) bad = true;
     if (bad) {
       p.ferry = null; p.swim = null;
       // where you last stood, if that's near (a shove that went too far); else the nearest land
+      var here = LVS.Bharat && LVS.Bharat.current() || "home"; if (safeP && safeP.w !== here) safeP = null;      // (that ground went with its place)
       var near = safeP && isFinite(p.x) && isFinite(p.z) && Math.hypot(p.x - safeP.x, p.z - safeP.z) < 60;
       var land = !near && isFinite(p.x) && isFinite(p.z) ? nearestLand(p.x, p.z) : null;
       if (land) { p.x = land.x; p.z = land.z; p.lv = 0; p.y = LVS.Physics.groundY(p.x, p.z); }
       else if (safeP) { p.x = safeP.x; p.z = safeP.z; p.y = safeP.y; p.lv = safeP.lv; }
-      else { p.x = 0; p.z = 0; p.y = LVS.Physics.groundY(0, 0); p.lv = 0; }
+      else {      // nothing known: where this place begins, or where you were at home
+        var PL = here !== "home" && LVS.Bharat.PLACES[here], q = PL ? { x: PL.ox + PL.spawn[0], z: PL.oz + PL.spawn[1] } : LVS.Cast && LVS.Cast.homeSpot && LVS.Population ? LVS.Cast.homeSpot() : { x: 0, z: 0 };
+        p.x = q.x; p.z = q.z; p.y = LVS.Physics.groundY(p.x, p.z); p.lv = 0;
+      }
       p.vy = 0; p.onGround = true;
       if (p.root) { p.root.position.set(p.x, p.y, p.z); p.root.visible = !st.instructor; }
       return;
     }
-    if (p.onGround && !p.swim && !p.ferry) safeP = { x: p.x, z: p.z, y: p.y, lv: p.lv || 0 };
+    if (p.onGround && !p.swim && !p.ferry) safeP = { x: p.x, z: p.z, y: p.y, lv: p.lv || 0, w: LVS.Bharat && LVS.Bharat.current() || "home" };
     // ...and your body never just vanishes: still in the scene, shown, and never frustum-culled
     // (a skinned body's bounds are worked out once; a hit, a fall or a clip that moves the hips
     // can carry the body outside them, and three.js then skips drawing it)
@@ -815,6 +851,7 @@ LVS.Main = (function () {
     var ang = M === 2 ? p.yaw : (st.camYaw + Math.PI);
     var up = M === 1 ? 2.4 : 1.3;
     var indoor = !!(((LVS.City && LVS.City.indoor()) || (LVS.Civic && LVS.Civic.indoor()) || (LVS.Blocks && LVS.Blocks.indoor())) && (!p.inVehicle || st.focus));
+    if (M === 4 && !st.focus && p.inVehicle && LVS.FleetDrive && LVS.FleetDrive.eye(st)) return;      // 📷 from the driver's seat
     // 📷 First person: from your eyes, looking where the camera points (drag to look round and up or down)
     if (M === 4 && !st.focus && !p.inVehicle) {
       st.camIndoor = 0;
@@ -824,8 +861,8 @@ LVS.Main = (function () {
       return;
     }
     // in the rooms of a home (js/03wc-flatdraw.js) it follows close behind your shoulder and never leaves the room
-    var RC = !st.focus && !p.inVehicle && (M === 0 || M === 1) && LVS.FlatDraw && LVS.FlatDraw.camera ? LVS.FlatDraw.camera(st.camera, ang, tilt, zoom) : null;
-    if (RC) { st.camIndoor = 0; if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), 0.016)) return; st.camera.lookAt(RC.x, RC.y, RC.z); return; }
+    var look = st.focus && LVS.Bharat ? LVS.Bharat.eye() : p, RC = (st.focus ? look !== p : !p.inVehicle) && (M === 0 || M === 1) && LVS.FlatDraw && LVS.FlatDraw.camera ? LVS.FlatDraw.camera(st.camera, ang, tilt, zoom) : null;
+    if (RC) { st.camIndoor = 0; if (!st.focus && LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), 0.016)) return; st.camera.lookAt(RC.x, RC.y, RC.z); return; }
     if (st.camera.fov === 66) { st.camera.fov = 60; st.camera.updateProjectionMatrix(); }
     // 📷 Top: straight down from above (indoors that's the roof lifted off)
     var topT = M === 3 ? 1 : 0;
@@ -948,6 +985,7 @@ LVS.Main = (function () {
     LVS.Vehicles.build(st.scene, st);
     if (LVS.Autos) LVS.Autos.build(st.scene, st);          // auto-rickshaws with drivers and passengers
     if (LVS.Traffic) LVS.Traffic.init(st);                  // 🚗🚌 owners and drivers, the whole road network, bus lines (js/04d-traffic.js)
+    if (LVS.FleetCity) LVS.FleetCity.park(st);              // 🚗 parked vehicles along the kerbs (js/04h-fleetdrive.js)
     if (LVS.Bharat) LVS.Bharat.init(st);                    // 🇮🇳 real places in India, by train (js/03u-bharat.js)
     if (LVS.Climate) { LVS.Climate.init(st); LVS.Props.init(st); }   // 🌦 weather, seasons, gravity (js/03v-climate.js)
     if (LVS.WorldMap) LVS.WorldMap.init(st);               // tap the minimap: the whole world, routes, tracking
@@ -1056,9 +1094,11 @@ LVS.Main = (function () {
           LVS.Vehicles.update(dt, st);
           if (LVS.Autos) LVS.Autos.update(dt);
           if (LVS.Traffic) LVS.Traffic.update(dt);
+          if (LVS.Crash) LVS.Crash.update(dt, st); LVS.Dents.update(dt, st); LVS.Garage.update(dt, st); LVS.Emergency.update(dt, st); LVS.Blood.update(dt);         // 💥 vehicles against each other and the walls (js/04i-crash.js)
+          if (LVS.FleetDrive) { LVS.FleetCity.update(); LVS.FleetDrive.update(dt, st); }      // wheels, springs, lamps (js/04h-fleetdrive.js)
           if (LVS.WorldMap) LVS.WorldMap.update(dt);
           LVS.Pedestrians.update(dt, st);
-          if (LVS.Population) LVS.Population.update(dt);
+          if (LVS.Population) { LVS.Population.update(dt); LVS.Emergency.late(); }
           if (LVS.Skills) LVS.Skills.update(dt);
           if (LVS.Minds) LVS.Minds.update(dt);
           if (LVS.Cast) LVS.Cast.update(dt);
