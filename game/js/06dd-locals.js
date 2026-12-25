@@ -221,7 +221,7 @@ LVS.Locals = (function () {
   /* ================= who ================= */
   function placeOf(L, key) {
     var D = L.data.places[key], o = LVS.Bharat.PLACES[L.key], q = D.post || D.at, d = D.rec ? doorOf(L.key, D.rec) : { x: o.ox + q[0], z: o.oz + q[1] };
-    return { key: key, kind: D.kind, label: D.label, x: d.x, z: d.z, yaw: D.at ? D.at[2] : undefined, building: D.rec ? token(L.key, D.rec, D.k || 0, 0, "room", D.label) : null };
+    return { key: key, kind: D.kind, label: D.label, x: d.x, z: d.z, yaw: D.at ? D.at[2] : undefined, wait: D.wait || null, building: D.rec ? token(L.key, D.rec, D.k || 0, 0, "room", D.label) : null };
   }
   function settle(key, D) {
     var L = locs[key] = { key: key, tag: D.tag, title: D.title, data: D, about: D.about || "an old quarter of " + LVS.Bharat.PLACES[key].city, front: D.front || "the square", water: D.water || "the square", speak: D.speak || "Hindi", people: [], families: [], places: {},
@@ -297,7 +297,7 @@ LVS.Locals = (function () {
   /* minutes the way takes: all of it where you may see all of it, else as much as may be in view (the rest goes by unseen) */
   function ahead(R, act, to) {
     var m = away(R, act), v = pace(R, to); if (watched() === R) return Math.min(LONG, m / v); if (!cur || !V || R.plKey !== cur.key) return Math.min(EARLY, m / v);
-    var e = V.eye, H = R.family.home, q = to === "work" ? R.job.place : HELD[to] || runs(R) && to === "errand" ? schoolOf(R.loc) : null, long = !!q; if (!q) return Math.min(EARLY, m / v);
+    var e = V.eye, H = R.family.home, q = to === "work" ? R.job.place : HELD[to] || runs(R) && to === "errand" ? schoolOf(R.loc) : null, long = !!q; if (!q) return Math.min(EARLY, m / v); if (q.kind === "school" && !teaches(R)) m += 14 + H.k * 6;      // (with children down the stairs and out at the door, at the pace of the slowest)
     var a = hyp(e.x - H.x, e.z - H.z) < 85, b = hyp(e.x - q.x, e.z - q.z) < 130; return Math.min(long ? LONG : EARLY, (b || a && q.kind === "school" ? m : a ? Math.min(m, 115) : Math.min(m, 45)) / v);
   }
   // what they should set out for now, and when they mean to be there
@@ -330,10 +330,10 @@ LVS.Locals = (function () {
     for (var i = 0; i < L.length; i++) { var c = roomy(R, L[i].x, L[i].z, 0.1); if (!c.full) { c.yaw = L[i].yaw; c.low = L[i].low; return c; } } return null;
   }
   function target(R, act, by) {
-    var L = R.loc, F = R.family, T = { act: act, token: null, rec: null, k: 0, x: 0, z: 0, yaw: null, out: false, spot: null, label: "", friend: null, fam: null, run: false, wander: false }, pl = null, sp = null, q, d;
+    var L = R.loc, F = R.family, T = { act: act, token: null, rec: null, k: 0, x: 0, z: 0, yaw: null, out: false, spot: null, label: "", friend: null, fam: null, run: false, wander: false }, pl = null, sp = null, q, d, e, o;
     function into(tk, fam) { T.token = tk; T.rec = tk.rec; T.k = tk.k; T.x = tk.door.x; T.z = tk.door.z; T.label = tk.label; T.fam = fam || null; }
     if (act === "work" && R.job) pl = R.job.place; else if (act === "school") pl = schoolOf(L);
-    else if (act === "errand" && runs(R) && (q = schoolOf(L))) { d = recOf(q.building && q.building.rec); T.run = true; T.out = true; T.label = q.label; T.x = q.x; T.z = q.z; if (d) { d = d.doors[0]; var e = L.families.indexOf(F), o = (e % 2 ? 1 : -1) * (2.3 + (e >> 1) % 4 * 0.95); T.x += d.nx * 1.5 - d.nz * o; T.z += d.nz * 1.5 + d.nx * o; T.yaw = Math.atan2(-d.nx, -d.nz); q = roomy(R, T.x, T.z); T.x = q.x; T.z = q.z; } }
+    else if (act === "errand" && runs(R) && (q = schoolOf(L))) { d = recOf(q.building && q.building.rec); T.run = true; T.out = true; T.label = q.label; T.x = q.x; T.z = q.z; if (q.wait) { sp = LVS.Bharat.PLACES[L.key]; e = q.wait[L.families.indexOf(F) % q.wait.length]; T.yaw = Math.atan2(q.x - sp.ox - e[0], q.z - sp.oz - e[1]); q = roomy(R, sp.ox + e[0], sp.oz + e[1]); T.x = q.x; T.z = q.z; sp = null; } else if (d) { d = d.doors[0]; e = L.families.indexOf(F), o = (e % 2 ? 1 : -1) * (2.3 + (e >> 1) % 4 * 0.95); T.x += d.nx * 1.5 - d.nz * o; T.z += d.nz * 1.5 + d.nx * o; T.yaw = Math.atan2(-d.nx, -d.nz); q = roomy(R, T.x, T.z); T.x = q.x; T.z = q.z; } }
     else if (act === "errand") sp = spotAt(L, F.market, Math.floor(R.rnd() * 9)) || spotAt(L, F.sea, 0);
     else if (act === "park" || act === "play") sp = spotAt(L, act === "play" || by && by.key === F.play || F.minder === R && playtime(F) ? F.play : R.sea && !(evening(F) && at(Pop.hourNow(), 16.8, 20)) ? R.sea : F.sea, Pop.clock.day) || spotAt(L, F.market, 0);
     else if (act === "visit") { T.friend = friendOf(R); into(T.friend.home.building, T.friend); }

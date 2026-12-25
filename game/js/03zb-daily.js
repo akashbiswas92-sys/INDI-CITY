@@ -95,6 +95,7 @@ LVS.Daily = (function () {
     bench2: function (s) { if (s.prop("sdesk", -0.38, 0, -0.2, Math.PI) && s.prop("sdesk", 0.38, 0, -0.2, Math.PI) && s.prop("schair", -0.38, 0, 0.32, Math.PI) && s.prop("schair", 0.38, 0, 0.32, Math.PI)) return [0.72, 0.55, [0.38, 0.3, Math.PI]]; s.box("wood", 0, 0.72, -0.2, 1.4, 0.04, 0.4).box("wood", 0, 0.42, 0.3, 1.4, 0.04, 0.28); [-0.62, 0.62].forEach(function (x) { s.box("grey", x, 0.36, -0.2, 0.04, 0.72, 0.36).box("grey", x, 0.2, 0.3, 0.04, 0.42, 0.26).box("grey", x, 0.1, 0.05, 0.04, 0.04, 0.5); }); s.box("paper", -0.3, 0.75, -0.2, 0.3, 0.02, 0.22).box("navy", 0.35, 0.755, -0.2, 0.2, 0.03, 0.26); return [0.7, 0.4, [0.3, 0.3, Math.PI]]; },
     island: function (s, n) { s.box("cream", 0, 0.35, 0, 1.3, 0.7, 0.8).box("wood", 0, 0.72, 0, 1.36, 0.04, 0.86); for (var i = 0; i < 10; i++) { var x = -0.52 + (i % 5) * 0.26, z = i < 5 ? -0.2 : 0.2; s.box(cloudKey(i + n), x, 0.8 + (i % 3) * 0.03, z, 0.2, 0.12 + (i % 3) * 0.06, 0.26); } return [0.68, 0.43]; },
     statue: function (s, n) { s.box("marble", 0, 0.45, 0, 0.7, 0.9, 0.7).box("dark", 0, 0.92, 0, 0.76, 0.04, 0.76); if (n % 2) s.lat("rose", [[0.06, 0], [0.16, 0.03], [0.28, 0.25], [0.24, 0.45], [0.1, 0.58], [0.16, 0.68]], 0, 0.94, 0, 1, 1, 22); else s.lat("stone", [[0.2, 0], [0.18, 0.2], [0.12, 0.28], [0.16, 0.42], [0.09, 0.56]], 0, 0.94, 0, 1, 0.7, 18).ell("stone", 0, 1.6, 0, 0.09, 0.12, 0.1); return [0.38, 0.38]; },
+    loom: function (s, n) { s.at(0, 0, -0.8); IT.loom(s, n); s.at(0, 0, 0); return [0.95, 0.82, [0, 0.64, Math.PI]]; },
     press: function (s) { s.box("ink", 0, 0.45, 0, 0.32, 0.08, 1.3).box("grey", 0, 0.22, -0.5, 0.06, 0.42, 0.3).box("grey", 0, 0.22, 0.5, 0.06, 0.42, 0.3); [-0.5, 0.5].forEach(function (x) { s.box("grey", x, 0.55, -0.5, 0.06, 1.1, 0.06); }); s.tube("steel", [[-0.95, 1.08, -0.45], [0.95, 1.08, -0.45]], [0.016, 0.016], 1, 7); [-0.8, 0.8].forEach(function (x) { s.add("ink", new THREE.CylinderGeometry(0.22, 0.22, 0.06, 20).rotateZ(Math.PI / 2).translate(x, 1.08, -0.45)); }); return [0.5, 0.7, [0, 0.2, 0]]; },
     seat3: function (s) { if (s.fit("cinema_seats", 0, 0, 0, 0, 0)) return [0.85, 0.36, [0, 0, Math.PI]]; for (var i = -1; i < 2; i++) s.box("red", i * 0.56, 0.42, 0, 0.5, 0.12, 0.5).box("red", i * 0.56, 0.78, 0.24, 0.5, 0.66, 0.12); for (i = -1.5; i < 2; i++) s.box("ink", i * 0.56, 0.45, 0, 0.05, 0.4, 0.5); return [0.85, 0.35, [0, 0, Math.PI]]; }
   };
@@ -121,7 +122,7 @@ LVS.Daily = (function () {
     office: { all: 1, wall: ["desk", "desk", "cooler", "desk", "books"], free: ["desk2"], do: ["desk", "💼 WORK A SHIFT · +₹300", 0, "work", "💼 A shift done: ₹300 earned"] },
     museum: { all: 1, wall: ["painting"], free: ["statue"], do: ["painting", "🖼 LOOK AT THE PAINTING", 0, { fun: 12 }, "🖼 A Rajput miniature, says the card, about 1760 (a made-up one)"] },
     library: { all: 1, wall: ["books", "books", "desk"], free: ["table"], do: ["table", "📖 READ A WHILE", 0, "sit", "📖 A quiet hour with a book"] },
-    weave: { wall: ["loom", "folds", "loom", "counter"], do: ["counter", "🧣 BUY A SILK SCARF · ₹900", 900, { fun: 15 }, "🧣 Handwoven silk with a gold border, folded in paper"] },
+    weave: { wall: ["loom", "folds", "counter", "folds"], free: ["loom", "loom", "island"], do: ["counter", "🧣 BUY A SILK SCARF · ₹900", 900, { fun: 15 }, "🧣 Handwoven silk with a gold border, folded in paper"] },
     salon: { wall: ["mirror", "mirror", "sofa", "counter"], do: ["mirror", "💇 HAIRCUT · ₹100", 100, "sit", "💇 A trim and a head massage (your look itself is changed in 🎒 Hair)"] }
   };
 
@@ -148,7 +149,7 @@ LVS.Daily = (function () {
       if (/counter|teller|display/.test(it.kind) && !k) { var q0 = it.W(0, 0.35); pushed.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); R.posts.push(pushed[pushed.length - 1]); }
       else if (/desk|office|loom/.test(it.kind) && d[2]) { q0 = it.W(d[2][0], d[2][1]); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }
       else if (it.kind === "board") { q0 = it.W(-0.75, d[1] + 0.4); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); }
-      else if (it.kind === "bench2" && d[2]) { q0 = it.W(d[2][0], d[2][1]); R.seats.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }
+      else if (it.kind === "bench2" && d[2]) { [1, -1].forEach(function (e) { q0 = it.W(d[2][0] * e, d[2][1]); R.seats.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }); }      // (two chairs to a bench)
       else if (it.kind === "stove") { q0 = it.W(0, d[1] + 0.35); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + Math.PI, k: k, kind: it.kind, sit: false }); }
     });
     if (!R.hots || !R.hots.some(function (h) { return h.y === A.y; })) { var d = R.doors[0]; if (!k) hot(R, d.x - d.nx * 1.4, d.z - d.nz * 1.4, A.y, 1.2, up.do, null); }     // too small for its furniture: ask at the door

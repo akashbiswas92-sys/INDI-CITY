@@ -19,6 +19,7 @@
              kind   school shop cafe chemist office clinic hotel police cart harbour sweep
              post   [x, z] near a stall's place (the nearest of P.posts is taken)
              at     [x, z, yaw] a spot in the open
+             wait   (a school in a narrow lane) [[x, z], ...]: where the grown-ups wait, out of the way; else beside its door
              A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
    spots   key: { kind: "sea" | "market" | "park", label, at: [[x, z, yaw, low], ...] }   places to spend an hour
              low    only where one sits on the edge of a step: how far below it the feet are (0.4 on the ghats)
@@ -187,7 +188,7 @@ LVS.LocalsData = {
       bel: { rec: "varanasi:b133_24660", label: "Belpatra House" }
     },
     places: {
-      school: { kind: "school", label: "the school in the lane", rec: "varanasi:b-2727_22616" },
+      school: { kind: "school", label: "the school in the lane", rec: "varanasi:b-2727_22616", wait: [[-23.1, 227.2], [-23.2, 225.6], [-22.7, 223.8], [-23.6, 228.7], [-21.8, 226.4], [-21.7, 224.7], [-22, 228], [-22.6, 229.7]] },
       looms: { kind: "shop", label: "the silk weaving shop", rec: "varanasi:b3928_18875" },
       eatery: { kind: "cafe", label: "the kachori shop", rec: "varanasi:b-4507_25420" },
       chemist: { kind: "chemist", label: "the chemist", rec: "varanasi:b1444_24576" },
@@ -231,7 +232,7 @@ LVS.LocalsData = {
       ] },
       { n: "04", surname: "Maurya", skin: 0.68, home: "pip", k: 1, bhk: 2, off: -25, sea: "ghat", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Ramdhani", kind: "man", role: "adult", age: 40, seed: 90401, outfit: "Half sleeves", off: -2, job: { at: "mooring", what: "rowing visitors along the ghats", from: 6, to: 15, post: 0 } },
-        { c: "b", first: "Sheela", kind: "woman", role: "adult", age: 36, seed: 90402, outfit: "Cotton saree", off: 5, job: { at: "flowers", what: "selling flowers and lamps", from: 6.5, to: 13, post: 0 } },
+        { c: "b", first: "Sheela", kind: "woman", role: "adult", age: 36, seed: 90402, outfit: "Cotton saree", off: 5, job: { at: "flowers", what: "selling flowers and lamps", from: 8.5, to: 14.5, post: 0 } },
         { c: "c", first: "Rampyari", kind: "woman", role: "elder", age: 67, seed: 90403, outfit: "Cotton saree", off: -6, sea: "bend" },
         { c: "d", first: "Ayushi", kind: "girl", role: "kid", age: 7, seed: 90404, outfit: "Frock", off: 0 }
       ] },
@@ -278,7 +279,7 @@ LVS.LocalsData = {
       ] },
       { n: "12", surname: "Chaurasia", skin: 0.7, home: "kad", k: 2, bhk: 2, off: 22, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Shivnath", kind: "man", role: "adult", age: 38, seed: 91201, outfit: "Vest & lungi", off: -5, job: { at: "eatery", what: "cooking", from: 11, to: 20.5, post: 1 } },
-        { c: "b", first: "Lalti", kind: "woman", role: "adult", age: 34, seed: 91202, outfit: "Cotton saree", off: 3, job: { at: "flowers", what: "selling flowers and lamps", from: 13.5, to: 21, post: 0 } },
+        { c: "b", first: "Lalti", kind: "woman", role: "adult", age: 34, seed: 91202, outfit: "Cotton saree", off: 3, job: { at: "flowers", what: "selling flowers and lamps", from: 14.5, to: 21, post: 0 } },
         { c: "c", first: "Dulari", kind: "woman", role: "elder", age: 68, seed: 91203, outfit: "Cotton saree", off: -8, sea: "square" },
         { c: "d", first: "Devansh", kind: "boy", role: "kid", age: 7, seed: 91204, outfit: "T-shirt & shorts", off: 0 }
       ] },
