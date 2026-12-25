@@ -88,13 +88,15 @@ LVS.EmsPlace = (function () {
     } return r;
   }
   function near(q, f) { return hyp(q.x - f.x, q.z - f.z) < 9; }
+  // is there somebody next to it, over to that side? (it has passed them with its nose only: it holds its line until its tail has, too)
+  function beside(m) { var E = D.a.ems, i, q; F1.s = Math.sin(E.yaw); F1.c = Math.cos(E.yaw); F1.x = E.x - F1.c * m; F1.z = E.z + F1.s * m; F1.a = -HL - 0.2; F1.b = HL * 0.6; F1.w = HW; for (i = 0; i < BOX.length; i++) { q = BOX[i]; if (hyp(q.x - E.x, q.z - E.z) < 9 && kit().overlap(F1, q)) return true; } return false; }
   var SIDE = [0, 0.8, 1.6, 2.4, 3, -0.7];
   function drive(C, dt) {
     if (!D || A() !== D.a) return "gone"; var W = D.way, L = W.L, left = W.end - D.s, v, i, l, r = 7 + D.v * 2, G, b, e; D.t += dt; if ((D.look -= dt) < 0 || D.g === undefined) {
       D.look = 0.12; things(); G = gap(D.want, r); if (D.want || G < Math.min(r, 5 + D.v * 1.4)) { b = -1e9; for (i = 0; i < SIDE.length; i++) { e = gap(SIDE[i], r); l = e - Math.abs(SIDE[i]) * 1.1 - Math.abs(SIDE[i] - D.want) * 0.8; if (l > b + 0.01) { b = l; D.want = SIDE[i]; G = e; } } } D.g = G; D.gs = D.s;
     }
     G = Math.max(0, D.g - (D.s - D.gs)); v = 12; for (i = 0; i < L.n; i++) { l = L.S[i] - D.s; if (l < -3) continue; if (l > 45) break; v = Math.min(v, Math.sqrt(L.v[i] * L.v[i] + 2 * 2.6 * Math.max(0, l))); } if (!D.out) v = Math.min(v, Math.sqrt(2 * 2.4 * Math.max(0, left))); if (G < r - 0.5) v = Math.min(v, Math.sqrt(2 * 2.8 * Math.max(0, G - 1.1))); if (Math.abs(D.lat - D.want) > 0.4) v = Math.min(v, 5);
-    D.v = Math.max(0, D.v + clamp(v - D.v, -7.5 * dt, 2.8 * dt)); if (v < 0.12) D.v = 0; l = D.v * dt; if (!D.out) l = Math.min(l, Math.max(0, left)); D.s += l; D.lat += clamp(D.want - D.lat, -l * 0.3, l * 0.3); pose(C, dt); D.still = D.v < 0.25 ? D.still + dt : Math.max(0, D.still - dt * 2);
+    D.v = Math.max(0, D.v + clamp(v - D.v, -7.5 * dt, 2.8 * dt)); if (v < 0.12) D.v = 0; l = D.v * dt; if (!D.out) l = Math.min(l, Math.max(0, left)); D.s += l; { var m = clamp(D.want - D.lat, -l * 0.3, l * 0.3); if (m && !beside(m < 0 ? -0.35 : 0.35)) D.lat += m; } pose(C, dt); D.still = D.v < 0.25 ? D.still + dt : Math.max(0, D.still - dt * 2);
     var ey = LVS.Bharat.eye(), E = D.a.ems, w = hyp(ey.x - D.a.P.ox - E.x, ey.z - D.a.P.oz - E.z), seen = w < 165 && kit().seen(D.a, E.x, E.z);
     if (D.still > 1.5 && (D.horn -= dt) < 0) { D.horn = 2.5; if (w < 60 && LVS.Audio && LVS.Audio.horn) LVS.Audio.horn(); }
     if (D.still > 6 && !seen && w > 30 && D.s + 9 < W.end) { kit().at(L, D.s + 9, O); if (!kit().seen(D.a, O.x, O.z) && !kit().seen(D.a, O.x - O.dx * 5, O.z - O.dz * 5)) { D.s += 9; D.still = 3; D.look = 0; kit().at(L, D.s - WB, O); D.rx = O.x; D.rz = O.z; pose(C, 0); } }      // (wedged in where nobody looks: past it)
