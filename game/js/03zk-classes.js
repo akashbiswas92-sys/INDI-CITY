@@ -17,19 +17,19 @@
 window.LVS = window.LVS || {};
 
 LVS.Classes = (function () {
-  var PI = Math.PI, MOST = { low: 8, medium: 16, high: 24 }, HOURS = [9.9, 14.5], ROW = 1.12, COL = 1.95, BW = 1.2;
+  var PI = Math.PI, MOST = { low: 12, medium: 30, high: 48 }, HOURS = [9.9, 14.5], ROW = 1.12, COL = 1.95, BW = 1.2;
 
   /* ---------------- where a class fits ---------------- */
   function plan(R, k, A, pier) {
     var out = [], best = [];
-    [1.04, 0.78].forEach(function (w0) { if (!best.length) A.slots(1.7).forEach(function (q) {      // (too little wall between the windows for a board: a smaller one)
-      var g = pier && pier(R, k, A, q.x, q.z, w0); if (g && g.no) return; if (g) q = { x: q.x + g.x, z: q.z + g.z, ry: q.ry }; var c = Math.cos(q.ry), s = Math.sin(q.ry), P = function (u, v) { return [q.x + u * c + v * s, q.z - u * s + v * c]; };
+    [0.96, 0.72, 0].forEach(function (w0) { if (!best.length) A.slots(1.7).forEach(function (q) {      // (too little wall between the windows for a board: a smaller one, or one on legs before a window)
+      var g = pier && w0 && pier(R, k, A, q.x, q.z, w0); if (g && g.no) return; if (g) q = { x: q.x + g.x, z: q.z + g.z, ry: q.ry }; var c = Math.cos(q.ry), s = Math.sin(q.ry), P = function (u, v) { return [q.x + u * c + v * s, q.z - u * s + v * c]; };
       function ok(u, v, m) { var p = P(u, v); return A.ok(p[0], p[1], m); }
       if (![-0.9, 0, 0.9].every(function (u) { return ok(u, 0.8, 0.3) && ok(u, 1.6, 0.3); })) return;
       [[0, -COL, COL, 2.75], [-COL / 2, COL / 2, -COL * 1.5, COL * 1.5, 2.75], [0, -COL, COL, 2.2], [-COL / 2, COL / 2, 2.2]].forEach(function (cols) {
         var L = [], v0 = cols.pop(); cols.forEach(function (u) { for (var r = 0; r < 4; r++) { var v = v0 + r * ROW; if (![[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]].every(function (e) { return ok(u + e[0], v + e[1], 0.22); })) break; L.push([u, v]); } });      // (a row behind another: nothing in between)
         if (L.length < 2) return; if (L.length > 12) L = L.sort(function (a, b) { return a[1] - b[1] || Math.abs(a[0]) - Math.abs(b[0]); }).slice(0, 12); var u0 = -1.2, u1 = 1.2, v1 = 0; L.forEach(function (e) { u0 = Math.min(u0, e[0] - 0.7); u1 = Math.max(u1, e[0] + 0.7); v1 = Math.max(v1, e[1] + 0.6); });
-        best.push({ x: q.x, z: q.z, ry: q.ry, at: P, L: L, board: w0 < 1 ? "board2" : "board", n: L.length - Math.abs(cols[0]) * 0.1 - (v0 < 2.5 ? 1.2 : 0), side: ok(1.45, 1.2, 0.5) ? 1 : ok(-1.45, 1.2, 0.5) ? -1 : 0, box: [u0, u1, v1], has: function (x, z, m) { x -= q.x; z -= q.z; var u = x * c - z * s, v = x * s + z * c; return u > u0 - m && u < u1 + m && v > -m && v < v1 + m; } });
+        best.push({ x: q.x, z: q.z, ry: q.ry, at: P, L: L, board: w0 > 0.9 || !pier ? "board" : w0 ? "board2" : "board3", n: L.length - Math.abs(cols[0]) * 0.1 - (v0 < 2.5 ? 1.2 : 0), side: ok(1.45, 1.2, 0.5) ? 1 : ok(-1.45, 1.2, 0.5) ? -1 : 0, box: [u0, u1, v1], has: function (x, z, m) { x -= q.x; z -= q.z; var u = x * c - z * s, v = x * s + z * c; return u > u0 - m && u < u1 + m && v > -m && v < v1 + m; } });
       });
     }); });
     best.sort(function (a, b) { return b.n - a.n; }); best.forEach(function (q) {
@@ -68,17 +68,18 @@ LVS.Classes = (function () {
     if (!s.fit("dining_chair", 0.05, 0, -0.6, 0, n)) s.box("wood", 0.05, 0.45, -0.6, 0.42, 0.04, 0.42).box("wood", 0.05, 0.75, -0.8, 0.42, 0.5, 0.03); return [0.62, 0.42];
   }
   // the board: slate in a wooden frame, a ledge with chalk and a duster, the clock over it; what is written on it is a card
-  function board(s, n) {
-    if (!s.prop("clock", 0.62, 2.36, 0.04, 0)) s.lat("white", [[0, 0], [0.15, 0], [0.15, 0.03]], 0.62, 2.3, 0.04, 1, 1, 18);
-    s.box("wood", 0, 1.5, 0.025, 2.2, 1.16, 0.045); card(s, n % 2 ? "sums" : "words", 0, 1.5, 0.05, 2.08, 1.04); s.box("wood", 0, 0.905, 0.075, 2.12, 0.025, 0.13).box("dark", -0.7, 0.935, 0.085, 0.15, 0.035, 0.06).box("sheet", -0.7, 0.922, 0.085, 0.15, 0.012, 0.062); [0, 1, 2, 3, 4].forEach(function (i) { s.box(i % 3 ? "white" : i ? "yellow" : "pink", 0.2 + i * 0.09, 0.925, 0.09, 0.05, 0.012, 0.012, i * 0.7); }); return [1.1, 0.2];
+  function board(s, n, bare) {
+    if (!bare && !s.prop("clock", 0.62, 2.36, 0.04, 0)) s.lat("white", [[0, 0], [0.15, 0], [0.15, 0.03]], 0.62, 2.3, 0.04, 1, 1, 18);
+    s.box("wood", 0, 1.5, 0.025, 1.9, 1.02, 0.045); card(s, n % 2 ? "sums" : "words", 0, 1.5, 0.05, 1.8, 0.92); s.box("wood", 0, 0.975, 0.075, 1.82, 0.025, 0.13).box("dark", -0.6, 1.005, 0.085, 0.15, 0.035, 0.06).box("sheet", -0.6, 0.992, 0.085, 0.15, 0.012, 0.062); [0, 1, 2, 3, 4].forEach(function (i) { s.box(i % 3 ? "white" : i ? "yellow" : "pink", 0.2 + i * 0.09, 0.995, 0.09, 0.05, 0.012, 0.012, i * 0.7); }); return [0.95, 0.2];
   }
-  function small(s, n) { var t = s.t.clone(); s.t.multiply(new THREE.Matrix4().makeTranslation(0, 0.36, 0).scale(new THREE.Vector3(0.74, 0.76, 1))); board(s, n); s.t.copy(t); return [0.82, 0.2]; }
+  function small(s, n) { var t = s.t.clone(); s.t.multiply(new THREE.Matrix4().makeTranslation(0, 0.36, 0).scale(new THREE.Vector3(0.75, 0.76, 1))); board(s, n); s.t.copy(t); return [0.72, 0.2]; }
+  function legs(s, n) { var t = s.t.clone(), i; s.t.multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.16)); board(s, n, true); s.t.copy(t); for (i = -1; i < 2; i += 2) s.box("wood", i * 0.86, 0.98, 0.15, 0.06, 1.96, 0.05).box("wood", i * 0.86, 0.04, 0.22, 0.06, 0.06, 0.42).box("dark", i * 0.86, 0.02, 0.4, 0.05, 0.04, 0.05); s.box("wood", 0, 0.42, 0.15, 1.7, 0.05, 0.03); return [0.95, 0.4]; }
   function framed(s, name, w, h, y, k) { s.box(k || "wood", 0, y, 0.012, w + 0.07, h + 0.07, 0.022); card(s, name, 0, y, 0.025, w, h); return [w / 2 + 0.04, 0.06]; }
   // paper on two rods, hung from a nail
   function chart(s, name, w, h) { var y = 1.62; [1, -1].forEach(function (e) { s.tube("dark", [[-w / 2 - 0.03, y + e * h / 2, 0.02], [w / 2 + 0.03, y + e * h / 2, 0.02]], [0.012, 0.012], 1, 6); }); s.tube("ink", [[-w * 0.35, y + h / 2, 0.015], [0, y + h / 2 + 0.11, 0.008], [w * 0.35, y + h / 2, 0.015]], [0.003, 0.003, 0.003], 2, 3); card(s, name, 0, y, 0.022, w, h); return [w / 2 + 0.04, 0.06]; }
   var FOUR = ["letters", "tables", "sky", "plant"];
   function pieces(IT, FREE) {
-    IT.board = board; IT.board2 = small; FREE.bench2 = bench; FREE.tdesk = table; IT.map = function (s) { return chart(s, "world", 1.44, 0.9); }; IT.notice = function (s) { return framed(s, "notes", 1.28, 0.8, 1.5); };
+    IT.board = board; IT.board2 = small; IT.board3 = legs; FREE.bench2 = bench; FREE.tdesk = table; IT.map = function (s) { return chart(s, "world", 1.44, 0.9); }; IT.notice = function (s) { return framed(s, "notes", 1.28, 0.8, 1.5); };
     IT.chart = function (s, n) { chart2(s, FOUR[n % 4], -0.36); chart2(s, FOUR[(n + 1) % 4], 0.36); return [0.7, 0.06]; };
     function chart2(s, name, x) { var t = s.t.clone(); s.t.multiply(new THREE.Matrix4().makeTranslation(x, 0, 0)); chart(s, name, 0.6, 0.84); s.t.copy(t); }
   }
