@@ -49,6 +49,7 @@ import "../js/03yc-streets.js";    // 🛣 their ground, roads, trees, street fu
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work
 import "../js/03zi-rooms.js";      // 🛏 hotel floors divided into guest rooms with bathrooms, hospital floors into wards
+import "../js/03zk-classes.js";    // 🏫 classrooms: benches in rows, blackboard, charts, children in class
 import "../js/03ze-streetcars.js";  // 🚕 taxis, cars, buses, two-wheelers of the real streets, drawn many at a time
 import "../js/03zf-streetpeople.js"; // 🚶 the people of the real streets, drawn many at a time
 import "../js/03zd-citylife.js";    // 🚦 traffic, parked rows and people on the real streets
@@ -88,6 +89,7 @@ import "../js/06da-where.js";        // 📍 which room or building somebody is 
 import "../js/06db-localsdata.js";   // 👪 who lives in the real places
 import "../js/06dc-localsnav.js";    // 🧭 their ways: footpaths, stairs, rooms
 import "../js/06de-localsdraw.js";   // 🧍 …how they are seen: bodies, and those far off in the crowd
+import "../js/06df-localsmeals.js";  // 🍛 …what they eat from: thalis on the table, in the lap, on a mat
 import "../js/06dd-locals.js";       // 👪 …and their life (the contract between these modules is at its top)
 import "../js/06r-hinglish.js";
 import "../js/06e-talk.js";

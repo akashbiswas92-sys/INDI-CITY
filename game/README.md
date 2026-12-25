@@ -1490,6 +1490,11 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   `node tests/flats.test.cjs mumbai` (`FULL=1` for every home).
 - **🛋 Fittings** (`js/03wb-fittings.js`): beds, sofas, wardrobes, kitchens, toilets, basins and doors, shared by flats, hotels, wards and
   the bayfront's homes. **🛏 Rooms** (`js/03zi-rooms.js`): hotel floors become guest rooms with bathrooms, hospital floors wards.
+- **🏫 Classrooms** (`js/03zk-classes.js`): schools and colleges have classes on every storey: blackboard, teacher's table, rows of benches,
+  charts, and children in class from 10 to 14:30 (figures of the street crowd; the seats of residents are left to them). Check:
+  `node tests/rooms.test.mjs` (hotels, hospitals and schools).
+- **🍛 Meals** (`js/06df-localsmeals.js`, the mats' places in `06dc-localsnav.js`): residents eat at the table, on a mat on the floor or with
+  the plate in the lap, and the plate empties. Check: `node tests/locals.test.cjs eat class` on a served build.
 - **🏨 The grand hotel by the Gateway** (`js/03zg-taj.js`, `03zg-tajkit.js`, `03zg-tajrooms.js`): walk in at the main entrance facing the sea and up to
   the top guest floor: lobby, grand staircase, atrium, dining room, rooms and bathrooms. Check: `node tests/taj.test.cjs`.
 - **👪 Residents** (`js/06db-localsdata.js`, `06dc-localsnav.js`, `06dd-locals.js`, `06de-localsdraw.js`): 16 families, 52 people, live in four

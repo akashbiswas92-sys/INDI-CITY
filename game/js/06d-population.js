@@ -943,6 +943,9 @@ LVS.Population = (function () {
     else if (name === "eat") {
       fr = [F({ uArmLX: -0.6, fArmLX: -1.1, uArmRX: -0.5, fArmRX: -1.2 }, sit), F({ uArmLX: -0.6, fArmLX: -1.1, uArmRX: -0.8, fArmRX: -2.1, headPitch: 0.1 }, sit),
         F({ uArmLX: -0.6, fArmLX: -1.1, uArmRX: -0.5, fArmRX: -1.2 }, sit)]; dur = 2.6;
+    } else if (name === "eatfloor" || name === "eatside") {     // on a mat, cross-legged or (in a sari or a skirt) with the legs folded to the side, eating with the right hand (the residents of the real places)
+      var xl = { spineX: 0.22, headPitch: 0.22, uArmLX: -0.4, uArmLZ: 0.08, fArmLX: -0.55 }, side = name === "eatside", w = side ? 0.9 : 1.6; xl.thLX = xl.thRX = -1.45; xl.thLZ = side ? 0.75 : 0.7; xl.thRZ = -xl.thLZ; xl.thLY = w; xl.thRY = side ? -w : w; xl.shLX = side ? 2.25 : 2.35; xl.shRX = side ? 2.25 : 2.1;
+      fr = [F(F({ uArmRX: -0.75, fArmRX: -0.55, spineX: 0.32, headPitch: 0.3 }, xl), sit), F(F({ uArmRX: -0.8, fArmRX: -2.1, headPitch: 0.1 }, xl), sit), F(F({ uArmRX: -0.75, fArmRX: -0.6 }, xl), sit)]; dur = 3.2;
     } else if (name === "study") {
       fr = [F({ spineX: 0.2, headPitch: 0.3, uArmLX: -0.8, uArmRX: -0.8, fArmLX: -0.8, fArmRX: -0.8, uArmRZ: -0.04 }, sit),
         F({ spineX: 0.2, headPitch: 0.3, uArmLX: -0.8, uArmRX: -0.85, fArmLX: -0.8, fArmRX: -0.75, uArmRZ: 0.05 }, sit)]; dur = 1.4;
