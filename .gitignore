@@ -22,6 +22,9 @@ node_modules/
 !game/assets/ria.glb
 !game/assets/anya.glb
 
+# the six N6 residents (web copies) ship with the Citizens Studio
+!game/assets/people/n6/*.glb
+
 # scanned world props are part of the game too
 !game/assets/world/*.glb
 

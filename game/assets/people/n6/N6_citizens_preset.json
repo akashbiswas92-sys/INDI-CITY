@@ -1,0 +1,5443 @@
+{
+ "_about": "Citizens Studio preset for the six new cast characters, in the shape of localStorage \"lvs-citizens\" (js/06y-citizens.js). Only cats is read by the game; every other top-level key is a note for the game session. Replace each placeholder cast id (cast:wteal ...) with the id 👥 Cast gives the loaded GLB (c + base36), and map each cats.<group>.items part name to its 🎒 item id before saving. See N6_game_handover.txt. Versions: every garment_colours piece lists variants[].file for the full version (W.blend, cast_ids.*.blend) and variants[].game_files (one {material, file} per tile) for the game version (G.blend, cast_ids.*.blend_game). DELIVERED COPY (2026-12-25, N6_exports): every file path that pointed into the temporary work folder is now relative. Texture and json paths are paths inside the character's colour-variant zip (cast_ids.<id>.colour_variants_zip, for example N6_Teal_colour_variants.zip): full/tex/... for the full version, game/tex/... and game/gtex/... for the game version. Keys that named a .blend (blend, blend_game) now name the GLB exported from it (N6_<Name>_full.glb from W.blend, N6_<Name>_game.glb from G.blend). Each rewritten key keeps the old absolute path in <key>_source (that folder is temporary and may be gone). A path whose file is not in the zip is null, with <key>_note saying so. The cats block is unchanged.",
+ "cats": {
+  "w18": {
+   "bases": [
+    {
+     "id": "cast:wteal",
+     "share": 21
+    },
+    {
+     "id": "cast:wsaree",
+     "share": 11
+    },
+    {
+     "id": "cast:wanarkali",
+     "share": 18
+    },
+    {
+     "id": "default",
+     "share": 50
+    }
+   ],
+   "rnd": {
+    "on": true,
+    "h": [
+     1.47,
+     1.67
+    ],
+    "fat": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.4,
+    "eyes": 0.35,
+    "nose": 0.4,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0,
+     0
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#7a6a30",
+     "#0e0a08"
+    ],
+    "styles": true
+   },
+   "items": {
+    "Top_Teal_Tunic": 100,
+    "Jeans_Blue": 100,
+    "Shoes_Flats": 100,
+    "Hair_Shoulder_Wavy": 100,
+    "Bracelet_Gold_R": 80,
+    "Earring_Stud_L": 85,
+    "Saree_Crimson_Silk": 100,
+    "Sandals_Gold": 100,
+    "Hair_Bun_Low": 100,
+    "Acc_Gold_Jewellery": 100,
+    "Acc_Choker_Pendant": 75,
+    "Acc_Back_Chain": 80,
+    "Acc_Earrings_Jhumka": 90,
+    "Acc_Maang_Tikka": 55,
+    "Acc_Bindi": 80,
+    "Acc_Bracelet_Gold": 85,
+    "Dress_Anarkali_Crimson": 100,
+    "Churidar_Red": 100,
+    "Jutti_Gold": 100,
+    "Hair_Long_Open": 100
+   }
+  },
+  "w31": {
+   "bases": [
+    {
+     "id": "cast:wteal",
+     "share": 18
+    },
+    {
+     "id": "cast:wsaree",
+     "share": 11
+    },
+    {
+     "id": "cast:wanarkali",
+     "share": 21
+    },
+    {
+     "id": "default",
+     "share": 50
+    }
+   ],
+   "rnd": {
+    "on": true,
+    "h": [
+     1.46,
+     1.66
+    ],
+    "fat": [
+     -0.25,
+     0.5
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.45,
+    "eyes": 0.35,
+    "nose": 0.45,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f",
+     "#8a3518"
+    ],
+    "grey": [
+     0,
+     0.12
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#7a6a30",
+     "#0e0a08"
+    ],
+    "styles": true
+   },
+   "items": {
+    "Top_Teal_Tunic": 100,
+    "Jeans_Blue": 100,
+    "Shoes_Flats": 100,
+    "Hair_Shoulder_Wavy": 100,
+    "Bracelet_Gold_R": 80,
+    "Earring_Stud_L": 85,
+    "Saree_Crimson_Silk": 100,
+    "Sandals_Gold": 100,
+    "Hair_Bun_Low": 100,
+    "Acc_Gold_Jewellery": 100,
+    "Acc_Choker_Pendant": 75,
+    "Acc_Back_Chain": 80,
+    "Acc_Earrings_Jhumka": 90,
+    "Acc_Maang_Tikka": 55,
+    "Acc_Bindi": 80,
+    "Acc_Bracelet_Gold": 85,
+    "Dress_Anarkali_Crimson": 100,
+    "Churidar_Red": 100,
+    "Jutti_Gold": 100,
+    "Hair_Long_Open": 100
+   }
+  },
+  "m31": {
+   "bases": [
+    {
+     "id": "cast:mpagri",
+     "share": 30
+    },
+    {
+     "id": "cast:mleather",
+     "share": 20
+    },
+    {
+     "id": "default",
+     "share": 50
+    }
+   ],
+   "rnd": {
+    "on": true,
+    "h": [
+     1.56,
+     1.76
+    ],
+    "fat": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0.0,
+     0.3
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.3,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#eccdb2",
+     "#e3b896",
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#8b5737",
+     "#73452b",
+     "#73452b",
+     "#73452b",
+     "#5b3421",
+     "#5b3421",
+     "#432519"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0.0,
+     0.1
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#5a3a1e",
+     "#7a6a30",
+     "#0e0a08"
+    ],
+    "styles": true
+   },
+   "items": {
+    "Kurta_Beige": 100,
+    "Dhoti_Beige": 100,
+    "Chappal_Leather": 100,
+    "Hair_Short": 100,
+    "Beard_Full": 85,
+    "Acc_Pagri_Beige": 100,
+    "Jacket_Leather_Black": 100,
+    "Henley_Grey": 100,
+    "Jeans_Black": 100,
+    "Jeans_Black_Lining": 100,
+    "Boots_Black": 100,
+    "Hair_Short_Dark": 100,
+    "Beard_Moustache": 85,
+    "Beard_Stubble": 70,
+    "Beard_SoulPatch": 55,
+    "Watch_Steel": 70
+   }
+  },
+  "m46": {
+   "bases": [
+    {
+     "id": "cast:mpagri",
+     "share": 25
+    },
+    {
+     "id": "cast:mkurta",
+     "share": 10
+    },
+    {
+     "id": "cast:mleather",
+     "share": 15
+    },
+    {
+     "id": "default",
+     "share": 50
+    }
+   ],
+   "rnd": {
+    "on": true,
+    "h": [
+     1.55,
+     1.74
+    ],
+    "fat": [
+     -0.25,
+     0.55
+    ],
+    "muscle": [
+     0.0,
+     0.25
+    ],
+    "face": 0.45,
+    "eyes": 0.35,
+    "nose": 0.45,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#eccdb2",
+     "#e3b896",
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45",
+     "#a26a45",
+     "#8b5737",
+     "#8b5737",
+     "#73452b",
+     "#5b3421",
+     "#432519"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0.0,
+     0.7
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#5a3a1e",
+     "#7a6a30",
+     "#0e0a08",
+     "#0e0a08"
+    ],
+    "styles": true
+   },
+   "items": {
+    "Kurta_Beige": 100,
+    "Dhoti_Beige": 100,
+    "Chappal_Leather": 100,
+    "Hair_Short": 100,
+    "Beard_Full": 85,
+    "Acc_Pagri_Beige": 100,
+    "Kurta_White": 100,
+    "Dhoti_White": 100,
+    "Chappal_Brown": 100,
+    "Hair_Grey_Short": 100,
+    "Moustache_White": 85,
+    "Acc_Gandhi_Topi_Cap": 100,
+    "Jacket_Leather_Black": 100,
+    "Henley_Grey": 100,
+    "Jeans_Black": 100,
+    "Jeans_Black_Lining": 100,
+    "Boots_Black": 100,
+    "Hair_Short_Dark": 100,
+    "Beard_Moustache": 85,
+    "Beard_Stubble": 70,
+    "Beard_SoulPatch": 55,
+    "Watch_Steel": 70
+   }
+  },
+  "m60": {
+   "bases": [
+    {
+     "id": "cast:mkurta",
+     "share": 35
+    },
+    {
+     "id": "default",
+     "share": 65
+    }
+   ],
+   "rnd": {
+    "on": true,
+    "h": [
+     1.54,
+     1.7
+    ],
+    "fat": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0,
+     0.2
+    ],
+    "face": 0.45,
+    "eyes": 0.35,
+    "nose": 0.45,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 6,
+    "skin": [
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45",
+     "#a26a45",
+     "#a26a45",
+     "#8b5737",
+     "#8b5737",
+     "#73452b"
+    ],
+    "hair": [
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#9a9a98",
+     "#9a9a98",
+     "#e8e6e0",
+     "#e8e6e0"
+    ],
+    "grey": [
+     0.6,
+     1.0
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#5a3a1e",
+     "#7a6a30",
+     "#0e0a08",
+     "#0e0a08"
+    ],
+    "styles": true
+   },
+   "items": {
+    "Kurta_White": 100,
+    "Dhoti_White": 100,
+    "Chappal_Brown": 100,
+    "Hair_Grey_Short": 100,
+    "Moustache_White": 85,
+    "Acc_Gandhi_Topi_Cap": 100
+   }
+  }
+ },
+ "cast_ids": {
+  "cast:wteal": {
+   "character": "w_teal",
+   "name": "Woman, teal tunic and jeans (Naina copy)",
+   "placeholder": true,
+   "height_m": 1.613,
+   "groups": [
+    "w18",
+    "w31"
+   ],
+   "load_name": "N6 Teal",
+   "load_height_m": 1.62,
+   "load_bare": false,
+   "blend": "N6_Teal_full.glb",
+   "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/W.blend",
+   "blend_game": "N6_Teal_game.glb",
+   "blend_game_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/G.blend",
+   "body_verts_blender": 54494,
+   "body_verts_glb_game": 63493,
+   "colour_variants_zip": "N6_Teal_colour_variants.zip"
+  },
+  "cast:wsaree": {
+   "character": "w_saree",
+   "name": "Woman, crimson silk saree (Zara copy)",
+   "placeholder": true,
+   "height_m": 1.512,
+   "groups": [
+    "w18",
+    "w31"
+   ],
+   "load_name": "N6 Saree",
+   "load_height_m": 1.52,
+   "load_bare": false,
+   "blend": "N6_Saree_full.glb",
+   "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/W.blend",
+   "blend_game": "N6_Saree_game.glb",
+   "blend_game_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/G.blend",
+   "body_verts_blender": 49940,
+   "body_verts_glb_game": 66788,
+   "colour_variants_zip": "N6_Saree_colour_variants.zip"
+  },
+  "cast:wanarkali": {
+   "character": "w_anarkali",
+   "name": "Woman, crimson anarkali (Carol copy)",
+   "placeholder": true,
+   "height_m": 1.554,
+   "groups": [
+    "w18",
+    "w31"
+   ],
+   "load_name": "N6 Anarkali",
+   "load_height_m": 1.56,
+   "load_bare": false,
+   "blend": "N6_Anarkali_full.glb",
+   "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/W.blend",
+   "blend_game": "N6_Anarkali_game.glb",
+   "blend_game_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/G.blend",
+   "body_verts_blender": 50834,
+   "body_verts_glb_game": 60584,
+   "colour_variants_zip": "N6_Anarkali_colour_variants.zip"
+  },
+  "cast:mpagri": {
+   "character": "m_pagri",
+   "name": "Man, beige pagri, kurta and dhoti-trousers",
+   "placeholder": true,
+   "height_m": 1.592,
+   "groups": [
+    "m31",
+    "m46"
+   ],
+   "load_name": "N6 Pagri",
+   "load_height_m": 1.6,
+   "load_bare": false,
+   "blend": "N6_Pagri_full.glb",
+   "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/W.blend",
+   "blend_game": "N6_Pagri_game.glb",
+   "blend_game_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/G.blend",
+   "body_verts_blender": 47649,
+   "body_verts_glb_game": 65883,
+   "colour_variants_zip": "N6_Pagri_colour_variants.zip"
+  },
+  "cast:mkurta": {
+   "character": "m_kurta",
+   "name": "Elder, white kurta, dhoti and Gandhi topi",
+   "placeholder": true,
+   "height_m": 1.591,
+   "groups": [
+    "m60",
+    "m46"
+   ],
+   "load_name": "N6 Kurta",
+   "load_height_m": 1.6,
+   "load_bare": false,
+   "blend": "N6_Kurta_full.glb",
+   "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/W.blend",
+   "blend_game": "N6_Kurta_game.glb",
+   "blend_game_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/G.blend",
+   "body_verts_blender": 47649,
+   "body_verts_glb_game": 65883,
+   "colour_variants_zip": "N6_Kurta_colour_variants.zip"
+  },
+  "cast:mleather": {
+   "character": "m_leather",
+   "name": "Man, leather jacket and cargo trousers",
+   "placeholder": true,
+   "height_m": 1.596,
+   "groups": [
+    "m31",
+    "m46"
+   ],
+   "load_name": "N6 Leather",
+   "load_height_m": 1.6,
+   "load_bare": false,
+   "blend": "N6_Leather_full.glb",
+   "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/W.blend",
+   "blend_game": "N6_Leather_game.glb",
+   "blend_game_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/G.blend",
+   "body_verts_blender": 47649,
+   "body_verts_glb_game": 65883,
+   "colour_variants_zip": "N6_Leather_colour_variants.zip"
+  }
+ },
+ "items_by_cast": {
+  "cast:wteal": {
+   "Top_Teal_Tunic": 100,
+   "Jeans_Blue": 100,
+   "Shoes_Flats": 100,
+   "Hair_Shoulder_Wavy": 100,
+   "Bracelet_Gold_R": 80,
+   "Earring_Stud_L": 85
+  },
+  "cast:wsaree": {
+   "Saree_Crimson_Silk": 100,
+   "Sandals_Gold": 100,
+   "Hair_Bun_Low": 100,
+   "Acc_Gold_Jewellery": 100,
+   "Acc_Choker_Pendant": 75,
+   "Acc_Back_Chain": 80,
+   "Acc_Earrings_Jhumka": 90,
+   "Acc_Maang_Tikka": 55,
+   "Acc_Bindi": 80,
+   "Acc_Bracelet_Gold": 85
+  },
+  "cast:wanarkali": {
+   "Dress_Anarkali_Crimson": 100,
+   "Churidar_Red": 100,
+   "Jutti_Gold": 100,
+   "Hair_Long_Open": 100
+  },
+  "cast:mpagri": {
+   "Kurta_Beige": 100,
+   "Dhoti_Beige": 100,
+   "Chappal_Leather": 100,
+   "Hair_Short": 100,
+   "Beard_Full": 85,
+   "Acc_Pagri_Beige": 100
+  },
+  "cast:mkurta": {
+   "Kurta_White": 100,
+   "Dhoti_White": 100,
+   "Chappal_Brown": 100,
+   "Hair_Grey_Short": 100,
+   "Moustache_White": 85,
+   "Acc_Gandhi_Topi_Cap": 100
+  },
+  "cast:mleather": {
+   "Jacket_Leather_Black": 100,
+   "Henley_Grey": 100,
+   "Jeans_Black": 100,
+   "Jeans_Black_Lining": 100,
+   "Boots_Black": 100,
+   "Hair_Short_Dark": 100,
+   "Beard_Moustache": 85,
+   "Beard_Stubble": 70,
+   "Beard_SoulPatch": 55,
+   "Watch_Steel": 70
+  }
+ },
+ "per_base_rnd": {
+  "cast:wteal": {
+   "w18": {
+    "on": true,
+    "h": [
+     1.53,
+     1.67
+    ],
+    "fat": [
+     -0.3,
+     0.35
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.3,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0,
+     0
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   },
+   "w31": {
+    "on": true,
+    "h": [
+     1.52,
+     1.66
+    ],
+    "fat": [
+     -0.25,
+     0.45
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.3,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f",
+     "#8a3518"
+    ],
+    "grey": [
+     0,
+     0.12
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   }
+  },
+  "cast:wsaree": {
+   "w18": {
+    "on": true,
+    "h": [
+     1.47,
+     1.6
+    ],
+    "fat": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.4,
+    "eyes": 0.35,
+    "nose": 0.4,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#c79069",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#1c1410",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0,
+     0
+    ],
+    "eye": [
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   },
+   "w31": {
+    "on": true,
+    "h": [
+     1.46,
+     1.59
+    ],
+    "fat": [
+     -0.25,
+     0.5
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.45,
+    "eyes": 0.35,
+    "nose": 0.45,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#c79069",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#1c1410",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0,
+     0.12
+    ],
+    "eye": [
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   }
+  },
+  "cast:wanarkali": {
+   "w18": {
+    "on": true,
+    "h": [
+     1.5,
+     1.63
+    ],
+    "fat": [
+     -0.3,
+     0.35
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.3,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0,
+     0
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   },
+   "w31": {
+    "on": true,
+    "h": [
+     1.49,
+     1.62
+    ],
+    "fat": [
+     -0.25,
+     0.45
+    ],
+    "muscle": [
+     0,
+     0.1
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.3,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f",
+     "#8a3518"
+    ],
+    "grey": [
+     0,
+     0.12
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   }
+  },
+  "cast:mpagri": {
+   "m31": {
+    "on": true,
+    "fat": [
+     -0.25,
+     0.3
+    ],
+    "muscle": [
+     0.0,
+     0.25
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.25,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#8b5737",
+     "#73452b",
+     "#73452b",
+     "#73452b",
+     "#5b3421",
+     "#5b3421",
+     "#432519"
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08"
+    ],
+    "styles": true,
+    "h": [
+     1.56,
+     1.76
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14"
+    ],
+    "grey": [
+     0.0,
+     0.03
+    ]
+   },
+   "m46": {
+    "on": true,
+    "fat": [
+     -0.2,
+     0.4
+    ],
+    "muscle": [
+     0.0,
+     0.25
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.25,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#8b5737",
+     "#73452b",
+     "#73452b",
+     "#73452b",
+     "#5b3421",
+     "#5b3421",
+     "#432519"
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#0e0a08"
+    ],
+    "styles": true,
+    "h": [
+     1.55,
+     1.74
+    ],
+    "hair": [
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0.0,
+     0.15
+    ]
+   }
+  },
+  "cast:mkurta": {
+   "m60": {
+    "on": true,
+    "h": [
+     1.54,
+     1.7
+    ],
+    "fat": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0,
+     0.2
+    ],
+    "face": 0.45,
+    "eyes": 0.35,
+    "nose": 0.45,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 6,
+    "skin": [
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45",
+     "#a26a45",
+     "#a26a45",
+     "#8b5737",
+     "#8b5737",
+     "#73452b"
+    ],
+    "hair": [
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#9a9a98",
+     "#9a9a98",
+     "#e8e6e0",
+     "#e8e6e0"
+    ],
+    "grey": [
+     0.6,
+     1.0
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#5a3a1e",
+     "#0e0a08",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   },
+   "m46": {
+    "on": true,
+    "h": [
+     1.56,
+     1.72
+    ],
+    "fat": [
+     -0.25,
+     0.5
+    ],
+    "muscle": [
+     0,
+     0.25
+    ],
+    "face": 0.45,
+    "eyes": 0.35,
+    "nose": 0.45,
+    "mouth": 0.35,
+    "lines": true,
+    "spread": 4,
+    "skin": [
+     "#c79069",
+     "#b67c55",
+     "#b67c55",
+     "#a26a45",
+     "#a26a45",
+     "#a26a45",
+     "#8b5737",
+     "#8b5737",
+     "#73452b"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0.35,
+     0.7
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#5a3a1e",
+     "#0e0a08",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   }
+  },
+  "cast:mleather": {
+   "m31": {
+    "on": true,
+    "h": [
+     1.58,
+     1.75
+    ],
+    "fat": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0,
+     0.3
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.3,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#eccdb2",
+     "#e3b896",
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#b67c55"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0,
+     0.1
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   },
+   "m46": {
+    "on": true,
+    "h": [
+     1.57,
+     1.73
+    ],
+    "fat": [
+     -0.2,
+     0.55
+    ],
+    "muscle": [
+     0,
+     0.25
+    ],
+    "face": 0.4,
+    "eyes": 0.3,
+    "nose": 0.4,
+    "mouth": 0.3,
+    "lines": true,
+    "spread": 5,
+    "skin": [
+     "#eccdb2",
+     "#e3b896",
+     "#e3b896",
+     "#d6a47e",
+     "#d6a47e",
+     "#d6a47e",
+     "#c79069",
+     "#c79069",
+     "#b67c55"
+    ],
+    "hair": [
+     "#0b0908",
+     "#0b0908",
+     "#0b0908",
+     "#1c1410",
+     "#1c1410",
+     "#1c1410",
+     "#2e1d14",
+     "#2e1d14",
+     "#4a2f1f"
+    ],
+    "grey": [
+     0.15,
+     0.45
+    ],
+    "eye": [
+     "#2a1a10",
+     "#2a1a10",
+     "#2a1a10",
+     "#5a3a1e",
+     "#5a3a1e",
+     "#0e0a08",
+     "#7a6a30"
+    ],
+    "styles": true
+   }
+  }
+ },
+ "garment_colours": {
+  "cast:wteal": {
+   "character": "w_teal",
+   "name": "Woman, teal tunic and jeans (Naina copy)",
+   "note": "NEW: the game does not swap garment textures yet. Pick the lead piece (the tunic) by weight, then the jeans and shoes by the weights listed under that tunic colour (seeded per person, like look()). Files are full-size textures on the garments' own UVs; swap the material's map image (the material named in each piece). Jeans and shoes keep their stitching, wash and leather shading.",
+   "lead": "Top_Teal_Tunic",
+   "pieces": {
+    "Jeans_Blue": {
+     "kind": "bottom",
+     "texture_px": [
+      1820,
+      2048
+     ],
+     "material": "Cloth_Jeans_Blue",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Jeans_Blue__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__original.jpg",
+       "weight": 23.3,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Blue",
+         "file": "game/tex/Jeans_Blue__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__original.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "indigo",
+       "file": "full/tex/Jeans_Blue__indigo.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__indigo.jpg",
+       "weight": 19.4,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Blue",
+         "file": "game/tex/Jeans_Blue__indigo.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__indigo.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Jeans_Blue__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__black.jpg",
+       "weight": 21.5,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Blue",
+         "file": "game/tex/Jeans_Blue__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__black.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "grey",
+       "file": "full/tex/Jeans_Blue__grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__grey.jpg",
+       "weight": 11.2,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Blue",
+         "file": "game/tex/Jeans_Blue__grey.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__grey.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_wash",
+       "file": "full/tex/Jeans_Blue__light_wash.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__light_wash.jpg",
+       "weight": 11.7,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Blue",
+         "file": "game/tex/Jeans_Blue__light_wash.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__light_wash.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "khaki",
+       "file": "full/tex/Jeans_Blue__khaki.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__khaki.jpg",
+       "weight": 12.9,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Blue",
+         "file": "game/tex/Jeans_Blue__khaki.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Jeans_Blue__khaki.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share that results from the combos below",
+     "full_version": {
+      "blend": "N6_Teal_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/W.blend",
+      "materials": [
+       "Cloth_Jeans_Blue"
+      ],
+      "texture_px": [
+       1820,
+       2048
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Teal_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/G.blend",
+      "materials": [
+       "Cloth_Jeans_Blue"
+      ],
+      "texture_px": [
+       [
+        1820,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Shoes_Flats": {
+     "kind": "shoes",
+     "texture_px": [
+      2048,
+      2045
+     ],
+     "material": "Cloth_Shoes_Flats",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Shoes_Flats__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__original.jpg",
+       "weight": 26.7,
+       "game_files": [
+        {
+         "material": "Cloth_Shoes_Flats",
+         "file": "game/tex/Shoes_Flats__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__original.jpg",
+         "px": [
+          2048,
+          2045
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Shoes_Flats__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__black.jpg",
+       "weight": 25.2,
+       "game_files": [
+        {
+         "material": "Cloth_Shoes_Flats",
+         "file": "game/tex/Shoes_Flats__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__black.jpg",
+         "px": [
+          2048,
+          2045
+         ]
+        }
+       ]
+      },
+      {
+       "name": "brown",
+       "file": "full/tex/Shoes_Flats__brown.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__brown.jpg",
+       "weight": 29.2,
+       "game_files": [
+        {
+         "material": "Cloth_Shoes_Flats",
+         "file": "game/tex/Shoes_Flats__brown.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__brown.jpg",
+         "px": [
+          2048,
+          2045
+         ]
+        }
+       ]
+      },
+      {
+       "name": "tan",
+       "file": "full/tex/Shoes_Flats__tan.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__tan.jpg",
+       "weight": 18.9,
+       "game_files": [
+        {
+         "material": "Cloth_Shoes_Flats",
+         "file": "game/tex/Shoes_Flats__tan.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Shoes_Flats__tan.jpg",
+         "px": [
+          2048,
+          2045
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share that results from the combos below",
+     "full_version": {
+      "blend": "N6_Teal_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/W.blend",
+      "materials": [
+       "Cloth_Shoes_Flats"
+      ],
+      "texture_px": [
+       2048,
+       2045
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Teal_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/G.blend",
+      "materials": [
+       "Cloth_Shoes_Flats"
+      ],
+      "texture_px": [
+       [
+        2048,
+        2045
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Top_Teal_Tunic": {
+     "kind": "top",
+     "texture_px": [
+      1820,
+      2048
+     ],
+     "material": "Cloth_Top_Teal_Tunic",
+     "variants": [
+      {
+       "name": "teal",
+       "file": "full/tex/Top_Teal_Tunic__teal.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__teal.jpg",
+       "weight": 26,
+       "looks": "teal (original)",
+       "game_files": [
+        {
+         "material": "Cloth_Top_Teal_Tunic",
+         "file": "game/tex/Top_Teal_Tunic__teal.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__teal.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "maroon",
+       "file": "full/tex/Top_Teal_Tunic__maroon.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__maroon.jpg",
+       "weight": 14,
+       "looks": "deep maroon",
+       "game_files": [
+        {
+         "material": "Cloth_Top_Teal_Tunic",
+         "file": "game/tex/Top_Teal_Tunic__maroon.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__maroon.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "mustard",
+       "file": "full/tex/Top_Teal_Tunic__mustard.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__mustard.jpg",
+       "weight": 10,
+       "looks": "renders brownish mustard (#534116 texel median)",
+       "game_files": [
+        {
+         "material": "Cloth_Top_Teal_Tunic",
+         "file": "game/tex/Top_Teal_Tunic__mustard.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__mustard.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "royal_blue",
+       "file": "full/tex/Top_Teal_Tunic__royal_blue.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__royal_blue.jpg",
+       "weight": 14,
+       "looks": "navy/royal blue",
+       "game_files": [
+        {
+         "material": "Cloth_Top_Teal_Tunic",
+         "file": "game/tex/Top_Teal_Tunic__royal_blue.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__royal_blue.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "olive",
+       "file": "full/tex/Top_Teal_Tunic__olive.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__olive.jpg",
+       "weight": 12,
+       "looks": "olive green",
+       "game_files": [
+        {
+         "material": "Cloth_Top_Teal_Tunic",
+         "file": "game/tex/Top_Teal_Tunic__olive.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__olive.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "rose_pink",
+       "file": "full/tex/Top_Teal_Tunic__rose_pink.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__rose_pink.jpg",
+       "weight": 12,
+       "looks": "renders a dusky mauve (#572e40)",
+       "game_files": [
+        {
+         "material": "Cloth_Top_Teal_Tunic",
+         "file": "game/tex/Top_Teal_Tunic__rose_pink.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__rose_pink.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "ivory",
+       "file": "full/tex/Top_Teal_Tunic__ivory.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__ivory.jpg",
+       "weight": 12,
+       "looks": "renders mid grey (#68635d), better read as 'stone grey'",
+       "game_files": [
+        {
+         "material": "Cloth_Top_Teal_Tunic",
+         "file": "game/tex/Top_Teal_Tunic__ivory.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/Top_Teal_Tunic__ivory.jpg",
+         "px": [
+          1820,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "fixed_parts": "Cloth_Tunic_Trim (rust V-neck and sleeve trim, its own 512x64 picture) has no variants and stays rust on every tunic colour; every combo below was chosen to suit a rust trim.",
+     "full_version": {
+      "blend": "N6_Teal_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/W.blend",
+      "materials": [
+       "Cloth_Top_Teal_Tunic"
+      ],
+      "texture_px": [
+       1820,
+       2048
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Teal_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/G.blend",
+      "materials": [
+       "Cloth_Top_Teal_Tunic"
+      ],
+      "texture_px": [
+       [
+        1820,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    }
+   },
+   "combos_by_tunic": {
+    "teal": {
+     "Jeans_Blue": {
+      "original": 30,
+      "indigo": 20,
+      "black": 20,
+      "light_wash": 15,
+      "grey": 10,
+      "khaki": 5
+     },
+     "Shoes_Flats": {
+      "original": 45,
+      "brown": 25,
+      "tan": 15,
+      "black": 15
+     }
+    },
+    "maroon": {
+     "Jeans_Blue": {
+      "original": 25,
+      "indigo": 20,
+      "black": 25,
+      "grey": 15,
+      "khaki": 15
+     },
+     "Shoes_Flats": {
+      "black": 35,
+      "brown": 35,
+      "original": 30
+     }
+    },
+    "mustard": {
+     "Jeans_Blue": {
+      "original": 30,
+      "indigo": 30,
+      "black": 20,
+      "light_wash": 20
+     },
+     "Shoes_Flats": {
+      "brown": 40,
+      "tan": 30,
+      "original": 30
+     }
+    },
+    "royal_blue": {
+     "Jeans_Blue": {
+      "black": 30,
+      "grey": 25,
+      "khaki": 25,
+      "light_wash": 20
+     },
+     "Shoes_Flats": {
+      "black": 40,
+      "tan": 30,
+      "brown": 30
+     }
+    },
+    "olive": {
+     "Jeans_Blue": {
+      "black": 30,
+      "khaki": 30,
+      "indigo": 20,
+      "original": 20
+     },
+     "Shoes_Flats": {
+      "brown": 40,
+      "tan": 30,
+      "black": 30
+     }
+    },
+    "rose_pink": {
+     "Jeans_Blue": {
+      "original": 25,
+      "indigo": 25,
+      "grey": 25,
+      "light_wash": 25
+     },
+     "Shoes_Flats": {
+      "tan": 35,
+      "original": 35,
+      "black": 30
+     }
+    },
+    "ivory": {
+     "Jeans_Blue": {
+      "original": 30,
+      "indigo": 25,
+      "black": 25,
+      "khaki": 20
+     },
+     "Shoes_Flats": {
+      "brown": 40,
+      "original": 30,
+      "black": 30
+     }
+    }
+   },
+   "combos_note": "Natural pairings: blue denim (original/indigo) goes with every tunic; black jeans with warm and jewel tones (maroon, olive, royal blue); grey and light-wash with the cool or soft tops (teal, royal blue, rose); khaki only with dark or cool tops (olive, royal blue, maroon, ivory/grey), never with mustard. Shoes: brown/tan leather with warm and earthy tunics (mustard, olive, teal), black with maroon and royal blue. The rust trim stays on every tunic. Hair is recoloured by the Look Studio, not by these textures.",
+   "game_tiled_without_variants": [
+    {
+     "object": "Hair_Shoulder_Wavy",
+     "full_material": "OC_Hair_Shoulder_Wavy.001",
+     "full_texture_px": [
+      4096,
+      4096
+     ],
+     "game_materials": [
+      "OC_Hair_Shoulder_Wavy.001_T1",
+      "OC_Hair_Shoulder_Wavy.001_T2",
+      "OC_Hair_Shoulder_Wavy.001_T3",
+      "OC_Hair_Shoulder_Wavy.001_T4",
+      "OC_Hair_Shoulder_Wavy.001_T5"
+     ],
+     "game_texture_px": [
+      [
+       2048,
+       2048
+      ],
+      [
+       2048,
+       2032
+      ],
+      [
+       2040,
+       2044
+      ],
+      [
+       2040,
+       2048
+      ],
+      [
+       1972,
+       1208
+      ]
+     ],
+     "note": "no colour-variant files (the game tints hair/beard by hex); tiles are exact 1:1 crops of the full texture, packed in G.blend"
+    }
+   ],
+   "versions": {
+    "full": {
+     "blend": "N6_Teal_full.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/W.blend",
+     "variant_dir": "full/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/tex/"
+    },
+    "game": {
+     "blend": "N6_Teal_game.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/G.blend",
+     "variant_dir": "game/gtex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/gtex/",
+     "colours_game_json": "game/gtex/colours_game.json",
+     "colours_game_json_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_teal/gtex/colours_game.json",
+     "identical_to_full": false
+    },
+    "how": "use piece.variants[].file with the full version (one image on piece.full_version.materials[0]); use piece.variants[].game_files (a list of {material, file}) with the game version: set each listed material's map to its file"
+   }
+  },
+  "cast:wsaree": {
+   "character": "w_saree",
+   "name": "Woman, crimson silk saree (Zara copy)",
+   "pieces": [
+    {
+     "piece": "Saree_Crimson_Silk",
+     "kind": "saree",
+     "image_of_material": "Cloth_Saree_Crimson_Silk",
+     "texture_px": [
+      2040,
+      3207
+     ],
+     "variants": [
+      {
+       "name": "crimson",
+       "file": "full/tex/Saree_Crimson_Silk__crimson.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Saree_Crimson_Silk__crimson.jpg",
+       "weight": 24,
+       "game_files": [
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T1",
+         "file": "game/gtex/Saree_Crimson_Silk__crimson_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__crimson_T1.png",
+         "px": [
+          2040,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T2",
+         "file": "game/gtex/Saree_Crimson_Silk__crimson_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__crimson_T2.png",
+         "px": [
+          952,
+          1172
+         ]
+        }
+       ]
+      },
+      {
+       "name": "parrot_green",
+       "file": "full/tex/Saree_Crimson_Silk__parrot_green.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Saree_Crimson_Silk__parrot_green.jpg",
+       "weight": 13,
+       "game_files": [
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T1",
+         "file": "game/gtex/Saree_Crimson_Silk__parrot_green_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__parrot_green_T1.png",
+         "px": [
+          2040,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T2",
+         "file": "game/gtex/Saree_Crimson_Silk__parrot_green_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__parrot_green_T2.png",
+         "px": [
+          952,
+          1172
+         ]
+        }
+       ]
+      },
+      {
+       "name": "royal_blue",
+       "file": "full/tex/Saree_Crimson_Silk__royal_blue.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Saree_Crimson_Silk__royal_blue.jpg",
+       "weight": 13,
+       "game_files": [
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T1",
+         "file": "game/gtex/Saree_Crimson_Silk__royal_blue_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__royal_blue_T1.png",
+         "px": [
+          2040,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T2",
+         "file": "game/gtex/Saree_Crimson_Silk__royal_blue_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__royal_blue_T2.png",
+         "px": [
+          952,
+          1172
+         ]
+        }
+       ]
+      },
+      {
+       "name": "purple",
+       "file": "full/tex/Saree_Crimson_Silk__purple.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Saree_Crimson_Silk__purple.jpg",
+       "weight": 13,
+       "game_files": [
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T1",
+         "file": "game/gtex/Saree_Crimson_Silk__purple_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__purple_T1.png",
+         "px": [
+          2040,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T2",
+         "file": "game/gtex/Saree_Crimson_Silk__purple_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__purple_T2.png",
+         "px": [
+          952,
+          1172
+         ]
+        }
+       ]
+      },
+      {
+       "name": "saffron",
+       "file": "full/tex/Saree_Crimson_Silk__saffron.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Saree_Crimson_Silk__saffron.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T1",
+         "file": "game/gtex/Saree_Crimson_Silk__saffron_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__saffron_T1.png",
+         "px": [
+          2040,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T2",
+         "file": "game/gtex/Saree_Crimson_Silk__saffron_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__saffron_T2.png",
+         "px": [
+          952,
+          1172
+         ]
+        }
+       ]
+      },
+      {
+       "name": "rani_pink",
+       "file": "full/tex/Saree_Crimson_Silk__rani_pink.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Saree_Crimson_Silk__rani_pink.jpg",
+       "weight": 14,
+       "game_files": [
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T1",
+         "file": "game/gtex/Saree_Crimson_Silk__rani_pink_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__rani_pink_T1.png",
+         "px": [
+          2040,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T2",
+         "file": "game/gtex/Saree_Crimson_Silk__rani_pink_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__rani_pink_T2.png",
+         "px": [
+          952,
+          1172
+         ]
+        }
+       ]
+      },
+      {
+       "name": "peacock_teal",
+       "file": "full/tex/Saree_Crimson_Silk__peacock_teal.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Saree_Crimson_Silk__peacock_teal.jpg",
+       "weight": 13,
+       "game_files": [
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T1",
+         "file": "game/gtex/Saree_Crimson_Silk__peacock_teal_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__peacock_teal_T1.png",
+         "px": [
+          2040,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Saree_Crimson_Silk_T2",
+         "file": "game/gtex/Saree_Crimson_Silk__peacock_teal_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/Saree_Crimson_Silk__peacock_teal_T2.png",
+         "px": [
+          952,
+          1172
+         ]
+        }
+       ]
+      }
+     ],
+     "note": "the choli blouse, pallu and zari border are in the same texture, so the blouse always matches its saree (saffron: the shaded right side of the choli reads red, a contrast blouse)",
+     "full_version": {
+      "blend": "N6_Saree_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/W.blend",
+      "materials": [
+       "Cloth_Saree_Crimson_Silk"
+      ],
+      "texture_px": [
+       2040,
+       3207
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Saree_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/G.blend",
+      "materials": [
+       "Cloth_Saree_Crimson_Silk_T1",
+       "Cloth_Saree_Crimson_Silk_T2"
+      ],
+      "texture_px": [
+       [
+        2040,
+        2048
+       ],
+       [
+        952,
+        1172
+       ]
+      ],
+      "tiled": true,
+      "same_files_as_full": false,
+      "lookup": "a game material belongs to this piece if m == 'Cloth_Saree_Crimson_Silk' or m.startswith('Cloth_Saree_Crimson_Silk_T')"
+     }
+    },
+    {
+     "piece": "Sandals_Gold",
+     "kind": "shoes",
+     "image_of_material": "Cloth_Sandals_Gold",
+     "texture_px": [
+      1937,
+      1906
+     ],
+     "variants": [
+      {
+       "name": "gold",
+       "file": "full/tex/Sandals_Gold__gold.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__gold.jpg",
+       "weight": 54,
+       "game_files": [
+        {
+         "material": "Cloth_Sandals_Gold",
+         "file": "game/tex/Sandals_Gold__gold.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__gold.jpg",
+         "px": [
+          1937,
+          1906
+         ]
+        }
+       ]
+      },
+      {
+       "name": "silver",
+       "file": "full/tex/Sandals_Gold__silver.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__silver.jpg",
+       "weight": 22,
+       "game_files": [
+        {
+         "material": "Cloth_Sandals_Gold",
+         "file": "game/tex/Sandals_Gold__silver.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__silver.jpg",
+         "px": [
+          1937,
+          1906
+         ]
+        }
+       ]
+      },
+      {
+       "name": "red",
+       "file": "full/tex/Sandals_Gold__red.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__red.jpg",
+       "weight": 9,
+       "game_files": [
+        {
+         "material": "Cloth_Sandals_Gold",
+         "file": "game/tex/Sandals_Gold__red.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__red.jpg",
+         "px": [
+          1937,
+          1906
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Sandals_Gold__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__black.jpg",
+       "weight": 15,
+       "game_files": [
+        {
+         "material": "Cloth_Sandals_Gold",
+         "file": "game/tex/Sandals_Gold__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/Sandals_Gold__black.jpg",
+         "px": [
+          1937,
+          1906
+         ]
+        }
+       ]
+      }
+     ],
+     "note": "weights are the overall share that follows from 'matches' below",
+     "full_version": {
+      "blend": "N6_Saree_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/W.blend",
+      "materials": [
+       "Cloth_Sandals_Gold"
+      ],
+      "texture_px": [
+       1937,
+       1906
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Saree_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/G.blend",
+      "materials": [
+       "Cloth_Sandals_Gold"
+      ],
+      "texture_px": [
+       [
+        1937,
+        1906
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    }
+   ],
+   "matches": {
+    "pick": "saree first by its weight, then the sandals by the weights listed for that saree",
+    "Saree_Crimson_Silk->Sandals_Gold": {
+     "crimson": {
+      "gold": 60,
+      "red": 25,
+      "black": 15
+     },
+     "rani_pink": {
+      "gold": 60,
+      "silver": 25,
+      "black": 15
+     },
+     "royal_blue": {
+      "silver": 50,
+      "gold": 35,
+      "black": 15
+     },
+     "peacock_teal": {
+      "gold": 55,
+      "silver": 30,
+      "black": 15
+     },
+     "parrot_green": {
+      "gold": 65,
+      "silver": 20,
+      "black": 15
+     },
+     "purple": {
+      "silver": 45,
+      "gold": 40,
+      "black": 15
+     },
+     "saffron": {
+      "gold": 55,
+      "red": 30,
+      "black": 15
+     }
+    }
+   },
+   "fixed": {
+    "Acc_* jewellery": "gold in every outfit (no variants; goes with every saree colour)",
+    "Hair_Bun_Low": "coloured by the 🎲 hair colour / grey, not a garment variant"
+   },
+   "game_tiled_without_variants": [],
+   "versions": {
+    "full": {
+     "blend": "N6_Saree_full.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/W.blend",
+     "variant_dir": "full/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/tex/"
+    },
+    "game": {
+     "blend": "N6_Saree_game.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/G.blend",
+     "variant_dir": "game/gtex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/",
+     "colours_game_json": null,
+     "colours_game_json_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_saree/gtex/colours_game.json",
+     "colours_game_json_note": "not in N6_Saree_colour_variants.zip",
+     "identical_to_full": false
+    },
+    "how": "use piece.variants[].file with the full version (one image on piece.full_version.materials[0]); use piece.variants[].game_files (a list of {material, file}) with the game version: set each listed material's map to its file"
+   }
+  },
+  "cast:wanarkali": {
+   "character": "w_anarkali",
+   "name": "Woman, crimson anarkali (Carol copy)",
+   "note": "NEW: the game does not swap garment textures yet. Pick the lead piece (the dress) by weight, then the churidar and sandals by the weights listed under that dress colour (seeded per person, like look()). Files are the full-size textures at the garments' own UVs; swap the material's map image.",
+   "lead": "Dress_Anarkali_Crimson",
+   "pieces": {
+    "Dress_Anarkali_Crimson": {
+     "kind": "dress",
+     "texture_px": [
+      4080,
+      2028
+     ],
+     "variants": [
+      {
+       "name": "crimson",
+       "file": "full/tex/Dress_Anarkali_Crimson__crimson.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Dress_Anarkali_Crimson__crimson.jpg",
+       "weight": 30,
+       "game_files": [
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T1",
+         "file": "game/gtex/Dress_Anarkali_Crimson__crimson_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__crimson_T1.png",
+         "px": [
+          2000,
+          1976
+         ]
+        },
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T2",
+         "file": "game/gtex/Dress_Anarkali_Crimson__crimson_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__crimson_T2.png",
+         "px": [
+          2032,
+          2028
+         ]
+        }
+       ]
+      },
+      {
+       "name": "emerald",
+       "file": "full/tex/Dress_Anarkali_Crimson__emerald.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Dress_Anarkali_Crimson__emerald.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T1",
+         "file": "game/gtex/Dress_Anarkali_Crimson__emerald_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__emerald_T1.png",
+         "px": [
+          2000,
+          1976
+         ]
+        },
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T2",
+         "file": "game/gtex/Dress_Anarkali_Crimson__emerald_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__emerald_T2.png",
+         "px": [
+          2032,
+          2028
+         ]
+        }
+       ]
+      },
+      {
+       "name": "royal_blue",
+       "file": "full/tex/Dress_Anarkali_Crimson__royal_blue.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Dress_Anarkali_Crimson__royal_blue.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T1",
+         "file": "game/gtex/Dress_Anarkali_Crimson__royal_blue_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__royal_blue_T1.png",
+         "px": [
+          2000,
+          1976
+         ]
+        },
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T2",
+         "file": "game/gtex/Dress_Anarkali_Crimson__royal_blue_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__royal_blue_T2.png",
+         "px": [
+          2032,
+          2028
+         ]
+        }
+       ]
+      },
+      {
+       "name": "magenta",
+       "file": "full/tex/Dress_Anarkali_Crimson__magenta.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Dress_Anarkali_Crimson__magenta.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T1",
+         "file": "game/gtex/Dress_Anarkali_Crimson__magenta_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__magenta_T1.png",
+         "px": [
+          2000,
+          1976
+         ]
+        },
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T2",
+         "file": "game/gtex/Dress_Anarkali_Crimson__magenta_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__magenta_T2.png",
+         "px": [
+          2032,
+          2028
+         ]
+        }
+       ]
+      },
+      {
+       "name": "mustard",
+       "file": "full/tex/Dress_Anarkali_Crimson__mustard.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Dress_Anarkali_Crimson__mustard.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T1",
+         "file": "game/gtex/Dress_Anarkali_Crimson__mustard_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__mustard_T1.png",
+         "px": [
+          2000,
+          1976
+         ]
+        },
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T2",
+         "file": "game/gtex/Dress_Anarkali_Crimson__mustard_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__mustard_T2.png",
+         "px": [
+          2032,
+          2028
+         ]
+        }
+       ]
+      },
+      {
+       "name": "purple",
+       "file": "full/tex/Dress_Anarkali_Crimson__purple.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Dress_Anarkali_Crimson__purple.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T1",
+         "file": "game/gtex/Dress_Anarkali_Crimson__purple_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__purple_T1.png",
+         "px": [
+          2000,
+          1976
+         ]
+        },
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T2",
+         "file": "game/gtex/Dress_Anarkali_Crimson__purple_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__purple_T2.png",
+         "px": [
+          2032,
+          2028
+         ]
+        }
+       ]
+      },
+      {
+       "name": "peach",
+       "file": "full/tex/Dress_Anarkali_Crimson__peach.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Dress_Anarkali_Crimson__peach.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T1",
+         "file": "game/gtex/Dress_Anarkali_Crimson__peach_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__peach_T1.png",
+         "px": [
+          2000,
+          1976
+         ]
+        },
+        {
+         "material": "Cloth_Dress_Anarkali_Crimson.001_T2",
+         "file": "game/gtex/Dress_Anarkali_Crimson__peach_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/Dress_Anarkali_Crimson__peach_T2.png",
+         "px": [
+          2032,
+          2028
+         ]
+        }
+       ]
+      }
+     ],
+     "full_version": {
+      "blend": "N6_Anarkali_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/W.blend",
+      "materials": [
+       "Cloth_Dress_Anarkali_Crimson.001"
+      ],
+      "texture_px": [
+       4080,
+       2028
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Anarkali_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/G.blend",
+      "materials": [
+       "Cloth_Dress_Anarkali_Crimson.001_T1",
+       "Cloth_Dress_Anarkali_Crimson.001_T2"
+      ],
+      "texture_px": [
+       [
+        2000,
+        1976
+       ],
+       [
+        2032,
+        2028
+       ]
+      ],
+      "tiled": true,
+      "same_files_as_full": false,
+      "lookup": "a game material belongs to this piece if m == 'Cloth_Dress_Anarkali_Crimson.001' or m.startswith('Cloth_Dress_Anarkali_Crimson.001_T')"
+     }
+    },
+    "Churidar_Red": {
+     "kind": "bottom",
+     "texture_px": [
+      2022,
+      2048
+     ],
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Churidar_Red__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__original.jpg",
+       "weight": 21.0,
+       "game_files": [
+        {
+         "material": "Cloth_Churidar_Red.001",
+         "file": "game/tex/Churidar_Red__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__original.jpg",
+         "px": [
+          2022,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "indigo",
+       "file": "full/tex/Churidar_Red__indigo.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__indigo.jpg",
+       "weight": 4.9,
+       "game_files": [
+        {
+         "material": "Cloth_Churidar_Red.001",
+         "file": "game/tex/Churidar_Red__indigo.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__indigo.jpg",
+         "px": [
+          2022,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Churidar_Red__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__black.jpg",
+       "weight": 24.1,
+       "game_files": [
+        {
+         "material": "Cloth_Churidar_Red.001",
+         "file": "game/tex/Churidar_Red__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__black.jpg",
+         "px": [
+          2022,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "grey",
+       "file": "full/tex/Churidar_Red__grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__grey.jpg",
+       "weight": 18.0,
+       "game_files": [
+        {
+         "material": "Cloth_Churidar_Red.001",
+         "file": "game/tex/Churidar_Red__grey.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__grey.jpg",
+         "px": [
+          2022,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_wash",
+       "file": "full/tex/Churidar_Red__light_wash.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__light_wash.jpg",
+       "weight": 9.2,
+       "game_files": [
+        {
+         "material": "Cloth_Churidar_Red.001",
+         "file": "game/tex/Churidar_Red__light_wash.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__light_wash.jpg",
+         "px": [
+          2022,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "khaki",
+       "file": "full/tex/Churidar_Red__khaki.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__khaki.jpg",
+       "weight": 22.8,
+       "game_files": [
+        {
+         "material": "Cloth_Churidar_Red.001",
+         "file": "game/tex/Churidar_Red__khaki.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Churidar_Red__khaki.jpg",
+         "px": [
+          2022,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share that results from the combos below",
+     "full_version": {
+      "blend": "N6_Anarkali_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/W.blend",
+      "materials": [
+       "Cloth_Churidar_Red.001"
+      ],
+      "texture_px": [
+       2022,
+       2048
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Anarkali_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/G.blend",
+      "materials": [
+       "Cloth_Churidar_Red.001"
+      ],
+      "texture_px": [
+       [
+        2022,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Jutti_Gold": {
+     "kind": "shoes",
+     "texture_px": [
+      1018,
+      956
+     ],
+     "variants": [
+      {
+       "name": "gold",
+       "file": "full/tex/Jutti_Gold__gold.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__gold.jpg",
+       "weight": 58.6,
+       "game_files": [
+        {
+         "material": "Cloth_Jutti_Gold.002",
+         "file": "game/tex/Jutti_Gold__gold.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__gold.jpg",
+         "px": [
+          1018,
+          956
+         ]
+        }
+       ]
+      },
+      {
+       "name": "silver",
+       "file": "full/tex/Jutti_Gold__silver.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__silver.jpg",
+       "weight": 14.4,
+       "game_files": [
+        {
+         "material": "Cloth_Jutti_Gold.002",
+         "file": "game/tex/Jutti_Gold__silver.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__silver.jpg",
+         "px": [
+          1018,
+          956
+         ]
+        }
+       ]
+      },
+      {
+       "name": "red",
+       "file": "full/tex/Jutti_Gold__red.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__red.jpg",
+       "weight": 7.5,
+       "game_files": [
+        {
+         "material": "Cloth_Jutti_Gold.002",
+         "file": "game/tex/Jutti_Gold__red.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__red.jpg",
+         "px": [
+          1018,
+          956
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Jutti_Gold__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__black.jpg",
+       "weight": 19.5,
+       "game_files": [
+        {
+         "material": "Cloth_Jutti_Gold.002",
+         "file": "game/tex/Jutti_Gold__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/Jutti_Gold__black.jpg",
+         "px": [
+          1018,
+          956
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share that results from the combos below",
+     "full_version": {
+      "blend": "N6_Anarkali_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/W.blend",
+      "materials": [
+       "Cloth_Jutti_Gold.002"
+      ],
+      "texture_px": [
+       1018,
+       956
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Anarkali_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/G.blend",
+      "materials": [
+       "Cloth_Jutti_Gold.002"
+      ],
+      "texture_px": [
+       [
+        1018,
+        956
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    }
+   },
+   "combos_by_dress": {
+    "crimson": {
+     "Churidar_Red": {
+      "original": 50,
+      "black": 20,
+      "khaki": 20,
+      "grey": 10
+     },
+     "Jutti_Gold": {
+      "gold": 60,
+      "red": 20,
+      "black": 20
+     }
+    },
+    "emerald": {
+     "Churidar_Red": {
+      "khaki": 35,
+      "original": 25,
+      "black": 25,
+      "grey": 15
+     },
+     "Jutti_Gold": {
+      "gold": 70,
+      "black": 30
+     }
+    },
+    "royal_blue": {
+     "Churidar_Red": {
+      "khaki": 30,
+      "grey": 25,
+      "light_wash": 20,
+      "black": 25
+     },
+     "Jutti_Gold": {
+      "gold": 50,
+      "silver": 30,
+      "black": 20
+     }
+    },
+    "magenta": {
+     "Churidar_Red": {
+      "black": 30,
+      "khaki": 25,
+      "grey": 25,
+      "indigo": 20
+     },
+     "Jutti_Gold": {
+      "gold": 60,
+      "silver": 20,
+      "black": 20
+     }
+    },
+    "mustard": {
+     "Churidar_Red": {
+      "original": 30,
+      "indigo": 25,
+      "black": 25,
+      "light_wash": 20
+     },
+     "Jutti_Gold": {
+      "gold": 70,
+      "red": 15,
+      "black": 15
+     }
+    },
+    "purple": {
+     "Churidar_Red": {
+      "grey": 30,
+      "black": 30,
+      "light_wash": 20,
+      "khaki": 20
+     },
+     "Jutti_Gold": {
+      "silver": 40,
+      "gold": 40,
+      "black": 20
+     }
+    },
+    "peach": {
+     "Churidar_Red": {
+      "khaki": 30,
+      "grey": 30,
+      "light_wash": 20,
+      "black": 20
+     },
+     "Jutti_Gold": {
+      "gold": 60,
+      "silver": 30,
+      "black": 10
+     }
+    }
+   },
+   "combos_note": "Natural pairings: crimson with its own red churidar (the original look), black or khaki; emerald and mustard also with red (classic contrast pairings), khaki or black; cool dresses (royal blue, purple, magenta) with grey, light wash, black or khaki. Gold sandals suit every dress (the gold embroidery stays on every variant); silver with the cool colours; red sandals only with crimson or mustard. Hair is recoloured by the Look Studio, not by these textures.",
+   "game_tiled_without_variants": [],
+   "versions": {
+    "full": {
+     "blend": "N6_Anarkali_full.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/W.blend",
+     "variant_dir": "full/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/tex/"
+    },
+    "game": {
+     "blend": "N6_Anarkali_game.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/G.blend",
+     "variant_dir": "game/gtex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/",
+     "colours_game_json": null,
+     "colours_game_json_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/gtex/colours_game.json",
+     "colours_game_json_note": "not in N6_Anarkali_colour_variants.zip",
+     "identical_to_full": false
+    },
+    "how": "use piece.variants[].file with the full version (one image on piece.full_version.materials[0]); use piece.variants[].game_files (a list of {material, file}) with the game version: set each listed material's map to its file"
+   }
+  },
+  "cast:mpagri": {
+   "character": "m_pagri",
+   "name": "Man, beige pagri, kurta and dhoti-trousers",
+   "pieces": {
+    "Acc_Pagri_Beige": {
+     "kind": "headwear",
+     "texture_px": [
+      1984,
+      1730
+     ],
+     "material": "Cloth_Acc_Pagri_Beige",
+     "image_node": "the Image Texture feeding Base Color (Blender) = material.map (three.js)",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Acc_Pagri_Beige__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Acc_Pagri_Beige__original.jpg",
+       "weight": 25,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Pagri_Beige",
+         "file": "game/gtex/Acc_Pagri_Beige__original.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Acc_Pagri_Beige__original.png",
+         "px": [
+          1984,
+          1732
+         ]
+        }
+       ]
+      },
+      {
+       "name": "saffron",
+       "file": "full/tex/Acc_Pagri_Beige__saffron.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Acc_Pagri_Beige__saffron.jpg",
+       "weight": 18,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Pagri_Beige",
+         "file": "game/gtex/Acc_Pagri_Beige__saffron.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Acc_Pagri_Beige__saffron.png",
+         "px": [
+          1984,
+          1732
+         ]
+        }
+       ]
+      },
+      {
+       "name": "white",
+       "file": "full/tex/Acc_Pagri_Beige__white.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Acc_Pagri_Beige__white.jpg",
+       "weight": 25,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Pagri_Beige",
+         "file": "game/gtex/Acc_Pagri_Beige__white.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Acc_Pagri_Beige__white.png",
+         "px": [
+          1984,
+          1732
+         ]
+        }
+       ]
+      },
+      {
+       "name": "red",
+       "file": "full/tex/Acc_Pagri_Beige__red.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Acc_Pagri_Beige__red.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Pagri_Beige",
+         "file": "game/gtex/Acc_Pagri_Beige__red.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Acc_Pagri_Beige__red.png",
+         "px": [
+          1984,
+          1732
+         ]
+        }
+       ]
+      },
+      {
+       "name": "maroon",
+       "file": "full/tex/Acc_Pagri_Beige__maroon.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Acc_Pagri_Beige__maroon.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Pagri_Beige",
+         "file": "game/gtex/Acc_Pagri_Beige__maroon.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Acc_Pagri_Beige__maroon.png",
+         "px": [
+          1984,
+          1732
+         ]
+        }
+       ]
+      },
+      {
+       "name": "green",
+       "file": "full/tex/Acc_Pagri_Beige__green.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Acc_Pagri_Beige__green.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Pagri_Beige",
+         "file": "game/gtex/Acc_Pagri_Beige__green.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Acc_Pagri_Beige__green.png",
+         "px": [
+          1984,
+          1732
+         ]
+        }
+       ]
+      }
+     ],
+     "full_version": {
+      "blend": "N6_Pagri_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/W.blend",
+      "materials": [
+       "Cloth_Acc_Pagri_Beige"
+      ],
+      "texture_px": [
+       1984,
+       1730
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Pagri_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/G.blend",
+      "materials": [
+       "Cloth_Acc_Pagri_Beige"
+      ],
+      "texture_px": [
+       [
+        1984,
+        1732
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": false,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Chappal_Leather": {
+     "kind": "shoes",
+     "texture_px": [
+      2048,
+      2048
+     ],
+     "material": "Cloth_Chappal_Leather",
+     "image_node": "the Image Texture feeding Base Color (Blender) = material.map (three.js)",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Chappal_Leather__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__original.jpg",
+       "weight": 40,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Leather",
+         "file": "game/tex/Chappal_Leather__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__original.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Chappal_Leather__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__black.jpg",
+       "weight": 15,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Leather",
+         "file": "game/tex/Chappal_Leather__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__black.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "brown",
+       "file": "full/tex/Chappal_Leather__brown.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__brown.jpg",
+       "weight": 30,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Leather",
+         "file": "game/tex/Chappal_Leather__brown.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__brown.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "tan",
+       "file": "full/tex/Chappal_Leather__tan.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__tan.jpg",
+       "weight": 15,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Leather",
+         "file": "game/tex/Chappal_Leather__tan.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Chappal_Leather__tan.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "full_version": {
+      "blend": "N6_Pagri_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/W.blend",
+      "materials": [
+       "Cloth_Chappal_Leather"
+      ],
+      "texture_px": [
+       2048,
+       2048
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Pagri_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/G.blend",
+      "materials": [
+       "Cloth_Chappal_Leather"
+      ],
+      "texture_px": [
+       [
+        2048,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Dhoti_Beige": {
+     "kind": "bottom",
+     "texture_px": [
+      2047,
+      2046
+     ],
+     "material": "Cloth_Dhoti_Beige",
+     "image_node": "the Image Texture feeding Base Color (Blender) = material.map (three.js)",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Dhoti_Beige__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Dhoti_Beige__original.jpg",
+       "weight": 30,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_Beige",
+         "file": "game/gtex/Dhoti_Beige__original.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Dhoti_Beige__original.png",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "cream",
+       "file": "full/tex/Dhoti_Beige__cream.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Dhoti_Beige__cream.jpg",
+       "weight": 24,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_Beige",
+         "file": "game/gtex/Dhoti_Beige__cream.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Dhoti_Beige__cream.png",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "off_white",
+       "file": "full/tex/Dhoti_Beige__off_white.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Dhoti_Beige__off_white.jpg",
+       "weight": 30,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_Beige",
+         "file": "game/gtex/Dhoti_Beige__off_white.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Dhoti_Beige__off_white.png",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "saffron",
+       "file": "full/tex/Dhoti_Beige__saffron.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Dhoti_Beige__saffron.jpg",
+       "weight": 6,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_Beige",
+         "file": "game/gtex/Dhoti_Beige__saffron.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Dhoti_Beige__saffron.png",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_grey",
+       "file": "full/tex/Dhoti_Beige__light_grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Dhoti_Beige__light_grey.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_Beige",
+         "file": "game/gtex/Dhoti_Beige__light_grey.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Dhoti_Beige__light_grey.png",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "full_version": {
+      "blend": "N6_Pagri_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/W.blend",
+      "materials": [
+       "Cloth_Dhoti_Beige"
+      ],
+      "texture_px": [
+       2047,
+       2046
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Pagri_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/G.blend",
+      "materials": [
+       "Cloth_Dhoti_Beige"
+      ],
+      "texture_px": [
+       [
+        2048,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": false,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Kurta_Beige": {
+     "kind": "top",
+     "texture_px": [
+      3064,
+      3064
+     ],
+     "material": "Cloth_Kurta_Beige",
+     "image_node": "the Image Texture feeding Base Color (Blender) = material.map (three.js)",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Kurta_Beige__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Kurta_Beige__original.jpg",
+       "weight": 28,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_Beige_T1",
+         "file": "game/gtex/Kurta_Beige__original_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__original_T1.png",
+         "px": [
+          1816,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T2",
+         "file": "game/gtex/Kurta_Beige__original_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__original_T2.png",
+         "px": [
+          2012,
+          1992
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T3",
+         "file": "game/gtex/Kurta_Beige__original_T3.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__original_T3.png",
+         "px": [
+          1916,
+          1412
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T4",
+         "file": "game/gtex/Kurta_Beige__original_T4.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__original_T4.png",
+         "px": [
+          1236,
+          1592
+         ]
+        }
+       ]
+      },
+      {
+       "name": "cream",
+       "file": "full/tex/Kurta_Beige__cream.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Kurta_Beige__cream.jpg",
+       "weight": 20,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_Beige_T1",
+         "file": "game/gtex/Kurta_Beige__cream_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__cream_T1.png",
+         "px": [
+          1816,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T2",
+         "file": "game/gtex/Kurta_Beige__cream_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__cream_T2.png",
+         "px": [
+          2012,
+          1992
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T3",
+         "file": "game/gtex/Kurta_Beige__cream_T3.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__cream_T3.png",
+         "px": [
+          1916,
+          1412
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T4",
+         "file": "game/gtex/Kurta_Beige__cream_T4.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__cream_T4.png",
+         "px": [
+          1236,
+          1592
+         ]
+        }
+       ]
+      },
+      {
+       "name": "sky_blue",
+       "file": "full/tex/Kurta_Beige__sky_blue.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Kurta_Beige__sky_blue.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_Beige_T1",
+         "file": "game/gtex/Kurta_Beige__sky_blue_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__sky_blue_T1.png",
+         "px": [
+          1816,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T2",
+         "file": "game/gtex/Kurta_Beige__sky_blue_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__sky_blue_T2.png",
+         "px": [
+          2012,
+          1992
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T3",
+         "file": "game/gtex/Kurta_Beige__sky_blue_T3.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__sky_blue_T3.png",
+         "px": [
+          1916,
+          1412
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T4",
+         "file": "game/gtex/Kurta_Beige__sky_blue_T4.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__sky_blue_T4.png",
+         "px": [
+          1236,
+          1592
+         ]
+        }
+       ]
+      },
+      {
+       "name": "saffron",
+       "file": "full/tex/Kurta_Beige__saffron.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Kurta_Beige__saffron.jpg",
+       "weight": 9,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_Beige_T1",
+         "file": "game/gtex/Kurta_Beige__saffron_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__saffron_T1.png",
+         "px": [
+          1816,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T2",
+         "file": "game/gtex/Kurta_Beige__saffron_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__saffron_T2.png",
+         "px": [
+          2012,
+          1992
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T3",
+         "file": "game/gtex/Kurta_Beige__saffron_T3.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__saffron_T3.png",
+         "px": [
+          1916,
+          1412
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T4",
+         "file": "game/gtex/Kurta_Beige__saffron_T4.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__saffron_T4.png",
+         "px": [
+          1236,
+          1592
+         ]
+        }
+       ]
+      },
+      {
+       "name": "mint",
+       "file": "full/tex/Kurta_Beige__mint.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Kurta_Beige__mint.jpg",
+       "weight": 9,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_Beige_T1",
+         "file": "game/gtex/Kurta_Beige__mint_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__mint_T1.png",
+         "px": [
+          1816,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T2",
+         "file": "game/gtex/Kurta_Beige__mint_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__mint_T2.png",
+         "px": [
+          2012,
+          1992
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T3",
+         "file": "game/gtex/Kurta_Beige__mint_T3.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__mint_T3.png",
+         "px": [
+          1916,
+          1412
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T4",
+         "file": "game/gtex/Kurta_Beige__mint_T4.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__mint_T4.png",
+         "px": [
+          1236,
+          1592
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_grey",
+       "file": "full/tex/Kurta_Beige__light_grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Kurta_Beige__light_grey.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_Beige_T1",
+         "file": "game/gtex/Kurta_Beige__light_grey_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__light_grey_T1.png",
+         "px": [
+          1816,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T2",
+         "file": "game/gtex/Kurta_Beige__light_grey_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__light_grey_T2.png",
+         "px": [
+          2012,
+          1992
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T3",
+         "file": "game/gtex/Kurta_Beige__light_grey_T3.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__light_grey_T3.png",
+         "px": [
+          1916,
+          1412
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T4",
+         "file": "game/gtex/Kurta_Beige__light_grey_T4.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__light_grey_T4.png",
+         "px": [
+          1236,
+          1592
+         ]
+        }
+       ]
+      },
+      {
+       "name": "maroon",
+       "file": "full/tex/Kurta_Beige__maroon.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/Kurta_Beige__maroon.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_Beige_T1",
+         "file": "game/gtex/Kurta_Beige__maroon_T1.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__maroon_T1.png",
+         "px": [
+          1816,
+          2048
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T2",
+         "file": "game/gtex/Kurta_Beige__maroon_T2.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__maroon_T2.png",
+         "px": [
+          2012,
+          1992
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T3",
+         "file": "game/gtex/Kurta_Beige__maroon_T3.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__maroon_T3.png",
+         "px": [
+          1916,
+          1412
+         ]
+        },
+        {
+         "material": "Cloth_Kurta_Beige_T4",
+         "file": "game/gtex/Kurta_Beige__maroon_T4.png",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Kurta_Beige__maroon_T4.png",
+         "px": [
+          1236,
+          1592
+         ]
+        }
+       ]
+      }
+     ],
+     "full_version": {
+      "blend": "N6_Pagri_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/W.blend",
+      "materials": [
+       "Cloth_Kurta_Beige"
+      ],
+      "texture_px": [
+       3064,
+       3064
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Pagri_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/G.blend",
+      "materials": [
+       "Cloth_Kurta_Beige_T1",
+       "Cloth_Kurta_Beige_T2",
+       "Cloth_Kurta_Beige_T3",
+       "Cloth_Kurta_Beige_T4"
+      ],
+      "texture_px": [
+       [
+        1816,
+        2048
+       ],
+       [
+        2012,
+        1992
+       ],
+       [
+        1916,
+        1412
+       ],
+       [
+        1236,
+        1592
+       ]
+      ],
+      "tiled": true,
+      "same_files_as_full": false,
+      "lookup": "a game material belongs to this piece if m == 'Cloth_Kurta_Beige' or m.startswith('Cloth_Kurta_Beige_T')"
+     }
+    }
+   },
+   "match": {
+    "order": [
+     "Kurta_Beige",
+     "Dhoti_Beige",
+     "Acc_Pagri_Beige",
+     "Chappal_Leather"
+    ],
+    "rule": "pick the kurta by weight; then the dhoti by weight among those allowed with that kurta; then the pagri by weight among those allowed with that kurta (and not the same colour as a coloured dhoti); the chappal by weight from all",
+    "Dhoti_Beige_with_Kurta": {
+     "original": [
+      "original",
+      "cream",
+      "off_white",
+      "light_grey",
+      "saffron"
+     ],
+     "cream": [
+      "original",
+      "cream",
+      "off_white",
+      "saffron"
+     ],
+     "light_grey": [
+      "off_white",
+      "cream",
+      "original",
+      "light_grey"
+     ],
+     "sky_blue": [
+      "off_white",
+      "cream",
+      "light_grey",
+      "original"
+     ],
+     "maroon": [
+      "off_white",
+      "cream",
+      "original"
+     ],
+     "mint": [
+      "off_white",
+      "cream",
+      "light_grey"
+     ],
+     "saffron": [
+      "off_white",
+      "cream",
+      "original"
+     ]
+    },
+    "Acc_Pagri_Beige_with_Kurta": {
+     "original": [
+      "original",
+      "white",
+      "saffron",
+      "red",
+      "maroon",
+      "green"
+     ],
+     "cream": [
+      "original",
+      "white",
+      "saffron",
+      "red",
+      "maroon",
+      "green"
+     ],
+     "light_grey": [
+      "original",
+      "white",
+      "saffron",
+      "red",
+      "maroon",
+      "green"
+     ],
+     "sky_blue": [
+      "white",
+      "original",
+      "saffron",
+      "maroon"
+     ],
+     "maroon": [
+      "white",
+      "original",
+      "maroon",
+      "saffron"
+     ],
+     "mint": [
+      "white",
+      "original",
+      "saffron",
+      "maroon"
+     ],
+     "saffron": [
+      "white",
+      "original",
+      "saffron",
+      "green",
+      "maroon"
+     ]
+    },
+    "Acc_Pagri_Beige_not_with_Dhoti": {
+     "saffron": [
+      "saffron"
+     ]
+    },
+    "Chappal_Leather_with_Kurta": "any",
+    "named_sets": {
+     "village beige (as the original)": {
+      "Kurta_Beige": "original",
+      "Dhoti_Beige": "original",
+      "Acc_Pagri_Beige": "original",
+      "Chappal_Leather": "original"
+     },
+     "all white": {
+      "Kurta_Beige": "cream",
+      "Dhoti_Beige": "off_white",
+      "Acc_Pagri_Beige": "white",
+      "Chappal_Leather": "brown"
+     },
+     "saffron pagri": {
+      "Kurta_Beige": "cream",
+      "Dhoti_Beige": "off_white",
+      "Acc_Pagri_Beige": "saffron",
+      "Chappal_Leather": "original"
+     },
+     "blue kurta": {
+      "Kurta_Beige": "sky_blue",
+      "Dhoti_Beige": "off_white",
+      "Acc_Pagri_Beige": "white",
+      "Chappal_Leather": "black"
+     },
+     "maroon festive": {
+      "Kurta_Beige": "maroon",
+      "Dhoti_Beige": "cream",
+      "Acc_Pagri_Beige": "maroon",
+      "Chappal_Leather": "brown"
+     },
+     "saffron kurta": {
+      "Kurta_Beige": "saffron",
+      "Dhoti_Beige": "off_white",
+      "Acc_Pagri_Beige": "white",
+      "Chappal_Leather": "tan"
+     }
+    },
+    "notes": [
+     "The sash is painted in the Kurta texture and keeps its brown in every Kurta variant.",
+     "The pale Dhoti variants (cream, off_white, light_grey) carry small brownish flecks near the knees from the original texture (accepted).",
+     "All variants are whole-texture swaps of the same UV layout: swap material.map, nothing else changes; the skin tint never touches Cloth_* materials.",
+     "Game version (G.blend): Kurta_Beige is split into 4 tile materials Cloth_Kurta_Beige_T1..T4 (Hair_Short_mat.001_T1..T3 and Beard_Full_mat_T1..T2 likewise); a variant swap sets game_files[k].file on material game_files[k].material. Dhoti and Pagri keep one material each but use the padded PNGs in game_files (multiple-of-4 size). Lookup by material name: exact name, or name + '_T<k>'."
+    ]
+   },
+   "game_tiled_without_variants": [
+    {
+     "object": "Beard_Full",
+     "full_material": "Beard_Full_mat",
+     "full_texture_px": [
+      2507,
+      1243
+     ],
+     "game_materials": [
+      "Beard_Full_mat_T1",
+      "Beard_Full_mat_T2"
+     ],
+     "game_texture_px": [
+      [
+       1792,
+       1344
+      ],
+      [
+       1152,
+       1280
+      ]
+     ],
+     "note": "no colour-variant files (the game tints hair/beard by hex); tiles are exact 1:1 crops of the full texture, packed in G.blend; game_tile_files lists the same tiles as PNG files",
+     "game_tile_files": [
+      {
+       "material": "Beard_Full_mat_T1",
+       "file": "game/gtex/Beard_Full_tex_T1.png",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Beard_Full_tex_T1.png",
+       "px": [
+        1792,
+        1344
+       ],
+       "box_px_bottom_up": [
+        -64,
+        -64,
+        1728,
+        1280
+       ]
+      },
+      {
+       "material": "Beard_Full_mat_T2",
+       "file": "game/gtex/Beard_Full_tex_T2.png",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Beard_Full_tex_T2.png",
+       "px": [
+        1152,
+        1280
+       ],
+       "box_px_bottom_up": [
+        1408,
+        0,
+        2560,
+        1280
+       ]
+      }
+     ],
+     "beard_tiles_note": "Beard_Full tiles 1792x1344 and 1152x1280 (64-aligned, mips L0-L6 exact across the seam); new UV seam (25 edges, 7.8 cm) runs from the character's LEFT mouth corner (viewer's right in the front view, +X, x=+0.013..0.028 m) down the left side of the chin to the jaw underside"
+    },
+    {
+     "object": "Hair_Short",
+     "full_material": "Hair_Short_mat.001",
+     "full_texture_px": [
+      4096,
+      1984
+     ],
+     "game_materials": [
+      "Hair_Short_mat.001_T1",
+      "Hair_Short_mat.001_T2",
+      "Hair_Short_mat.001_T3"
+     ],
+     "game_texture_px": [
+      [
+       2048,
+       1840
+      ],
+      [
+       1416,
+       1680
+      ],
+      [
+       1432,
+       1552
+      ]
+     ],
+     "note": "no colour-variant files (the game tints hair/beard by hex); tiles are exact 1:1 crops of the full texture, packed in G.blend; game_tile_files lists the same tiles as PNG files",
+     "game_tile_files": [
+      {
+       "material": "Hair_Short_mat.001_T1",
+       "file": "game/gtex/Hair_Short_tex.001_T1.png",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Hair_Short_tex.001_T1.png",
+       "px": [
+        2048,
+        1840
+       ],
+       "box_px_bottom_up": [
+        -12,
+        152,
+        2036,
+        1992
+       ]
+      },
+      {
+       "material": "Hair_Short_mat.001_T2",
+       "file": "game/gtex/Hair_Short_tex.001_T2.png",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Hair_Short_tex.001_T2.png",
+       "px": [
+        1416,
+        1680
+       ],
+       "box_px_bottom_up": [
+        1676,
+        280,
+        3092,
+        1960
+       ]
+      },
+      {
+       "material": "Hair_Short_mat.001_T3",
+       "file": "game/gtex/Hair_Short_tex.001_T3.png",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/Hair_Short_tex.001_T3.png",
+       "px": [
+        1432,
+        1552
+       ],
+       "box_px_bottom_up": [
+        2680,
+        128,
+        4112,
+        1680
+       ]
+      }
+     ],
+     "hair_normals_note": "Hair_Short carries custom split normals equal to W's (dressed state); the 32 crown-cut verts lie under the pagri"
+    }
+   ],
+   "versions": {
+    "full": {
+     "blend": "N6_Pagri_full.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/W.blend",
+     "variant_dir": "full/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/tex/"
+    },
+    "game": {
+     "blend": "N6_Pagri_game.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/G.blend",
+     "variant_dir": "game/gtex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/",
+     "colours_game_json": "game/gtex/colours_game.json",
+     "colours_game_json_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_pagri/gtex/colours_game.json",
+     "identical_to_full": false
+    },
+    "how": "use piece.variants[].file with the full version (one image on piece.full_version.materials[0]); use piece.variants[].game_files (a list of {material, file}) with the game version: set each listed material's map to its file"
+   }
+  },
+  "cast:mkurta": {
+   "character": "m_kurta",
+   "name": "Elder, white kurta, dhoti and Gandhi topi",
+   "note": "NEW: the game does not swap garment textures yet. Pick the lead piece (the kurta) by weight, then the dhoti and the topi by the weights listed under that kurta colour, and the chappals on their own weights (seeded per person, like look()). Files are full-size textures on the garments' own UVs; swap the material's map image (the material named in each piece). The cap file is the r3 cap texture's UV layout (1024x512).",
+   "lead": "Kurta_White",
+   "pieces": {
+    "Acc_Gandhi_Topi_Cap": {
+     "kind": "headwear",
+     "texture_px": [
+      1024,
+      512
+     ],
+     "material": "Cloth_Acc_Gandhi_Topi_Cap_r3.001",
+     "variants": [
+      {
+       "name": "white",
+       "file": "full/tex/Acc_Gandhi_Topi_Cap__white.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Acc_Gandhi_Topi_Cap__white.jpg",
+       "weight": 79.9,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Gandhi_Topi_Cap_r3.001",
+         "file": "game/tex/Acc_Gandhi_Topi_Cap__white.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Acc_Gandhi_Topi_Cap__white.jpg",
+         "px": [
+          1024,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "cream",
+       "file": "full/tex/Acc_Gandhi_Topi_Cap__cream.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Acc_Gandhi_Topi_Cap__cream.jpg",
+       "weight": 20.1,
+       "game_files": [
+        {
+         "material": "Cloth_Acc_Gandhi_Topi_Cap_r3.001",
+         "file": "game/tex/Acc_Gandhi_Topi_Cap__cream.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Acc_Gandhi_Topi_Cap__cream.jpg",
+         "px": [
+          1024,
+          512
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share that results from the combos below",
+     "full_version": {
+      "blend": "N6_Kurta_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/W.blend",
+      "materials": [
+       "Cloth_Acc_Gandhi_Topi_Cap_r3.001"
+      ],
+      "texture_px": [
+       1024,
+       512
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Kurta_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/G.blend",
+      "materials": [
+       "Cloth_Acc_Gandhi_Topi_Cap_r3.001"
+      ],
+      "texture_px": [
+       [
+        1024,
+        512
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Chappal_Brown": {
+     "kind": "shoes",
+     "texture_px": [
+      512,
+      512
+     ],
+     "material": "Cloth_Chappal_Brown",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Chappal_Brown__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__original.jpg",
+       "weight": 35,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Brown",
+         "file": "game/tex/Chappal_Brown__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__original.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Chappal_Brown__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__black.jpg",
+       "weight": 20,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Brown",
+         "file": "game/tex/Chappal_Brown__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__black.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "brown",
+       "file": "full/tex/Chappal_Brown__brown.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__brown.jpg",
+       "weight": 30,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Brown",
+         "file": "game/tex/Chappal_Brown__brown.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__brown.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "tan",
+       "file": "full/tex/Chappal_Brown__tan.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__tan.jpg",
+       "weight": 15,
+       "game_files": [
+        {
+         "material": "Cloth_Chappal_Brown",
+         "file": "game/tex/Chappal_Brown__tan.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Chappal_Brown__tan.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "pick weight",
+     "full_version": {
+      "blend": "N6_Kurta_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/W.blend",
+      "materials": [
+       "Cloth_Chappal_Brown"
+      ],
+      "texture_px": [
+       512,
+       512
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Kurta_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/G.blend",
+      "materials": [
+       "Cloth_Chappal_Brown"
+      ],
+      "texture_px": [
+       [
+        512,
+        512
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Dhoti_White": {
+     "kind": "bottom",
+     "texture_px": [
+      2048,
+      2048
+     ],
+     "material": "Cloth_Dhoti_White.001",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Dhoti_White__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__original.jpg",
+       "weight": 43.2,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_White.001",
+         "file": "game/tex/Dhoti_White__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__original.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "cream",
+       "file": "full/tex/Dhoti_White__cream.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__cream.jpg",
+       "weight": 22.2,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_White.001",
+         "file": "game/tex/Dhoti_White__cream.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__cream.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "off_white",
+       "file": "full/tex/Dhoti_White__off_white.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__off_white.jpg",
+       "weight": 27.4,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_White.001",
+         "file": "game/tex/Dhoti_White__off_white.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__off_white.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "saffron",
+       "file": "full/tex/Dhoti_White__saffron.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__saffron.jpg",
+       "weight": 2.5,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_White.001",
+         "file": "game/tex/Dhoti_White__saffron.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__saffron.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_grey",
+       "file": "full/tex/Dhoti_White__light_grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__light_grey.jpg",
+       "weight": 4.7,
+       "game_files": [
+        {
+         "material": "Cloth_Dhoti_White.001",
+         "file": "game/tex/Dhoti_White__light_grey.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Dhoti_White__light_grey.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share that results from the combos below",
+     "full_version": {
+      "blend": "N6_Kurta_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/W.blend",
+      "materials": [
+       "Cloth_Dhoti_White.001"
+      ],
+      "texture_px": [
+       2048,
+       2048
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Kurta_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/G.blend",
+      "materials": [
+       "Cloth_Dhoti_White.001"
+      ],
+      "texture_px": [
+       [
+        2048,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Kurta_White": {
+     "kind": "top",
+     "texture_px": [
+      2048,
+      2048
+     ],
+     "material": "Cloth_Kurta_White.001",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Kurta_White__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__original.jpg",
+       "weight": 34,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_White.001",
+         "file": "game/tex/Kurta_White__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__original.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "cream",
+       "file": "full/tex/Kurta_White__cream.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__cream.jpg",
+       "weight": 16,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_White.001",
+         "file": "game/tex/Kurta_White__cream.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__cream.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "sky_blue",
+       "file": "full/tex/Kurta_White__sky_blue.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__sky_blue.jpg",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_White.001",
+         "file": "game/tex/Kurta_White__sky_blue.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__sky_blue.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "saffron",
+       "file": "full/tex/Kurta_White__saffron.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__saffron.jpg",
+       "weight": 8,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_White.001",
+         "file": "game/tex/Kurta_White__saffron.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__saffron.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "mint",
+       "file": "full/tex/Kurta_White__mint.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__mint.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_White.001",
+         "file": "game/tex/Kurta_White__mint.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__mint.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_grey",
+       "file": "full/tex/Kurta_White__light_grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__light_grey.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_White.001",
+         "file": "game/tex/Kurta_White__light_grey.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__light_grey.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "maroon",
+       "file": "full/tex/Kurta_White__maroon.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__maroon.jpg",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Kurta_White.001",
+         "file": "game/tex/Kurta_White__maroon.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/Kurta_White__maroon.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "pick weight",
+     "full_version": {
+      "blend": "N6_Kurta_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/W.blend",
+      "materials": [
+       "Cloth_Kurta_White.001"
+      ],
+      "texture_px": [
+       2048,
+       2048
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Kurta_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/G.blend",
+      "materials": [
+       "Cloth_Kurta_White.001"
+      ],
+      "texture_px": [
+       [
+        2048,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    }
+   },
+   "combos_by_kurta": {
+    "original": {
+     "Dhoti_White": {
+      "original": 45,
+      "off_white": 25,
+      "cream": 20,
+      "light_grey": 5,
+      "saffron": 5
+     },
+     "Acc_Gandhi_Topi_Cap": {
+      "white": 85,
+      "cream": 15
+     }
+    },
+    "cream": {
+     "Dhoti_White": {
+      "cream": 40,
+      "off_white": 30,
+      "original": 30
+     },
+     "Acc_Gandhi_Topi_Cap": {
+      "cream": 60,
+      "white": 40
+     }
+    },
+    "light_grey": {
+     "Dhoti_White": {
+      "original": 40,
+      "off_white": 30,
+      "light_grey": 30
+     },
+     "Acc_Gandhi_Topi_Cap": {
+      "white": 100
+     }
+    },
+    "sky_blue": {
+     "Dhoti_White": {
+      "original": 50,
+      "off_white": 30,
+      "cream": 20
+     },
+     "Acc_Gandhi_Topi_Cap": {
+      "white": 100
+     }
+    },
+    "saffron": {
+     "Dhoti_White": {
+      "original": 45,
+      "off_white": 25,
+      "cream": 20,
+      "saffron": 10
+     },
+     "Acc_Gandhi_Topi_Cap": {
+      "white": 70,
+      "cream": 30
+     }
+    },
+    "mint": {
+     "Dhoti_White": {
+      "original": 50,
+      "off_white": 30,
+      "cream": 20
+     },
+     "Acc_Gandhi_Topi_Cap": {
+      "white": 100
+     }
+    },
+    "maroon": {
+     "Dhoti_White": {
+      "original": 45,
+      "cream": 30,
+      "off_white": 25
+     },
+     "Acc_Gandhi_Topi_Cap": {
+      "white": 70,
+      "cream": 30
+     }
+    }
+   },
+   "independent": {
+    "Chappal_Brown": {
+     "original": 35,
+     "brown": 30,
+     "black": 20,
+     "tan": 15
+    }
+   },
+   "natural_together": "White or off-white dhoti goes with every kurta colour; a cream dhoti with white, cream, saffron, maroon, sky blue and mint kurtas; a light grey dhoti only with a white or light grey kurta; a saffron dhoti only with a white or saffron kurta (a temple/priest look), kept rare. The Gandhi topi stays white or cream (cream mainly with a cream kurta). Chappals: any of the four browns/black with any outfit. Avoid: saffron dhoti with sky blue/mint/maroon kurta, light grey dhoti with coloured kurtas.",
+   "game_tiled_without_variants": [],
+   "versions": {
+    "full": {
+     "blend": "N6_Kurta_full.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/W.blend",
+     "variant_dir": "full/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/"
+    },
+    "game": {
+     "blend": "N6_Kurta_game.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/G.blend",
+     "variant_dir": "game/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_kurta/tex/",
+     "colours_game_json": null,
+     "identical_to_full": true
+    },
+    "how": "use piece.variants[].file with the full version (one image on piece.full_version.materials[0]); use piece.variants[].game_files (a list of {material, file}) with the game version: set each listed material's map to its file"
+   }
+  },
+  "cast:mleather": {
+   "character": "m_leather",
+   "name": "Man, leather jacket and cargo trousers",
+   "note": "NEW: the game does not swap garment textures yet. Pick the lead piece (the jacket) by weight, then the trousers and boots by the weights listed under that jacket colour (seeded per person, like look()). Files are full-size textures on the garments' own UVs: swap the material's map image (material and image names below). Never touch the skin material.",
+   "lead": "Jacket_Leather_Black",
+   "pieces": {
+    "Boots_Black": {
+     "kind": "shoes",
+     "texture_px": [
+      2039,
+      1843
+     ],
+     "material": "Cloth_Boots_Black",
+     "image": "tex_Boots_Black",
+     "default": "original",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Boots_Black__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__original.jpg",
+       "mean_hex": "#3c291d",
+       "looks": "dark brown-black leather (as the original)",
+       "weight": 37.9,
+       "game_files": [
+        {
+         "material": "Cloth_Boots_Black",
+         "file": "game/tex/Boots_Black__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__original.jpg",
+         "px": [
+          2039,
+          1843
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Boots_Black__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__black.jpg",
+       "mean_hex": "#11100e",
+       "looks": "black leather",
+       "weight": 17.8,
+       "game_files": [
+        {
+         "material": "Cloth_Boots_Black",
+         "file": "game/tex/Boots_Black__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__black.jpg",
+         "px": [
+          2039,
+          1843
+         ]
+        }
+       ]
+      },
+      {
+       "name": "brown",
+       "file": "full/tex/Boots_Black__brown.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__brown.jpg",
+       "mean_hex": "#613c24",
+       "looks": "mid-brown leather",
+       "weight": 30.9,
+       "game_files": [
+        {
+         "material": "Cloth_Boots_Black",
+         "file": "game/tex/Boots_Black__brown.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__brown.jpg",
+         "px": [
+          2039,
+          1843
+         ]
+        }
+       ]
+      },
+      {
+       "name": "tan",
+       "file": "full/tex/Boots_Black__tan.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__tan.jpg",
+       "mean_hex": "#946b46",
+       "looks": "tan / wheat leather",
+       "weight": 13.5,
+       "game_files": [
+        {
+         "material": "Cloth_Boots_Black",
+         "file": "game/tex/Boots_Black__tan.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Boots_Black__tan.jpg",
+         "px": [
+          2039,
+          1843
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share (%) that results from the jacket weights and the combinations below",
+     "full_version": {
+      "blend": "N6_Leather_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/W.blend",
+      "materials": [
+       "Cloth_Boots_Black"
+      ],
+      "texture_px": [
+       2039,
+       1843
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Leather_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/G.blend",
+      "materials": [
+       "Cloth_Boots_Black"
+      ],
+      "texture_px": [
+       [
+        2039,
+        1843
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Jacket_Leather_Black": {
+     "kind": "top",
+     "texture_px": [
+      2039,
+      2044
+     ],
+     "material": "Cloth_Jacket_Leather_Black",
+     "image": "tex_Jacket_Leather_Black",
+     "default": "black",
+     "variants": [
+      {
+       "name": "black",
+       "file": "full/tex/Jacket_Leather_Black__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__black.jpg",
+       "mean_hex": "#2c2825",
+       "looks": "black leather (as the original, W uses this file)",
+       "weight": 38.0,
+       "game_files": [
+        {
+         "material": "Cloth_Jacket_Leather_Black",
+         "file": "game/tex/Jacket_Leather_Black__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__black.jpg",
+         "px": [
+          2039,
+          2044
+         ]
+        }
+       ]
+      },
+      {
+       "name": "brown",
+       "file": "full/tex/Jacket_Leather_Black__brown.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__brown.jpg",
+       "mean_hex": "#443931",
+       "looks": "brown distressed leather",
+       "weight": 20.0,
+       "game_files": [
+        {
+         "material": "Cloth_Jacket_Leather_Black",
+         "file": "game/tex/Jacket_Leather_Black__brown.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__brown.jpg",
+         "px": [
+          2039,
+          2044
+         ]
+        }
+       ]
+      },
+      {
+       "name": "tan",
+       "file": "full/tex/Jacket_Leather_Black__tan.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__tan.jpg",
+       "mean_hex": "#594a3d",
+       "looks": "tan leather",
+       "weight": 9.0,
+       "game_files": [
+        {
+         "material": "Cloth_Jacket_Leather_Black",
+         "file": "game/tex/Jacket_Leather_Black__tan.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__tan.jpg",
+         "px": [
+          2039,
+          2044
+         ]
+        }
+       ]
+      },
+      {
+       "name": "burgundy",
+       "file": "full/tex/Jacket_Leather_Black__burgundy.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__burgundy.jpg",
+       "mean_hex": "#403131",
+       "looks": "burgundy leather",
+       "weight": 9.0,
+       "game_files": [
+        {
+         "material": "Cloth_Jacket_Leather_Black",
+         "file": "game/tex/Jacket_Leather_Black__burgundy.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__burgundy.jpg",
+         "px": [
+          2039,
+          2044
+         ]
+        }
+       ]
+      },
+      {
+       "name": "olive",
+       "file": "full/tex/Jacket_Leather_Black__olive.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__olive.jpg",
+       "mean_hex": "#3f3e33",
+       "looks": "olive-green leather",
+       "weight": 10.0,
+       "game_files": [
+        {
+         "material": "Cloth_Jacket_Leather_Black",
+         "file": "game/tex/Jacket_Leather_Black__olive.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__olive.jpg",
+         "px": [
+          2039,
+          2044
+         ]
+        }
+       ]
+      },
+      {
+       "name": "navy",
+       "file": "full/tex/Jacket_Leather_Black__navy.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__navy.jpg",
+       "mean_hex": "#323238",
+       "looks": "navy leather",
+       "weight": 14.0,
+       "game_files": [
+        {
+         "material": "Cloth_Jacket_Leather_Black",
+         "file": "game/tex/Jacket_Leather_Black__navy.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jacket_Leather_Black__navy.jpg",
+         "px": [
+          2039,
+          2044
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "pick weight (%) of the lead piece",
+     "full_version": {
+      "blend": "N6_Leather_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/W.blend",
+      "materials": [
+       "Cloth_Jacket_Leather_Black"
+      ],
+      "texture_px": [
+       2039,
+       2044
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Leather_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/G.blend",
+      "materials": [
+       "Cloth_Jacket_Leather_Black"
+      ],
+      "texture_px": [
+       [
+        2039,
+        2044
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Jeans_Black": {
+     "kind": "bottom",
+     "texture_px": [
+      2035,
+      2010
+     ],
+     "material": "Cloth_Jeans_Black",
+     "image": "tex_Jeans_Black",
+     "default": "original",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Jeans_Black__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__original.jpg",
+       "mean_hex": "#171716",
+       "looks": "black leather-look cargo trousers (as the original)",
+       "weight": 26.6,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black",
+         "file": "game/tex/Jeans_Black__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__original.jpg",
+         "px": [
+          2035,
+          2010
+         ]
+        }
+       ]
+      },
+      {
+       "name": "indigo",
+       "file": "full/tex/Jeans_Black__indigo.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__indigo.jpg",
+       "mean_hex": "#1b233f",
+       "looks": "indigo denim look",
+       "weight": 18.6,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black",
+         "file": "game/tex/Jeans_Black__indigo.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__indigo.jpg",
+         "px": [
+          2035,
+          2010
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Jeans_Black__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__black.jpg",
+       "mean_hex": "#0b0b0c",
+       "looks": "deeper matt black",
+       "weight": 19.5,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black",
+         "file": "game/tex/Jeans_Black__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__black.jpg",
+         "px": [
+          2035,
+          2010
+         ]
+        }
+       ]
+      },
+      {
+       "name": "grey",
+       "file": "full/tex/Jeans_Black__grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__grey.jpg",
+       "mean_hex": "#5a5b5f",
+       "looks": "washed grey denim look",
+       "weight": 14.9,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black",
+         "file": "game/tex/Jeans_Black__grey.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__grey.jpg",
+         "px": [
+          2035,
+          2010
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_wash",
+       "file": "full/tex/Jeans_Black__light_wash.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__light_wash.jpg",
+       "mean_hex": "#526881",
+       "looks": "light-wash blue denim look",
+       "weight": 9.2,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black",
+         "file": "game/tex/Jeans_Black__light_wash.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__light_wash.jpg",
+         "px": [
+          2035,
+          2010
+         ]
+        }
+       ]
+      },
+      {
+       "name": "khaki",
+       "file": "full/tex/Jeans_Black__khaki.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__khaki.jpg",
+       "mean_hex": "#7c684b",
+       "looks": "khaki / sand",
+       "weight": 11.1,
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black",
+         "file": "game/tex/Jeans_Black__khaki.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black__khaki.jpg",
+         "px": [
+          2035,
+          2010
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "overall share (%) that results from the jacket weights and the combinations below",
+     "full_version": {
+      "blend": "N6_Leather_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/W.blend",
+      "materials": [
+       "Cloth_Jeans_Black"
+      ],
+      "texture_px": [
+       2035,
+       2010
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Leather_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/G.blend",
+      "materials": [
+       "Cloth_Jeans_Black"
+      ],
+      "texture_px": [
+       [
+        2035,
+        2010
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Henley_Grey": {
+     "kind": "top_inner",
+     "texture_px": [
+      2048,
+      2048
+     ],
+     "material": "Cloth_Henley_Grey",
+     "image": "tex_Henley_Grey",
+     "default": "original",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Henley_Grey__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__original.jpg",
+       "mean_hex": "#44403d",
+       "looks": "mid-grey knit (as the original)",
+       "weight": 35,
+       "game_files": [
+        {
+         "material": "Cloth_Henley_Grey",
+         "file": "game/tex/Henley_Grey__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__original.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "charcoal",
+       "file": "full/tex/Henley_Grey__charcoal.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__charcoal.jpg",
+       "mean_hex": "#242526",
+       "looks": "charcoal knit",
+       "weight": 15,
+       "game_files": [
+        {
+         "material": "Cloth_Henley_Grey",
+         "file": "game/tex/Henley_Grey__charcoal.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__charcoal.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "heather_grey",
+       "file": "full/tex/Henley_Grey__heather_grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__heather_grey.jpg",
+       "mean_hex": "#67686a",
+       "looks": "light heather-grey knit",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Henley_Grey",
+         "file": "game/tex/Henley_Grey__heather_grey.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__heather_grey.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "white",
+       "file": "full/tex/Henley_Grey__white.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__white.jpg",
+       "mean_hex": "#cbc8c3",
+       "looks": "off-white knit",
+       "weight": 10,
+       "game_files": [
+        {
+         "material": "Cloth_Henley_Grey",
+         "file": "game/tex/Henley_Grey__white.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__white.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "navy",
+       "file": "full/tex/Henley_Grey__navy.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__navy.jpg",
+       "mean_hex": "#1e253c",
+       "looks": "navy knit",
+       "weight": 12,
+       "game_files": [
+        {
+         "material": "Cloth_Henley_Grey",
+         "file": "game/tex/Henley_Grey__navy.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__navy.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "olive",
+       "file": "full/tex/Henley_Grey__olive.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__olive.jpg",
+       "mean_hex": "#414427",
+       "looks": "olive knit",
+       "weight": 8,
+       "game_files": [
+        {
+         "material": "Cloth_Henley_Grey",
+         "file": "game/tex/Henley_Grey__olive.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__olive.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      },
+      {
+       "name": "maroon",
+       "file": "full/tex/Henley_Grey__maroon.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__maroon.jpg",
+       "mean_hex": "#441e21",
+       "looks": "maroon knit",
+       "weight": 8,
+       "game_files": [
+        {
+         "material": "Cloth_Henley_Grey",
+         "file": "game/tex/Henley_Grey__maroon.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Henley_Grey__maroon.jpg",
+         "px": [
+          2048,
+          2048
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "independent pick weight (%), seeded per person; the baked skin in the V-neck/cuffs is the same in every file",
+     "full_version": {
+      "blend": "N6_Leather_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/W.blend",
+      "materials": [
+       "Cloth_Henley_Grey"
+      ],
+      "texture_px": [
+       2048,
+       2048
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Leather_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/G.blend",
+      "materials": [
+       "Cloth_Henley_Grey"
+      ],
+      "texture_px": [
+       [
+        2048,
+        2048
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    },
+    "Jeans_Black_Lining": {
+     "kind": "lining",
+     "texture_px": [
+      512,
+      512
+     ],
+     "material": "Cloth_Jeans_Black_Lining",
+     "image": "tex_Jeans_Black_Lining",
+     "default": "original",
+     "follows": "Jeans_Black",
+     "variants": [
+      {
+       "name": "original",
+       "file": "full/tex/Jeans_Black_Lining__original.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__original.jpg",
+       "mean_hex": "#201f1d",
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black_Lining",
+         "file": "game/tex/Jeans_Black_Lining__original.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__original.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "indigo",
+       "file": "full/tex/Jeans_Black_Lining__indigo.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__indigo.jpg",
+       "mean_hex": "#1e294e",
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black_Lining",
+         "file": "game/tex/Jeans_Black_Lining__indigo.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__indigo.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "black",
+       "file": "full/tex/Jeans_Black_Lining__black.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__black.jpg",
+       "mean_hex": "#0d0e10",
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black_Lining",
+         "file": "game/tex/Jeans_Black_Lining__black.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__black.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "grey",
+       "file": "full/tex/Jeans_Black_Lining__grey.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__grey.jpg",
+       "mean_hex": "#6c6e71",
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black_Lining",
+         "file": "game/tex/Jeans_Black_Lining__grey.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__grey.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "light_wash",
+       "file": "full/tex/Jeans_Black_Lining__light_wash.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__light_wash.jpg",
+       "mean_hex": "#617c9c",
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black_Lining",
+         "file": "game/tex/Jeans_Black_Lining__light_wash.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__light_wash.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      },
+      {
+       "name": "khaki",
+       "file": "full/tex/Jeans_Black_Lining__khaki.jpg",
+       "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__khaki.jpg",
+       "mean_hex": "#957c57",
+       "game_files": [
+        {
+         "material": "Cloth_Jeans_Black_Lining",
+         "file": "game/tex/Jeans_Black_Lining__khaki.jpg",
+         "file_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/Jeans_Black_Lining__khaki.jpg",
+         "px": [
+          512,
+          512
+         ]
+        }
+       ]
+      }
+     ],
+     "weight_note": "no own weight: always the same name as the Jeans_Black pick (same colour mapping as the trousers)",
+     "full_version": {
+      "blend": "N6_Leather_full.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/W.blend",
+      "materials": [
+       "Cloth_Jeans_Black_Lining"
+      ],
+      "texture_px": [
+       512,
+       512
+      ]
+     },
+     "game_version": {
+      "blend": "N6_Leather_game.glb",
+      "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/G.blend",
+      "materials": [
+       "Cloth_Jeans_Black_Lining"
+      ],
+      "texture_px": [
+       [
+        512,
+        512
+       ]
+      ],
+      "tiled": false,
+      "same_files_as_full": true,
+      "lookup": "same single material as the full version"
+     }
+    }
+   },
+   "combos_by_jacket": {
+    "black": {
+     "Jeans_Black": {
+      "original": 30,
+      "black": 15,
+      "indigo": 20,
+      "grey": 15,
+      "light_wash": 10,
+      "khaki": 10
+     },
+     "Boots_Black": {
+      "original": 40,
+      "black": 30,
+      "brown": 20,
+      "tan": 10
+     }
+    },
+    "brown": {
+     "Jeans_Black": {
+      "original": 25,
+      "black": 20,
+      "indigo": 25,
+      "grey": 10,
+      "light_wash": 10,
+      "khaki": 10
+     },
+     "Boots_Black": {
+      "original": 35,
+      "brown": 45,
+      "tan": 20
+     }
+    },
+    "tan": {
+     "Jeans_Black": {
+      "original": 25,
+      "black": 20,
+      "indigo": 30,
+      "grey": 10,
+      "light_wash": 15
+     },
+     "Boots_Black": {
+      "original": 30,
+      "brown": 45,
+      "tan": 25
+     }
+    },
+    "burgundy": {
+     "Jeans_Black": {
+      "original": 30,
+      "black": 30,
+      "indigo": 20,
+      "grey": 20
+     },
+     "Boots_Black": {
+      "original": 45,
+      "black": 40,
+      "brown": 15
+     }
+    },
+    "olive": {
+     "Jeans_Black": {
+      "original": 25,
+      "black": 25,
+      "indigo": 15,
+      "grey": 10,
+      "khaki": 25
+     },
+     "Boots_Black": {
+      "original": 40,
+      "brown": 40,
+      "tan": 20
+     }
+    },
+    "navy": {
+     "Jeans_Black": {
+      "original": 20,
+      "black": 20,
+      "grey": 25,
+      "light_wash": 15,
+      "khaki": 20
+     },
+     "Boots_Black": {
+      "original": 35,
+      "black": 20,
+      "brown": 35,
+      "tan": 10
+     }
+    }
+   },
+   "followers": {
+    "Jeans_Black_Lining": "follows the trousers: use Jeans_Black_Lining__<same name as the Jeans_Black pick>.jpg (pieces.Jeans_Black_Lining).",
+    "Jeans_Black gusset": "the inner crotch gusset is part of the Jeans_Black mesh and material, so it follows the trousers' colour by itself.",
+    "Henley_Grey": "independent of the jacket: pick by the weights in pieces.Henley_Grey (white/heather_grey are light, so they show most under an open jacket)."
+   },
+   "rules": [
+    "The jacket leads: brown and tan jackets go with brown or tan boots more often, burgundy with black boots, olive with khaki or black trousers, navy with grey or khaki trousers.",
+    "No tan jacket with khaki trousers (too much beige); no khaki or light-wash trousers with a burgundy jacket.",
+    "The exact original look (black jacket, original black leather trousers, original dark boots) is 0.38 x 0.30 x 0.40 = 4.6% of the men in this base; an all-dark look (black jacket, original or black trousers, original or black boots) is 0.38 x 0.45 x 0.70 = 12%."
+   ],
+   "game_tiled_without_variants": [],
+   "versions": {
+    "full": {
+     "blend": "N6_Leather_full.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/W.blend",
+     "variant_dir": "full/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/"
+    },
+    "game": {
+     "blend": "N6_Leather_game.glb",
+     "blend_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/G.blend",
+     "variant_dir": "game/tex/",
+     "variant_dir_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/m_leather/tex/",
+     "colours_game_json": null,
+     "identical_to_full": true
+    },
+    "how": "use piece.variants[].file with the full version (one image on piece.full_version.materials[0]); use piece.variants[].game_files (a list of {material, file}) with the game version: set each listed material's map to its file"
+   }
+  }
+ },
+ "extras": {
+  "cast:mleather": {
+   "beard_styles_suggested": {
+    "note": "Optional, NEW: the game decides each item on its own (wornBy hashes per item), which gives the mixes of items_by_name. If the game gets grouped beard styles, these weights give exactly the same shares (moustache 85%, stubble 70%, chin patch 55%) while keeping the look natural.",
+    "styles": [
+     {
+      "name": "as the original (moustache + stubble + chin patch)",
+      "parts": [
+       "Beard_Moustache",
+       "Beard_Stubble",
+       "Beard_SoulPatch"
+      ],
+      "weight": 50
+     },
+     {
+      "name": "moustache + stubble",
+      "parts": [
+       "Beard_Moustache",
+       "Beard_Stubble"
+      ],
+      "weight": 15
+     },
+     {
+      "name": "moustache + chin patch",
+      "parts": [
+       "Beard_Moustache",
+       "Beard_SoulPatch"
+      ],
+      "weight": 5
+     },
+     {
+      "name": "moustache only",
+      "parts": [
+       "Beard_Moustache"
+      ],
+      "weight": 15
+     },
+     {
+      "name": "stubble only",
+      "parts": [
+       "Beard_Stubble"
+      ],
+      "weight": 5
+     },
+     {
+      "name": "clean-shaven (only the faint shadow painted in the skin)",
+      "parts": [],
+      "weight": 10
+     }
+    ]
+   }
+  }
+ },
+ "credits": {
+  "third_party": [
+   {
+    "asset": "sikh_turban.glb",
+    "title": "Sikh Turban",
+    "author": "harshkumar4756",
+    "source": "Sketchfab",
+    "licence": "CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)",
+    "used_for": "reference for the city residents' dastar (Sikh turban) headwear",
+    "used_by_these_six": false,
+    "credit_line": "\"Sikh Turban\" by harshkumar4756 (Sketchfab), licensed under CC BY 4.0. Used as a reference for the residents' dastar."
+   }
+  ],
+  "own_assets": [
+   {
+    "asset": "Source models of the six characters (clothes, hair, headwear, jewellery look, shoes, and the men's face textures)",
+    "source": "Meshy AI models generated by the user (user uploads: BP_H19, Crimson Silk and Gold, Crimson Elegance, Man in Traditional Beige Attire, Elder in White Kurta, Leather Resolve)",
+    "licence": "the user's own assets"
+   },
+   {
+    "asset": "Bodies, rigs, shape keys and clips",
+    "source": "the game's own Naina, Zara and Carol bodies (copies) and the project's male templates, with the genital/anus setup made earlier in this project from models the user uploaded",
+    "licence": "the user's own assets"
+   },
+   {
+    "asset": "Garment colour variants",
+    "source": "recoloured in this project from the same textures",
+    "licence": "no third-party asset"
+   },
+   {
+    "asset": "Jewellery (w_teal bracelet/stud; w_saree pendant, back chain, bindi; jhumka, maang tikka and bangles from this project's res/acc/jewel_f_young set; m_leather watch from the original)",
+    "source": "made in this project",
+    "licence": "no third-party asset"
+   }
+  ]
+ }
+}

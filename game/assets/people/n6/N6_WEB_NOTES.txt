@@ -1,0 +1,26 @@
+N6 web copies (game/assets/people/n6)
+
+These six GLBs are web-compressed copies of the N6_*_game.glb files described in N6_README.txt.
+The md5 values in N6_README.txt are for the uncompressed originals; the web copies are listed below.
+
+Encoding: EXT_meshopt_compression + EXT_texture_webp (both required). No KHR_mesh_quantization, no Draco, no KTX2.
+Bit-identical to the originals: base POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0, morph positions, index arrays,
+inverse bind matrices, node transforms, names, targetNames, default weights, materials and alpha modes.
+Lossy only: morph normals (meshopt exponential filter, max error 0.002), animation tracks (posed vertices within 0.1 mm),
+and textures (WebP q88, same pixel sizes, alpha exact, colour under transparent texels kept).
+Checked through the game's own LVS.Character.loadFile -> normalizeModel -> NativeAnim.capture -> 08f path in headless
+Chromium: baked geometry, bones and shape-key plan identical to the originals for all six.
+
+Known in the originals too (not caused by compression):
+- 08f never switches on for Saree: the first part with a switch key has a single key that is never driven above 0.
+- Dress_Anarkali_Crimson (Anarkali) has 33 vertices with zero normals.
+
+Credit: the residents' dastar used "Sikh Turban" by harshkumar4756 (Sketchfab), licensed under CC BY 4.0, as a reference.
+
+File                    bytes        md5
+N6_Anarkali_game.glb    38874952     32f72c7305d0a7df9225d11b1289c71e
+N6_Kurta_game.glb       25250916     c2da1a460273772aa09c7f8d2623a790
+N6_Leather_game.glb     30358292     630c8c58ae549f26810b58698f81fee3
+N6_Pagri_game.glb       30848952     d8115b2cf9c3d174243320a1e59b8054
+N6_Saree_game.glb       40930588     27d3194a39793eda8b6e4d8b0237206b
+N6_Teal_game.glb        38968120     97f28aeb1bcaa756ea6cf0a6b2a265a4

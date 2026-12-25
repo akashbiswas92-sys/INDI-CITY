@@ -1,0 +1,389 @@
+NEW SIX CAST CHARACTERS - HANDOVER FOR THE GAME SESSION
+=======================================================
+Repository: /home/user/akashbiswas92-sys/indi-city/game. This session did not change, commit or push any of it.
+EXPORTED on 2026-12-25 after the user confirmed ("All good export"). The delivered files are in
+/home/user/N6_exports/. N6_README.txt there lists every file with its size and md5.
+The JS below is for the game session to adapt and add itself. None of it is in the repo.
+
+Delivered files (/home/user/N6_exports/):
+  N6_Teal_full.glb      N6_Teal_game.glb      N6_Teal_colour_variants.zip
+  N6_Saree_full.glb     N6_Saree_game.glb     N6_Saree_colour_variants.zip
+  N6_Anarkali_full.glb  N6_Anarkali_game.glb  N6_Anarkali_colour_variants.zip
+  N6_Pagri_full.glb     N6_Pagri_game.glb     N6_Pagri_colour_variants.zip
+  N6_Kurta_full.glb     N6_Kurta_game.glb     N6_Kurta_colour_variants.zip   (full = game, one file)
+  N6_Leather_full.glb   N6_Leather_game.glb   N6_Leather_colour_variants.zip (full = game, one file)
+  N6_citizens_preset.json   the preset, with every file path relative to the colour-variant zips
+  N6_game_handover.txt      this file
+  N6_README.txt             file list, sizes, md5, what each GLB holds, open items, credits
+  Use the _game.glb in the game. The _full.glb keeps textures above 2048 (w_teal, w_saree,
+  w_anarkali, m_pagri) and is the master copy.
+Other notes (not shipped with the game):
+  /home/user/new6_citizens_preset.json    the work copy of the preset (absolute work-folder paths)
+  /home/user/new6_random_citizens.png     8 random citizens for each character (preview)
+  /home/user/new6_final_check.txt         checks, fixes, stats, and what is still needed before export
+  /home/user/new6_credits.txt             credits
+  /home/user/new6_game_versions.txt       full version vs game version (budgets, tiles, export plan)
+  Source builds: /tmp/claude-0/s/342478707918/scratchpad/n6w/<id>/W.blend = full version,
+                 /tmp/claude-0/s/342478707918/scratchpad/n6w/<id>/G.blend = game version (temporary folder)
+  Colour variant textures: in N6_<Name>_colour_variants.zip, one zip per character.
+    full/tex/<Piece>__<variant>.jpg     full version (114 files in all)
+    game/tex/<Piece>__<variant>.jpg     game version, untiled pieces (same files as full/tex)
+    game/gtex/<Piece>__<variant>_T<k>.png  game version, tiled pieces
+    (149 game-version files in all, listed in the preset as variants[].game_files)
+  Hair/beard tiles of m_pagri (no colour variants): preset garment_colours["cast:mpagri"]
+    .game_tiled_without_variants[].game_tile_files (5 files in game/gtex/ of N6_Pagri_colour_variants.zip)
+  In N6_citizens_preset.json every such path is the path inside the zip (for example
+  "full/tex/Jeans_Blue__indigo.jpg"); the old absolute path is kept in "file_source".
+
+
+A. LOAD EACH CHARACTER AS A CAST BODY
+-------------------------------------
+For each game GLB (N6_Teal_game.glb, N6_Saree_game.glb, N6_Anarkali_game.glb, N6_Pagri_game.glb,
+N6_Kurta_game.glb, N6_Leather_game.glb), use 👥 Cast -> ➕ Load 3D
+(js/06c-cast.js openLoad() / readLoadForm() / finishLoad() -> addLoaded()):
+  - Name: use the preset's cast_ids.<placeholder>.load_name ("N6 Teal",
+    "N6 Saree", "N6 Anarkali", "N6 Pagri", "N6 Kurta", "N6 Leather"). The paste
+    script in section B finds each character by this name. Names may be up to 20 characters.
+  - Height: load_height_m, the total height with hair or headwear:
+    1.62, 1.52, 1.56, 1.60, 1.60, 1.60 m. This is def.height. It sets
+    heroScale = height / 1.75, and through 06a-bodies.js castForm() it becomes the
+    cast form's own h, which Citizens prep() uses to rescale each person.
+  - "Bare body: the wardrobe dresses them": leave it UNCHECKED. These characters
+    wear their own clothes (06d-population.js: ownClothes = cast && !bare, so
+    template() clones them dressed as they came).
+  - Clips: the load window guesses Idle / Walk / Run / Jump / Emote from the GLB's
+    own clips (LVS.NativeAnim.guess). Check the guesses; all six have
+    Idle, Walk_Loop, Run_Loop and the other standard clips.
+  - 👥 Cast gives each character an id of the form "c" + base36 time (makeId()).
+    That id is the real cast id: the Citizens base id is "cast:<that id>".
+    06a-bodies.js castForm() accepts only [a-z0-9] ids, so an id with "_" or "-"
+    is dropped by sanitize(). That is why the preset uses the placeholders
+    cast:wteal, cast:wsaree, cast:wanarkali, cast:mpagri, cast:mkurta and cast:mleather.
+  - After loading, 🎒 sorts the parts (05h-inventory.js loaded(castId) ->
+    sortParts() -> saveSorted()). Check these in the sort dialog before ✔ Save:
+      * The body mesh "model" must read 🧍 body. No name rule matches "model",
+        so it is decided by shape. The materials Skin / SkinGenital also read as body.
+      * w_anarkali Churidar_Red must read 👖 bottom. "churidar" is not in the
+        BYNAME bottom regex, so only the shape guess sorts it.
+      * m_leather Henley_Grey must read 👕 top. "henley" is not in the top regex,
+        and at a median 2.2 mm off the skin it is right at the 2 mm "second skin"
+        limit in guess().
+      * Beard_* / Moustache_White / Beard_Full must read beard. Brows_Dark must read body.
+      * w_saree Acc_Bindi sorts as acc/glasses (the face slot) and Acc_Gold_Jewellery
+        as acc/other. Both are fine.
+      * The Eyes, Teeth, Tongue, Nails, Eyelid_Cover and Lips_Decal objects must read body.
+    Each part becomes an item with id uid("i") (for example "i…"), name = the mesh
+    name and own.key = "<mesh index>:<vertex count>".
+
+
+B. PASTE THE PRESET
+-------------------
+The preset's "cats" block is in the exact lvs-citizens shape:
+  { cats: {<group>: {bases: [{id, share}], rnd: {...}, items: {...}}} }
+It covers only w18, w31, m31, m46 and m60. There are no children's groups, and
+the game's other defaults are not included.
+  - bases: the six characters together take 50% of each group they are in (65% default in m60).
+      w18: wteal 21, wsaree 11, wanarkali 18, default 50
+      w31: wteal 18, wsaree 11, wanarkali 21, default 50
+      m31: mpagri 30, mleather 20, default 50
+      m46: mpagri 25, mkurta 10, mleather 15, default 50
+      m60: mkurta 35, default 65
+  - rnd: one range per group, covering every character in that group. Height,
+    fat, muscle and grey take the outer bounds of the characters' ranges. Face,
+    eyes, nose, mouth and spread take the largest value. The skin, hair and eye
+    lists are merged, with repeated hexes acting as weights, to at most 16 entries.
+    These lists were checked with a Python copy of cleanRnd()/sanitize() and with
+    the game's own cleanRnd() run in node. Neither changes anything.
+  - items: keyed by PART NAME. The game keys items by item id, so the paste
+    script below maps each name to its id. Until that is done, wornBy() finds no
+    entry, and every part is worn as it came (on), so nobody is ever undressed.
+Every other top-level key is a note for you and is not read by the game:
+cast_ids, items_by_cast, per_base_rnd (each character's own wished ranges),
+garment_colours, extras (m_leather beard styles) and credits.
+
+Paste script (run it in the browser console after all six are loaded and sorted; it backs up first):
+-----8<-----
+const P = /* paste the contents of N6_citizens_preset.json here */;
+const recs = LVS.Cast.recs, byName = {};
+Object.keys(recs).forEach(function (id) { byName[recs[id].name] = id; });
+const map = {};
+Object.keys(P.cast_ids).forEach(function (ph) {
+  const id = byName[P.cast_ids[ph].load_name];
+  if (!id) throw new Error("not loaded yet: " + P.cast_ids[ph].load_name);
+  map[ph] = "cast:" + id;
+});
+const raw = localStorage.getItem("lvs-citizens") || "{}";
+localStorage.setItem("lvs-citizens-backup-new6", raw);
+const d = JSON.parse(raw); d.cats = d.cats || {};
+// 05h niceName(): the item's name is the mesh name with "_" as spaces, cut to 28 characters
+// (a garment with two materials can load as two meshes, "Name 1"/"Name 2": both get the share)
+const nn = function (s) { return String(s || "").replace(/_+/g, " ").trim().slice(0, 28).replace(/\s+\d+$/, "").trim().toLowerCase(); };
+Object.keys(P.cats).forEach(function (g) {
+  const c = JSON.parse(JSON.stringify(P.cats[g])), items = {};
+  c.bases = c.bases.map(function (b) { return { id: map[b.id] || b.id, share: b.share }; });
+  P.cats[g].bases.forEach(function (b) {
+    if (!P.items_by_cast[b.id]) return;
+    const list = LVS.Inventory.items(map[b.id]) || [];
+    Object.keys(P.items_by_cast[b.id]).forEach(function (part) {
+      const hit = list.filter(function (x) { return nn(x.name) === nn(part); });
+      hit.forEach(function (it) { items[it.id] = P.items_by_cast[b.id][part]; });
+      if (!hit.length) console.warn("no 🎒 item for", part, "in", map[b.id], "(renamed in the sort dialog? set it in 🎒 Things)");
+    });
+  });
+  c.items = items;
+  d.cats[g] = c;              // replaces this group's settings (the backup is in lvs-citizens-backup-new6)
+});
+localStorage.setItem("lvs-citizens", JSON.stringify(d));
+LVS.Citizens._test.reload(); LVS.Citizens.apply();
+-----8<-----
+Then open 🎛 Studios -> 👪 Citizens and check each group's 🧍 Bodies, 🎲 Looks and 🎒 Things.
+The 🎒 Things rows show the custom shares (85, 80, 70, 55 …) even though the buttons offer only 100/50/0.
+
+
+C. GAME CHANGES NEEDED (where they would go)
+--------------------------------------------
+1. Garment colour variants picker in Citizens 🎲 (the main new feature).
+   Data:
+   - preset.garment_colours["cast:<placeholder>"]: the pieces, the material
+     names, each variant's file and weight, and the matching rules. The rules come
+     as combos_by_tunic / combos_by_dress / combos_by_kurta / combos_by_jacket, or
+     "matches" (w_saree) and "match" (m_pagri).
+   - Each garment object also carries the custom properties colour_variants
+     (JSON: [{name, file}]) and colour_default. These export as glTF extras, so
+     three.js has them in userData.
+   - GAME VERSION (G.blend): textures over 2048 were split into tiles, so one
+     garment can have several materials named <material>_T1, _T2 ... (w_saree
+     saree, w_anarkali dress, m_pagri kurta; w_teal hair, m_pagri hair and beard,
+     which have no colour files). A material belongs to a piece if
+     m == base or m.startsWith(base + "_T"). A variant swap sets every tile:
+     use the preset's variants[].game_files, a list of {material, file}, and set
+     each listed material's map to its file. With the full version use
+     variants[].file on the single material. The colour_variants extras on G.blend
+     objects are not one shape (saree "files", anarkali "tiles" map, m_pagri
+     colour_variants_game "tiles" list): read the preset, or the common
+     "materials" map / material+file pairs, never v.file alone on a tiled piece.
+   - The tiled hair and beard of m_pagri have no colour files, but their tile
+     PNGs are listed too: garment_colours["cast:mpagri"].game_tiled_without_variants
+     [].game_tile_files ({material, file, px}). Beard_Full: T1 1792 x 1344 and
+     T2 1152 x 1280 (re-cut in round 3 on a 64-px grid, so the first 7 mip levels
+     match across the beard seam). Hair_Short: T1 2048 x 1840, T2 1416 x 1680,
+     T3 1432 x 1552. The same tiles are packed in G.blend / the game GLB; the hair
+     and beard tint (HAIR_FRAG) must apply to every Hair_Short_mat.001_T* and
+     Beard_Full_mat_T* material. Leave mipmaps on (standard settings).
+   - m_pagri Hair_Short in G.blend carries custom split normals (encoded in the
+     dressed state, Outfit_Fit = 1). Export the game GLB with normals and
+     shape-key normals on (the delivered GLBs were exported this way), and do not let the engine
+     recompute the hair normals, or a faint triangle pattern returns at the crown
+     (it is under the pagri, which is always on).
+   Where:
+   - js/06y-citizens.js. Add a seeded pick next to look(), for example
+     variantsOf(R, form), using seeded((R.seed || 1) * … + roll …) as look() does.
+     Pick the lead piece by weight, then each follower by the weights listed under
+     the lead's colour.
+   - Apply it in dress(R, rig, form) after the wornBy() loop: find the mesh by
+     name or own.key (meshByKey) and swap material.map.
+   - Material sharing: cast bodies are cloned with shared materials
+     (06d-population.js template() -> cloneRig(K.rig, false) when ownClothes).
+     Keep one material per (cast, piece, variant) in a cache and hand that out,
+     so a crowd shares a few materials and textures. Never copy one per person.
+     Never touch Skin* materials.
+   - Textures: load with THREE.TextureLoader and use the glTF settings
+     (flipY = false, colorSpace = SRGBColorSpace, the same wrap and filters as the
+     original map). They use the same UVs.
+   - Shipping: the variant images are not inside the GLB, because exporters drop
+     unused images. They are delivered in N6_<Name>_colour_variants.zip (full/tex,
+     game/tex, game/gtex); the preset's file paths are relative to that zip. Ship them
+     next to the cast model, for example
+     assets/people/cast/<name>/tex/<Piece>__<variant>.jpg for the full version and
+     the game_files (all 2048 or smaller, tiles in multiples of 4) for the game
+     version. Do not resize them (1024 for 📱 Memory saver only if wanted). A loaded cast saved in IndexedDB (06c-cast.js
+     dbDo "lvs-cast") would need them stored too, or fetched by URL.
+   - UI: add a "👗 Colours" block to the 🎲 Looks tab in render(), around the
+     "Skin tones" swatches: per piece, an on/off for each variant and a weight
+     slider. Save it in cats.<group>.colours[<base id>] = {piece: {variant: weight}},
+     and clean it in sanitize() (numbers 0-100, known names only). 06y-citizens.js
+     has no per-base storage yet; see 3.
+   - Preview: previewRigs / pvPeople should show it.
+   - 👤 One person: add a per-resident override next to d.inv, for example
+     d.vars[R.id] = {piece: variant}, for 🔒 keep.
+2. Beard and moustache colour, and greying with age.
+   - js/09c-look.js HAIR_RX = /hair|bun|pony|braid|fringe|bang|plait|wig/i
+     (line 204) does not match Beard_Full, Moustache_White, Beard_Moustache,
+     Beard_Stubble, Beard_SoulPatch or Brows_Dark. colourParts() (line 922)
+     therefore never gives them kind "hair". A 60+ man keeps a black beard, and a
+     man with black hair keeps a white moustache.
+   - Change: in colourParts(), treat meshes whose 🎒 kind is "beard" (05h), or
+     whose name matches /beard|moustache|mustache|goatee|stubble|sideburn|brow/i,
+     as "hair". Let brows grey about half as much (a separate uLkG.x).
+   - Beard shells with skin-coloured texels (m_leather Beard_Stubble and the base
+     of the chin patch; the edges of m_pagri Beard_Full) need a mix: skin-like
+     texels take the skin multiplier (the same test as lkSkinLike() in the skin
+     shader), and dark hair texels take the hair colour and grey. Otherwise the jaw
+     shows a patch of the original tone on every other tone. This could be a
+     "beard" patch kind in patchMat() / HAIR_FRAG.
+   - Greying strength: HAIR_FRAG (line 835) mixes grey toward 0.56 in linear
+     colour, so a grey of 0.07 already turns near-black hair ash grey. Apply it
+     perceptually (grey * grey, or mix in sRGB), or lower GREY0 in 06y-citizens.js
+     for m31 (it is [0, 0.12] today; m_pagri wants [0, 0.03]).
+   - Very dark hair textures: base luminance is about 0.0014-0.016 (w_saree
+     0.0045, w_teal 0.016). In HAIR_FRAG, pow(lkL / uLkG.y, 0.85) makes light
+     texels such as partings very bright, and brown reads ashy. Use a median-based
+     or clamped base in applyColours(), where texAvg(... [0.03,0.02,0.015]) is called for hair.
+3. Per-base ranges.
+   - cats.<group>.rnd applies to everyone in the group, whatever their body. With
+     two or three cast bodies in one group, each needs its own skin, height and
+     grey ranges. The clearest case is m31: m_pagri wants Brown to Very deep,
+     m_leather wants Fair to Medium.
+   - The preset puts each character's own wishes in per_base_rnd.
+   - Change in js/06y-citizens.js: let a bases entry hold its own rnd
+     ({id, share, rnd}), and clean it with cleanRnd() in sanitize(). In look(),
+     use the base's rnd when the person's form belongs to that base (baseCharId(form)).
+4. Weighted picks.
+   - pickOf() (06y line 165) picks evenly. The preset gives weights by repeating
+     a hex, and cleanRnd keeps at most 16 entries.
+   - The swatch UI removes one copy per tap, which loses the weights.
+   - Change: store {hex, w} weights or a parallel weight list.
+5. Linked and locked items.
+   - wornBy() decides each item on its own.
+   - m_pagri's pagri must always stay on: Hair_Short is only a ring under it, so
+     the scalp looks bald without it.
+   - m_kurta's topi must stay on until the forehead band in the body texture is
+     repainted.
+   - w_saree's choker pendant goes with the gold set. The preset keeps
+     Acc_Gold_Jewellery at 100% to avoid this.
+   - Change: a per-item "always on" flag in 🎒 (it.lock) that wornBy() respects,
+     and an optional "needs <item>" link. KIDS.mustStayOn covers children only.
+   - Grouped beard styles (preset.extras["cast:mleather"].beard_styles_suggested)
+     would replace three independent beard rolls with natural combinations.
+6. Items by name.
+   - cats.<group>.items is keyed by the random 🎒 uid. Add an import that also
+     accepts part names (it.name / it.own.key), so presets need no console step:
+     in 06y-citizens.js wornBy(), fall back to cfgItems[it.name] when cfgItems[it.id] is missing.
+7. Inventory name rules (js/05h-inventory.js BYNAME, around line 195):
+   - Add "churidar|patiala" to the bottom regex.
+   - Add "henley" to the top regex.
+   - Add "kada" to the acc rule if wanted (the sub-slot rule accSub() sends "kada" to acc/other).
+8. Skin naming in 09c / 06d (for reference). Skin is found only by a material
+   name starting with "Skin":
+   - 06d-population.js cloneRig() (line 282) picks the body by material "Skin".
+   - tintPart() (line 321) matches nm === "Skin".
+   - Line 387 hides "SkinGenital" when the body is covered.
+   - 09c-look.js guessSkin() / crowdColours() test /^skin/.
+   All six GLBs use Skin / SkinGenital / SkinGroin or SkinAnus (m_kurta and
+   m_leather were renamed before the export). The body object itself is still
+   called "model" in every GLB.
+   w_saree's Lips_Decal is not skin, so the lips do not follow the tone: rename it SkinLips, or tint lip overlays like skin.
+9. Eye colour.
+   - Eye_L / Eye_R share the "face_parts" material with the teeth, tongue and
+     parts of the body.
+   - applyColours() copies the material per mesh (copyMat / OWN) and masks the
+     iris by landmarks (uLkE0/uLkE1), so it should be safe. Check in game that
+     teeth and tongue keep their colour when the 🎲 eye colour changes.
+10. Build.
+   - None of the six bodies has fat, thin or muscle shape keys, so 🎲 fat and
+     muscle come entirely from 09c-look.js's own vertex shaping.
+   - The loose clothes (saree, anarkali, dhoti, kurta) must be pushed out with the
+     body (clothOut, line 535).
+   - Cast garments are not userData.isCloth: they are the model's own meshes. So
+     the clothOut path may not apply to them. Check fat 0.3-0.5 on each cast body
+     and mark the cast garments as cloth for the Look shaping if needed.
+11. Cast ids. The preset's placeholders are [a-z0-9] only. If ids are ever
+   hand-written, keep them alphanumeric: castForm() and sanitize() drop anything else.
+
+
+D. GOOD TO KNOW
+---------------
+- All garments, shoes and hair are worn 100%. Optional items: w_teal bracelet 80
+  and stud 85; w_saree pendant 75, back chain 80, jhumka 90, tikka 55, bindi 80,
+  bracelet 85; m_pagri beard 85; m_kurta moustache 85; m_leather moustache 85,
+  stubble 70, chin patch 55, watch 70.
+- The colour variant names do not always match how they look: w_teal "ivory" is
+  mid grey, "rose_pink" is mauve, "mustard" is brownish. Each variant's "looks"
+  note is in garment_colours. Rename them in the UI if you like.
+- The preview strips are Workbench renders using the game's formulas (skinMul,
+  the hair shader), ported to Python. They are not the game's shader, and age
+  lines, blush and eye colour are not shown.
+
+
+ROUND 3 UPDATE (2026-12-25)
+---------------------------
+- m_pagri game version: Beard_Full tiles are now T1 1792 x 1344 and T2 1152 x 1280
+  (64-px grid, exact crops, mip levels 0-6 match across the seam). The preset lists the
+  hair and beard tile PNGs in garment_colours["cast:mpagri"].game_tiled_without_variants
+  [].game_tile_files. Hair_Short has custom split normals (dressed state): export with
+  normals and shape-key normals on and do not recompute them in the engine.
+- m_leather: right-temple hair edge, inner brow ends and inner collar fixed in W.blend;
+  G.blend is a byte copy of it again (md5 455f5a51e75ae4e0b1dff5c47e156098). The hair and
+  brow textures are packed in the file (tex/Hair_Short_Dark__fix3.png,
+  tex/Brows_Dark__fix3.png); they have no colour variants. Still open there: torn pieces
+  at the collar roll / lapel fold, the back-left collar tip and the jeans waistband edge.
+- The game-readable part of the preset ("cats", bases, items) is unchanged; both cleanRnd
+  checks (Python copy and the game's own in node) change nothing.
+
+
+ROUND 4 UPDATE (2026-12-25)
+---------------------------
+- m_leather: jacket, jeans and henley geometry edited in W.blend (waist skin strip closed,
+  belt tube and waistband flaps removed, side/back collar rebuilt); G.blend is a byte copy
+  of it again (md5 001d4dc34760a346094fa33154412681). Object names, materials, UVs,
+  textures, shape keys, vertex groups and drivers are unchanged, so nothing in the preset
+  or in the loading notes above changes. Still open there: torn pieces at the collar roll /
+  lapel fold, the collar tips and the jeans waistband edge.
+- The preview picture is now two files: new6_game_versions.png and new6_game_versions_2.png.
+
+
+ROUND 5 UPDATE (2026-12-25)
+---------------------------
+- m_leather: jacket collar, lapels, collar tips and front edges rebuilt, the jeans
+  waistband top rim rebuilt and the henley navel dent filled in W.blend; G.blend is a
+  byte copy of it again (md5 38b7a957501df7b2facec86f9222ff11). Object, material, UV,
+  image, shape-key, vertex-group and driver names are unchanged, so the preset and the
+  loading notes above stay as they are.
+- The jacket and jeans colour files in n6w/m_leather/tex/ (Jacket_Leather_Black__*.jpg,
+  Jeans_Black__*.jpg) were re-made for the new collar and band texture areas, with the
+  same names and sizes. Use these files with this W.blend/G.blend; older copies of them
+  do not cover the new collar and band.
+- Still open there: small gaps under the collar points, 6 thigh pixels in Run_Loop, and
+  the jacket is shorter than the original's.
+
+
+EXPORT (2026-12-25)
+-------------------
+The user confirmed the export. All files are in /home/user/N6_exports/ (see N6_README.txt
+for sizes and md5). Each GLB was read back and checked by a separate verifier.
+- Settings: GLB, one skin (SmartRigArmature), all shape keys as morph targets with
+  morph normals (names in mesh.extras.targetNames), one clip per NLA track, export_apply
+  off, Y-up, images packed, custom normals kept (m_pagri hair).
+- Body object "model" (not renamed), skin materials named Skin* (see C.8).
+- Joints: all bones of the rig (240 for the women, 85 for the men), as in earlier deliveries.
+- Clips: w_teal 86, w_saree 83, w_anarkali 86, the men 83. The 6 VA_* shape-key actions of
+  the women are not on NLA tracks, so they are not in the GLBs.
+- Game GLB images are all 2048 or smaller. m_kurta and m_leather: full and game are the
+  same file (hard link).
+Things the game must handle:
+[FIXED by the patch at the end, no action needed] 1. w_teal and w_anarkali skin: in Skin, SkinGenital and face_parts the base colour is a white
+   4x4 placeholder and the real texture is the emissive texture (emissiveFactor 1,1,1).
+   In three.js move emissiveMap to map and set emissive to black, or the skin looks white
+   and self-lit. w_saree and the three men are wired normally (texture in base colour).
+[FIXED by the patch at the end, no action needed] 2. Default morph weights (mesh.weights) hold the values from export time, not the rest
+   values. Every clip animates them, so this only shows when no clip plays. Without a
+   clip, set every weight to 0 except Outfit_Fit = 1.
+[FIXED by the patch at the end, no action needed] 3. Hair, brows and beards of m_leather and m_pagri are alphaMode BLEND. On m_leather,
+   Beard_Stubble can draw over Beard_Moustache and make the moustache look thin. Use
+   alphaTest (MASK) for these, or give Beard_Moustache and Beard_SoulPatch a later
+   renderOrder than Beard_Stubble.
+4. Some glTF mesh names end in ".001" (node names are plain): w_saree Acc_Back_Chain,
+   Acc_Choker_Pendant, Acc_Gold_Jewellery, Sandals_Gold; w_anarkali Churidar_Red,
+   Dress_Anarkali_Crimson, Hair_Long_Open; m_pagri Hair_Short; m_leather the 3 beard
+   meshes. If the paste script in B warns "no item" for one of them, set its share in
+   🎒 Things by hand.
+5. colours_game.json (in game/gtex of the w_teal and m_pagri zips) still holds absolute
+   work-folder paths. Use the preset's game_files instead. The w_saree and w_anarkali zips
+   have no colours_game.json; the preset lists the same files.
+6. N6_Saree_full.glb only: the packed crimson saree image is a JPEG re-encode of the
+   PNG in W.blend (mean difference 2.1/255). The game GLB and the zip are exact.
+
+PATCH AFTER EXPORT (2026-12-25 17:31 UTC): see N6_README.txt "PATCH AFTER EXPORT".
+Default morph weights now equal the rest values (Outfit_Fit 1 when dressed), and the
+Teal/Anarkali skin materials use baseColorTexture (no emission), like the other bodies.
+Leather and Pagri beard/brows/hair materials are alphaMode MASK (cutoff 0.5), not BLEND.
