@@ -16,7 +16,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), GAME = path.join(HERE
 /* ---------------- what is written down ---------------- */
 export function load(key) {
   const D = JSON.parse(fs.readFileSync(path.join(GAME, "assets/bharat", key + ".json"))), box = { window: {} }; box.window.LVS = box.LVS = {}; vm.runInNewContext(fs.readFileSync(path.join(GAME, "js/06db-localsdata.js"), "utf8"), box);
-  const L = JSON.parse(JSON.stringify(box.LVS.LocalsData[key])), f = path.join(GAME, L.ways); return { key, D, L, W: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : null };
+  const at = new RegExp("\\b" + key + ": \\{[^\\n]*?spawn: \\[([^\\]]+)\\]").exec(fs.readFileSync(path.join(GAME, "js/03u-bharat.js"), "utf8")), spawn = at[1].split(",").map(Number);      // (where one arrives)
+  const L = JSON.parse(JSON.stringify(box.LVS.LocalsData[key])), f = path.join(GAME, L.ways); return { key, D, L, spawn, W: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : null };
 }
 const bid = (key, B) => key + ":b" + B[5][0] + "_" + B[5][1], doorAt = (id) => { const q = /:b(-?\d+)_(-?\d+)$/.exec(id); return [q[1] / 100, q[2] / 100]; };
 // the map in half metres: 1 road; a building or the sea
@@ -42,7 +43,7 @@ const nodeAt = (G, x, z) => { let b = -1, bd = 1e9; G.X.forEach((q, i) => { cons
 /* ---------------- the checks that need no game ---------------- */
 // first names of children that are words of everyday Hindi or English: talk with one in it is taken to be about the child (js/00c-children.js)
 const WORDS = "khushi surya gauri asha usha kiran jyoti deepak chandni roshni pooja puja shanti mukti sapna kavita kamal suman sona chanda tara lata lali muskan pari rani raja munna munni chhotu chotu golu sonu bunty bubbly pinky lucky happy sunny honey joy hope grace faith rose lily daisy ruby pearl may june april summer dawn mark will rich frank bill bob art grant drew jack ray guy chip rocky dolly baby prince princess king angel star sky rain river ansh aman sagar akash badal megha varsha barkha pawan anand prem milan ankur sahil saaya naina nayan noor insaan dil jaan mishti gudiya babu beta beti chand suraj vijay vikas prakash ganga jamuna neha maya sneha vidya puja aarti arti archana prerna karuna daya kshama shraddha bhakti kala kali lal hari nav nisha sandhya usha subah shaam din raat jeet jeeta veer sher".split(" ");
-const KINDS = ["school", "shop", "cafe", "chemist", "office", "clinic", "hotel", "police", "cart", "harbour", "sweep"];
+const KINDS = ["school", "shop", "cafe", "chemist", "office", "clinic", "hotel", "police", "cart", "harbour", "square", "sweep"];
 export function check(A) {
   const { key, D, L, W } = A, bad = [], say = (t) => bad.push(t), rec = {}, S = fs.readFileSync(path.join(GAME, "js/06d-population.js"), "utf8"), list = (n) => new Function("return " + new RegExp("var " + n + " = (\\[[^\\]]*\\])").exec(S)[1])();
   D.b.forEach((B, i) => { rec[bid(key, B)] = { B, i }; }); const names = new Set(D.b.flatMap((B) => [B[3], B[10]]).concat(D.roads.map((r) => r[3])).filter(Boolean).map((t) => t.toLowerCase()));
@@ -65,7 +66,7 @@ export function check(A) {
     const p = J.at + "/" + (J.post || 0); (POST[p] = POST[p] || []).forEach((q) => { if (q.from < J.to && J.from < q.to) say(n + ": somebody else is at " + p); }); POST[p].push(J);
   });
   if (PAIRS.size > 12) say(PAIRS.size + " pairs of body and outfit, 12 at most");
-  const arrive = A.spawn || [186, 34], fromSpawn = (R) => { const p = R.job && L.places[R.job.at]; if (!p) return 1e9; const q = p.rec ? doorAt(p.rec) : p.post || p.at; return hyp(q[0] - arrive[0], q[1] - arrive[1]); }, there = all.filter(({ R }) => fromSpawn(R) < NEAR), near = there.length, by = [9, 13, 18].map((h) => there.filter(({ R }) => h >= R.job.from && h < R.job.to).length); if (near < 6) say("only " + near + " work within " + NEAR + " m of where you arrive");
+  const arrive = A.spawn, fromSpawn = (R) => { const p = R.job && L.places[R.job.at]; if (!p) return 1e9; const q = p.rec ? doorAt(p.rec) : p.post || p.at; return hyp(q[0] - arrive[0], q[1] - arrive[1]); }, there = all.filter(({ R }) => fromSpawn(R) < NEAR), near = there.length, by = [9, 13, 18].map((h) => there.filter(({ R }) => h >= R.job.from && h < R.job.to).length); if (near < 6) say("only " + near + " work within " + NEAR + " m of where you arrive");
   const out = { bad, people: all.length, families: L.families.length, adults: all.filter((q) => q.R.role === "adult").length, elders: all.filter((q) => q.R.role === "elder").length, kids: all.filter((q) => q.R.role === "kid").length, pairs: PAIRS.size, near, by }; if (!W) { say("no ways file"); return out; }
 
   // the net itself
@@ -79,7 +80,7 @@ export function check(A) {
   const school = Object.values(L.places).find((p) => p.kind === "school"); all.forEach(({ F, R, id }) => {
     const h = W.doors[L.homes[F.home].rec], o = {}, n = id + " " + R.first; if (h === undefined) return say(n + ": the home's door is off the net"); const avg = (k) => { const v = spots[k].map((s) => go(h, s)); return v.some((x) => x === null) ? null : Math.max(...v); };
     if (R.job) { o.work = go(h, end(L.places[R.job.at])); if (o.work !== null && fromSpawn(R) > 125) far(n, "work", o.work, 150); } if (R.role === "kid") { o.school = go(h, end(school)); far(n, "school", o.school, 160); if (F.play) { o.play = avg(F.play); far(n, "the place to play", o.play, 150); } }
-    const m = R.role === "elder" ? 80 : 150; o.sea = avg(R.sea || F.sea); far(n, "the seafront", o.sea, m); if (F.market) { o.market = avg(F.market); far(n, "the market", o.market, 150); } Object.keys(o).forEach((k) => { if (o[k] === null) { say(n + ": no way to " + k); delete o[k]; } else o[k] = Math.round(o[k]); });
+    const m = R.role === "elder" ? 80 : 150; o.sea = avg(R.sea || F.sea); far(n, "the evening walk", o.sea, m); if (F.market) { o.market = avg(F.market); far(n, "the market", o.market, 150); } Object.keys(o).forEach((k) => { if (o[k] === null) { say(n + ": no way to " + k); delete o[k]; } else o[k] = Math.round(o[k]); });
     const v = R.role === "kid" ? 1.4 : R.role === "elder" ? 0.87 : 1.3; R0.push({ id, name: R.first + " " + F.surname, o, min: Object.fromEntries(Object.entries(o).map(([k, x]) => [k, Math.round(x / v)])) }); if (JSON.stringify(W.len[id]) !== JSON.stringify(o)) say(n + ": lengths in the file are out of date");
   });
   return out;
@@ -115,7 +116,8 @@ function bake(A, V) {
   function lay(p, plain) {
     let was = add(...p[0]); const ends = [was]; for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], l = hyp(a[0] - b[0], a[1] - b[1]) || 1e-6, runs = []; if (!plain) { let s = -1, e = 0; along(a, b, (x, z, m) => { if (road(x, z)) { if (s < 0) s = m; e = m; } else if (s >= 0 && m - e > 0.7) { if (e - s > 2.4) runs.push([s, e]); s = -1; } }); if (s >= 0 && e - s > 2.4) runs.push([s, e]); }
       const cut = []; let at = 0; runs.forEach(([s, e]) => { s = Math.max(0, s - 0.45); e = Math.min(l, e + 0.45); if (s < 1) s = 0; if (l - e < 1) e = l; cut.push([at, s, 0], [s, e, 1]); at = e; }); cut.push([at, l, 0]);
-      cut.forEach(([s, e, c]) => { if (e - s < 0.05) return; const n = c ? 1 : Math.ceil((e - s) / 11); for (let k = 1; k <= n; k++) { const m = s + (e - s) * k / n, v = add(a[0] + (b[0] - a[0]) * m / l, a[1] + (b[1] - a[1]) * m / l); tie(was, v, c); was = v; ends.push(v); } }); } return ends;
+      cut.forEach(([s, e, c]) => { if (e - s < 0.05) return; const n = Math.ceil((e - s) / (c ? 24 : 11));      // (a very wide street in two goes, with a stop at the middle)
+        for (let k = 1; k <= n; k++) { const m = s + (e - s) * k / n, v = add(a[0] + (b[0] - a[0]) * m / l, a[1] + (b[1] - a[1]) * m / l); tie(was, v, c); was = v; ends.push(v); } }); } return ends;
   }
   // straight over, not down the middle: its length on the road against the shortest way over from there
   function straight(a, b) { const M = []; along(a, b, (x, z) => { if (road(x, z)) M.push([x, z]); }); if (!M.length) return true; const m = M[M.length >> 1], w = (c, s) => { let r = 0; for (const d of [1, -1]) for (let k = 0.25; k < 15 && road(m[0] + c * k * d, m[1] + s * k * d); k += 0.25) r += 0.25; return r; }; let least = 99; for (let k = 0; k < 16; k++) least = Math.min(least, w(Math.cos(k * Math.PI / 16), Math.sin(k * Math.PI / 16))); return M.length * 0.2 < least * 1.3 + 1; }
@@ -142,6 +144,9 @@ function bake(A, V) {
   Object.keys(L.spots).forEach((k) => L.spots[k].at.forEach((s) => { const n = link([s[0], s[1]]); if (n < 0) lost.push(k); pins.add(n); }));
   // ends that lead nowhere
   const named = new Set(Object.values(doors)); const cutOff = () => { let n = 0; adj.forEach((q, i) => { if (q.length !== 1 || named.has(i) || pins.has(i) || q[0][1] > 7) return; const w = q[0][0]; adj[w] = adj[w].filter((e) => e[0] !== i); adj[i] = []; n++; }); return n; }; while (cutOff());
+  // only so far round everybody's places
+  if (L.reach) { const core = [...pins, ...Object.keys(doors).filter((id) => ours.has(id)).map((id) => doors[id])].filter((v) => v >= 0).map((v) => X[v]).concat([V.spawn]), out = X.map((p) => core.every((q) => hyp(p[0] - q[0], p[1] - q[1]) > L.reach)); adj.forEach((q, i) => { adj[i] = out[i] ? [] : q.filter((e) => !out[e[0]]); }); Object.keys(doors).forEach((id) => { if (out[doors[id]]) delete doors[id]; }); }
+  if (L.reach) big = doors[Object.values(L.homes)[0].rec];
   // only what hangs together with the net
   if (!adj[big].length) big = adj.findIndex((q, i) => main.has(i) && q.length); const keep = new Map(), q = [big], nodes = [], edges = []; keep.set(big, 0); while (q.length) { const v = q.shift(); adj[v].forEach(([w]) => { if (!keep.has(w)) { keep.set(w, keep.size); q.push(w); } }); } [...keep.keys()].forEach((v) => { nodes.push(Math.round(X[v][0] * 10), Math.round(X[v][1] * 10)); }); keep.forEach((i, v) => adj[v].forEach(([w, , c]) => { const j = keep.get(w); if (i < j) edges.push(i, j, c); }));
   const D2 = {}; Object.keys(doors).sort().forEach((id) => { if (keep.has(doors[id])) D2[id] = keep.get(doors[id]); else lost.push(id); }); return { W: { v: 1, nodes, edges, doors: D2, len: {} }, lost };

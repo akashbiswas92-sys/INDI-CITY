@@ -86,10 +86,10 @@
                               them as ONE mesh of the storey, in rec.fd[k].G, once fd[k] is ready; gone with it
      jobText(R, " at ")       "selling kulfi at the kulfi stall by the garden", the place left out where the work names it
      mayHurry(R) → bool       cost() → ms per frame
-   ---- R.loc: { key, tag, title, people, families, and wanted(R, h), begin(R, act, atOnce), release(R), arrive(R),
+   ---- R.loc: { key, tag, title, about, front, walk, speak (js/06db-localsdata.js), people, families, and wanted(R, h), begin(R, act, atOnce), release(R), arrive(R),
      doingText(R), resume(R), rebody(R, keepForm), approachPath(x, z, R) }: Population's functions of the same names call
      these for R.loc. wanted() changes nothing (Talk asks it hundreds of times). Acts: only names home has, never bath,
-     temple or outing. "park" is the seafront here. Nobody undresses, of any age.
+     temple or outing. "park" is R.loc.front here (the seafront, the big crossing). Nobody undresses, of any age.
 
    ---- LVS.LocalsNav (js/06dc-localsnav.js). P below is a storey's plan, rec.fd[k].P
      street(json) → bool      take a ways file: { v, nodes: [x, z, ...] (dm, place), edges: [a, b, cross, ...],
@@ -218,10 +218,10 @@ LVS.Locals = (function () {
   /* ================= who ================= */
   function placeOf(L, key) {
     var D = L.data.places[key], o = LVS.Bharat.PLACES[L.key], q = D.post || D.at, d = D.rec ? doorOf(L.key, D.rec) : { x: o.ox + q[0], z: o.oz + q[1] };
-    return { key: key, kind: D.kind, label: D.label, x: d.x, z: d.z, yaw: D.at ? D.at[2] : undefined, building: D.rec ? token(L.key, D.rec, D.k || 0, 0, "room", D.label) : null };
+    return { key: key, kind: D.kind, label: D.label, x: d.x, z: d.z, yaw: D.at ? D.at[2] : undefined, wait: D.wait || null, building: D.rec ? token(L.key, D.rec, D.k || 0, 0, "room", D.label) : null };
   }
   function settle(key, D) {
-    var L = locs[key] = { key: key, tag: D.tag, title: D.title, data: D, people: [], families: [], places: {},
+    var L = locs[key] = { key: key, tag: D.tag, title: D.title, data: D, about: D.about || "an old quarter of " + LVS.Bharat.PLACES[key].city, front: D.front || "the square", walk: D.walk || "round the old streets", speak: D.speak || "Hindi", people: [], families: [], places: {},
       wanted: wanted, begin: begin, release: release, arrive: arrived, doingText: doingText, resume: resume, rebody: rebody, approachPath: approachPath };
     Object.keys(D.places).forEach(function (k) { L.places[k] = placeOf(L, k); });
     D.families.forEach(function (F) {
@@ -287,7 +287,7 @@ LVS.Locals = (function () {
   function away(R, act) {
     if (HOMEACT[act]) return 0; var K = act === "errand" && runs(R) ? "run" : act, c = R.far[K]; if (c !== undefined) return c; var L = R.loc, N = nav(), H = R.family.home, q = null, m = null, key = act === "work" ? "work" : act === "school" || act === "errand" && runs(R) ? "school" : act === "play" ? "play" : act === "park" ? "sea" : act === "errand" ? "market" : null;
     if (key) m = N.length(R.id, key); if (m === null || m === undefined) { q = act === "work" ? R.job.place : key === "school" ? schoolOf(L) : key ? spotAt(L, key === "play" ? R.family.play : key === "sea" ? R.sea || R.family.sea || R.family.market : R.family.market || R.family.sea, 0) : friendOf(R).home; m = q ? hyp(q.x - H.x, q.z - H.z) * 1.3 : 0; }
-    return (R.far[K] = m + 14 + H.k * 10);
+    return (R.far[K] = m + 14 + H.k * 10 + (key === "school" ? 20 : 0));      // (their own rooms and stairs; and the queue at the school door, and the way to one's seat)
   }
   // how fast they go: brisk to work and to school, and with the family no faster than its slowest
   function pace(R, act) { var b = HELD[act] || act === "errand" && runs(R), v = act === "school" || act === "park" || act === "play" || b && act === "errand" ? R.family.slow : R.speed; return act === "school" || b && act === "errand" ? clamp(v * 1.3, 1.25, 1.6) : b ? clamp(v * 1.2, 1.1, 1.6) : v; }
@@ -327,10 +327,10 @@ LVS.Locals = (function () {
     for (var i = 0; i < L.length; i++) { var c = roomy(R, L[i].x, L[i].z, 0.1); if (!c.full) { c.yaw = L[i].yaw; return c; } } return null;
   }
   function target(R, act, by) {
-    var L = R.loc, F = R.family, T = { act: act, token: null, rec: null, k: 0, x: 0, z: 0, yaw: null, out: false, spot: null, label: "", friend: null, fam: null, run: false, wander: false }, pl = null, sp = null, q, d;
+    var L = R.loc, F = R.family, T = { act: act, token: null, rec: null, k: 0, x: 0, z: 0, yaw: null, out: false, spot: null, label: "", friend: null, fam: null, run: false, wander: false }, pl = null, sp = null, q, d, e, o;
     function into(tk, fam) { T.token = tk; T.rec = tk.rec; T.k = tk.k; T.x = tk.door.x; T.z = tk.door.z; T.label = tk.label; T.fam = fam || null; }
     if (act === "work" && R.job) pl = R.job.place; else if (act === "school") pl = schoolOf(L);
-    else if (act === "errand" && runs(R) && (q = schoolOf(L))) { d = recOf(q.building && q.building.rec); T.run = true; T.out = true; T.label = q.label; T.x = q.x; T.z = q.z; if (d) { d = d.doors[0]; var e = L.families.indexOf(F), o = (e % 2 ? 1 : -1) * (2.3 + (e >> 1) % 4 * 0.95); T.x += d.nx * 1.5 - d.nz * o; T.z += d.nz * 1.5 + d.nx * o; T.yaw = Math.atan2(-d.nx, -d.nz); q = roomy(R, T.x, T.z); T.x = q.x; T.z = q.z; } }
+    else if (act === "errand" && runs(R) && (q = schoolOf(L))) { d = recOf(q.building && q.building.rec); T.run = true; T.out = true; T.label = q.label; T.x = q.x; T.z = q.z; if (q.wait) { sp = LVS.Bharat.PLACES[L.key]; e = q.wait[L.families.indexOf(F) % q.wait.length]; T.yaw = Math.atan2(q.x - sp.ox - e[0], q.z - sp.oz - e[1]); q = roomy(R, sp.ox + e[0], sp.oz + e[1]); T.x = q.x; T.z = q.z; sp = null; } else if (d) { d = d.doors[0]; e = L.families.indexOf(F); o = (e % 2 ? 1 : -1) * (2.3 + (e >> 1) % 4 * 0.95); T.x += d.nx * 1.5 - d.nz * o; T.z += d.nz * 1.5 + d.nx * o; T.yaw = Math.atan2(-d.nx, -d.nz); q = roomy(R, T.x, T.z); T.x = q.x; T.z = q.z; } }
     else if (act === "errand") sp = spotAt(L, F.market, Math.floor(R.rnd() * 9)) || spotAt(L, F.sea, 0);
     else if (act === "park" || act === "play") sp = spotAt(L, act === "play" || by && by.key === F.play || F.minder === R && playtime(F) ? F.play : R.sea && !(evening(F) && at(Pop.hourNow(), 16.8, 20)) ? R.sea : F.sea, Pop.clock.day) || spotAt(L, F.market, 0);
     else if (act === "visit") { T.friend = friendOf(R); into(T.friend.home.building, T.friend); }
@@ -545,7 +545,9 @@ LVS.Locals = (function () {
       var ex = o.x - R.x, ez = o.z - R.z, e = hyp(ex, ez); if (e > 2.4) continue; var f = ex * ux + ez * uz, h = ex * uz - ez * ux, vx = o.vx || 0, vz = o.vz || 0, same = vx * ux + vz * uz > 0.25; if (f < -0.05 || o.lie) continue;
       if (Math.abs(h) < 0.62) {
         if (same && R.group && o.group && o.group.lead === R.group.lead) { if (f < 0.6) s = Math.min(s, 0.3); continue; }
-        if (same) { s = Math.min(s, clamp((f - 0.55) / 0.7, 0, 1)); continue; }
+        if (same) {                                       // (behind somebody dawdling, on the street: past them, else whoever steps between a mother and her children holds all of them up)
+          s = Math.min(s, clamp((f - 0.55) / 0.7, 0, 1)); if (g.t === "out" && (o.v || 0) < R.speed * 0.7) { var by = R.lat + (h >= 0 ? -1 : 1) * (0.68 - Math.abs(h)); if (Math.abs(by) <= room) { lat = by; s = Math.max(s, 0.4); } } continue;
+        }
         var to = R.lat + (h >= 0 ? -1 : 1) * (0.68 - Math.abs(h)); if (to > room || to < -room || g.rec && wallAt(g.rec, R.x + uz * (to - R.lat), R.z - ux * (to - R.lat), R.floorY, 0.2)) { to = clamp(to, -room, room); if (Math.abs(h - (to - R.lat)) < 0.5) stop = o; if (g.rec && wallAt(g.rec, R.x + uz * (to - R.lat), R.z - ux * (to - R.lat), R.floorY, 0.2)) { to = R.lat; stop = o; } } lat = to; s = Math.min(s, f < 1 ? 0.45 : 0.8); if (stop && f < 0.85 || e < 0.5) s = 0;
       }
     }
@@ -604,6 +606,7 @@ LVS.Locals = (function () {
   function hide(R) { R.hidden = true; R.held = 0; R.v = R.vx = R.vz = 0; }
   // come into being only out of view, through a door, or with the room itself
   function mayAppear(R, g, c) {
+    if (g && g.t === "out" && small(R) && R.group && R.group.lead !== R && R.group.lead.trip2 && R.group.lead.hidden && watched() !== R) return false;      // (whoever takes them has no body yet: a little one isn't seen walking by itself)
     var near1 = V.shown.some(function (o) { return o !== R && hyp(o.x - R.x, o.z - R.z) < GAP && Math.abs(o.floorY - R.floorY) < 1 && !(o.spotTok && o.spotTok === R.spotTok && (o.lie || o.seatH || R.lie || R.seatH)); }); if (near1 && watched() !== R && look(R)) return false;      // (unseen they come all the same: apart() makes room)
     if (near1 && !g && !R.rec && !R.post && R.T && R.T.out) { var q = roomy(R, R.T.x, R.T.z, 8); if (!q.full) { R.T.x = q.x; R.T.z = q.z; set(R, q.x, q.z); } }
     if (st.elapsed - V.t0 < 3) return !(LVS.LocalsDraw.coming(R) && st.elapsed - V.t0 < 2.2); if (!g && watched() === R && !LVS.LocalsDraw.coming(R)) return true; if (LVS.LocalsDraw.coming(R) && (R.held = (R.held || 0) + V.dt) < 1.5) return false; if (c && st.elapsed - c.t < 2.5 || g && g.c && st.elapsed - g.c.t < 2.5) return true;
@@ -689,10 +692,10 @@ LVS.Locals = (function () {
 
   /* ================= coming and going ================= */
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  // the footpaths: asked for again on each visit, and every 20 s of one, until they are here
+  // the footpaths of this place (each has its own): asked for again on each visit, and every 20 s of one, until they are here
   function ways(L) {
-    if (L.net) return Promise.resolve(); if (L.netAsk) return L.netAsk; L.netT = st.elapsed;
-    return (L.netAsk = fetch((LVS.assetBase ? LVS.assetBase() : "") + L.data.ways).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { L.net = !!(j && nav().street(j)); if (L.net) L.people.forEach(function (R) { R.far = {}; }); }).catch(function () { L.net = false; }).then(function () { L.netAsk = null; }));
+    if (L.json) { L.net = nav().street(L.json); L.people.forEach(function (R) { R.far = {}; }); return Promise.resolve(); } nav().street(null); if (L.netAsk) return L.netAsk; L.netT = st.elapsed;
+    return (L.netAsk = fetch((LVS.assetBase ? LVS.assetBase() : "") + L.data.ways).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { L.json = j && j.v === 1 ? j : null; L.net = !!L.json; if (L.net && cur && cur.key === L.key) ways(L); }).catch(function () { L.net = false; }).then(function () { L.netAsk = null; }));
   }
   function arrive(P) {
     if (!P || !locs[P.key] || !st) { cur = null; V = null; return Promise.resolve(); } var L = locs[P.key], t = performance.now(); cur = P;
@@ -712,7 +715,7 @@ LVS.Locals = (function () {
     if (!T.rec || g && (g.t === "out" || g.t === "free")) { if (R.hidden && !g) set(R, T.x, T.z, land(T.x, T.z)); R.hidden = false; q = LVS.Physics.resolveCircle(R.x, R.z, 0.3); return { x: q.x, y: land(q.x, q.z), z: q.z, yaw: R.yaw }; }
     rec = g ? g.rec : recOf(T.rec); var k = g ? g.t === "up" ? R.k : g.k : T.k; if (!rec) return null; if (!rec.shaft && k) k = 0; LVS.Interiors.open(rec); q = mouth(rec, k, k > 0); y = rec.base + k * rec.fh; if (!rec.shaft) q = doorIn(rec); W.look = { x: q.x, y: y, z: q.z };
     try { while (V === W && R.hidden && performance.now() - t < 4000) { var c = floorOf(rec, k); if (c.s === "none") break; if (c.s === "ok" && !g) { stay(R, 0); if (T.spot) R.hidden = false; break; } await wait(40); } } finally { W.look = null; } if (V !== W) return null;
-    if (!R.hidden) { c = floorOf(rec, k); var n = T.spot && !g ? T.spot.pts[0] : null; return { x: n ? n.x : R.x, y: R.floorY, z: n ? n.z : R.z, yaw: R.yaw }; }
+    if (!R.hidden) { if (!R.root) LVS.LocalsDraw.make(R); /* (hidden so long that their body was put away) */ c = floorOf(rec, k); var n = T.spot && !g ? T.spot.pts[0] : null; return { x: n ? n.x : R.x, y: R.floorY, z: n ? n.z : R.z, yaw: R.yaw }; }
     c = floorOf(rec, k); if (c.s === "none" || !rec.shaft && c.s !== "ok" && k) { q = doorOut(rec); return { x: q.x, y: land(q.x, q.z), z: q.z, yaw: Math.atan2(rec.doors[0].nx, rec.doors[0].nz) }; }
     R.hidden = false; late = { R: R, rec: rec, k: k, t: st.elapsed, x: q.x, z: q.z }; return { x: q.x, y: y, z: q.z, yaw: R.yaw };
   }
@@ -762,7 +765,7 @@ LVS.Locals = (function () {
   function plates(rec, k) { return nav().plates ? nav().plates(rec, k, fams.filter(function (F) { return F.home.building.rec === rec.id && F.home.k === k; })) : NONE; }
   // what they do and where, without naming the place twice: "minding the clothes shop", "selling kulfi at the harbour wall"
   function jobText(R, at) { var w = R.job.what, l = R.job.place.label || "", m = / (?:on|by|at) .*$/.exec(l), c = m ? l.slice(0, m.index) : l; return !l || w.indexOf(c.split(" ").pop()) >= 0 || m && w.indexOf(m[0]) >= 0 ? w : w + (at || " at ") + l; }
-  var DOING = { sleep: "asleep", nap: "having a nap", wash: "washing up", cook: "cooking", eat: "eating", tv: "watching TV", study: "doing homework", idle: "at home", school: "in class", park: "on the seafront", play: "playing", errand: "at the market", visit: "visiting friends" };
+  var DOING = { sleep: "asleep", nap: "having a nap", wash: "washing up", cook: "cooking", eat: "eating", tv: "watching TV", study: "doing homework", idle: "at home", school: "in class", park: "out for a walk", play: "playing", errand: "at the market", visit: "visiting friends" };
   function doingText(R) {
     var a = R.act, T = R.T, go = R.trip2 && R.trip2.legs[0].t !== "free", d = DOING[a] || "at home", F = R.family; if (a === "work" && R.job) return go ? "going to work" : R.job.what; if (T && T.run) { var K = F.members.filter(function (M) { return M.role === "kid" && M.age < 10; }).map(function (M) { return M.first; }).join(" and "); return Pop.hourNow() > 12 ? "fetching " + K + " from school" : "taking " + K + " to school"; }
     if (a === "visit" && T && T.friend) d = "visiting the " + T.friend.surname + " family"; else if ((a === "park" || a === "errand" || a === "play") && T && T.label) d = (a === "park" ? "at " : a === "errand" ? "shopping at " : "playing at ") + T.label; if (!go) return d;
