@@ -663,7 +663,8 @@ LVS.Animator = (function () {
     (rig.skinnedMeshes || []).forEach(function (m) {
       var d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
       if (!d || !inf) return;
-      Object.keys(prev).forEach(function (n) { if (d[n] !== undefined) inf[d[n]] = 0; });
+      var fr = (m.geometry.userData && m.geometry.userData.keyRest) || {};      // 👗 (back to the file's rest: js/05-character.js keyRest)
+      Object.keys(prev).forEach(function (n) { if (d[n] !== undefined) inf[d[n]] = fr[n] || 0; });
       if (rk) Object.keys(rk).forEach(function (n) { if (d[n] !== undefined) inf[d[n]] = rk[n]; });
     });
   }

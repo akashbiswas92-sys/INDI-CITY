@@ -99,6 +99,13 @@ LVS.MorphNormals = (function () {
     if (!b0) return;
     var rec = bodies.get(b0);
     if (!rec) { rec = { st: 0, f: -1, failD: null }; bodies.set(b0, rec); }
+    // the part with the most of these keys decides (a necklace with one key that is never on must not keep the body off);
+    // another part takes over only when that one hasn't been drawn for a few frames (hidden)
+    if (rec.gm !== mesh) {
+      if (rec.gm && rec.gn >= gi.length && rec.gmF >= f - 3 && rec.gm.skeleton && rec.gm.skeleton.bones[0] === b0) return;
+      rec.gm = mesh; rec.gn = gi.length;
+    }
+    rec.gmF = f;
     if (rec.f === f) return;            // once a frame (other passes, the body's other parts)
     rec.f = f;
     var inf = mesh.morphTargetInfluences, gate = 0;

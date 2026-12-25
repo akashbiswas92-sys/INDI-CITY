@@ -201,9 +201,9 @@ LVS.Inventory = (function () {
     ["beard", /beard|moustache|mustache|goatee|stubble|sideburn|whisker|\bbarba|\bbart\b/],
     ["hair", /hair|\bwig|\bbun\b|pony|braid|fringe|bangs|plait|strand|\bcurl|\blocks?\b|cheveux|pelo|haar/],
     ["acc", /glass|spectacle|goggle|earring|\bring\b|necklace|\bchain|pendant|bracelet|bangle|watch|\bhat\b|\bcap\b|helmet|crown|tiara|\bbag\b|purse|backpack|handbag|\bbelt|scarf|\btie\b|bindi|nose ?pin|jewel|\bmask|glove|turban|pagdi|pagri|hijab|veil|headband|hair ?clip|\bbow\b|choker|anklet|stole|shawl|umbrella|sword|weapon|prop/],
-    ["top", /shirt|\btop\b|\btee\b|blouse|kurta|kurti|jacket|coat|hoodie|sweater|jumper|\bvest|cardigan|blazer|choli|\btank|\bcrop|camisole|\bpolo|jersey|kameez|tunic|parka|poncho|upper|torso ?wear|hemd|camisa/],
-    ["bottom", /jean|\bpant|trouser|skirt|short|legging|jogger|salwar|dhoti|lungi|palazzo|chino|culotte|pyjama|pajama|\blower\b|falda|pantalon|hose\b/],
-    ["body", /body|\bskin|\beye|lash|brow|teeth|tooth|tongue|\bnail|cornea|iris|pupil|\bgum|mouth|\bhead\b|\bface\b|\bhand|\barm\b|\bleg\b|torso|genital|nipple|\bear\b|\bnose\b|lip\b/]
+    ["top", /shirt|\btop\b|\btee\b|blouse|kurta|kurti|jacket|coat|hoodie|sweater|jumper|\bvest|cardigan|blazer|choli|\btank|\bcrop|camisole|\bpolo|jersey|kameez|tunic|parka|poncho|upper|torso ?wear|hemd|camisa|henley/],
+    ["bottom", /jean|\bpant|trouser|skirt|short|legging|jogger|salwar|churidar|patiala|dhoti|lungi|palazzo|chino|culotte|pyjama|pajama|\blower\b|falda|pantalon|hose\b/],
+    ["body", /body|\bskin|\beye|lash|brow|teeth|tooth|tongue|\bnail|cornea|iris|pupil|\bgum|mouth|\bhead\b|\bface\b|\bhand|\barm\b|\bleg\b|torso|genital|nipple|\bear\b|\bnose\b|lips?\b/]
   ];
   var HAIRACC = /scrunch|tiara|hair ?(tie|band|clip|pin|bow|ribbon|elastic|rubber|flower|grip|slide|comb|stick|jewel|ring|accessor)|hairtie|hairband|hairclip|hairpin|head ?band|bobby ?pin|barrette|pony ?tail ?(holder|tie|band)|gajra|kanzashi/;
   BYNAME.forEach(function (e) { if (e[0] === "hairacc") e[1] = HAIRACC; });

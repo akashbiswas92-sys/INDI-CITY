@@ -507,6 +507,12 @@ LVS.Character = (function () {
     Object.keys(F.alias).forEach(function (nm) { if (kn[F.alias[nm]] && seen[nm]) A[nm] = F.alias[nm]; });
     if (Object.keys(A).length) g.userData.lvsKeyAlias = A;
     if (!keep.length) return;
+    // 👗 a key the file has on at rest (its clothes are made for it: "Outfit_Fit" at 1 pulls the skin in under
+    // them): kept as the mesh's rest value, so it stays on when no clip sets it (js/07-autorigger.js, js/06t-women.js).
+    // Never a fix-up key: js/08e-correctives.js works those out from the bones.
+    var fw = child.morphTargetInfluences, kr = null;
+    if (fw) keep.forEach(function (ti) { var nm = keyName(mp[ti], ti, nameOf); if (fw[ti] > 0.001 && !KEY_FIX.test(nm)) (kr || (kr = {}))[nm] = Math.min(1, fw[ti]); });
+    if (kr) g.userData.keyRest = kr; else delete g.userData.keyRest;
     g.morphAttributes.position = keep.map(function (ti) { var a = mp[ti];
       var n = a.count, out = new Float32Array(n * 3);
       for (var i = 0; i < n; i++) for (var c = 0; c < 3; c++) out[i * 3 + c] = a[get[c]](i);

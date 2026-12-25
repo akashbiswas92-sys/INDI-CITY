@@ -37,7 +37,8 @@
    boys under 10 and 10-17) can be given a list of bodies with a share each
    ("60% Naina, 40% Mira"), from the bodies here and the 3D characters
    loaded in 👥 Cast. Kept in localStorage "lvs-citizens" (cats.<group>.bases);
-   with no list for a group, the lines here decide, as before. The same 🛡
+   with no list for a group, GROUPS below decides (some of the game's own 3D
+   characters of 👥 Cast, and the lines here for the rest). The same 🛡
    rules hold: a children's group only ever takes a child's body of its own
    sex (the base boy or girl, Rey, Pala, a kids/ line), never a loaded
    model; a grown-ups' group never takes a child's body (allowed()). */
@@ -74,12 +75,15 @@ LVS.Bodies = (function () {
   });
   // 👪 bodies made from a 3D character loaded in 👥 Cast (js/06c-cast.js): "cast_<its id>_<kind>"
   var casts = {};
+  // one of the game's own 3D characters of 👥 Cast (its line there), loaded or not
+  function castDef(castId) { var L = LVS.Cast && LVS.Cast.defs ? LVS.Cast.defs() : []; return L.filter(function (d) { return d.id === castId; })[0] || null; }
   function castForm(castId, kind) {
     if (!/^[a-z0-9]+$/i.test(String(castId || "")) || !KIDS.castKindOk(kind)) return null;     // 🛡 never a child's (js/00c-children.js)
     var id = "cast_" + castId + "_" + kind;
     var rec = LVS.Cast && LVS.Cast.recs ? LVS.Cast.recs[castId] : null, c = casts[id];
     if (!c) c = casts[id] = { id: id, name: castId, sex: kind === "woman" ? "f" : "m", from: 18, to: 120, file: "cast:" + castId, cast: castId, h: 1.7, bare: true, share: 1 };
     if (rec) { c.name = rec.name; if (rec.def && rec.def.height) c.h = rec.def.height; if (rec.def) c.bare = !!rec.def.bare; }
+    else { var d = castDef(castId); if (d) { c.name = d.name; if (d.height) c.h = d.height; c.bare = !!d.bare; } }    // (not loaded yet: as its line says)
     return c;
   }
   function byId(id) { return usable.filter(function (s) { return s.id === id; })[0] || casts[id] || null; }
@@ -109,7 +113,25 @@ LVS.Bodies = (function () {
     var c = cat(catId); if (!c) return [];
     return ["default", c.kind].concat(usable.filter(function (s) { return allowed(catId, s.id); }).map(function (s) { return s.id; }));
   }
+  /* 👪 the groups' bodies when the player has no list of their own for the group (🎛 Studios →
+     👪 Citizens, ↺ Default): about half of these people wear one of the six grown-ups of 👥 Cast
+     who come in their own clothes (js/06c-cast.js: Teal, Saree, Anarkali, Pagri, Kurta, Leather,
+     brought in after the first seconds of play); "default" is the lines above, as before. Grown-ups' groups only.
+     A player's own list for a group always wins. */
+  var GROUPS = {
+    w18: [["cast:wteal", 21], ["cast:wsaree", 11], ["cast:wanarkali", 18], ["default", 50]],
+    w31: [["cast:wteal", 18], ["cast:wsaree", 11], ["cast:wanarkali", 21], ["default", 50]],
+    m31: [["cast:mpagri", 30], ["cast:mleather", 20], ["default", 50]],
+    m46: [["cast:mpagri", 25], ["cast:mkurta", 10], ["cast:mleather", 15], ["default", 50]],
+    m60: [["cast:mkurta", 35], ["default", 65]]
+  };
+  // a group's list from GROUPS: [{id, share}], or null (the lines decide). Only the 3D characters the cast has
+  function builtIn(catId) {
+    var L = (GROUPS[catId] || []).filter(function (e) { return e[0] === "default" || (/^cast:/.test(e[0]) && !!castDef(e[0].slice(5)) && allowed(catId, e[0])); });   // 🛡 allowed: js/00c-children.js
+    return L.some(function (e) { return e[0] !== "default"; }) ? L.map(function (e) { return { id: e[0], share: e[1] }; }) : null;
+  }
   var over = {};
+  function listOf(catId) { return over[catId] || builtIn(catId); }
   // the lists of js/06y-citizens.js: {<group>: [{id, share}]}; anything not allowed is dropped
   function setOverrides(o) {
     over = {};
@@ -122,7 +144,7 @@ LVS.Bodies = (function () {
   (function () { try { var d = JSON.parse(localStorage.getItem("lvs-citizens") || "null"), o = {}; if (d && d.cats) Object.keys(d.cats).forEach(function (k) { if (d.cats[k] && d.cats[k].bases) o[k] = d.cats[k].bases; }); setOverrides(o); } catch (e) { over = {}; } })();
   // a group's list: the body for this seed (a line's id, a kind, "cast_…", or null: "default")
   function fromList(c, kind, seed) {
-    var L = over[c.id]; if (!L) return undefined;
+    var L = listOf(c.id); if (!L) return undefined;
     var tot = 0; L.forEach(function (e) { tot += e.share; });
     var u = rf((seed || 1) * 1.618 + CATS.indexOf(c) * 0.377) * tot, e = L[L.length - 1];
     for (var i = 0; i < L.length; i++) { if (u < L[i].share) { e = L[i]; break; } u -= L[i].share; }
@@ -135,9 +157,14 @@ LVS.Bodies = (function () {
      a line's id, or the kind itself (the default body) */
   function pick(kind, age, seed) {
     if (!DEFAULTS[kind] || !(age >= 0)) return kind;
-    var child = KIDS.kindIsChild(kind), sex = kind === "woman" || kind === "girl" ? "f" : "m";
     var c = catOf(kind, age), fl = c ? fromList(c, kind, seed) : undefined;
     if (fl) return fl;
+    return lineFor(kind, age, seed);
+  }
+  // the body the lines give (no group's list): what someone wears until their 3D character of 👥 Cast is in
+  function lineFor(kind, age, seed) {
+    if (!DEFAULTS[kind] || !(age >= 0)) return kind;
+    var child = KIDS.kindIsChild(kind), sex = kind === "woman" || kind === "girl" ? "f" : "m";
     for (var i = 0; i < usable.length; i++) {
       var s = usable[i];
       if (s.sex !== sex || !!s.child !== child || refused[s.id] || age < s.from || age >= s.to + 1) continue;
@@ -156,9 +183,11 @@ LVS.Bodies = (function () {
   return {
     DEFAULTS: DEFAULTS, CATS: CATS, cat: cat, catOf: catOf, allowed: allowed, offered: offered, setOverrides: setOverrides, castForm: castForm,
     overrides: function () { return JSON.parse(JSON.stringify(over)); }, childFileOk: childFileOk,
+    // 👪 a group's bodies when the player has none of their own (GROUPS), and the list it goes by now
+    builtIn: builtIn, listOf: function (catId) { var L = listOf(catId); return L ? JSON.parse(JSON.stringify(L)) : null; },
     slots: function () { return usable.slice(); },
     get: byId,
-    pick: pick,
+    pick: pick, lineFor: lineFor,
     checkChild: checkChild,
     refused: function (id) { return !!refused[id]; },
     // for people: which body a kind and age wear ("Alpha, 31-45")

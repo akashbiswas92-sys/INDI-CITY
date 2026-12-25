@@ -1129,6 +1129,12 @@ LVS.AutoRigger = (function () {
     return out;
   }
 
+  // 👗 the shape keys the file has on at rest ("Outfit_Fit": js/05-character.js keyRest), on from the start: every copy has them
+  function fileKeys(sm) {
+    var kr = sm.geometry.userData && sm.geometry.userData.keyRest, d = sm.morphTargetDictionary, inf = sm.morphTargetInfluences;
+    if (kr && d && inf) for (var n in kr) if (d[n] !== undefined) inf[d[n]] = kr[n];
+  }
+
   function buildRiggedCharacter(srcGrp, joints, extraBones, coreImpact, flipped, coreEdits) {
     var root = new THREE.Group();
     var j = joints || defaultJoints();
@@ -1258,6 +1264,7 @@ LVS.AutoRigger = (function () {
           : (function () { var c = o.material.clone(); c.skinning = true; c.needsUpdate = true; return c; })();
         var smN = new THREE.SkinnedMesh(geo, matsN);
         smN.userData.meshName = o.userData.meshName || "";
+        fileKeys(smN);
         if (o.visible === false) smN.visible = false;     // a hair style not worn (js/05g-hairstudio.js)
         smN.frustumCulled = false; smN.bind(skeleton); root.add(smN); skinnedMeshes.push(smN);
         return;
@@ -1340,6 +1347,7 @@ LVS.AutoRigger = (function () {
         : (function () { var c = o.material.clone(); c.skinning = true; c.needsUpdate = true; return c; })();
       var sm = new THREE.SkinnedMesh(geo, mats);
       sm.userData.meshName = o.userData.meshName || "";
+      fileKeys(sm);
       if (o.visible === false) sm.visible = false;
       sm.frustumCulled = false;
       sm.bind(skeleton);

@@ -1602,9 +1602,35 @@ couple.
   grown-up's line never is), it's only used if its file is the base boy or
   girl or in `assets/people/kids/`, and a model with adult anatomy
   (materials named Genital, Groin, Nipple or Breast) is refused when it
-  loads. The cast's 3D characters (Zia, Ria, Anya, Naina, Zara) are grown
-  women and are never children's bodies.
+  loads. The cast's 3D characters (Zia, Ria, Anya, Naina, Zara, and the six
+  below) are grown-ups and are never children's bodies.
 - **In the game:** 👥 Cast → a resident shows their age and 🧍 body.
+- **Six grown-ups in their own clothes** (`assets/people/n6`, lines in
+  `js/06c-cast.js` DEFS): **Teal** (a woman in a teal tunic and jeans,
+  1.62 m), **Saree** (a woman in a crimson silk saree, 1.52 m), **Anarkali**
+  (a woman in an anarkali and churidar, 1.56 m), **Pagri** (a man in a pagri,
+  kurta and dhoti, 1.60 m), **Kurta** (an elder in a white kurta, dhoti and
+  Gandhi topi, 1.60 m) and **Leather** (a man in a leather jacket, henley and
+  jeans, 1.60 m). Each has a full rig, 83–86 clips and face keys; the clothes
+  are the model's own parts. They are in 👥 Cast (Load) and are base bodies
+  of the city's people: with no list of their own in 👪 Citizens, about half
+  of women 18–45 and men 31–59, and a third of men 60+, wear one of them
+  (`GROUPS` in `js/06a-bodies.js`: women 18–30 Teal 21%, Saree 11%,
+  Anarkali 18%; women 31–45 Teal 18%, Saree 11%, Anarkali 21%; men 31–45
+  Pagri 30%, Leather 20%; men 46–59 Pagri 25%, Kurta 10%, Leather 15%;
+  men 60+ Kurta 35%; the rest as before). A player's own list for a group
+  wins; ↺ Default brings this back. They are big (25–41 MB each, already
+  web-compressed: the build copies them as they are), so none loads at the
+  start: after the first 15 seconds of play they come in one at a time
+  (`LVS.Cast.bring`); until then those residents keep the bodies the lines
+  give them, and then change into them out of your sight (nobody changes in
+  the picture).
+  Pagri's pagri and Kurta's topi always stay on; some of their jewellery,
+  beards and Leather's watch are worn by only some people (`shares` on their
+  lines). Their files have the shape key `Outfit_Fit` on at rest (it pulls
+  the skin in under the clothes); the game keeps a file's resting keys on
+  when nothing else sets them (`keyRest`, `js/05-character.js`; never the
+  fix-up keys of `js/08e-correctives.js`).
 
 The four default bodies in `assets/people/base` (man, woman, boy, girl):
 - **Source:** the bodies are built from MakeHuman's CC0 base mesh, like
@@ -2526,6 +2552,8 @@ new shape: a taller body or a bigger head carries its horns and tail along.)
 | People (`assets/people/`) | Microsoft Rocketbox avatar library | MIT |
 | District residents (`assets/people/base/`) | MakeHuman base mesh and targets | CC0 |
 | Naina and Zara, with their hair (`assets/people/women/`) | Supplied by the project owner (prepared by `tools/prepare-women.mjs`) | Their own |
+| Teal, Saree, Anarkali, Pagri, Kurta and Leather (`assets/people/n6/`) | Built in this project on the Naina, Zara and Carol bodies and the project's men, their clothes, hair and headwear cut from the user's own Meshy models (details in `assets/people/n6/N6_README.txt`) | the user's |
+| The residents' dastar (Sikh turban): used as a reference | "Sikh Turban" by harshkumar4756 ([Sketchfab](https://sketchfab.com)) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Hero base mesh, morph targets, eyes (`assets/hero.glb`) | [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 |
 | Zia and Ria (`assets/zia.glb`, `assets/ria.glb`) | The user's own uploaded scans (Rodin), simplified to 50% with 1024 px textures | the user's |
 | Black bra and panty (`assets/clothes/black_bra.glb`, `black_panty.glb`) | The user's own uploads, textures re-packed to 1024 px JPEG | the user's |

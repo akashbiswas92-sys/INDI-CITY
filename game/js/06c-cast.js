@@ -35,7 +35,25 @@ LVS.Cast = (function () {
     // the two women's bodies with their full rig, 75 clips and face keys (js/06t-women.js):
     // loaded when asked (they are big); all their hair styles come along (💇 Hair Studio)
     { id: "naina", name: "Naina", file: "assets/people/women/naina.glb", height: 1.61, outfit: "Linen day", at: [-12.2, 6], dir: -1, onDemand: true, women: true },
-    { id: "zara", name: "Zara", file: "assets/people/women/zara.glb", height: 1.52, outfit: "Campus", at: [12.0, -6], dir: 1, onDemand: true, women: true }
+    { id: "zara", name: "Zara", file: "assets/people/women/zara.glb", height: 1.52, outfit: "Campus", at: [12.0, -6], dir: 1, onDemand: true, women: true },
+    // 👪 six grown-ups who come in their own clothes (assets/people/n6, a full rig, 80+ clips and face
+    // keys each). Loaded when asked, or after the first seconds of play when the city's people need them: they
+    // are base bodies of some residents (js/06a-bodies.js GROUPS, 🎛 Studios → 👪 Citizens).
+    // sex: who they are (the soft parts, how people speak of them); keepOn: their parts that always
+    // stay on (the head under the pagri and the topi isn't made to be seen); shares: their parts that
+    // only some of the residents wear (% of people, by the part's name; everything else: everyone)
+    { id: "wteal", name: "Teal", file: "assets/people/n6/N6_Teal_game.glb", height: 1.62, at: [12.0, 30], dir: 1, onDemand: true, bare: false, sex: "f",
+      note: "teal tunic & jeans", mb: 39, shares: { Bracelet_Gold_R: 80, Earring_Stud_L: 85 } },
+    { id: "wsaree", name: "Saree", file: "assets/people/n6/N6_Saree_game.glb", height: 1.52, at: [-12.2, 44], dir: -1, onDemand: true, bare: false, sex: "f",
+      note: "crimson silk saree", mb: 41, shares: { Acc_Choker_Pendant: 75, Acc_Back_Chain: 80, Acc_Earrings_Jhumka: 90, Acc_Maang_Tikka: 55, Acc_Bindi: 80, Acc_Bracelet_Gold: 85 } },
+    { id: "wanarkali", name: "Anarkali", file: "assets/people/n6/N6_Anarkali_game.glb", height: 1.56, at: [12.0, 42], dir: 1, onDemand: true, bare: false, sex: "f",
+      note: "anarkali & churidar", mb: 39 },
+    { id: "mpagri", name: "Pagri", file: "assets/people/n6/N6_Pagri_game.glb", height: 1.60, at: [-12.2, 54], dir: -1, onDemand: true, bare: false, sex: "m",
+      note: "pagri, kurta & dhoti", mb: 31, keepOn: ["Acc_Pagri_Beige"], shares: { Beard_Full: 85 } },
+    { id: "mkurta", name: "Kurta", file: "assets/people/n6/N6_Kurta_game.glb", height: 1.60, at: [12.0, 54], dir: 1, onDemand: true, bare: false, sex: "m",
+      note: "an elder: white kurta, dhoti & Gandhi topi", mb: 25, keepOn: ["Acc_Gandhi_Topi_Cap"], shares: { Moustache_White: 85 } },
+    { id: "mleather", name: "Leather", file: "assets/people/n6/N6_Leather_game.glb", height: 1.60, at: [-12.2, 64], dir: -1, onDemand: true, bare: false, sex: "m",
+      note: "leather jacket, henley & jeans", mb: 30, shares: { Beard_Moustache: 85, Beard_Stubble: 70, Beard_SoulPatch: 55, Watch_Steel: 70 } }
   ];
   // their hair styles all come with them; 💇 Hair Studio picks the one worn (a bun at first)
   var STYLES = ["bun", "ponytail", "open"];
@@ -91,7 +109,7 @@ LVS.Cast = (function () {
   function makePed(rec, snap, x, z, yaw) {
     var p = rec.ped;
     if (!p) {
-      p = rec.ped = { kind: "walk", dir: 1, spd: 1.2, phase: 0, r: 0.28, role: "adult", entryG: "f",
+      p = rec.ped = { kind: "walk", dir: 1, spd: 1.2, phase: 0, r: 0.28, role: "adult", entryG: rec.def && rec.def.sex === "m" ? "m" : "f",
         cast: rec.id, castName: rec.name, animT: Math.random() * 3 };
       st.peds.push(p);
     }
@@ -498,6 +516,30 @@ LVS.Cast = (function () {
       if (window.console) console.warn("Cast: " + def.name + " failed to load:", msg);
       renderPanel();
     });
+  }
+
+  /* 👪 one of the game's own characters loaded when asked (Teal, Pagri …) for the city's people:
+     js/06d-population.js makes some residents' bodies from it. One at a time, after the first seconds of play
+     (BRING_AFTER, game time), never before the cast has started (after the hero), never again once it failed
+     (its Retry is in the panel); until then those people keep the bodies they had (js/06d-population.js). → Promise(rec) */
+  var bringQ = Promise.resolve(), bringing = {}, playT = 0, BRING_AFTER = 15;   // (s of play first: the city's start isn't slowed by them)
+  function defOf(id) { return DEFS.filter(function (d) { return d.id === id; })[0] || null; }
+  function canBring(id) { var d = defOf(id); return !!(d && d.onDemand && !recs[id] && (status[id] === "ondemand" || status[id] === "loading")); }
+  function bring(id) {
+    if (recs[id]) return Promise.resolve(recs[id]);
+    if (!canBring(id)) return Promise.reject(new Error(id + " can't be loaded now"));
+    if (!bringing[id]) {
+      var job = bringing[id] = bringQ.then(function () {
+        if (recs[id] || playT >= BRING_AFTER) return null;
+        return new Promise(function (res) { var t = setInterval(function () { if (recs[id] || playT >= BRING_AFTER) { clearInterval(t); res(); } }, 500); });
+      }).then(function () {
+        if (recs[id]) return null;
+        if (status[id] === "ondemand") return tryLoad(defOf(id));
+        return new Promise(function (res) { var t = setInterval(function () { if (recs[id] || status[id] !== "loading") { clearInterval(t); res(); } }, 500); });   // (already on its way: Load in the panel)
+      }).then(function () { delete bringing[id]; if (!recs[id]) throw new Error(defOf(id).name + " didn't load"); return recs[id]; });
+      bringQ = job.catch(function () {});
+    }
+    return bringing[id];
   }
 
   /* ---------------- who you play ---------------- */
@@ -923,6 +965,7 @@ LVS.Cast = (function () {
 
   function update(dt) {
     if (!st) return;
+    playT += Math.min(dt || 0, 0.25);
     followWorld();
     dressLeftBodies(dt);
     if (st.watch) {
@@ -1283,7 +1326,8 @@ LVS.Cast = (function () {
       var failed = stt.indexOf("failed") === 0;
       if (stt === "ondemand") {
         h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">' +
-          '<span style="min-width:0"><b>' + def.name + '</b> <span style="opacity:.6;font-size:11px">full rig · 75 moves · face keys · hair: bald, bun, ponytail, open (💇 Hair Studio)</span></span>' +
+          '<span style="min-width:0"><b>' + def.name + '</b> <span style="opacity:.6;font-size:11px">' + (def.note ? esc(def.note) + " · own clothes · full rig · face keys · " + def.mb + " MB"
+            : "full rig · 75 moves · face keys · hair: bald, bun, ponytail, open (💇 Hair Studio)") + '</span></span>' +
           '<button type="button" data-c="retry" data-id="' + def.id + '" style="' + BTN + '">Load</button></div>';
         return;
       }
@@ -1399,6 +1443,7 @@ LVS.Cast = (function () {
     // 👥 the built-in characters loaded only when asked (Naina, Zara), for the 🎞 Keyframe Studio's scenes (js/06x-scenes.js)
     // 👪 a character's model as loaded (js/06d-population.js makes the city's people from it: 🎛 Studios → 👪 Citizens)
     srcOf: srcOf,
-    defs: function () { return DEFS.map(function (d) { return { id: d.id, name: d.name, onDemand: !!d.onDemand, status: status[d.id] || null }; }); },
+    defs: function () { return DEFS.map(function (d) { return { id: d.id, name: d.name, onDemand: !!d.onDemand, status: status[d.id] || null, height: d.height, bare: d.bare, sex: d.sex || null, keepOn: d.keepOn || null, shares: d.shares || null }; }); },
+    canBring: canBring, bring: bring,
     loadDef: function (id) { var d = DEFS.filter(function (x) { return x.id === id; })[0]; return d && !recs[id] && status[id] !== "loading" ? tryLoad(d) : null; } };
 })();

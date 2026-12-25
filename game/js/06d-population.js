@@ -41,10 +41,12 @@ LVS.Population = (function () {
     return KINDS[id];
   }
   var castWait = {};
-  // a loaded 3D character's body for the people: loaded once it is in 👥 Cast, then everyone free changes into it
+  // a loaded 3D character's body for the people: loaded once it is in 👥 Cast (one of the game's own, loaded
+  // when asked, is brought in for them: js/06c-cast.js bring), then everyone free changes into it
+  function castThere(c) { var C = LVS.Cast; return !!(C && ((C.srcOf && C.srcOf(c)) || (C.canBring && C.canBring(c)))); }
   function wantCast(f) {
     if (kinds[f] || castWait[f] || !ready) return;
-    var K = KINDS[f]; if (!K || !K.cast || !(LVS.Cast && LVS.Cast.srcOf && LVS.Cast.srcOf(K.cast))) return;
+    var K = KINDS[f]; if (!K || !K.cast || !castThere(K.cast)) return;
     castWait[f] = true;
     setTimeout(function () {
       loadKind(f).then(function () { residents.forEach(refit); })
@@ -65,7 +67,10 @@ LVS.Population = (function () {
     var f = LVS.Bodies.pick(R.kind, age, R.seed);
     if (f !== R.kind && !KINDS[f] && ensureKind(f)) wantCast(f);
     else if (KINDS[f] && KINDS[f].cast && !kinds[f]) wantCast(f);
-    return kinds[f] && fits(R, f) ? f : R.kind;
+    if (kinds[f] && fits(R, f)) return f;
+    // (a 3D character still on its way: the body the lines give, as before, until it is in)
+    var l = KINDS[f] && KINDS[f].cast && LVS.Bodies.lineFor ? LVS.Bodies.lineFor(R.kind, age, R.seed) : null;
+    return l && l !== R.kind && kinds[l] && fits(R, l) ? l : R.kind;
   }
   function formOf(R) {
     if (!R) return null;
@@ -78,9 +83,17 @@ LVS.Population = (function () {
   }
   // a resident free to change body now (not played, bathing, undressed, riding, gone, in a borrowed or their own body)
   function freeToRefit(R) { return !(R.played || R.bathing || R.undressed || R.swim || R.gone || R.body || R.bodyOf || (R.personal && R.personal.customSrc)); }
+  // 👪 nobody changes into a 3D character's body before your eyes (they come in while you play: js/06c-cast.js bring):
+  // someone in the picture changes once out of it (update() asks again)
+  var later = [];
+  function inSight(R) {
+    if (!R.root || !R.root.visible || !R.root.parent || !st || !st.camera) return false;
+    var c = st.camera.position; return Math.hypot(R.x - c.x, R.z - c.z) < 90;
+  }
   function refit(R) {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
+    if (KINDS[f] && KINDS[f].cast && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }
     if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
     R.form = f === R.kind ? null : f;
     if (R.root) rebody(R, true);
@@ -278,7 +291,8 @@ LVS.Population = (function () {
   /* 👪 a loaded 3D character's model (👥 Cast) for the people: a copy that shares its meshes,
      keeping its id (its Rig Studio settings, its own clips as mapped in 🎞) */
   function castSrc(castId) {
-    var src0 = LVS.Cast && LVS.Cast.srcOf ? LVS.Cast.srcOf(castId) : null;
+    var C = LVS.Cast, src0 = C && C.srcOf ? C.srcOf(castId) : null;
+    if (!src0 && C && C.canBring && C.canBring(castId)) return C.bring(castId).then(function () { if (!C.srcOf(castId)) throw new Error("3D character " + castId + " isn't loaded"); return castSrc(castId); });   // 👪 one of the game's own, first (js/06c-cast.js)
     if (!src0) return Promise.reject(new Error("3D character " + castId + " isn't loaded"));
     var ud = src0.userData; src0.userData = {};
     var src = src0.clone(true);
@@ -1512,6 +1526,7 @@ LVS.Population = (function () {
     if (LVS.Fight) { LVS.Fight.init(st, LVS.Population); if (!ready) LVS.Fight.update(dt); }
     if (!ready) return;
     if (!(frame % 90) && residents.length) { refitAt = (refitAt + 1) % residents.length; refit(residents[refitAt]); }   // aged into another body (js/06a-bodies.js)
+    if (!(frame % 15) && later.length) refit(later.shift());       // (out of the picture by now?)
     var gdt = dt * clock.speed, h = hourNow();
     var p = st.player, inCar = !!p.inVehicle;
     var px = inCar ? p.inVehicle.mesh.position.x : p.x, pz = inCar ? p.inVehicle.mesh.position.z : p.z;

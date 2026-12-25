@@ -48,7 +48,11 @@
    { cats: {<group>: {bases: [{id, share}], rnd: {…ranges}, items: {<item id>: % worn}}},
      roll, rollCat: {<group>: n}, keep: {<resident id>: roll}, inv: {<resident id>: {<item id>: 0|1}} }
    Body ids: "default", a kind ("woman"), a line ("naina") or "cast:<id>".
-   Without "lvs-citizens" everyone is as before.
+   A group with no bodies of its own here goes by js/06a-bodies.js GROUPS (about
+   half its people in one of the game's own 3D characters of 👥 Cast: Teal,
+   Saree, Anarkali, Pagri, Kurta, Leather; ↺ Default goes back to that); a
+   player's own list for a group always wins. Without "lvs-citizens" the rest
+   is as before.
    ========================================================================= */
 window.LVS = window.LVS || {};
 
@@ -242,11 +246,33 @@ LVS.Citizens = (function () {
     var a = String(key).split(":"), m = (rig.skinnedMeshes || [])[+a[0]];
     return m && m.geometry && m.geometry.attributes.position.count === +a[1] ? m : null;
   }
+  /* 👥 the game's own 3D characters of the cast (js/06c-cast.js): parts that always stay on (keepOn: Pagri's
+     pagri, Kurta's topi) and parts only some people wear (shares: jewellery, beards, a watch), by the part's name */
+  var CDEF = null;
+  function castDefOf(castId) {
+    if (!castId) return null;
+    if (!CDEF && LVS.Cast && LVS.Cast.defs) { CDEF = {}; LVS.Cast.defs().forEach(function (d) { CDEF[d.id] = d; }); }
+    return CDEF ? CDEF[castId] || null : null;
+  }
+  // a part's name without what the file and the loader add ("Acc_Back_Chain.001", "Beard_Full001_1" → "acc back chain", "beard full")
+  function partKey(n) { return String(n || "").toLowerCase().replace(/\.\d+/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/(\s*\d+)+$/, "").trim(); }
+  function partRule(CD, names) {
+    if (!CD) return null;
+    var ks = names.map(partKey).filter(Boolean), hit = function (n) { return ks.indexOf(partKey(n)) >= 0; };
+    if ((CD.keepOn || []).some(hit)) return { keep: true };
+    var S2 = CD.shares || {}, k = Object.keys(S2).filter(hit)[0];
+    return k ? { share: +S2[k], key: partKey(k) } : null;
+  }
+  function itemRule(it) { var m = /^cast:([a-z0-9]+)$/i.exec((it.own && it.own.c) || ""); return m ? partRule(castDefOf(m[1]), [it.name, it.fname]) : null; }
+  function meshRule(CD, o) { return partRule(CD, [o.name, o.parent && o.parent.name, o.userData && o.userData.meshName]); }
+  function rolled(R, key, pct) { if (pct >= 100) return true; if (pct <= 0) return false; return rf((R.seed || 1) * 3.17 + hashStr(key) * 0.013) * 100 < pct; }
   // is this thing on this person? their own choice, else the group's share of people who wear it, else as the base wears it
   function wornBy(R, it, cfgItems) {
+    var rule = itemRule(it);
+    if (rule && rule.keep) return true;                       // (never off: js/06c-cast.js keepOn)
     var mine = data().inv[R.id];
     if (!R.preview && mine && mine[it.id] !== undefined) return !!mine[it.id];
-    var pct = cfgItems && cfgItems[it.id] !== undefined ? +cfgItems[it.id] : (it.on ? 100 : 0);
+    var pct = cfgItems && cfgItems[it.id] !== undefined ? +cfgItems[it.id] : rule && rule.share !== undefined ? rule.share : (it.on ? 100 : 0);
     if (pct >= 100) return true; if (pct <= 0) return false;
     return rf((R.seed || 1) * 3.17 + hashStr(it.id) * 0.013) * 100 < pct;
   }
@@ -259,18 +285,33 @@ LVS.Citizens = (function () {
     if (!R || !rig || !rig.root) return;
     var c = catOfR(R), kid = isKid(R) || !!(c && c.child), g = c ? (R.preview ? R._g : data().cats[c.id]) : null, C = look(R, form);
     // hairstyles: the base's own (Naina's bun, ponytail, open …), and hair parts of its inventory
-    var styles = stylesOf(rig), T = template(form, kid), hairItems = T.filter(function (it) { return it.kind === "hair"; });
+    // (a hairstyle in several parts, "Hair Shoulder Wavy 1" … "5", one picture each, is one style; hair painted on the body itself is no style)
+    var bodyName = rig.body && rig.body.userData ? rig.body.userData.meshName : null;
+    var styles = stylesOf(rig), T = template(form, kid), hairItems = [], seenH = {};
+    T.forEach(function (it) {
+      if (it.kind !== "hair") return;
+      var hm = meshByKey(rig, it.own.key), st0 = partKey(it.name);
+      if (!hm || (bodyName && hm.userData.meshName === bodyName) || seenH[st0]) return;
+      seenH[st0] = 1; hairItems.push(it);
+    });
     if (styles.length > 1) {
       var want = C && C.style !== null && C.style !== undefined ? styles[Math.floor(C.style * styles.length) % styles.length] : (styles.indexOf("bun") >= 0 ? "bun" : styles[0]);
       rig.root.traverse(function (o) { var q = o.isMesh && [].concat(o.material)[0]; if (q && q.userData && q.userData.hairStyle) o.visible = q.userData.hairStyle === want; });
     }
     var chosenHair = hairItems.length > 1 && C && C.style !== null && C.style !== undefined ? hairItems[Math.floor(C.style * hairItems.length) % hairItems.length] : null;
+    // the game's own cast: the parts only some people wear, as their share says (a part sorted in 🎒 goes by its item, below)
+    var CD = castDefOf(castOfForm(form)), mine = {};
+    T.forEach(function (it) { mine[it.own.key] = 1; });
+    if (CD && CD.shares && !kid) (rig.skinnedMeshes || []).forEach(function (m, i) {
+      var ru = meshRule(CD, m); if (!ru || ru.keep || mine[i + ":" + m.geometry.attributes.position.count]) return;
+      m.visible = rolled(R, ru.key, ru.share);
+    });
     hiddenKeys(form).forEach(function (k) { var m = meshByKey(rig, k); if (m) m.visible = false; });
     T.forEach(function (it) {
       var m = meshByKey(rig, it.own.key); if (!m) return;
       if (it.kind === "body") { m.visible = true; return; }
       var on = wornBy(R, it, g && g.items);
-      if (chosenHair && it.kind === "hair" && !(data().inv[R.id] && data().inv[R.id][it.id] !== undefined)) on = it === chosenHair;
+      if (chosenHair && it.kind === "hair" && seenH[partKey(it.name)] && !(m.userData.meshName && m.userData.meshName === bodyName) && !(data().inv[R.id] && data().inv[R.id][it.id] !== undefined)) on = partKey(it.name) === partKey(chosenHair.name);
       if (kid && !on && KIDS.mustStayOn(it.kind)) on = true;                     // 🛡 children stay dressed (js/00c-children.js)
       m.visible = on;
     });
@@ -287,6 +328,7 @@ LVS.Citizens = (function () {
     if (!R) return false;
     var f = formNow(R), kid = isKid(R), it = template(f, kid).filter(function (x) { return x.id === itemId; })[0];
     if (!it) return false;
+    var ru = itemRule(it); if (ru && ru.keep && !on) { toast("That stays on", 1600); return false; }
     if (kid && !on && KIDS.mustStayOn(it.kind)) { toast("Children stay dressed", 1800); return false; }   // 🛡 js/00c-children.js
     var d = data(); d.inv[R.id] = d.inv[R.id] || {}; d.inv[R.id][itemId] = on ? 1 : 0; save();
     if (R.rig) dress(R, R.rig, f);
@@ -320,18 +362,21 @@ LVS.Citizens = (function () {
   // the loaded 3D characters the groups use: their bodies for the people, once they are in 👥 Cast
   function loadCasts() {
     var p = P(); if (!p || !p.loadBody) return;
-    var d = data(), want = {};
-    Object.keys(d.cats).forEach(function (k) {
-      var c = catById(k); (d.cats[k].bases || []).forEach(function (e) { if (/^cast:/.test(e.id) && KIDS.castForGroup(c) /* 🛡 js/00c-children.js */) { var f = B().castForm(e.id.slice(5), c.kind); if (f) want[f.id] = e.id.slice(5); } });
+    var want = {};
+    cats().forEach(function (c) {      // (each group's own list, else js/06a-bodies.js GROUPS)
+      (B().listOf(c.id) || []).forEach(function (e) { if (/^cast:/.test(e.id) && KIDS.castForGroup(c) /* 🛡 js/00c-children.js */) { var f = B().castForm(e.id.slice(5), c.kind); if (f) want[f.id] = e.id.slice(5); } });
     });
     Object.keys(want).forEach(function (f) {
-      if (p.kindOf(f) || loading[f] || !(LVS.Cast && LVS.Cast.srcOf && LVS.Cast.srcOf(want[f]))) return;
+      if (p.kindOf(f) || loading[f] || !castThere(want[f])) return;
       loading[f] = true;
       p.loadBody(f).then(function () { todo = p.everyone().slice(); }).catch(function (e) { if (window.console) console.warn("Citizens: " + f + ":", e && e.message ? e.message : e); })
         .then(function () { delete loading[f]; });
     });
   }
   var loading = {};
+  // a 3D character of 👥 Cast that is there, or one of the game's own that is brought in when asked (js/06c-cast.js bring)
+  function castThere(c) { var C = LVS.Cast; return !!(C && ((C.srcOf && C.srcOf(c)) || (C.canBring && C.canBring(c)))); }
+  function castLoaded(c) { var C = LVS.Cast; return !!(C && C.srcOf && C.srcOf(c)); }
   function step() {
     var p = P(); if (!p || !todo.length) return;
     for (var n = 0; n < 3 && todo.length; n++) {
@@ -372,14 +417,18 @@ LVS.Citizens = (function () {
 
   /* ---------------- the bodies a group may have ---------------- */
   function castRecs() { var C = LVS.Cast; if (!C || !C.recs) return []; return Object.keys(C.recs).map(function (k) { return C.recs[k]; }).filter(function (r) { return r && C.srcOf && C.srcOf(r.id); }); }
+  // the game's own 3D characters made for the city's people (js/06c-cast.js sex), not loaded yet: for their own sex
+  function castBuiltIns(c) { var C = LVS.Cast; return C && C.defs ? C.defs().filter(function (d) { return d.onDemand && d.sex && d.sex === (c.kind === "woman" ? "f" : "m") && !(C.recs && C.recs[d.id]); }) : []; }
+  function builtInCast(id) { var C = LVS.Cast; return /^cast:/.test(id) && !!(C && C.defs && C.defs().some(function (d) { return d.id === id.slice(5) && d.onDemand && d.sex; })); }
   function candidates(catId) {
     var c = catById(catId), out = B().offered(catId).map(function (id) { return id; });
     if (KIDS.castForGroup(c)) castRecs().forEach(function (r) { var id = "cast:" + r.id; if (B().allowed(catId, id)) out.push(id); });    // 🛡 grown-ups only
+    if (KIDS.castForGroup(c)) castBuiltIns(c).forEach(function (d) { var id = "cast:" + d.id; if (out.indexOf(id) < 0 && B().allowed(catId, id)) out.push(id); });    // 🛡 grown-ups only
     return out;
   }
   function baseName(id) {
     if (id === "default") return "Default";
-    if (/^cast:/.test(id)) { var r = LVS.Cast && LVS.Cast.recs ? LVS.Cast.recs[id.slice(5)] : null; return r ? r.name : id.slice(5); }
+    if (/^cast:/.test(id)) { var r = LVS.Cast && LVS.Cast.recs ? LVS.Cast.recs[id.slice(5)] : null, cf = r ? null : B().castForm(id.slice(5), c0(curCat).kind); return r ? r.name : cf ? cf.name : id.slice(5); }
     var b = B().get(id); if (b) return b.name;
     return { man: "Base man", woman: "Base woman", boy: "Base boy", girl: "Base girl" }[id] || id;
   }
@@ -419,7 +468,7 @@ LVS.Citizens = (function () {
   function bodyNote(id, catId) {
     if (id === "default") return "as the game had it";
     var o = objFor(id, catId), n = vertsOf(o);
-    return (/^cast:/.test(id) ? "👥 loaded" : "built-in") + (n ? " · " + n.toLocaleString() + " points" : "");
+    return (builtInCast(id) ? "👥 built-in" + (castLoaded(id.slice(5)) ? "" : " · comes in as you play") : /^cast:/.test(id) ? "👥 loaded" : "built-in") + (n ? " · " + n.toLocaleString() + " points" : "");
   }
   /* a small picture of a body (made once, a frame at a time) */
   var tScene = null, tCam = null, tRT = null, TW = 60, TH = 80;
@@ -456,6 +505,7 @@ LVS.Citizens = (function () {
   function thumbFor(id, catId) {
     var key = id === "default" ? "default:" + c0(catId).kind : /^cast:/.test(id) ? id : id;
     if (thumbs[key]) return thumbs[key];
+    if (/^cast:/.test(id) && !castLoaded(id.slice(5))) return "";        // (its picture once it is in 👥 Cast)
     if (thumbQ.indexOf(key + "|" + catId) < 0) thumbQ.push(key + "|" + catId);
     return "";
   }
@@ -533,7 +583,7 @@ LVS.Citizens = (function () {
   function pvCount() { return LVS.MemSaver && LVS.MemSaver.on() ? 6 : 8; }
   // who the preview shows: made-up people of the group, in the draft's bodies and looks
   function pvPlan() {
-    var c = c0(curCat), g = dcat(), L = g.bases && g.bases.length ? g.bases : [{ id: "default", share: 100 }], n = pvCount(), out = [];
+    var c = c0(curCat), g = dcat(), L = sharesOf(g).L, n = pvCount(), out = [];
     var tot = 0; L.forEach(function (e) { tot += e.share; });
     for (var i = 0; i < n; i++) {
       var seed = 1000 + pvSeed * 97 + i * 13, r = seeded(seed * 3.3);
@@ -670,7 +720,8 @@ LVS.Citizens = (function () {
   var SEXES = [["woman", "👩 Women"], ["man", "👨 Men"], ["girl", "👧 Girls"], ["boy", "👦 Boys"]];
   var TABS = [["bodies", "🧍 Bodies"], ["looks", "🎲 Looks"], ["things", "🎒 Things"], ["person", "👤 One person"]];
   function peopleIn(catId) { var p = P(); return p ? p.everyone().filter(function (R) { var c = catOfR(R); return c && c.id === catId && !R.gone; }) : []; }
-  function sharesOf(g) { var L = g.bases && g.bases.length ? g.bases : [{ id: "default", share: 100 }], tot = 0; L.forEach(function (e) { tot += e.share; }); return { L: L, tot: tot || 1 }; }
+  // a group's bodies: its own list, else js/06a-bodies.js GROUPS, else the lines ("default")
+  function sharesOf(g, catId) { var L = g.bases && g.bases.length ? g.bases : B().builtIn(catId || curCat) || [{ id: "default", share: 100 }], tot = 0; L.forEach(function (e) { tot += e.share; }); return { L: L, tot: tot || 1 }; }
   function bodyRow(e, catId, tot, i) {
     var th = thumbFor(e.id, catId), pct = Math.round(e.share / tot * 100);
     return '<div class="row" data-base="' + esc(e.id) + '">' +
@@ -719,7 +770,7 @@ LVS.Citizens = (function () {
           return '<button type="button" data-act="addbase" data-v="' + esc(id) + '" style="' + BTN + 'display:flex;flex-direction:column;align-items:center;width:76px;padding:4px">' +
             (th && th !== "x" ? '<img src="' + th + '" width="45" height="60" style="border-radius:6px" alt="">' : '<span style="width:45px;height:60px;display:flex;align-items:center;justify-content:center">🧍</span>') +
             '<span style="font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70px">' + esc(baseName(id)) + '</span>' +
-            '<span style="font-size:9px;opacity:.65">' + (/^cast:/.test(id) ? "👥 loaded" : id === "default" ? "as before" : "built-in") + '</span></button>';
+            '<span style="font-size:9px;opacity:.65">' + (builtInCast(id) ? "👥 built-in" : /^cast:/.test(id) ? "👥 loaded" : id === "default" ? "as before" : "built-in") + '</span></button>';
         }).join("") + (cand.length ? "" : '<span style="font-size:11px;opacity:.7">Nothing more to add.</span>') + '</div>';
       }
     } else if (tab === "looks") {
