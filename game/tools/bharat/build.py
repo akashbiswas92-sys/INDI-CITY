@@ -33,6 +33,10 @@ AREAS = {
  "varanasi": dict(c=(25.3085,83.0095), tile="N25_00_E083", scale=0.62, floors=(2,5), lane=1.25, land=10.4, relief=0.6, ghat=1, walk=1.2),
  "amritsar": dict(c=(31.6200,74.8765), tile="N31_00_E074", scale=0.85, floors=(2,5), lane=1.5, land=2.3, relief=0.1, ghat=0, walk=2.4),
 }
+# where the residents (js/06db-localsdata.js) learn, work and buy and the map has nothing: a use and a plain name for a building
+# (by its door, cm), and stalls [kind, x, z, yaw] in cm and hundredths. Always last, so that no other thing's number changes
+OURS = {"varanasi": dict(uses={(-2727,22616): ("school","Primary School"), (3928,18875): ("weave","SILK LOOMS"), (-4507,25420): ("food","कचौड़ी जलेबी"), (1444,24576): ("chem","Medical Store")},
+    things=[["cart:flowers",5830,22640,105,0],["cart:chai",4940,24150,105,0],["cart:veg",-300,24280,157,0],["cart:fruit",820,25380,223,0]])}
 STEP, RISE = 1.4, 0.4        # the ghats: tread and riser (big stone steps)
 def polys(g):
     if g.is_empty: return []
@@ -466,6 +470,9 @@ for name, cfg in AREAS.items():
         if all(math.hypot(q[1]/100-p_.x, q[2]/100-p_.y) > 120 for q in things if q[0] == "pool"): cnt["pool"] = cnt.get("pool",0)+place_("pool", p_.x, p_.y, 17.4, 14, 12)
     print(name, "street", cnt)
     roads = [[ring(list(l.coords)+[l.coords[-1]]), int(w*10), c, nm or 0] for l,w,c,nm in segs if l.intersects(sq) and c not in ("footway","path","steps")]
+    for q in blds:
+        if (q[5][0],q[5][1]) in OURS.get(name,{}).get("uses",{}): q[9],q[10] = OURS[name]["uses"][(q[5][0],q[5][1])]
+    things += OURS.get(name,{}).get("things",[])
     b64 = lambda a: base64.b64encode(np.asarray(a).round().astype("<i2").tobytes()).decode()
     o = dict(v=1, name=name, half=H, center=[la,lo], ghat=cfg["ghat"], step=[STEP,RISE], hN=N, h=b64(land_h*100), dN=M, d=b64(np.clip(sd,-300,300)*100),
         layers=lay, kerb=kerb, ghats=ghats, shore=shore, water=cells(water.intersection(big)), b=blds, trees=[[round(v*10) for v in t] for t in trees],

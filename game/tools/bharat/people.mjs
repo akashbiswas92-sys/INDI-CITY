@@ -11,12 +11,12 @@
    File: { v: 1, nodes: [x, z, ...] in dm, edges: [a, b, cross, ...] (cross 1: over a road), doors: { building: node },
    len: { person: { work, school, sea, market, play } } in metres from their street door }. */
 import fs from "node:fs"; import path from "node:path"; import vm from "node:vm"; import { createRequire } from "node:module"; import { fileURLToPath } from "node:url";
-const HERE = path.dirname(fileURLToPath(import.meta.url)), GAME = path.join(HERE, "../.."), N = 1600, NEAR = 80, hyp = Math.hypot, require = createRequire(import.meta.url);
+const HERE = path.dirname(fileURLToPath(import.meta.url)), GAME = path.join(HERE, "../.."), N = 1600, NEAR = 80, MOST = 112000, hyp = Math.hypot, require = createRequire(import.meta.url);
 
 /* ---------------- what is written down ---------------- */
 export function load(key) {
   const D = JSON.parse(fs.readFileSync(path.join(GAME, "assets/bharat", key + ".json"))), box = { window: {} }; box.window.LVS = box.LVS = {}; vm.runInNewContext(fs.readFileSync(path.join(GAME, "js/06db-localsdata.js"), "utf8"), box);
-  const L = JSON.parse(JSON.stringify(box.LVS.LocalsData[key])), f = path.join(GAME, L.ways); return { key, D, L, W: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : null };
+  const L = JSON.parse(JSON.stringify(box.LVS.LocalsData[key])), f = path.join(GAME, L.ways), where = new RegExp("\\b" + key + ": \\{[^}]*?spawn: \\[([^\\]]+)\\]").exec(fs.readFileSync(path.join(GAME, "js/03u-bharat.js"), "utf8")); return { key, D, L, spawn: where && where[1].split(",").map(Number), W: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : null };
 }
 const bid = (key, B) => key + ":b" + B[5][0] + "_" + B[5][1], doorAt = (id) => { const q = /:b(-?\d+)_(-?\d+)$/.exec(id); return [q[1] / 100, q[2] / 100]; };
 // the map in half metres: 1 road; a building or the sea
@@ -65,7 +65,7 @@ export function check(A) {
     const p = J.at + "/" + (J.post || 0); (POST[p] = POST[p] || []).forEach((q) => { if (q.from < J.to && J.from < q.to) say(n + ": somebody else is at " + p); }); POST[p].push(J);
   });
   if (PAIRS.size > 12) say(PAIRS.size + " pairs of body and outfit, 12 at most");
-  const arrive = A.spawn || [186, 34], fromSpawn = (R) => { const p = R.job && L.places[R.job.at]; if (!p) return 1e9; const q = p.rec ? doorAt(p.rec) : p.post || p.at; return hyp(q[0] - arrive[0], q[1] - arrive[1]); }, there = all.filter(({ R }) => fromSpawn(R) < NEAR), near = there.length, by = [9, 13, 18].map((h) => there.filter(({ R }) => h >= R.job.from && h < R.job.to).length); if (near < 6) say("only " + near + " work within " + NEAR + " m of where you arrive");
+  const arrive = A.spawn, fromSpawn = (R) => { const p = R.job && L.places[R.job.at]; if (!p) return 1e9; const q = p.rec ? doorAt(p.rec) : p.post || p.at; return hyp(q[0] - arrive[0], q[1] - arrive[1]); }, there = all.filter(({ R }) => fromSpawn(R) < NEAR), near = there.length, by = [9, 13, 18].map((h) => there.filter(({ R }) => h >= R.job.from && h < R.job.to).length); if (near < 6) say("only " + near + " work within " + NEAR + " m of where you arrive");
   const out = { bad, people: all.length, families: L.families.length, adults: all.filter((q) => q.R.role === "adult").length, elders: all.filter((q) => q.R.role === "elder").length, kids: all.filter((q) => q.R.role === "kid").length, pairs: PAIRS.size, near, by }; if (!W) { say("no ways file"); return out; }
 
   // the net itself
@@ -93,7 +93,7 @@ async function look(key, port, L) {
     return await p.evaluate(async ({ key, homes, works }) => {
       const V = window.LVS, st = V.State.state, n = 1600; st.renderer.render = (s, c) => c.updateMatrixWorld(); await V.Bharat.go(key); while (!(V.CityLife._() || {}).ready) await new Promise((r) => setTimeout(r, 100));
       const { P, W } = V.CityLife._(), f = new Uint8Array(n * n), o = { homes: {}, works: {} }; for (let j = 16; j < n - 16; j++) for (let i = 16; i < n - 16; i++) f[j * n + i] = W.free((i + 0.5) / 2 - 400, (j + 0.5) / 2 - 400, 0.3) ? 1 : 0;
-      const pack = (a) => { let s = ""; for (let q = 0; q < a.length; q += 8192) s += String.fromCharCode.apply(null, a.subarray(q, q + 8192)); return btoa(s); }; o.free = pack(f); o.kind = pack(P.kind);
+      const pack = (a) => { let s = ""; for (let q = 0; q < a.length; q += 8192) s += String.fromCharCode.apply(null, a.subarray(q, q + 8192)); return btoa(s); }; const h = new Int16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = Math.round(V.Bharat.ground(P.ox + (i + 0.5) / 2 - 400, P.oz + (j + 0.5) / 2 - 400) * 100); o.high = pack(new Uint8Array(h.buffer)); o.free = pack(f); o.kind = pack(P.kind);
       o.ways = W.ways.map((g) => ({ X: Array.from(g.X).slice(0, g.n), Z: Array.from(g.Z).slice(0, g.n), ends: g.ends.map((E) => E.map((q) => [q.g.id, q.e])) })); o.posts = P.posts.map((q) => [q.x - P.ox, q.z - P.oz]); o.seats = W.spots.filter((q) => q.move === "sit").map((q) => [q.x, q.z, q.yaw]); o.spawn = V.Bharat.PLACES[key].spawn;
       o.doors = P.recs.filter((R) => R.id).map((R) => [R.id, R.doors[0].x - P.ox, R.doors[0].z - P.oz, R.doors[0].nx, R.doors[0].nz]);
       for (const id of works) { const R = P.recs.find((q) => q.id === id); V.Interiors.open(R); o.works[id] = { taj: !!R.near, n: (R.posts || []).length, low: (R.posts || []).filter((q) => !q.k).length, boards: (R.objs || []).filter((q) => q.part === "board" && q.y < R.base + 2).length, kinds: (R.posts || []).slice(0, 80).map((q) => q.kind) }; V.Interiors.reset(); }
@@ -105,6 +105,7 @@ async function look(key, port, L) {
 /* ---------------- making the net ---------------- */
 function bake(A, V) {
   const { L } = A, free = Buffer.from(V.free, "base64"), kind = Buffer.from(V.kind, "base64"), X = [], adj = [], G = { X, adj }, grid = {}, gk = (x, z) => Math.floor(x / 8) + "," + Math.floor(z / 8);
+  const shut = (A.M || (A.M = raster(A.D))).shut; for (let i = 0; i < free.length; i++) if (shut[i]) free[i] = 0;      // (as check() will look at it: a corner of a house can be grazed in a narrow lane)
   const ok = (x, z) => { const c = cellOf(x, z); return c >= 0 && free[c] === 1; }, road = (x, z) => { const c = cellOf(x, z); return c >= 0 && kind[c] === 1; };
   const along = (a, b, f) => { const l = hyp(a[0] - b[0], a[1] - b[1]), n = Math.max(1, Math.ceil(l / 0.2)); for (let k = 0; k <= n; k++) if (f(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, l * k / n) === false) return false; return true; };
   const clear = (a, b) => along(a, b, (x, z) => ok(x, z)), onRoad = (a, b) => { let m = 0; along(a, b, (x, z) => { if (road(x, z)) m += 0.2; }); return m; };
@@ -140,14 +141,26 @@ function bake(A, V) {
   const doors = {}, lost = [], pins = new Set(), ours = new Set(Object.values(L.homes).concat(Object.values(L.places)).map((h) => h.rec)); V.doors.forEach(([id, x, z, nx, nz]) => { const s = [x + nx * 0.9, z + nz * 0.9], n = link(s, ours.has(id)); if (n >= 0) doors[id] = n; else lost.push(id); });
   Object.keys(L.places).forEach((k) => { const p = L.places[k]; if (p.rec) return; let q = p.at; if (p.post) q = V.posts.slice().sort((a, b) => hyp(a[0] - p.post[0], a[1] - p.post[1]) - hyp(b[0] - p.post[0], b[1] - p.post[1]))[0]; const n = link([q[0], q[1]], true); if (n < 0) lost.push(k); pins.add(n); });
   Object.keys(L.spots).forEach((k) => L.spots[k].at.forEach((s) => { const n = link([s[0], s[1]]); if (n < 0) lost.push(k); pins.add(n); }));
+  // points are kept to 10 cm: a line that was just clear of a corner may now graze it, looked at as check() does. Without it, then
+  adj.forEach((q, i) => { adj[i] = q.filter(([j]) => { const p = i < j ? X[i] : X[j], r = i < j ? X[j] : X[i], n = Math.max(1, Math.ceil(hyp(p[0] - r[0], p[1] - r[1]) / 0.125)); for (let k = 0; k <= n; k++) { const c = cellOf(p[0] + (r[0] - p[0]) * k / n, p[1] + (r[1] - p[1]) * k / n); if (c >= 0 && shut[c]) return false; } return true; }); });
   // ends that lead nowhere
   const named = new Set(Object.values(doors)); const cutOff = () => { let n = 0; adj.forEach((q, i) => { if (q.length !== 1 || named.has(i) || pins.has(i) || q[0][1] > 7) return; const w = q[0][0]; adj[w] = adj[w].filter((e) => e[0] !== i); adj[i] = []; n++; }); return n; }; while (cutOff());
-  // only what hangs together with the net
-  if (!adj[big].length) big = adj.findIndex((q, i) => main.has(i) && q.length); const keep = new Map(), q = [big], nodes = [], edges = []; keep.set(big, 0); while (q.length) { const v = q.shift(); adj[v].forEach(([w]) => { if (!keep.has(w)) { keep.set(w, keep.size); q.push(w); } }); } [...keep.keys()].forEach((v) => { nodes.push(Math.round(X[v][0] * 10), Math.round(X[v][1] * 10)); }); keep.forEach((i, v) => adj[v].forEach(([w, , c]) => { const j = keep.get(w); if (i < j) edges.push(i, j, c); }));
-  const D2 = {}; Object.keys(doors).sort().forEach((id) => { if (keep.has(doors[id])) D2[id] = keep.get(doors[id]); else lost.push(id); }); return { W: { v: 1, nodes, edges, doors: D2, len: {} }, lost };
+  // only what hangs together with the net; and in a crowded old town no farther from the residents than the file stays small enough for a phone (MOST)
+  if (!adj[big].length) big = adj.findIndex((q, i) => main.has(i) && q.length); const own = Object.values(L.homes).concat(Object.values(L.places)).map((h) => h.rec ? doorAt(h.rec) : h.at || h.post).concat(...Object.values(L.spots).map((q) => q.at)), off = X.map((p) => Math.min(...own.map((o) => hyp(p[0] - o[0], p[1] - o[1])))); big = X.reduce((b, p, i) => main.has(i) && adj[i].length && off[i] < off[b] ? i : b, big);
+  function cut(reach) {
+    const keep = new Map(), q = [big], nodes = [], edges = [], D2 = {}, out = []; keep.set(big, 0); while (q.length) { const v = q.shift(); adj[v].forEach(([w]) => { if (!keep.has(w) && off[w] <= reach) { keep.set(w, keep.size); q.push(w); } }); } [...keep.keys()].forEach((v) => { nodes.push(Math.round(X[v][0] * 10), Math.round(X[v][1] * 10)); }); keep.forEach((i, v) => adj[v].forEach(([w, , c]) => { const j = keep.get(w); if (i < j) edges.push(i, j, c); }));
+    Object.keys(doors).sort().forEach((id) => { if (keep.has(doors[id])) D2[id] = keep.get(doors[id]); else if (off[doors[id]] <= reach) out.push(id); }); return { W: { v: 1, nodes, edges, doors: D2, len: {} }, lost: lost.concat(out) };
+  }
+  let reach = 1e9, K = cut(reach); while (JSON.stringify(K.W).length > MOST && reach > 60) K = cut(reach = reach > 1e6 ? 400 : reach - 10); if (reach < 1e6) console.log("the net reaches " + reach + " m from the residents' homes, places and spots"); return K;
 }
 
 /* ---------------- on the map ---------------- */
+// the highest step anybody has to take on the net (river steps, terraces): no more than a riser
+function rises(A, V) {
+  const h = new Int16Array(new Uint8Array(Buffer.from(V.high, "base64")).buffer), W = A.W, at = (i) => [W.nodes[i * 2] / 10, W.nodes[i * 2 + 1] / 10], bad = []; let most = 0;
+  for (let e = 0; e < W.edges.length; e += 3) { const a = at(W.edges[e]), b = at(W.edges[e + 1]), n = Math.max(1, Math.ceil(hyp(a[0] - b[0], a[1] - b[1]) / 0.2)); let was = null; for (let k = 0; k <= n; k++) { const c = cellOf(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); if (c < 0) continue; const y = h[c] / 100, d = was === null ? 0 : Math.abs(y - was); was = y; if (d > most) most = d; if (d > 0.6) { bad.push("a step of " + d.toFixed(2) + " m on the way from " + a + " to " + b); break; } } }
+  console.log("the highest step on the net: " + most.toFixed(2) + " m"); return bad;
+}
 async function picture(A, file, box) {
   const { D, L, W } = A, sharp = require("sharp"), [x0, z0, w, d] = box, s = Math.min(6, 2200 / Math.max(w, d)), G = net(W), ring = (r) => { let o = ""; for (let i = 0; i < r.length; i += 2) o += (i ? "L" : "M") + r[i] / 10 + " " + r[i + 1] / 10; return o + "Z"; }, lay = (l, c) => l.map((R) => `<path fill-rule="evenodd" fill="${c}" d="${R.map(ring).join("")}"/>`).join("");
   let v = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * s}" height="${d * s}" viewBox="${x0} ${z0} ${w} ${d}"><rect x="-400" y="-400" width="800" height="800" fill="#e8e0d0"/>` + lay(D.layers.pave, "#f7f1e2") + lay(D.layers.green, "#c4daab") + lay(D.layers.road, "#a5b0b2") + lay(D.water, "#9ed0f5"); const home = new Set(Object.values(L.homes).map((h) => h.rec)), work = new Set(Object.values(L.places).map((p) => p.rec));
@@ -166,7 +179,7 @@ function sleep(A, V) {
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [, , key = "mumbai", port, pic, ...box] = process.argv, A = load(key), bad = []; if (port && port !== "--check") {
-    const V = await look(key, port, A.L), K = bake(A, V); A.W = K.W; A.spawn = V.spawn; K.W.len = {}; const first = check(A); first.routes.forEach((r) => { K.W.len[r.id] = r.o; }); fs.writeFileSync(path.join(GAME, A.L.ways), JSON.stringify(K.W)); console.log("no way to: " + (K.lost.join(", ") || "none")); bad.push(...sleep(A, V));
+    const V = await look(key, port, A.L), K = bake(A, V); A.W = K.W; A.spawn = V.spawn; K.W.len = {}; const first = check(A); first.routes.forEach((r) => { K.W.len[r.id] = r.o; }); fs.writeFileSync(path.join(GAME, A.L.ways), JSON.stringify(K.W)); console.log("no way to: " + (K.lost.slice(0, 30).join(", ") || "none") + (K.lost.length > 30 ? " and " + (K.lost.length - 30) + " more" : "")); bad.push(...sleep(A, V), ...rises(A, V));
     Object.keys(A.L.places).forEach((k) => { const p = A.L.places[k], w = V.works[p.rec]; if (!w || w.taj) return; A.L.families.forEach((F) => F.who.forEach((R) => { if (R.job && R.job.at === k) { const n = R.job.post || 0; if (p.kind === "school" ? n >= w.boards : n >= w.low) bad.push(R.first + ": " + k + " has only " + (p.kind === "school" ? w.boards + " boards" : w.low + " posts")); else console.log("  " + R.first.padEnd(13) + k + ", " + (p.kind === "school" ? "board " + n : w.kinds[n] + " " + n)); } })); });
     if (pic) await picture(A, pic, box.length === 4 ? box.map(Number) : [-400, -400, 800, 800]);
   }
