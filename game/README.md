@@ -349,6 +349,7 @@ js/04j-dents.js       bodywork bends where it was hit, paint scraped, glass crac
 js/03zj-garage.js     two roadside garages and the mechanics' work (LVS.Garage)
 js/06zb-blood.js      spatter and pools when a grown-up is hit hard (LVS.Blood)
 js/06zc-emergency.js  the 108 ambulance: crew, stretcher, casualty, the ward (LVS.Emergency)
+js/06zd-emsplace.js   its roads, ways on foot and crew in the real places (LVS.EmsPlace)
 js/05-character.js    default hero + .glb/.gltf/.obj importer & normalizer
 js/05b-wardrobe.js    modern outfits: garment shells, hems, fabric shaders
 js/05c-outfitphoto.js outfit generator from a photo (MediaPipe pose + mask)
@@ -1230,9 +1231,16 @@ Make a move do things. 🎛 Studios → 🤝 Action Studio, or right inside 🎬
   from the casualty door of City Hospital with lamp and siren, bring the stretcher on foot, lift the patient on, and
   take them to a bed on the big ward. Nearly two minutes later they get up and go on with their day. It takes one
   patient at a time; others wait their turn. Someone too far from any road, or on an island, gets up by themselves.
+  In the real places (Colaba, Jaipur, Varanasi, Amritsar; `js/06zd-emsplace.js`) it comes along the place's own roads
+  from where you cannot see it: cars pull over for the siren, the crew wheels the stretcher over the footpaths, up to
+  170 m, and it drives off out of sight. A resident is then "at the hospital" for three hours (the list and their family
+  say so) and comes home. Where no road is near enough (the lanes and ghats of Varanasi) a resident or passer-by comes
+  over and helps them up. Your car can knock down grown-up passers-by of the street too. Leave the place midway, and
+  everybody is well again.
 - **Children** are never knocked down, never bleed and never need the ambulance (`js/00c-children.js`: `carHurts`,
   `mayBleed`).
-- Tests: `tests/dents.test.cjs`. Scans and iron sheets: `tools/fetch-garage.mjs`.
+- Tests: `tests/dents.test.cjs`, `tests/roads.test.cjs` (`- colaba`: the whole trip there; `- places`: the other three).
+  Scans and iron sheets: `tools/fetch-garage.mjs`.
 
 ## 🧱 Collisions (`js/03j-collide.js`)
 

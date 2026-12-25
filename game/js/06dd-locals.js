@@ -161,6 +161,9 @@
               moved, you are put at the street door
      washing: at the basin of their own bathroom, dressed, the door open (hidden only where there is no way to it)
      rec.seats (js/03zb-daily.js): as rec.posts, the places of a class or a reading table, for those who learn there
+     R.hosp   0, or the game minute they come home from hospital: run down and fetched by the ambulance (js/06zc-emergency.js).
+              Until then hidden, nowhere, R.T null, R.doing "at the hospital"; nobody waits for them. Whoever leaves the place,
+              or wants to play them, finds them well. admit(R, minutes), alone(R): the little ones with them wait where they are
      LVS.LocalsDraw (js/06de-localsdraw.js): bodies and who gets one, stand-ins, name plates. Used by this file only
    ========================================================================= */
 "use strict";
@@ -234,7 +237,7 @@ LVS.Locals = (function () {
         R.loc = L; R.plKey = key; R.age = q.age; R.late = !!q.late; R.sea = q.sea || null; R.off = ((F.off || 0) + (q.off || 0)) / 60; R.jit = 0;
         R.lod = "away"; R.hidden = true; R.rec = null; R.k = 0; R.floorY = 0; R.every = 0; R.shade = false; R.root = null; R.rig = null;
         R.group = null; R.trip2 = null; R.due = 0; R.stayTo = 0; R.seenT = -1e9; R.seenAt = null; R.touchT = -1e9; R.post = null; R.flat = null;
-        R.T = null; R.v = 0; R.lat = 0; R.sees = false; R.lookT = 0; R.stuck = 0; R.push = 0; R.back = 0; R.far = {}; R.party = null;
+        R.T = null; R.v = 0; R.lat = 0; R.sees = false; R.lookT = 0; R.stuck = 0; R.push = 0; R.back = 0; R.far = {}; R.party = null; R.hosp = 0;
         if (J) { var pl = L.places[J.at]; R.job = { kind: pl.kind, what: J.what, hours: [J.from, J.to], n: J.post || 0, key: J.at, place: pl, sd: {} }; }
         fam.members.push(R); L.people.push(R); folks.push(R);
       });
@@ -589,6 +592,15 @@ LVS.Locals = (function () {
     }
   }
 
+  /* ================= hurt, and in hospital ================= */
+  function admit(R, mins) {
+    release(R); R.ctl = null; R.ctlLie = 0; R.ctlMove = false; R.ctlClip = null; R.ride = null; R.rideY = 0; R.state = "stay"; R.path = []; R.exit = null; R.party = null; if (!R.hidden) hide(R); var d = R.family.home.building.door;
+    R.x = d.x; R.z = d.z; R.rec = null; R.k = 0; R.inside = null; if (cur) R.floorY = R.y = land(d.x, d.z); R.act = "idle"; R.T = null; R.hosp = Pop.gameNow() + mins; R.doing = doingText(R);
+  }
+  function discharge(R) { R.hosp = 0; begin(R, "idle", true); }      // (home, and on with their day from there)
+  // whoever took them out is hurt: the little ones stay where they are, and are home as soon as nobody can see it (think)
+  function alone(R) { R.family.members.forEach(function (M) { if (M !== R && small(M) && !busy(M) && !M.rec && !M.hidden && (M.group && M.group.lead === R || M.party && M.party[0] === R)) stand(M); }); }
+
   /* ================= in view, out of view ================= */
   // would somebody standing there be seen?
   function sight(x, y, z, rec, up) {
@@ -612,7 +624,7 @@ LVS.Locals = (function () {
 
   /* ================= together ================= */
   function kindOf(R, act) { return act === "school" || act === "work" && teaches(R) || act === "errand" && runs(R) ? "school" : act === "play" || act === "park" && R === R.family.minder && playtime(R.family) ? "play" : act === "park" ? "sea" : null; }
-  function busy(R) { return !!(R.played || R.talk || R.ctl || R.gest); }
+  function busy(R) { return !!(R.played || R.talk || R.ctl || R.gest || R.hosp); }
   function idle(R) { return !busy(R) && !R.trip2; }
   function about(R) { return !busy(R) && (!R.trip2 || R.trip2.legs[0].t === "free"); }      // there, if only strolling
   function playing(R) { return about(R) && !!R.T && R.T.out && (R.act === "play" || R.act === "park" && R === R.family.minder); }
@@ -652,7 +664,7 @@ LVS.Locals = (function () {
     return false;
   }
   function think(R, h, now) {
-    if (R.played || R.talk || R.ctl || R.gest) return; var n = null, q = R.trip2; if (q) { if (q.legs[0].t === "free" || !mayHurry(R) || now < R.due + 5) return; }
+    if (busy(R)) return; var n = null, q = R.trip2; if (q) { if (q.legs[0].t === "free" || !mayHurry(R) || now < R.due + 5) return; }
     if (now < R.stayTo && !HOMEACT[R.act] || small(R) && R.T && R.T.put && R.T.token !== R.family.home.building) return; n = soon(R, h, now); if (!n) { R.balk = 0; return; }
     if (R.act !== "school" && atSchool(R) && !HOMEACT[n.act] && !HELD[n.act] || R.act === "school" && !HOMEACT[n.act]) n.act = "idle";      // (home first, whatever comes next)
     if (waits(R, n, now) || depart(R, n, h)) return;
@@ -670,10 +682,11 @@ LVS.Locals = (function () {
     if (!cur || !V) {                                     // only their clock, one person a frame
       R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); } if (R && !R.played && R.root && R.root.parent) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; } if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
     }
-    L = V.L.people; V.dt = dt; if (!V.L.net && st.elapsed - (V.L.netT || 0) > 20) ways(V.L); frameV(); if (jump) L.forEach(function (R) { if (!R.played && !R.talk && !R.ctl && !R.gest) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); if (jump) V.t0 = st.elapsed; dig();
+    L = V.L.people; V.dt = dt; if (!V.L.net && st.elapsed - (V.L.netT || 0) > 20) ways(V.L); frameV(); if (jump) L.forEach(function (R) { if (!busy(R)) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); if (jump) V.t0 = st.elapsed; dig();
     for (i = 0; i < L.length; i++) if (L[i].played) mirror(L[i], p); V.shown = L.filter(function (R) { return !R.hidden && !R.played; });
     for (i = 0; i < L.length; i++) {
-      R = L[i]; if (R.played) { R.wasPlayed = true; continue; } if (R.wasPlayed) { R.wasPlayed = false; R.floorY = R.y || R.floorY; R.lookT = 0; R.hidden = false; resume(R); }
+      R = L[i]; if (R.played) { R.wasPlayed = true; R.hosp = 0; continue; } if (R.wasPlayed) { R.wasPlayed = false; R.floorY = R.y || R.floorY; R.lookT = 0; R.hidden = false; resume(R); }
+      if (R.hosp) { if (now < R.hosp && R.hosp - now < 1440) { R.sees = false; continue; } discharge(R); }
       if (R.talk || R.ctl || watched() === R) R.touchT = st.elapsed;
       if ((V.frame + i) % 4 === 0 || R.lod === "body" && (V.frame + i) % 2 === 0) { R.sees = !R.hidden && look(R); if (R.sees) { R.seenT = st.elapsed; if (!R.seenAt) R.seenAt = { x: 0, y: 0, z: 0 }; R.seenAt.x = R.x; R.seenAt.y = R.floorY; R.seenAt.z = R.z; } }
       if ((V.frame + i * 5) % (Pop.clock.speed > 5 ? 8 : 20) === 0) think(R, h, now);
@@ -700,14 +713,14 @@ LVS.Locals = (function () {
     return Promise.race([ways(L), wait(2000)]).then(function () { return LVS.LocalsDraw.wardrobe(L.people, Math.max(600, 3000 - (performance.now() - t))); }).then(function () { if (cur !== P) return; var h = Pop.hourNow(); was = Pop.gameNow(); V.t0 = st.elapsed; L.people.forEach(function (R) { R.lod = "ghost"; R.party = null; R.stayTo = 0; R.seenT = -1e9; if (!R.played && !R.talk && !R.ctl) begin(R, wanted(R, h), true); }); return LVS.LocalsDraw.ahead(L.people, Math.max(300, 3000 - (performance.now() - t))); }).then(function () { if (cur === P) V.t0 = st.elapsed; }).catch(function (e) { if (window.console) console.warn("Locals:", e.message); });
   }
   function leave() {
-    if (!cur) return; var L = locs[cur.key].people; LVS.LocalsDraw.leave(L); L.forEach(function (R) { if (R.played) { R.post = null; return; } release(R); R.lod = "away"; R.hidden = true; R.party = null; R.talk = R.talk || null; R.sees = false; if (R.T) { R.T.spot = null; R.T.c = null; R.T.post = null; } R.flat = null; R.state = "stay"; R.path = []; }); fams.forEach(function (F) { if (F.loc.key === cur.key) F.home.building.occ = {}; }); cur = null; V = null; was = null;
+    if (!cur) return; var L = locs[cur.key].people; LVS.LocalsDraw.leave(L); L.forEach(function (R) { R.hosp = 0; if (R.played) { R.post = null; return; } release(R); R.lod = "away"; R.hidden = true; R.party = null; R.talk = R.talk || null; R.sees = false; if (R.T) { R.T.spot = null; R.T.c = null; R.T.post = null; } R.flat = null; R.state = "stay"; R.path = []; }); fams.forEach(function (F) { if (F.loc.key === cur.key) F.home.building.occ = {}; }); cur = null; V = null; was = null;
   }
   function present() { return cur ? cur.key : null; }
   function here() { return LVS.Bharat.current() || "home"; }
   function travel(key) { return here() === key ? Promise.resolve(!LVS.Bharat.busy()) : LVS.Bharat.go(key).then(function (ok) { return ok !== false && here() === key; }); }
   var late = null;
   async function bring(R) {
-    if (!await travel(R.plKey) || !cur || !V || cur.key !== R.plKey) return null; if (!R.T) begin(R, wanted(R, Pop.hourNow()), true); touch(R); if (!LVS.LocalsDraw.make(R)) return null; late = null;
+    if (!await travel(R.plKey) || !cur || !V || cur.key !== R.plKey) return null; if (R.hosp) discharge(R); if (!R.T) begin(R, wanted(R, Pop.hourNow()), true); touch(R); if (!LVS.LocalsDraw.make(R)) return null; late = null;
     var W = V, rec, q, t = performance.now(), T = R.T, g = R.trip2 && R.trip2.legs[R.trip2.i], y;
     if (!T.rec || g && (g.t === "out" || g.t === "free")) { if (R.hidden && !g) set(R, T.x, T.z, land(T.x, T.z)); R.hidden = false; q = LVS.Physics.resolveCircle(R.x, R.z, 0.3); return { x: q.x, y: land(q.x, q.z), z: q.z, yaw: R.yaw }; }
     rec = g ? g.rec : recOf(T.rec); var k = g ? g.t === "up" ? R.k : g.k : T.k; if (!rec) return null; if (!rec.shaft && k) k = 0; LVS.Interiors.open(rec); q = mouth(rec, k, k > 0); y = rec.base + k * rec.fh; if (!rec.shaft) q = doorIn(rec); W.look = { x: q.x, y: y, z: q.z };
@@ -764,6 +777,7 @@ LVS.Locals = (function () {
   function jobText(R, at) { var w = R.job.what, l = R.job.place.label || "", m = / (?:on|by|at) .*$/.exec(l), c = m ? l.slice(0, m.index) : l; return !l || w.indexOf(c.split(" ").pop()) >= 0 || m && w.indexOf(m[0]) >= 0 ? w : w + (at || " at ") + l; }
   var DOING = { sleep: "asleep", nap: "having a nap", wash: "washing up", cook: "cooking", eat: "eating", tv: "watching TV", study: "doing homework", idle: "at home", school: "in class", park: "on the seafront", play: "playing", errand: "at the market", visit: "visiting friends" };
   function doingText(R) {
+    if (R.hosp) return "at the hospital";
     var a = R.act, T = R.T, go = R.trip2 && R.trip2.legs[0].t !== "free", d = DOING[a] || "at home", F = R.family; if (a === "work" && R.job) return go ? "going to work" : R.job.what; if (T && T.run) { var K = F.members.filter(function (M) { return M.role === "kid" && M.age < 10; }).map(function (M) { return M.first; }).join(" and "); return Pop.hourNow() > 12 ? "fetching " + K + " from school" : "taking " + K + " to school"; }
     if (a === "visit" && T && T.friend) d = "visiting the " + T.friend.surname + " family"; else if ((a === "park" || a === "errand" || a === "play") && T && T.label) d = (a === "park" ? "at " : a === "errand" ? "shopping at " : "playing at ") + T.label; if (!go) return d;
     if (a === "school") return "walking to school"; if (HOMEACT[a]) return R.inside === F.home.building ? a === "sleep" ? "going to bed" : d : "going home"; return "on the way: " + d;
@@ -775,7 +789,7 @@ LVS.Locals = (function () {
   }
   return { init: init, update: update, arrive: arrive, leave: leave, present: present, people: function () { return folks; }, families: function () { return fams; },
     byId: function (id) { return find(folks, id); }, familyById: function (id) { return find(fams, id); }, near: near, folk: folk, travel: travel, bring: bring,
-    touch: touch, watched: watched, eye: eye, viewOf: viewOf, goal: goal, step: step, floor: floor, roomOf: roomOf,
+    touch: touch, admit: admit, alone: alone, watched: watched, eye: eye, viewOf: viewOf, goal: goal, step: step, floor: floor, roomOf: roomOf,
     placesFor: placesFor, jobText: jobText, place: placeFor, holds: holds, outdoor: function () { return V ? V.outs : NONE; }, draw: function (C, ox, oz) { if (V) LVS.LocalsDraw.draw(C, ox, oz, V.L.people); }, plates: plates, mayHurry: mayHurry, cost: function () { return spent; },
     _: function () { return V; }, _sight: function (R) { return look(R); }, _floor: floorOf, _me: function () { var p = st.player; if (p.resident && p.resident.loc) mirror(p.resident, p); } };
 })();

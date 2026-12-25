@@ -943,7 +943,7 @@ LVS.Cast = (function () {
               '<button type="button" data-w="stop" style="' + BTN + '">✕</button>';
             txt = watchEl.querySelector("[data-txt]");
           }
-          var line = '👁 <b>' + esc(R.name) + '</b> · <span style="opacity:.8">' + esc(R.doing) + (v.wait ? ' · ' + (R.inside && R.inside.label ? esc(R.inside.label) + ' · ' : '') + 'going in…' : '') + '</span>';
+          var line = '👁 <b>' + esc(R.name) + '</b> · <span style="opacity:.8">' + esc(R.doing) + (v.wait && !R.hosp ? ' · ' + (R.inside && R.inside.label ? esc(R.inside.label) + ' · ' : '') + 'going in…' : '') + '</span>';
           if (txt.innerHTML !== line) txt.innerHTML = line;
         }
       }

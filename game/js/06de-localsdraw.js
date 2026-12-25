@@ -27,7 +27,7 @@ LVS.LocalsDraw = (function () {
   function with1(R, V) { return !!(R.rec && V.eye.rec && V.eye.rec.id === R.rec); }      // in the building you are in (or whoever you watch)
   function hyp(a, b) { return Math.sqrt(a * a + b * b); }
   function init(s, P) { st = s; Pop = P; }
-  function cap() { return CAP[LVS.Quality.effective()] || 10; }
+  function cap() { var x = LVS.Emergency && LVS.Emergency.extra ? LVS.Emergency.extra() : 0; return Math.max(4, (CAP[LVS.Quality.effective()] || 10) - x); }      // (the ambulance's crew count too)
   function form(R) { return Pop.formOf(R); }
   function dressed(R) { return Pop.dressed(form(R), R.outfit); }
   function lent(R) { return !!(R.body || R.personal || R.own); }      // a body that isn't the crowd's: their own, or one swapped into
