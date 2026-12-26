@@ -192,7 +192,7 @@ LVS.LocalsData = {
       looms: { kind: "shop", label: "the silk weaving shop", rec: "varanasi:b3928_18875" },
       eatery: { kind: "cafe", label: "the kachori shop", rec: "varanasi:b-4507_25420" },
       chemist: { kind: "chemist", label: "the chemist", rec: "varanasi:b1444_24576" },
-      guests: { kind: "hotel", label: "the guest house in the lane", rec: "varanasi:b1665_22163" },
+      guests: { kind: "hotel", label: "the lane guest house", rec: "varanasi:b1665_22163" },
       // where the lane comes out above the river, by the place where the trains bring visitors
       lamps: { kind: "shop", label: "the lamp shop by the steps", rec: "varanasi:b3970_23849" },
       boatdesk: { kind: "office", label: "the boatmen's office", rec: "varanasi:b5032_21294" },
