@@ -1,0 +1,56 @@
+Naina v13, Zara v12, Carol v10 and Male v10 (game/assets/people/nzc)
+
+Web-compressed copies of the newest game versions of the four main characters.
+Grown-up characters only.
+
+What they are
+- Bare bodies: the game's wardrobe dresses them. Each body file has Body, Eye_L, Eye_R, Nails, Teeth, Tongue.
+  Body materials: model, face_parts, genital_va / genitals, groin_skin / anus_int, mouth_dark (not "Skin*").
+- Hair is NOT inside the body files. Women: three separate hair files each (bun, open, ponytail).
+  Male: separate hair and beard files. Each part file carries its own copy of the skeleton (same joints,
+  same rest pose as its body, no clips) and is bound by bone name through LVS.Character.loadParts.
+- These replace game/assets/people/women/naina.glb, zara.glb and naina_/zara_hair_{bun,open,ponytail}.glb.
+  Old and new cannot be mixed: the old hair uses Spine1/LeftShoulder/RightShoulder, which the new rig does not have.
+- Male v10 is meant to sit beside base/man.glb (as a separate line or cast entry), not replace it.
+
+Heights in metres (bind pose, feet at 0; normalizeModel scales to the tallest loaded piece)
+  Naina  bald 1.611  bun 1.642  ponytail 1.638  open 1.661
+  Zara   bald 1.500  bun 1.513  ponytail 1.524  open 1.543
+  Carol  bald 1.555  bun 1.600  ponytail 1.579  open 1.572
+  Male   bald 1.592  with hair 1.600
+
+Shape keys and bones compared with the old naina.glb / zara.glb
+- All 64 old key names are kept (none removed or renamed). Naina +52, Zara +31 keys (genital/anus/glute,
+  Fix_Sq/Fix_Cr/Fix_Kn correctives, Foot_Curl, Arm_Raise/Arm_Up/Leg_Spread, Naina also LickU/LickL).
+  TongueOut, Tease and V_TH were reworked; Breath moves fewer vertices.
+- Face keys now sit on Body: about 69-81 MB of shape-key memory per woman by the game's own estimate (old Naina 8 MB);
+  Male about 74-78 MB.
+- Bones 71 -> 240 (Zara 238), SmartRig names (Spine_01.., UpperArm.L, Thigh.L, Ctl_*); only Hips, Neck, Head keep names.
+- Clips: Jump_A/B, Fight_Combo, Swim_Underwater, Swim_Surface removed; Jump added; Naina also Tongue_Out, Lip_Lick, TH_Sound.
+- Rest (default) weights: Genital_Rest 0.25 on the women (Carol also Leg_Spread ~0.003); Male Leg_Spread ~0.089.
+  Zara's file had export-pose leftovers as defaults; they were reset to this rest (JSON only).
+
+Encoding
+- EXT_meshopt_compression + EXT_texture_webp (both required). No KHR_mesh_quantization, Draco or KTX2.
+- Bit-identical to the source exports: base POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0, morph positions,
+  indices, inverse bind matrices, node transforms, names, targetNames, alpha modes.
+- Lossy only: animation (posed vertices within 0.06 mm) and textures (WebP q88, same pixel sizes, alpha exact).
+- Checked through the game's own loadFile / loadParts -> normalizeModel -> NativeAnim.capture -> 08f path in headless
+  Chromium on models/n6 and main 1e6f618: identical to the sources.
+
+File                        bytes       md5
+Carol_v10_game.glb          12534116    927ef6d5ca6cc0c8624fa9cd9da89130
+Carol_v10_hair_bun.glb      453216      59c2ace5d19a399e8e88364ff56ae220
+Carol_v10_hair_open.glb     2176416     339a49b1362db6cc10430861cd57a02a
+Carol_v10_hair_ponytail.glb 801672      67c1828ee8e3624447b95efc67765fdc
+Male_v10_beard.glb          3091508     87fb5066b49cf0dbbb6597caeffb56c3
+Male_v10_game.glb           10804800    c57b439dfd00dbf33d39690deb58057d
+Male_v10_hair.glb           949548      f0a0371c27ec071be4f8097c7534e86c
+Naina_v13_game.glb          11610608    15ddf3e6297efbf89f60d58cdc782ff3
+Naina_v13_hair_bun.glb      286800      7caa26778f9dfde3ec7a8ac1c7e056cc
+Naina_v13_hair_open.glb     2167072     b6e519a6dd0a58291a0b5e6008313a43
+Naina_v13_hair_ponytail.glb 798120      e9d29cd04f3abb4ab9a4f7f783bb14a1
+Zara_v12_game.glb           11431128    64e336be1d98c218a4bfe9f30dd511fb
+Zara_v12_hair_bun.glb       381108      a0e337eb555258dc33882587851af6ca
+Zara_v12_hair_open.glb      2149752     1c0a0a7444029191cabea29b8993617e
+Zara_v12_hair_ponytail.glb  801168      605865f0d204834bcf8fd0fed659a9b8
