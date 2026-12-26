@@ -25,6 +25,9 @@ node_modules/
 # the six N6 residents (web copies) ship with the Citizens Studio
 !game/assets/people/n6/*.glb
 
+# Naina v13, Zara v12, Carol v10 and Male v10 (web copies)
+!game/assets/people/nzc/*.glb
+
 # scanned world props are part of the game too
 !game/assets/world/*.glb
 
