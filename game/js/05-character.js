@@ -540,6 +540,20 @@ LVS.Character = (function () {
     });
   }
 
+  /* The game's own bodies that come with their parts in other files (Naina, Zara, Carol, the Male:
+     assets/people/women, assets/people/men) name their materials as they were made. They get the
+     game's names, the same as the six N6 grown-ups (assets/people/n6) have in their files: the skin
+     "Skin" (the wardrobe dresses it, the city tints it), the anatomy "SkinGenital" / "SkinAnus" and
+     the groin "SkinGroin" (not drawn under a bottom, a skirt or a saree), the hair "Hair" and its
+     tie "HairTie" (tinted, swung). Only these exact names, only for files loaded here. */
+  var PART_MATS = { model: "Skin", face_parts: "FaceParts", genital_va: "SkinGenital", genitals: "SkinGenital", groin_skin: "SkinGroin",
+    anus_int: "SkinAnus", hair: "Hair", hair_strands: "Hair", hair_strands_open: "Hair", hair_tie: "HairTie" };
+  function gameMatNames(scene) {
+    scene.traverse(function (o) {
+      [].concat(o.material || []).forEach(function (m) { if (m && Object.prototype.hasOwnProperty.call(PART_MATS, m.name)) m.name = PART_MATS[m.name]; });
+    });
+  }
+
   /* A body and its parts in other files (hair ...), all skinned to the same
      bones by name: the parts move onto the body's skeleton, so the rig
      builder takes their weights with the body's. */
@@ -551,6 +565,7 @@ LVS.Character = (function () {
       return Promise.all([get(bodyUrl)].concat((partUrls || []).map(get)));
     }).then(function (all) {
       var body = all[0], scene = body.scene || body.scenes[0], sk = null, host = null;
+      all.forEach(function (f) { gameMatNames(f.scene || f.scenes[0]); });
       scene.traverse(function (o) { if (!sk && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.length > 10) { sk = o.skeleton; host = o; } });
       if (sk) {
         var byName = {}; sk.bones.forEach(function (b, i) { byName[b.name] = i; });

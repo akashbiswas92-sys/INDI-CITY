@@ -1,5 +1,5 @@
 /* MODULE 6v: A RESIDENT'S OWN MOVES — residents whose body comes with its
-   own clips (Naina and Zara, js/06t-women.js; any body with clips of these
+   own clips (Naina, Zara, Carol, the Male: js/06t-women.js; any body with clips of these
    names) do their day with them instead of the game's shared poses:
 
      standing           Idle, and now and then Look_Around

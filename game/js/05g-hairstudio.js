@@ -9,7 +9,7 @@
          top) right back to the scalp, 1 is as it was, more makes it bigger
        Volume: the whole head of hair, fuller or flatter
      "Only the back and top" (on by default) leaves the face and fringe.
-   - Hairstyle: a body that comes with several (Naina, Zara) wears one of
+   - Hairstyle: a body that comes with several (Naina, Zara, Carol) wears one of
      them, Bald, Bun, Ponytail or Open, changed any time (a bun at first).
    - Hair meshes (by name or material: hair, bun, ponytail, braid, fringe):
      show or hide each one, and tint them a colour.
@@ -508,7 +508,7 @@ LVS.HairStudio = (function () {
    💇 HAIR PHYSICS, and hair that lies over the clothes (LVS.HairPhysics)
    ---------------------------------------------------------------------
    Every hair object near the camera — the hair meshes of a body, the
-   hairstyles of Naina and Zara, hair (or anything) loaded in the 💇 Hair
+   hairstyles of Naina, Zara and Carol, hair (or anything) loaded in the 💇 Hair
    Studio — gets two things:
    - Over the clothes: long hair modelled on a bare body lies a few mm off
      her skin, and a top is the skin pushed out 0.6–4 cm, so the top was

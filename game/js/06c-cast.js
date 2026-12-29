@@ -32,10 +32,15 @@ LVS.Cast = (function () {
     { id: "zia", name: "Zia", file: "assets/zia.glb", height: 1.57, outfit: "Campus", at: [-12.2, 34], dir: -1 },
     { id: "ria", name: "Ria", file: "assets/ria.glb", height: 1.66, outfit: "Linen day", at: [12.0, 18], dir: 1 },
     { id: "anya", name: "Anya", file: "assets/anya.glb", height: 1.63, outfit: "Silk saree", at: [-12.0, -24], dir: 1, nails: true },
-    // the two women's bodies with their full rig, 75 clips and face keys (js/06t-women.js):
-    // loaded when asked (they are big); all their hair styles come along (💇 Hair Studio)
-    { id: "naina", name: "Naina", file: "assets/people/women/naina.glb", height: 1.61, outfit: "Linen day", at: [-12.2, 6], dir: -1, onDemand: true, women: true },
-    { id: "zara", name: "Zara", file: "assets/people/women/zara.glb", height: 1.52, outfit: "Campus", at: [12.0, -6], dir: 1, onDemand: true, women: true },
+    // the game's own bodies with their full rig, 70+ clips and face keys (js/06t-women.js), bare: dressed
+    // by the wardrobe, also as the city's people (js/06a-bodies.js castForm). Loaded when asked (they are
+    // big). The women's hair styles all come along (💇 Hair Studio), the Male's hair and beard (parts).
+    // Heights with the tallest of these (the model is sized to it)
+    { id: "naina", name: "Naina", file: "assets/people/women/naina.glb", height: 1.66, outfit: "Linen day", at: [-12.2, 6], dir: -1, onDemand: true, women: true, bare: true },
+    { id: "zara", name: "Zara", file: "assets/people/women/zara.glb", height: 1.54, outfit: "Campus", at: [12.0, -6], dir: 1, onDemand: true, women: true, bare: true },
+    { id: "carol", name: "Carol", file: "assets/people/women/carol.glb", height: 1.60, outfit: "Cotton saree", at: [12.0, 6], dir: 1, onDemand: true, women: true, bare: true },
+    { id: "male", name: "Male", file: "assets/people/men/male.glb", parts: ["assets/people/men/male_hair.glb", "assets/people/men/male_beard.glb"], height: 1.60,
+      outfit: "Shirt & trousers", at: [-12.2, -6], dir: -1, onDemand: true, bare: true, sex: "m" },
     // 👪 six grown-ups who come in their own clothes (assets/people/n6, a full rig, 80+ clips and face
     // keys each). Loaded when asked, or after the first seconds of play when the city's people need them: they
     // are base bodies of some residents (js/06a-bodies.js GROUPS, 🎛 Studios → 👪 Citizens).
@@ -366,6 +371,7 @@ LVS.Cast = (function () {
     var got = def.src ? Promise.resolve(def.src) : def.buf ? loadBuf(def)
       : def.women ? LVS.Character.loadParts(base() + def.file, STYLES.map(function (k) { return base() + def.file.replace(/\.glb$/, "_hair_" + k + ".glb"); }), STYLES)
         .then(function (src) { wearStyle(src, def.id); return src; })
+      : def.parts ? LVS.Character.loadParts(base() + def.file, def.parts.map(function (u) { return base() + u; }))
       : LVS.Character.loadFromUrl(base() + def.file);
     return got.then(function (src) {
       if (def.bare !== false && !def.added) src.userData.baseBody = true;
@@ -1440,7 +1446,7 @@ LVS.Cast = (function () {
     giveOwnBody: giveOwnBody, forgetOwn: forgetOwn, open: function () { showPanel(); renderPanel(); },
     world: world, worldOf: worldOf, homeSpot: homeSpot, pending: function () { return pending; },      // 🚆 (js/12-main.js, js/06f-fight.js)
     closeRelations: function () { lastHtml = ""; renderPanel(); },
-    // 👥 the built-in characters loaded only when asked (Naina, Zara), for the 🎞 Keyframe Studio's scenes (js/06x-scenes.js)
+    // 👥 the built-in characters loaded only when asked (Naina, Zara, Carol, the Male, the six), for the 🎞 Keyframe Studio's scenes (js/06x-scenes.js)
     // 👪 a character's model as loaded (js/06d-population.js makes the city's people from it: 🎛 Studios → 👪 Citizens)
     srcOf: srcOf,
     defs: function () { return DEFS.map(function (d) { return { id: d.id, name: d.name, onDemand: !!d.onDemand, status: status[d.id] || null, height: d.height, bare: d.bare, sex: d.sex || null, keepOn: d.keepOn || null, shares: d.shares || null }; }); },

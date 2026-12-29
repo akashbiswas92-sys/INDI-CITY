@@ -149,7 +149,25 @@ LVS.Wardrobe = (function () {
       { kind: "glb", src: "assets/clothes/burgundy_heels.glb", part: "shoes", color: 0x7a1424, lenK: 1.3, toeBox: true, tint: 0xd8c0c4, sequins: 1 }] },   // closed pointed pumps
     { name: "Swim (coral)", who: "anya", pieces: [
       { kind: "bikiniTop", color: 0xf07a5f, fabric: "lycra" },
-      { kind: "bikiniBottom", color: 0xf07a5f, fabric: "lycra" }] }
+      { kind: "bikiniBottom", color: 0xf07a5f, fabric: "lycra" }] },
+
+    /* the Male's own wardrobe (who: "male", 👥 Cast): a man's everyday clothes, as the city's men wear */
+    { name: "Shirt & trousers", who: "male", pieces: [
+      { kind: "top", style: "tee", neck: "v", vDepth: 0.08, sleeve: 0.95, hem: -0.18, fit: 0.016, color: 0x9cc3e4, fabric: "cotton" },
+      { kind: "bottom", style: "trousers", waist: 0.8, leg: 1.0, fit: 0.024, flare: 0.02, color: 0x2b2e35, fabric: "suit" },
+      { kind: "shoes", style: "loafer", color: 0x1c1712, color2: 0x1c1712 }] },
+    { name: "T-shirt & jeans", who: "male", pieces: [
+      { kind: "top", style: "tee", neck: "crew", sleeve: 0.3, hem: -0.05, fit: 0.014, color: 0x2a3550, color2: 0xf6d24a, fabric: "cotton", print: 1 },
+      { kind: "bottom", style: "jeans", waist: 0.8, leg: 1.0, fit: 0.018, color: 0x3d4a63, color2: 0xb88a3a, fabric: "denim" },
+      { kind: "shoes", style: "sneaker", color: 0xf0f0ee, color2: 0xe0e0dc }] },
+    { name: "Kurta pyjama", who: "male", pieces: [
+      { kind: "top", style: "tee", neck: "v", vDepth: 0.13, sleeve: 0.92, hem: -0.95, fit: 0.03, color: 0xefe2c4, color2: 0xb48a3c, fabric: "cotton", print: 0 },
+      { kind: "bottom", style: "trousers", waist: 0.8, leg: 0.97, fit: 0.03, color: 0xf4f0e6, fabric: "cotton" },
+      { kind: "shoes", style: "sandal", color: 0x5a3b26, color2: 0x5a3b26 }] },
+    { name: "Hoodie & joggers", who: "male", pieces: [
+      { kind: "top", style: "hoodie", neck: "crew", sleeve: 1.02, hem: 0.02, fit: 0.042, color: 0x3a4a5c, fabric: "fleece" },
+      { kind: "bottom", style: "joggers", waist: 0.6, leg: 0.97, fit: 0.024, cuff: true, color: 0x26282c, fabric: "fleece" },
+      { kind: "shoes", style: "sneaker", color: 0xf4f4f2, color2: 0xe9e9e6 }] }
   ];
 
   /* ------------------------------------------------------------ body map */
@@ -929,6 +947,22 @@ LVS.Wardrobe = (function () {
   }
 
   /* ------------------------------------------------------------- build */
+  /* The anatomy the game's own bodies have as meshes of their own ("SkinGenital", "SkinAnus":
+     Naina, Zara, Carol, the Male, the N6 grown-ups) stands off the skin, so the skin under the
+     clothes hiding it is not enough: under a bottom, a skirt, a saree, a bikini bottom or a
+     garment from a file it is not drawn at all (as the city's people's: js/06d-population.js), and
+     it comes back only when the clothes come off. */
+  var ANATOMY = /^(SkinGenital|SkinAnus)$/, COVERS = { bottom: 1, skirt: 1, saree: 1, bikiniBottom: 1 };
+  function coverAnatomy(rig, outfit) {
+    if (!rig.root) return;
+    var cov = !!outfit && (outfit.pieces || []).some(function (pc) { return COVERS[pc.kind] || (pc.kind === "glb" && pc.part !== "shoes"); });
+    rig.root.traverse(function (o) {
+      if (!o.isMesh || o.userData.isCloth || !o.material || Array.isArray(o.material) || !ANATOMY.test(o.material.name || "")) return;
+      if (cov) { if (o.visible) { o.visible = false; o.userData.lvsCovered = true; } }
+      else if (o.userData.lvsCovered) { o.visible = true; o.userData.lvsCovered = false; }
+    });
+  }
+
   function removeCloth(rig) {
     if (rig._cloth) rig._cloth.forEach(function (c) {
       if (c.parent) c.parent.remove(c);
@@ -941,6 +975,7 @@ LVS.Wardrobe = (function () {
     rig._cloth = [];
     rig._sareeOn = false;    // 🥻 (her stance: js/08-animator.js)
     rig._outfit = null;      // she wears nothing now ("None"): nothing may put the last outfit back
+    coverAnatomy(rig, null);
     if (LVS.GlbCloth) LVS.GlbCloth.clear(rig);
     // nothing hidden any more: the body, its parts and the skin pieces round it
     if (rig.root) skinMeshes(rig).forEach(function (o) {
@@ -1035,6 +1070,102 @@ LVS.Wardrobe = (function () {
     }
     return new THREE.BufferAttribute(out, 3);
   }
+  /* The small openings in a body's skin (where anatomy made as its own mesh fills it: the game's
+     own bodies, js/06d-population.js) as loops of its vertices, once per body. A garment made from
+     her surface that covers the whole of one is closed over it: cloth has no holes. */
+  function skinHoles(geo, mp) {
+    if (mp._holes) return mp._holes;
+    var A = weldAdj(geo, mp), rep = new Int32Array(A.cnt).fill(-1), pos = geo.attributes.position, idx = geo.index.array, E = new Map(), i, t, e;
+    for (i = 0; i < A.wid.length; i++) if (rep[A.wid[i]] < 0) rep[A.wid[i]] = i;
+    for (t = 0; t < idx.length; t += 3) for (e = 0; e < 3; e++) {
+      var a = A.wid[idx[t + e]], b = A.wid[idx[t + (e + 1) % 3]], k = a < b ? a * A.cnt + b : b * A.cnt + a;
+      E.set(k, (E.get(k) || 0) + 1);
+    }
+    var nx = {}, odd = {};
+    E.forEach(function (c, k) {
+      if (c !== 1) return;
+      var a = Math.floor(k / A.cnt), b = k % A.cnt;
+      [a, b].forEach(function (v, s) { var o = s ? a : b; if (!nx[v]) nx[v] = [o]; else if (nx[v].length < 2) nx[v].push(o); else odd[v] = 1; });
+    });
+    var seen = {}, loops = [], v3 = new THREE.Vector3(), bb = new THREE.Box3();
+    Object.keys(nx).forEach(function (s0) {
+      var st = +s0; if (seen[st] || odd[st] || nx[st].length !== 2) return;
+      var loop = [st], prev = st, cur = nx[st][0], ok = true; seen[st] = 1;
+      while (cur !== st) {
+        if (seen[cur] || odd[cur] || !nx[cur] || nx[cur].length !== 2 || loop.length > 600) { ok = false; break; }
+        seen[cur] = 1; loop.push(cur);
+        var nxt = nx[cur][0] === prev ? nx[cur][1] : nx[cur][0]; prev = cur; cur = nxt;
+      }
+      if (!ok || loop.length < 3) return;
+      bb.makeEmpty(); loop.forEach(function (w) { bb.expandByPoint(v3.fromBufferAttribute(pos, rep[w])); });
+      if (bb.getSize(v3).length() < 0.45) loops.push(loop.map(function (w) { return rep[w]; }));
+    });
+    mp._holes = loops;
+    return loops;
+  }
+  // close the openings a piece covers all round, zigzag from both ends of the loop (the loops closed)
+  function capHoles(geo, mp, cut, keep) {
+    if (!geo.index) return [];
+    var capped = [];
+    skinHoles(geo, mp).forEach(function (L) {
+      for (var q = 0; q < L.length; q++) if (!(cut[L[q]] > 0)) return;
+      var lo = 0, hi = L.length - 1, up = true;
+      while (hi - lo >= 2) {
+        if (up) { keep.push(L[lo], L[lo + 1], L[hi]); lo++; } else { keep.push(L[lo], L[hi - 1], L[hi]); hi--; }
+        up = !up;
+      }
+      capped.push(L);
+    });
+    return capped;
+  }
+  // and the cloth round them drawn smooth (it bridges the dip, never follows the skin into it)
+  function smoothOpenings(geo, mp, puffed, loops, caps) {
+    var A = weldAdj(geo, mp), pos = geo.attributes.position, nrm = geo.attributes.normal, n = pos.count, W = new Float32Array(A.cnt), i, c, X = {};
+    // (across the opening too: its rim is pulled to the other side as much as out to the cloth round it)
+    for (i = 0; i < caps.length; i += 3) for (var e = 0; e < 3; e++) {
+      var a = A.wid[caps[i + e]], b = A.wid[caps[i + (e + 1) % 3]];
+      (X[a] = X[a] || []).push(b); (X[b] = X[b] || []).push(a);
+    }
+    // a band 3 cm wide round each rim (by the distance to the rim's nearest point)
+    var R = new Float32Array(n).fill(1);
+    loops.forEach(function (L) {
+      var cx = 0, cy = 0, cz = 0, r = 0;
+      L.forEach(function (v) { cx += pos.getX(v); cy += pos.getY(v); cz += pos.getZ(v); });
+      cx /= L.length; cy /= L.length; cz /= L.length;
+      L.forEach(function (v) { r = Math.max(r, Math.hypot(pos.getX(v) - cx, pos.getY(v) - cy, pos.getZ(v) - cz)); });
+      for (i = 0; i < n; i++) {
+        var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        if (Math.hypot(x - cx, y - cy, z - cz) > r + 0.03) continue;
+        for (var q = 0; q < L.length; q++) R[i] = Math.min(R[i], Math.hypot(x - pos.getX(L[q]), y - pos.getY(L[q]), z - pos.getZ(L[q])));
+        if (R[i] < 0.03) W[A.wid[i]] = Math.max(W[A.wid[i]], smooth01(0.03, 0.012, R[i]));
+      }
+    });
+    var off = new Float32Array(n);
+    for (i = 0; i < n; i++) if (W[A.wid[i]]) off[i] = (puffed[i * 3] - pos.getX(i)) * nrm.getX(i) + (puffed[i * 3 + 1] - pos.getY(i)) * nrm.getY(i) + (puffed[i * 3 + 2] - pos.getZ(i)) * nrm.getZ(i);
+    var P = new Float32Array(A.cnt * 3), cnt = new Float32Array(A.cnt);
+    for (i = 0; i < n; i++) { c = A.wid[i]; P[c * 3] += puffed[i * 3]; P[c * 3 + 1] += puffed[i * 3 + 1]; P[c * 3 + 2] += puffed[i * 3 + 2]; cnt[c]++; }
+    for (c = 0; c < A.cnt; c++) if (cnt[c]) { P[c * 3] /= cnt[c]; P[c * 3 + 1] /= cnt[c]; P[c * 3 + 2] /= cnt[c]; }
+    var Q = new Float32Array(P);
+    for (var it = 0; it < 24; it++) {
+      for (c = 0; c < A.cnt; c++) {
+        var nb = X[c] ? A.nb[c].concat(X[c]) : A.nb[c], w = W[c] * 0.5; if (!w || !nb.length) continue;
+        var sx = 0, sy = 0, sz = 0;
+        for (var k = 0; k < nb.length; k++) { sx += P[nb[k] * 3]; sy += P[nb[k] * 3 + 1]; sz += P[nb[k] * 3 + 2]; }
+        Q[c * 3] = P[c * 3] + (sx / nb.length - P[c * 3]) * w;
+        Q[c * 3 + 1] = P[c * 3 + 1] + (sy / nb.length - P[c * 3 + 1]) * w;
+        Q[c * 3 + 2] = P[c * 3 + 2] + (sz / nb.length - P[c * 3 + 2]) * w;
+      }
+      P.set(Q);
+    }
+    for (i = 0; i < n; i++) {
+      c = A.wid[i]; if (!W[c]) continue;
+      var px = P[c * 3], py = P[c * 3 + 1], pz = P[c * 3 + 2];
+      // away from the rim never deeper than it was made (the layers under it stay under it)
+      var d = (px - pos.getX(i)) * nrm.getX(i) + (py - pos.getY(i)) * nrm.getY(i) + (pz - pos.getZ(i)) * nrm.getZ(i);
+      if (R[i] > 0.012 && d < off[i]) { px += nrm.getX(i) * (off[i] - d); py += nrm.getY(i) * (off[i] - d); pz += nrm.getZ(i) * (off[i] - d); }
+      puffed[i * 3] = px; puffed[i * 3 + 1] = py; puffed[i * 3 + 2] = pz;
+    }
+  }
   function shellPiece(rig, body, j, mp, pc, field, hide) {
     var geo = body.geometry, pos = geo.attributes.position, nrm = geo.attributes.normal, n = pos.count;
     var cut = new Float32Array(n), any = false;
@@ -1048,6 +1179,7 @@ LVS.Wardrobe = (function () {
       var a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
       if (cut[a] > 0 || cut[b] > 0 || cut[c] > 0) keep.push(a, b, c);
     }
+    var k0 = keep.length, capped = pc.kind === "bottom" || pc.kind === "bikiniBottom" ? capHoles(geo, mp, cut, keep) : [];   // (what goes over the hips)
     var fit = pc.fit !== undefined ? pc.fit : 0.006, flare = pc.flare || 0;
     var puffed = new Float32Array(n * 3);
     for (var v = 0; v < n; v++) {
@@ -1063,7 +1195,8 @@ LVS.Wardrobe = (function () {
       puffed[v * 3 + 1] = pos.getY(v) + nrm.getY(v) * f * yk;
       puffed[v * 3 + 2] = pos.getZ(v) + nrm.getZ(v) * f;
     }
-    var smoothed = pc.kind === "top" || pc.kind === "bikiniTop" || pc.kind === "sash";
+    if (capped.length) smoothOpenings(geo, mp, puffed, capped, keep.slice(k0));
+    var smoothed = pc.kind === "top" || pc.kind === "bikiniTop" || pc.kind === "sash" || capped.length > 0;   // (its own normals over a closed opening too)
     if (pc.kind === "top" || pc.kind === "sash") smoothChest(geo, mp, j, puffed, 1.0, pc.kind === "sash" ? 45 : 30);
     else if (pc.kind === "bikiniTop") smoothChest(geo, mp, j, puffed, 1.0, 8);
     var g = new THREE.BufferGeometry();
@@ -1236,6 +1369,7 @@ LVS.Wardrobe = (function () {
     });
     geo.attributes.aHide.needsUpdate = true;
     spreadHide(D);
+    coverAnatomy(rig, outfit);
     if (LVS.FashionStudio) LVS.FashionStudio.onDress(rig);   // her saved nails and makeup (js/05e-fashionstudio.js)
   }
 

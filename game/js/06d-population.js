@@ -28,7 +28,8 @@ LVS.Population = (function () {
   var KINDS = {};
   function addKind(id, b, kind) {
     KINDS[id] = { file: b.file, parts: b.parts && b.parts.length ? b.parts : null, h: b.h || 1.7, kind: kind,
-      adultWoman: !!(b.own && kind === "woman"), child: KIDS.kindIsChild(kind),
+      // a grown-up's body made with its own textured skin, rig and keys (Naina, Zara, Carol, the Male)
+      ownBody: !!(b.own && (kind === "woman" || kind === "man")), child: KIDS.kindIsChild(kind),
       // 👪 a body from a 3D character loaded in 👥 Cast (js/06y-citizens.js): its own clothes if it came with them
       cast: b.cast || null, ownClothes: !!(b.cast && !b.bare) };
   }
@@ -301,8 +302,24 @@ LVS.Population = (function () {
     src.traverse(function (o) { if (o.isMesh && o.userData.lookOrig) o.geometry = o.userData.lookOrig.geo; });   // (the model as made, not a look put on it)
     return Promise.resolve(src);
   }
-  /* a copy of a rig: own skeleton (one for all its meshes), shared meshes */
+  /* a copy of a rig: own skeleton (one for all its meshes), shared meshes.
+     ownGeometry: the body gets a geometry of its own (an outfit's template: it hides the skin under
+     the clothes); "light" (the own bodies, js/06a-bodies.js own: their shape keys are big): one that
+     keeps the body's points, weights and shape keys (not copied) with its own triangles, and its own
+     hidden skin (aHide) from the wardrobe */
   function parallel(a, b, fn) { fn(a, b); for (var i = 0; i < a.children.length; i++) parallel(a.children[i], b.children[i], fn); }
+  function lightGeo(g) {
+    var n = new THREE.BufferGeometry();
+    Object.keys(g.attributes).forEach(function (k) { if (k !== "aHide") n.setAttribute(k, g.attributes[k]); });
+    Object.keys(g.morphAttributes).forEach(function (k) { n.morphAttributes[k] = g.morphAttributes[k].slice(); });
+    n.morphTargetsRelative = g.morphTargetsRelative;
+    if (g.index) n.setIndex(new THREE.BufferAttribute(g.index.array.slice(), 1));
+    g.groups.forEach(function (gr) { n.addGroup(gr.start, gr.count, gr.materialIndex); });
+    n.name = g.name; n.userData = g.userData;
+    if (g.boundingBox) n.boundingBox = g.boundingBox.clone();
+    if (g.boundingSphere) n.boundingSphere = g.boundingSphere.clone();
+    return n;
+  }
   function cloneRig(rig, ownGeometry) {
     var root = THREE.SkeletonUtils.clone(rig.root), map = new Map();
     parallel(rig.root, root, function (a, b) { map.set(a, b); });
@@ -321,7 +338,8 @@ LVS.Population = (function () {
       else if (!body || (o.material && o.material.name === "Skin")) body = o;
     });
     if (body) {
-      if (ownGeometry) body.geometry = body.geometry.clone();
+      if (ownGeometry === "light") body.geometry = lightGeo(body.geometry);
+      else if (ownGeometry) body.geometry = body.geometry.clone();
       r.skeleton = body.skeleton;
       root.traverse(function (o) { if (o.isSkinnedMesh && o !== body) o.bind(body.skeleton, o.bindMatrix); });
     }
@@ -335,7 +353,7 @@ LVS.Population = (function () {
     if (templates[key]) return templates[key];
     var K = kinds[k];
     if (KINDS[k].ownClothes) { templates[key] = cloneRig(K.rig, false); templates[key].ankOffL = null; return templates[key]; }   // 👪 dressed as it came
-    var t = cloneRig(K.rig, true);
+    var t = cloneRig(K.rig, KINDS[k].ownBody ? "light" : true);
     LVS.Wardrobe.dress(t, K.joints, OUT[k][oi]);
     t.ankOffL = null;
     // skin under the clothes is never seen: drop those triangles from this outfit's body
@@ -345,18 +363,20 @@ LVS.Population = (function () {
       for (var q = 0; q < ia.length; q += 3) if (!(h[ia[q]] > 0.5 && h[ia[q + 1]] > 0.5 && h[ia[q + 2]] > 0.5)) keep.push(ia[q], ia[q + 1], ia[q + 2]);
       g.setIndex(keep);
     }            // no leg-clearance pass for the crowd (cheaper; the base bodies don't need it)
-    // the women's bodies are dense: each garment keeps only the vertices it uses
-    if (KINDS[k].adultWoman) t.root.traverse(function (o) { if (o.isSkinnedMesh && o.userData.isCloth && !o.userData.glbCloth) compact(o); });
+    // the own bodies are dense: each garment keeps only the vertices it uses
+    if (KINDS[k].ownBody) t.root.traverse(function (o) { if (o.isSkinnedMesh && o.userData.isCloth && !o.userData.glbCloth) compact(o); });
+    // and so does the body (what the clothes don't hide), its face apart (js/06d below: ownParts)
+    if (KINDS[k].ownBody && t.body) ownParts(k, t);
     templates[key] = t;
     return t;
   }
 
-  /* skin and hair in a person's own colours. The women's bodies have a
-     real skin texture: a narrower tone range with a slight warm or cool
-     cast, and hair from black through dark brown to henna. */
+  /* skin and hair in a person's own colours. The own bodies (Naina, Zara,
+     Carol, the Male) have a real skin texture: a narrower tone range with a
+     slight warm or cool cast, and hair from black through dark brown to henna. */
   var HAIRS = [[0.75, 0.72, 0.7], [0.95, 0.85, 0.78], [1.05, 0.88, 0.75], [1.2, 0.85, 0.7], [0.85, 0.82, 0.8]];
   function tintPart(o, form, skin, grey, seed, r) {
-    var nm = o.material.name || "", W = KINDS[form] && KINDS[form].adultWoman;
+    var nm = o.material.name || "", W = KINDS[form] && KINDS[form].ownBody;
     if (nm === "Skin" || (W && /^Skin/.test(nm))) {
       o.material = copyMat(o.material);
       if (!W) { o.material.color.setScalar(skin); return; }
@@ -373,12 +393,12 @@ LVS.Population = (function () {
     }
   }
 
-  function compact(o) {
+  function compact(o, always) {
     var g = o.geometry, ix = g.index;
     if (!ix || !g.attributes.position) return;
     var n = g.attributes.position.count, map = new Int32Array(n).fill(-1), used = 0, ia = ix.array;
     for (var i = 0; i < ia.length; i++) if (map[ia[i]] < 0) map[ia[i]] = used++;
-    if (used > n * 0.7) return;
+    if (used > n * (always ? 0.98 : 0.7)) return;
     var ng = new THREE.BufferGeometry(), back = new Int32Array(used);
     for (var v = 0; v < n; v++) if (map[v] >= 0) back[map[v]] = v;
     var pick = function (a) {
@@ -396,6 +416,90 @@ LVS.Population = (function () {
     ng.userData = g.userData;
     ng.computeBoundingSphere();
     o.geometry = ng;
+  }
+
+  /* The own bodies (Naina, Zara, Carol, the Male) carry their face keys on the whole body, and the
+     graphics card holds every key over every point of a mesh, once per mesh (about 70 MB a body).
+     So each outfit's body (what its clothes don't hide) is made of two meshes, as the women's
+     bodies of before were made in their files:
+     - the face and head (the triangles any face key moves), in a copy of the skin named "SkinFace"
+       (tinted alike), with every key that moves it: one for all the outfits of that body;
+     - the rest, its own for the outfit, with only the keys that move a point it still has (Breath,
+       the arms', the fix-up keys where the skin shows …).
+     The same points, weights and keys as the body as made: nothing moves differently, no seam. A
+     key a mesh leaves out moves nothing of it (skin under the clothes is not drawn at all); the
+     other parts of the body (face parts, teeth, the anatomy …) keep all their keys. */
+  // the face's keys (never one of the body's: anatomy, glutes, fix-up keys), and only points above the shoulders
+  var FACE_KEY = /blink|wink|jaw|mouth|smile|frown|brow|eye|lid|lip|cheek|tongue|nose|sneer|pucker|kiss|pout|squint|viseme|^v_|happy|sad|angry|surprise|fear|disgust|tease|contempt|smirk|think/i;
+  var NOT_FACE = /anus|anal|labia|vulva|vagin|genital|cervix|clit|penis|shaft|scrot|testic|foreskin|glute|butt|breast|nipple|groin|fix_|spread|raise|arm_|leg_|foot|breath/i;
+  var HEAD_Y = 0.82;            // of the body's height: the head and neck only
+  var faceVerts = {}, headGeos = {};
+  function faceOf(k, g) {
+    if (faceVerts[k] && faceVerts[k].length === g.attributes.position.count) return faceVerts[k];
+    var n = g.attributes.position.count, F = new Uint8Array(n), mp = g.morphAttributes.position || [], P = g.attributes.position, top = -1e9, v;
+    for (v = 0; v < n; v++) if (P.getY(v) > top) top = P.getY(v);
+    var y0 = top * HEAD_Y;
+    mp.forEach(function (a) {
+      if (!FACE_KEY.test(a.name || "") || NOT_FACE.test(a.name || "") || a.itemSize !== 3) return;
+      var arr = a.array;
+      for (var i = 0; i < n; i++) if (!F[i] && P.getY(i) > y0 && (Math.abs(arr[i * 3]) > TRIM_TOL || Math.abs(arr[i * 3 + 1]) > TRIM_TOL || Math.abs(arr[i * 3 + 2]) > TRIM_TOL)) F[i] = 1;
+    });
+    faceVerts[k] = F;
+    return F;
+  }
+  function ownParts(k, t) {
+    var body = t.body, g = body.geometry, ix = g.index;
+    if (!ix || !g.morphTargetsRelative || !g.morphAttributes.position || !body.parent || Array.isArray(body.material)) { compact(body, true); trimKeys(body); return; }
+    var F = faceOf(k, g), ia = ix.array, head = [], rest = [], h = 0;
+    for (var q = 0; q < ia.length; q += 3) {
+      var a = ia[q], b = ia[q + 1], c = ia[q + 2];
+      if (F[a] || F[b] || F[c]) { head.push(a, b, c); h = (h * 31 + a * 7 + b * 3 + c) % 1000000007; } else rest.push(a, b, c);
+    }
+    if (head.length) {
+      var hk = k + "|" + head.length + ":" + h, hg = headGeos[hk];
+      if (!hg) {
+        var tm = new THREE.Mesh(lightGeo(g));
+        tm.geometry.setIndex(head);
+        compact(tm, true); trimKeys(tm); hg = tm.geometry;
+        hg.setAttribute("aHide", new THREE.BufferAttribute(new Float32Array(hg.attributes.position.count), 1));   // (nothing of the face is under the clothes)
+        headGeos[hk] = hg;
+      }
+      var mat = copyMat(body.material); mat.name = "SkinFace";
+      var hm = new THREE.SkinnedMesh(hg, mat);
+      hm.name = body.name; hm.userData = Object.assign({}, body.userData, { headPart: true });
+      hm.position.copy(body.position); hm.quaternion.copy(body.quaternion); hm.scale.copy(body.scale);
+      hm.castShadow = body.castShadow; hm.receiveShadow = body.receiveShadow; hm.frustumCulled = body.frustumCulled;
+      body.parent.add(hm);
+      hm.bindMode = body.bindMode; hm.bind(body.skeleton, body.bindMatrix);
+      var d0 = body.morphTargetDictionary || {};
+      for (var nm in hm.morphTargetDictionary) if (d0[nm] !== undefined) hm.morphTargetInfluences[hm.morphTargetDictionary[nm]] = body.morphTargetInfluences[d0[nm]] || 0;   // (the file's rest values)
+      if (t.skinnedMeshes) t.skinnedMeshes = t.skinnedMeshes.concat([hm]);
+      g.setIndex(rest);
+    }
+    compact(body, true); trimKeys(body);
+  }
+  /* a mesh keeps only the shape keys that move a point it still has */
+  var TRIM_TOL = 1e-5;          // metres (the body as the game sizes it, 1.75 m tall)
+  function trimKeys(o) {
+    var g = o.geometry, mp = g.morphAttributes.position, ix = g.index;
+    if (!mp || !mp.length || !ix || !g.morphTargetsRelative) return;
+    var n = g.attributes.position.count, used = new Uint8Array(n), ia = ix.array, i;
+    for (i = 0; i < ia.length; i++) used[ia[i]] = 1;
+    var keep = mp.map(function (a) {
+      var arr = a.array, k = a.itemSize;
+      for (var v = 0; v < n; v++) {
+        if (!used[v]) continue;
+        for (var c = 0; c < 3; c++) { var x = arr[v * k + c]; if (x > TRIM_TOL || x < -TRIM_TOL) return true; }
+      }
+      return false;
+    });
+    if (keep.every(Boolean)) return;
+    var mn = g.morphAttributes.normal;
+    g.morphAttributes.position = mp.filter(function (a, ti) { return keep[ti]; });
+    if (mn) g.morphAttributes.normal = mn.filter(function (a, ti) { return keep[ti]; });
+    var d0 = o.morphTargetDictionary || {}, w0 = o.morphTargetInfluences || [];
+    o.updateMorphTargets();
+    for (var nm in o.morphTargetDictionary) if (d0[nm] !== undefined) o.morphTargetInfluences[o.morphTargetDictionary[nm]] = w0[d0[nm]] || 0;   // (the file's rest values stay on)
   }
 
   function copyMat(m) {
@@ -423,8 +527,8 @@ LVS.Population = (function () {
         return;
       }
       tintPart(o, kind, skin, grey, seed, r);
-      // under a bottom, skirt or saree the anatomy of the women's bodies is never seen: not drawn
-      if (o.material.name === "SkinGenital" && covered) o.visible = false;
+      // under a bottom, skirt or saree the anatomy of the own bodies is never seen: not drawn
+      if ((o.material.name === "SkinGenital" || o.material.name === "SkinAnus") && covered) o.visible = false;
     });
     rig.root.userData.keySeed = seed;         // the women's bodies: their own face (js/06t-women.js)
     return rig;

@@ -1,4 +1,5 @@
 LVS.AutoRigger = (function () {
+  var IDENT4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];       // (a mesh not moved from where it was loaded)
   var BONE_NAMES = ["Hips","Spine","Head","L Clav","L Arm","L Forearm","R Clav","R Arm","R Forearm","L Thigh","L Shin","R Thigh","R Shin"];
   var COMPAT_BONES = [
     [0, 1, 9, 11], [1, 0, 2, 3, 6], [2, 1],
@@ -1233,10 +1234,14 @@ LVS.AutoRigger = (function () {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.isWeightOverlay) return;
       meshNo++;
       var geo = o.geometry.clone();
+      // the shape keys of a mesh as it was loaded (not moved, not turned): the model's own offsets, not a
+      // copy of them (an own body's keys are 70 MB and more; nothing writes into a model's keys)
+      var sameKeys = !flipped && !!geo.morphAttributes.position && o.matrixWorld.elements.every(function (x, i) { return x === IDENT4[i]; });
+      if (sameKeys) Object.keys(o.geometry.morphAttributes).forEach(function (k) { geo.morphAttributes[k] = o.geometry.morphAttributes[k].slice(); });
       geo.applyMatrix4(o.matrixWorld);
       if (flipped) geo.rotateY(Math.PI);
       // shape keys turn with the mesh
-      if (geo.morphAttributes.position && LVS.Character.morphXform) {
+      if (geo.morphAttributes.position && LVS.Character.morphXform && !sameKeys) {
         var mm3 = new THREE.Matrix3().setFromMatrix4(o.matrixWorld);
         if (flipped) mm3.premultiply(new THREE.Matrix3().set(-1, 0, 0, 0, 1, 0, 0, 0, -1));
         LVS.Character.morphXform(geo, mm3, 1);

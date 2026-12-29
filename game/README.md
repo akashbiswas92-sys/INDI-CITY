@@ -1578,7 +1578,8 @@ couple.
 |---|---|---|
 | Zara | women 18–30 | `women/zara.glb` (ponytail) |
 | Naina | women 31–45 | `women/naina.glb` (bun) |
-| Carol | women 46–55 | a copy of Naina |
+| Carol | women 46–55 | `women/carol.glb` (bun) |
+| Male | some men 18–45 (3 in 10) | `men/male.glb` (his hair and beard) |
 | Beta | men 18–30 | a copy of the default man |
 | Alpha | men 31–45 | a copy of the default man |
 | Gramps | men 46–55 | a copy of the default man |
@@ -1602,8 +1603,8 @@ couple.
   grown-up's line never is), it's only used if its file is the base boy or
   girl or in `assets/people/kids/`, and a model with adult anatomy
   (materials named Genital, Groin, Nipple or Breast) is refused when it
-  loads. The cast's 3D characters (Zia, Ria, Anya, Naina, Zara, and the six
-  below) are grown-ups and are never children's bodies.
+  loads. The cast's 3D characters (Zia, Ria, Anya, Naina, Zara, Carol, the
+  Male, and the six below) are grown-ups and are never children's bodies.
 - **In the game:** 👥 Cast → a resident shows their age and 🧍 body.
 - **Six grown-ups in their own clothes** (`assets/people/n6`, lines in
   `js/06c-cast.js` DEFS): **Teal** (a woman in a teal tunic and jeans,
@@ -1640,24 +1641,28 @@ The four default bodies in `assets/people/base` (man, woman, boy, girl):
   height, build, skin tone and hair colour (see Ages below).
 - **Adults:** smooth, unclothed base bodies under their clothes, with no
   genital detail.
-- **Naina and Zara** (`assets/people/women`, `js/06t-women.js`): two
-  supplied women's bodies, Naina in her 40s and Zara in her 20s. Once the
-  town is running, they load in the background. Then the grown women change
-  into theirs by age (the table above: Zara 18–30, Naina 31–45, Carol 46–55).
-  - **Who wears them:** only adult women. Children, girls and babies never
-    do.
-  - **Hair:** as residents, Zara wears a ponytail and Naina a bun. In
-    👥 Cast both can be loaded as playable characters; they come with all
-    their hair styles and start in a bun. 💇 Hair Studio → Hairstyle
-    switches between Bald, Bun, Ponytail and Open (heavy: 73k vertices) any
-    time, saved per character.
+- **Naina, Zara, Carol and the Male** (`assets/people/women`,
+  `assets/people/men`, `js/06t-women.js`): the game's own bodies, Naina in
+  her 40s, Zara in her 20s, Carol in her 50s and the Male, a grown man.
+  Once the town is running, they load in the background. Then the grown
+  women change into theirs by age (the table above: Zara 18–30, Naina
+  31–45, Carol 46–55), and 3 in 10 men of 18–45 into the Male's.
+  - **Who wears them:** only grown-ups. Children, girls, boys and babies
+    never do.
+  - **Hair:** as residents, Zara wears a ponytail, Naina and Carol a bun,
+    the Male his hair and beard. In 👥 Cast all four can be loaded as
+    playable characters, dressed by the wardrobe (the Male has four
+    outfits of his own); the women come with all their hair styles and
+    start in a bun. 💇 Hair Studio → Hairstyle switches between Bald, Bun,
+    Ponytail and Open (heavy: 73k vertices) any time, saved per character.
   - **What is kept:**
-    - the full body rig (71 bones: body, fingers, pelvis and 17 controller
-      bones) and its skin weights;
-    - all 75 of their own animations (walk, run, swim, climb, fight, sit,
-      lie down, carry, talk …);
-    - their shape keys: 59 face keys (moods, brows, eyes, mouth, the 15
-      speech shapes), 4 eye-look keys, and Breath on the body.
+    - the full body rig (163 bones on the women, 59 on the Male: body,
+      fingers and face) and its skin weights;
+    - all of their own animations (71–74: walk, run, swim, climb, fight,
+      sit, lie down, carry, talk …);
+    - their shape keys (95–116): about 60 face keys (moods, brows, eyes,
+      mouth, the 15 speech shapes), Breath, and the body's corrective keys
+      (driven by its bones only: `js/08e-correctives.js`).
   - **They live their day with their own clips** (`js/06v-ownmoves.js`):
     - standing: Idle, and now and then Look_Around;
     - walking and running: Walk and Run_Loop;
@@ -1724,16 +1729,28 @@ The four default bodies in `assets/people/base` (man, woman, boy, girl):
     warm or cool cast), hair colour (black to henna), and a resting face
     from a few keys set a little (cheeks, mouth corners, brows, nose, eyes).
     Her features, rig, weights and the way she moves stay the body's own.
-  - **Anatomy:** the bodies include anatomical detail, kept at rest and
-    weighted to the hips. It is not drawn under a resident's bottom, skirt
-    or saree. Its rig (the posing bones) and its shape keys are not
-    included.
+  - **Anatomy:** the bodies include anatomical detail, kept at rest. It is
+    not drawn under a bottom, skirt or saree (a resident's or a played
+    character's), and the clothes close over the opening in the skin
+    under it. Its shape keys stay at the file's rest and nothing (AI,
+    skills, randomness) drives them.
   - **Shape keys in the 🎞 Keyframe Studio:** while you play one of them,
     every key is a slider (🔑 groups), keyed on the timeline with the pose
     and saved as an action.
-  - **The models are prepared by** `tools/prepare-women.mjs`: bones renamed
-    to the Mixamo names the game reads, hair as separate files, the face
-    keys on a face mesh of their own, textures as WebP.
+  - **The files** are used as they come (bones with their own names; the
+    game reads them by its rig map), hair and beard as separate files.
+    Their materials (`model`, `face_parts`, `genital_va`, `genitals`,
+    `groin_skin`, `anus_int`, `hair*`) are read under the game's names
+    (Skin, FaceParts, SkinGenital, SkinGroin, SkinAnus, Hair:
+    `js/05-character.js` loadParts). Their notes: `women/NZC_NOTES.txt`.
+  - **Memory:** the city's people share one copy of each body's keys;
+    each dressed copy keeps only the skin its clothes leave showing, and
+    only the keys that move it, with the face's keys on a small head part
+    of its own (`js/06d-population.js` ownParts).
+  - **Swapped in 2026-12:** Naina and Zara are new models (they replaced
+    the earlier pair, which had a Mixamo rig and were prepared by a tool
+    of their own, now gone); Carol has her own body (she was a copy of
+    Naina); the Male is new, beside the default man (`base/man.glb`).
 - **Children:** their clothes are painted on the body as well as worn,
   and the game never undresses them.
 
@@ -2551,7 +2568,7 @@ new shape: a taller body or a bigger head carries its horns and tail along.)
 | Tree (`island_tree_02`), AC unit, roller shutter, bench, utility box, manhole cover | [Poly Haven](https://polyhaven.com) | CC0 |
 | People (`assets/people/`) | Microsoft Rocketbox avatar library | MIT |
 | District residents (`assets/people/base/`) | MakeHuman base mesh and targets | CC0 |
-| Naina and Zara, with their hair (`assets/people/women/`) | Supplied by the project owner (prepared by `tools/prepare-women.mjs`) | Their own |
+| Naina, Zara and Carol, with their hair (`assets/people/women/`), and the Male with his hair and beard (`assets/people/men/`) | Supplied by the project owner | Their own |
 | Teal, Saree, Anarkali, Pagri, Kurta and Leather (`assets/people/n6/`) | Built in this project on the Naina, Zara and Carol bodies and the project's men, their clothes, hair and headwear cut from the user's own Meshy models (details in `assets/people/n6/N6_README.txt`) | the user's |
 | The residents' dastar (Sikh turban): used as a reference | "Sikh Turban" by harshkumar4756 ([Sketchfab](https://sketchfab.com)) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Hero base mesh, morph targets, eyes (`assets/hero.glb`) | [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 |

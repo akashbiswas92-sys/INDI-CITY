@@ -13,15 +13,17 @@
      sex     "f" or "m"
      from/to the ages (inclusive) that wear it
      file    the model, under assets/people/
-     parts   pieces loaded with it (the women's bodies' hair), optional
+     parts   pieces loaded with it (the hair, the Male's beard), optional
      h       its standing height in metres (each person is a little taller or shorter)
      own     true for a body with its own full rig, face keys and clips (Naina,
-             Zara): its face is driven by js/06t-women.js
+             Zara, Carol, the Male): its face is driven by js/06t-women.js
      child   true for a child's body
      share   the part of the people of that sex and age who wear it, 0-1 (1 = all)
 
-   Two lines may use the same file (Carol is a copy of Naina until she has a
-   model of her own): it's loaded only once.
+   Two lines may use the same file (Beta, Alpha and Gramps are the default
+   man): it's loaded only once. A line with a share under 1 comes first: the
+   rest of its ages go on to the next line that fits (the Male, then Beta or
+   Alpha).
    Everyone no line covers wears the default body of their kind (DEFAULTS).
 
    🛡 CHILDREN (a hard rule, checked in code): a child's body must come with
@@ -51,11 +53,12 @@ LVS.Bodies = (function () {
     girl:  { file: "base/girl.glb",  h: 1.24 }
   };
   var SLOTS = [
-    // grown women
-    { id: "zara",   name: "Zara",   sex: "f", from: 18, to: 30, file: "women/zara.glb",  parts: ["women/zara_hair_ponytail.glb"], h: 1.57, own: true, share: 1 },
-    { id: "naina",  name: "Naina",  sex: "f", from: 31, to: 45, file: "women/naina.glb", parts: ["women/naina_hair_bun.glb"],     h: 1.60, own: true, share: 1 },
-    { id: "carol",  name: "Carol",  sex: "f", from: 46, to: 55, file: "women/naina.glb", parts: ["women/naina_hair_bun.glb"],     h: 1.60, own: true, share: 1 },   // a copy of Naina for now
-    // grown men (copies of the default man for now)
+    // grown women: each with her own body and hair (assets/people/women); h with the hair she wears here
+    { id: "zara",   name: "Zara",   sex: "f", from: 18, to: 30, file: "women/zara.glb",  parts: ["women/zara_hair_ponytail.glb"], h: 1.52, own: true, share: 1 },
+    { id: "naina",  name: "Naina",  sex: "f", from: 31, to: 45, file: "women/naina.glb", parts: ["women/naina_hair_bun.glb"],     h: 1.64, own: true, share: 1 },
+    { id: "carol",  name: "Carol",  sex: "f", from: 46, to: 55, file: "women/carol.glb", parts: ["women/carol_hair_bun.glb"],     h: 1.60, own: true, share: 1 },
+    // grown men: some wear the Male (assets/people/men, his hair and beard); the rest copies of the default man for now
+    { id: "male",   name: "Male",   sex: "m", from: 18, to: 45, file: "men/male.glb", parts: ["men/male_hair.glb", "men/male_beard.glb"], h: 1.60, own: true, share: 0.3 },
     { id: "beta",   name: "Beta",   sex: "m", from: 18, to: 30, file: "base/man.glb", h: 1.70, share: 1 },
     { id: "alpha",  name: "Alpha",  sex: "m", from: 31, to: 45, file: "base/man.glb", h: 1.70, share: 1 },
     { id: "gramps", name: "Gramps", sex: "m", from: 46, to: 55, file: "base/man.glb", h: 1.72, share: 1 },

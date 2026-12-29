@@ -1,11 +1,12 @@
-/* MODULE 6t: THE WOMEN'S BODIES' OWN FACES (Naina, 40s, and Zara, 20s:
-   assets/people/women, made by tools/prepare-women.mjs).
+/* MODULE 6t: THE GAME'S OWN BODIES' FACES (Naina, 40s, Zara, 20s, and Carol,
+   50s: assets/people/women; the Male: assets/people/men).
 
-   These two bodies come with their own shape keys: 59 on the face (jaw,
+   These bodies come with their own shape keys: about 60 on the face (jaw,
    blinks, brows, smiles, moods like Happy, Sad, Angry, Fear, Surprise,
    kisses and pouts, and the 15 mouth shapes of speech, V_aa ... V_U), the
-   same on the teeth and tongue, 4 on the eyes (looking left, right, up,
-   down) and Breath on the body. This module drives them:
+   same on the teeth and tongue, and Breath on the body, all on the one
+   body mesh (the city's people carry the face's keys on a part of their
+   own: js/06d-population.js). This module drives them:
    - for residents wearing one of these bodies: blinking, a smile now and
      then, the lips moving through the speech shapes while they talk, eyes
      glancing about, breathing; eyes shut while they sleep;
@@ -18,8 +19,8 @@
    Each person also has a resting face of their own: a few keys (cheeks,
    mouth corners, brows, nose, upper lip, eyes) set a little, from their
    seed, so no two look the same; the features, rig, weights and the way
-   they move stay the body's own. Only grown women wear these bodies
-   (js/06d-population.js, KINDS.naina / zara). */
+   they move stay the body's own. Only grown-ups wear these bodies
+   (js/06a-bodies.js: lines from 18 up). */
 LVS.Women = (function () {
   // a person's own resting face: [keys, how far each way]
   var LOOK = [
