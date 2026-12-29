@@ -346,8 +346,8 @@ LVS.Emergency = (function () {
   function leave() { if (run) abort(); cases.slice().forEach(better); if (at && C) parkHome(); if (C) sound(0); }
   // those of a call who are out of doors in a real place, for the crowd and the traffic there (js/03zd-citylife.js)
   function folk() {
-    if (!at || !cases.length && !run) return NONE; var L = []; cases.forEach(function (k) { if (k.hide) return; var y = k.w.yaw + Math.PI, d; for (d = 0.2; d < 1.7; d += 0.65) L.push({ x: k.w.x + Math.sin(y) * d, z: k.w.z + Math.cos(y) * d, crossing: true }); });
-    if (run) run.crew.forEach(function (R) { if (!R.ride) L.push({ x: R.x, z: R.z, crossing: true }); }); if (run && S && S.g.visible && !C.speed) L.push({ x: S.x, z: S.z, crossing: true }); return L;
+    if (!at || !cases.length && !run) return NONE; var L = [], d; cases.forEach(function (k) { if (k.hide) return; var y = k.w.yaw + Math.PI; for (d = 0.2; d < 1.7; d += 0.65) L.push({ x: k.w.x + Math.sin(y) * d, z: k.w.z + Math.cos(y) * d, crossing: true }); });
+    if (run) run.crew.forEach(function (R) { if (!R.ride) L.push({ x: R.x, z: R.z, crossing: true }); }); if (run && S && S.g.visible && !C.speed) for (d = -0.75; d < 1; d += 0.75) L.push({ x: S.x + Math.sin(S.yaw) * d, z: S.z + Math.cos(S.yaw) * d, crossing: true }); return L;
   }
   return { leave: leave, folk: folk, extra: function () { return at ? EP().bodies() : 0; }, update: update, late: late, hurt: hurt, nav: nav, walk: walk, free: free, posts: posts, behind: behind, cases: function () { return cases; }, run: function () { return run; }, car: function () { return C; }, ward: function () { return WARD; }, there: there, back: back, stopFor: stopFor, _doors: function (a) { hang(); swing(a); }, BAY: BAY };
 })();
