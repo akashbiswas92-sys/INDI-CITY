@@ -213,13 +213,13 @@ LVS.LocalsData = {
       carts: { kind: "market", label: "the fruit and vegetable carts", at: [[10.2, 252.5, 0], [9.75, 253.67, 2.77], [9.14, 251.74, 0.95], [11.13, 253.45, -2.37], [11.44, 250.87, -0.65], [10.66, 254.66, -2.93], [-1, 244.2, 0], [-0.12, 245.1, -2.37], [-2.26, 244.13, 1.52], [-0.02, 243.4, -0.88], [-1.34, 242.91, 0.26]] }
     },
     families: [
-      { n: "01", surname: "Tripathi", skin: 0.8, home: "tul", k: 1, bhk: 2, off: -18, sea: "steps", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+      { n: "01", surname: "Tripathi", skin: 0.8, home: "tul", k: 1, bhk: 2, off: -25, sea: "steps", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Kamlesh", kind: "man", role: "adult", age: 45, seed: 90101, outfit: "Half sleeves", off: -3, job: { at: "chai", what: "making tea", from: 6.5, to: 15.5, post: 0 } },
         { c: "b", first: "Sudha", kind: "woman", role: "adult", age: 41, seed: 90102, outfit: "Cotton saree", off: 4 },
         { c: "c", first: "Ishita", kind: "girl", role: "kid", age: 12, seed: 90103, outfit: "Frock", off: 1 },
         { c: "d", first: "Kartikey", kind: "boy", role: "kid", age: 8, seed: 90104, outfit: "T-shirt & shorts", off: 0 }
       ] },
-      { n: "02", surname: "Siddiqui", skin: 0.84, home: "tul", k: 2, bhk: 2, off: -6, sea: "steps", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+      { n: "02", surname: "Siddiqui", skin: 0.84, home: "tul", k: 2, bhk: 2, off: -10, sea: "steps", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Mushtaq", kind: "man", role: "adult", age: 42, seed: 90201, outfit: "Shirt & trousers", off: 3, job: { at: "guests", what: "at the guest house's desk", from: 8, to: 17, post: 0 } },
         { c: "b", first: "Nasreen", kind: "woman", role: "adult", age: 38, seed: 90202, outfit: "Salwar kameez", off: -4, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 0 } },
         { c: "c", first: "Inaya", kind: "girl", role: "kid", age: 9, seed: 90203, outfit: "Frock", off: 0 },
@@ -230,13 +230,13 @@ LVS.LocalsData = {
         { c: "b", first: "Mitali", kind: "woman", role: "elder", age: 66, seed: 90302, outfit: "Saree", off: 3, sea: "square" },
         { c: "c", first: "Debashish", kind: "man", role: "adult", age: 37, seed: 90303, outfit: "Shirt & trousers", off: 6, job: { at: "boatdesk", what: "booking boat rides", from: 9.5, to: 18.5, post: 0 } }
       ] },
-      { n: "04", surname: "Maurya", skin: 0.68, home: "pip", k: 1, bhk: 2, off: -25, sea: "ghat", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+      { n: "04", surname: "Maurya", skin: 0.68, home: "pip", k: 1, bhk: 2, off: -18, sea: "ghat", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Ramdhani", kind: "man", role: "adult", age: 40, seed: 90401, outfit: "Half sleeves", off: -2, job: { at: "mooring", what: "rowing visitors along the ghats", from: 6, to: 15, post: 0 } },
         { c: "b", first: "Sheela", kind: "woman", role: "adult", age: 36, seed: 90402, outfit: "Cotton saree", off: 5, job: { at: "flowers", what: "selling flowers and lamps", from: 8.5, to: 14.5, post: 0 } },
         { c: "c", first: "Rampyari", kind: "woman", role: "elder", age: 67, seed: 90403, outfit: "Cotton saree", off: -6, sea: "bend" },
         { c: "d", first: "Ayushi", kind: "girl", role: "kid", age: 7, seed: 90404, outfit: "Frock", off: 0 }
       ] },
-      { n: "05", surname: "Rastogi", skin: 0.94, home: "pip", k: 2, bhk: 2, off: 14, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+      { n: "05", surname: "Rastogi", skin: 0.94, home: "pip", k: 2, bhk: 2, off: 10, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Mukund", kind: "man", role: "adult", age: 50, seed: 90501, outfit: "Shirt & trousers", off: 4, job: { at: "looms", what: "selling silk", from: 10, to: 20, post: 2 } },
         { c: "b", first: "Kusum", kind: "woman", role: "adult", age: 46, seed: 90502, outfit: "Saree", off: -3 },
         { c: "c", first: "Shreyansh", kind: "boy", role: "kid", age: 13, seed: 90503, outfit: "T-shirt & shorts", off: 2 },
@@ -259,25 +259,25 @@ LVS.LocalsData = {
         { c: "d", first: "Ritwik", kind: "boy", role: "kid", age: 14, seed: 90804, outfit: "T-shirt & shorts", off: 3 },
         { c: "e", first: "Aaradhya", kind: "girl", role: "kid", age: 10, seed: 90805, outfit: "Frock", off: 0 }
       ] },
-      { n: "09", surname: "Srivastava", skin: 0.88, home: "hav", k: 2, bhk: 3, off: -3, sea: "steps", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+      { n: "09", surname: "Srivastava", skin: 0.88, home: "hav", k: 2, bhk: 3, off: -4, sea: "steps", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Alok", kind: "man", role: "adult", age: 39, seed: 90901, outfit: "Half sleeves", off: 4, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 1 } },
         { c: "b", first: "Shalini", kind: "woman", role: "adult", age: 36, seed: 90902, outfit: "Kurti & jeans", off: -2, job: { at: "guests", what: "welcoming guests", from: 9, to: 17, post: 1 } },
         { c: "c", first: "Kaushalya", kind: "woman", role: "elder", age: 70, seed: 90903, outfit: "Cotton saree", off: -6, sea: "square" },
         { c: "d", first: "Advait", kind: "boy", role: "kid", age: 8, seed: 90904, outfit: "T-shirt & shorts", off: 0 },
         { c: "e", first: "Tanishka", kind: "girl", role: "kid", age: 6, seed: 90905, outfit: "Frock", off: 1 }
       ] },
-      { n: "10", surname: "Kesharwani", skin: 0.76, home: "hav", k: 3, bhk: 3, off: 18, sea: "steps", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+      { n: "10", surname: "Kesharwani", skin: 0.76, home: "hav", k: 3, bhk: 3, off: 17, sea: "steps", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Omprakash", kind: "man", role: "adult", age: 48, seed: 91001, outfit: "Half sleeves", off: 5, job: { at: "eatery", what: "running the kachori shop", from: 11, to: 21.5, post: 0 }, late: true },
         { c: "b", first: "Urmila", kind: "woman", role: "adult", age: 44, seed: 91002, outfit: "Saree", off: -4 },
         { c: "c", first: "Vedant", kind: "boy", role: "kid", age: 12, seed: 91003, outfit: "T-shirt & shorts", off: 2 },
         { c: "d", first: "Shreya", kind: "girl", role: "kid", age: 9, seed: 91004, outfit: "Frock", off: 0 }
       ] },
-      { n: "11", surname: "Ghosh", skin: 0.85, home: "kad", k: 1, bhk: 2, off: 2, sea: "ghat", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+      { n: "11", surname: "Ghosh", skin: 0.85, home: "kad", k: 1, bhk: 2, off: 3, sea: "ghat", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Subrata", kind: "man", role: "adult", age: 43, seed: 91101, outfit: "Shirt & trousers", off: -3, job: { at: "chemist", what: "at the chemist's counter", from: 9, to: 19, post: 0 } },
         { c: "b", first: "Paromita", kind: "woman", role: "adult", age: 39, seed: 91102, outfit: "Kurti & jeans", off: 6, job: { at: "looms", what: "showing sarees", from: 10.5, to: 18.5, post: 3 } },
         { c: "c", first: "Arnav", kind: "boy", role: "kid", age: 11, seed: 91103, outfit: "T-shirt & shorts", off: 1 }
       ] },
-      { n: "12", surname: "Chaurasia", skin: 0.7, home: "kad", k: 2, bhk: 2, off: 22, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+      { n: "12", surname: "Chaurasia", skin: 0.7, home: "kad", k: 2, bhk: 2, off: 25, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Shivnath", kind: "man", role: "adult", age: 38, seed: 91201, outfit: "Vest & lungi", off: -5, job: { at: "eatery", what: "cooking", from: 11, to: 20.5, post: 1 } },
         { c: "b", first: "Lalti", kind: "woman", role: "adult", age: 34, seed: 91202, outfit: "Cotton saree", off: 3, job: { at: "flowers", what: "selling flowers and lamps", from: 14.5, to: 21, post: 0 } },
         { c: "c", first: "Dulari", kind: "woman", role: "elder", age: 68, seed: 91203, outfit: "Cotton saree", off: -8, sea: "square" },
