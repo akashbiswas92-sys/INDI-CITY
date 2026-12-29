@@ -203,6 +203,7 @@ var refs = null, learnedRes = {};
   check(v.refs.length === 1 && v.refs[0].id === "g:push" && /unknown reference g:moonwalk/.test(rj) && /unknown part tail/.test(rj) && /unknown reference g:kiss/.test(rj), "references: unknown ones (and the left-out kiss) rejected");
   var kv = _.validateAI({ refs: [{ id: "g:push", part: "arm" }], params: { grip: 1 } }, K.DEFS.throw, { refs: refs, keys: [], kid: true });
   check(kv.refs.length === 0 && /not for children/.test(kv.rejected.join()), "a child's coach can't use grown-up references", kv.rejected.join());
+  check(!K.keyOk("Outfit_Fit") && /own clothes/.test(K.keyWhy("Outfit_Fit")) && !K.keyOk("Body.Outfit_Fit"), "the fit to a model's own clothes (a key its file sets at rest): never a skill's");
   check(K.keyOk("Biceps_Flex_R") && K.keyOk("Hip_Flex") && K.keyOk("Glute_Flex.L") && !K.keyOk("Arm_Raise_L") && !K.keyOk("Leg_Spread_R") && !K.keyOk("Breasts_Smile") && !K.keyOk("Hip_Flex", { kid: true }) && K.keyOk("Calf_Flex_L", { kid: true }), "allowlist spot checks (adults: the body's muscles; children: their own set)");
   var m1 = _.validMeasure({ name: "high throw", base: "throw", measure: { kind: "height", target: 6, tol: 0.5 } }), m2 = _.validMeasure({ base: "throw", measure: { kind: "speed", target: 20 } }), m3 = _.validMeasure({ base: "throw", measure: { kind: "distance", target: 400 } });
   check(!!m1 && !m2 && !m3, "a skill's measure from words: only what the game can measure, in range", JSON.stringify(m1));

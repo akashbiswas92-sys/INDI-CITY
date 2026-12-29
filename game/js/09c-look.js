@@ -202,6 +202,8 @@ LVS.Look = (function () {
   /* ---------------- the body's meshes ---------------- */
   var EYE_RX = /eye|iris|pupil/i, NOT_EYE = /lash|brow|lid|shadow|liner|cornea/i, TEETH_RX = /teeth|tooth|gum/i, TONGUE_RX = /tongue/i;
   var HAIR_RX = /hair|bun|pony|braid|fringe|bang|plait|wig/i, NOT_HAIR = /tie|clip|band|pin/i;
+  // beards, moustaches and brows: coloured as hair (their own shader: js/05h-inventory.js 🎒 kind "beard", or by name)
+  var BEARD_RX = /beard|moustache|mustache|goatee|stubble|sideburn|brow(?!n)/i;
   var NOT_SKIN = /hair|bun|pony|braid|eye|iris|pupil|cornea|teeth|tooth|gum|tongue|lash|brow|nail|part|mouth|cloth|shirt|pant|trouser|dress|skirt|shoe|boot|sock|glove|hat|cap|jean|kurta|saree|bra|belt|bag|glass|jewel|ring|lens|tie/i;
   function matsOf(m) { return [].concat(m.material || []).filter(Boolean); }
   // (a body the game rigged keeps each mesh's own name in userData.meshName)
@@ -783,11 +785,14 @@ LVS.Look = (function () {
 
   /* ---------------- colours: in the shader, the texture kept ---------------- */
   var LUM = "vec3(0.2126, 0.7152, 0.0722)";
+  var SKIN_LIKE = [
+    "float lkSkinLike(vec3 c) { vec3 s = pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)); if (mx < 0.06 || !(s.r >= s.g && s.g >= s.b)) return 0.0;",
+    "  float sat = (mx - mn) / mx, h = (s.g - s.b) / max(mx - mn, 1e-3); return smoothstep(0.06, 0.16, sat) * (1.0 - smoothstep(0.7, 0.85, sat)) * (1.0 - smoothstep(0.75, 0.95, h)); }"
+  ].join("\n");
   var SKIN_PARS = [
     "uniform vec3 uLkMul; uniform vec4 uLkFx; uniform vec4 uLkE; uniform vec4 uLkM; uniform vec4 uLkC; uniform float uLkIpd; uniform float uLkSk;",
     // (one picture for skin and clothes, as some loaded models have: only the skin-coloured parts change)
-    "float lkSkinLike(vec3 c) { vec3 s = pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)); if (mx < 0.06 || !(s.r >= s.g && s.g >= s.b)) return 0.0;",
-    "  float sat = (mx - mn) / mx, h = (s.g - s.b) / max(mx - mn, 1e-3); return smoothstep(0.06, 0.16, sat) * (1.0 - smoothstep(0.7, 0.85, sat)) * (1.0 - smoothstep(0.75, 0.95, h)); }",
+    SKIN_LIKE,
     "varying vec3 vLkP; varying vec3 vLkN; float lkHt = 0.0;",
     "float lkG(float d, float w) { return exp(-(d * d) / (w * w)); }",
     "float lkSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }",
@@ -831,13 +836,30 @@ LVS.Look = (function () {
     "  normal = normalize(abs(lkDet) * normal - lkGr);",
     "}"
   ].join("\n");
-  var HAIR_PARS = "uniform vec4 uLkH; uniform vec4 uLkG; varying vec3 vLkP; varying vec3 vLkN;";
-  var HAIR_FRAG = [
-    "{ float lkL = dot(diffuseColor.rgb, " + LUM + ");",
-    "  if (uLkH.w > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uLkH.rgb * pow(max(lkL, 1e-5) / max(uLkG.y, 1e-4), 0.85), uLkH.w);",
-    "  if (uLkG.x > 0.0) { float lkS = fract(sin(dot(floor(vLkP * 300.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);",
-    "    float lkR = clamp(0.6 + 0.5 * dot(diffuseColor.rgb, " + LUM + ") / max(uLkG.z, 1e-4), 0.4, 1.3);",
-    "    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.55, 0.53) * lkR, clamp(uLkG.x * (0.7 + 0.45 * lkS), 0.0, 0.97)); } }"
+  // hair: the colour by the picture's brightness against its base (uLkG.y); on a very dark picture (uLkG.w = 1) a
+  // strand far brighter than the base (a parting) is held to 5 times it, not let glow. Grey mixed in by eye (sRGB),
+  // the amount already eased in applyColours(): a little grey stays a little
+  var HAIR_GREY = "vec3 lkGrey(vec3 c, float a) { float lkR = clamp(0.6 + 0.5 * dot(c, " + LUM + ") / max(uLkG.z, 1e-4), 0.4, 1.3);" +
+    " return pow(mix(pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)), pow(vec3(0.56, 0.55, 0.53) * lkR, vec3(1.0 / 2.2)), clamp(a, 0.0, 0.97)), vec3(2.2)); }";
+  var HAIR_PARS = "uniform vec4 uLkH; uniform vec4 uLkG; varying vec3 vLkP; varying vec3 vLkN;\n" + HAIR_GREY;
+  var HAIR_TINT = [
+    "float lkL = dot(diffuseColor.rgb, " + LUM + ");",
+    "if (uLkH.w > 0.0) { float lkQ = max(lkL, 1e-5) / max(uLkG.y, 1e-4); if (uLkG.w > 0.5 && lkQ > 3.0) lkQ = 3.0 + 2.0 * (1.0 - exp((3.0 - lkQ) * 0.5));",
+    "  diffuseColor.rgb = mix(diffuseColor.rgb, uLkH.rgb * pow(lkQ, 0.85), uLkH.w); }",
+    "float lkS = uLkG.x > 0.0 ? fract(sin(dot(floor(vLkP * LK_GRAIN), vec3(12.9898, 78.233, 37.719))) * 43758.5453) : 0.0;",
+    "if (uLkG.x > 0.0) diffuseColor.rgb = lkGrey(diffuseColor.rgb, uLkG.x * (0.7 + 0.45 * lkS));"
+  ].join("\n");
+  var HAIR_FRAG = "{ " + HAIR_TINT.replace("LK_GRAIN", "300.0") + " }";
+  // a beard or brows: hair (a finer grain of grey), but texels that are skin (a stubble shell, the skin round a chin patch:
+  // skin-like and brighter than uLkB.w) take the skin's colour (uLkB.rgb, dull uLkS.x) as the skin does, and grey as
+  // much as they are darker than the skin (uLkS.y its brightness): a stubble's shadow goes grey, bare skin doesn't
+  var BEARD_PARS = HAIR_PARS + "\nuniform vec4 uLkB; uniform vec2 uLkS;\n" + SKIN_LIKE;
+  var BEARD_FRAG = [
+    "{ vec3 lkC0 = diffuseColor.rgb; " + HAIR_TINT.replace("LK_GRAIN", "900.0"),
+    "  float lkK = uLkB.w > 0.0 ? lkSkinLike(lkC0) * smoothstep(uLkB.w, 2.0 * uLkB.w, dot(lkC0, " + LUM + ")) : 0.0;",
+    "  if (lkK > 0.0) { vec3 lkT = lkC0 * uLkB.rgb; lkT = mix(lkT, vec3(dot(lkT, " + LUM + ")), 0.22 * uLkS.x) * (1.0 - 0.05 * uLkS.x);",
+    "    if (uLkG.x > 0.0) lkT = lkGrey(lkT, uLkG.x * (0.7 + 0.45 * lkS) * clamp(1.0 - dot(lkC0, " + LUM + ") / max(uLkS.y, 1e-4), 0.0, 1.0));",
+    "    diffuseColor.rgb = mix(diffuseColor.rgb, lkT, lkK); } }"
   ].join("\n");
   var EYE_PARS = "uniform vec4 uLkI; uniform vec4 uLkE0; uniform vec4 uLkE1; uniform float uLkIb; varying vec3 vLkP; varying vec3 vLkN;" +
     "float lkIris(vec3 p, vec4 c) { if (c.w <= 0.0) return 0.0; vec3 d = p - c.xyz; if (d.z < 0.0) return 0.0; float r = length(d.xy) / c.w; return 1.0 - smoothstep(0.36, 0.48, r); }";
@@ -850,6 +872,7 @@ LVS.Look = (function () {
       U = kind === "skin" ? { uLkMul: { value: new THREE.Vector3(1, 1, 1) }, uLkFx: { value: new THREE.Vector4(0, 0, 0, 0) }, uLkE: { value: new THREE.Vector4(0, 0, 0, 0) },
         uLkM: { value: new THREE.Vector4(0, 0, 0, 0.05) }, uLkC: { value: new THREE.Vector4(0, 0, 0, 0) }, uLkIpd: { value: 0.062 }, uLkSk: { value: 0 } }
         : kind === "hair" ? { uLkH: { value: new THREE.Vector4(0, 0, 0, 0) }, uLkG: { value: new THREE.Vector4(0, 0.05, 0.05, 0) } }
+          : kind === "beard" ? { uLkH: { value: new THREE.Vector4(0, 0, 0, 0) }, uLkG: { value: new THREE.Vector4(0, 0.05, 0.05, 0) }, uLkB: { value: new THREE.Vector4(1, 1, 1, 0) }, uLkS: { value: new THREE.Vector2(0, 0) } }
           : { uLkI: { value: new THREE.Vector4(0, 0, 0, 0) }, uLkE0: { value: new THREE.Vector4(0, 0, 0, 0) }, uLkE1: { value: new THREE.Vector4(0, 0, 0, 0) }, uLkIb: { value: 0.1 } };
       UNI.set(mat, U);
     }
@@ -865,7 +888,7 @@ LVS.Look = (function () {
       if (prev) prev.call(this, sh, r);
       var U = uniOf(this, kind); for (var k in U) sh.uniforms[k] = U[k];
       sh.vertexShader = "varying vec3 vLkP; varying vec3 vLkN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvLkP = position; vLkN = normal;");
-      var pars = kind === "skin" ? SKIN_PARS : kind === "hair" ? HAIR_PARS : EYE_PARS, frag = kind === "skin" ? SKIN_FRAG : kind === "hair" ? HAIR_FRAG : EYE_FRAG;
+      var pars = kind === "skin" ? SKIN_PARS : kind === "hair" ? HAIR_PARS : kind === "beard" ? BEARD_PARS : EYE_PARS, frag = kind === "skin" ? SKIN_FRAG : kind === "hair" ? HAIR_FRAG : kind === "beard" ? BEARD_FRAG : EYE_FRAG;
       var fs = pars + "\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n" + frag);
       if (kind === "skin" && fs.indexOf("#include <normal_fragment_maps>") >= 0 && fs.indexOf("vViewPosition") >= 0) fs = fs.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + SKIN_NORMAL);
       else if (kind === "skin") fs = fs.replace("lkHt = uLkFx.y", "lkHt = 0.0 * uLkFx.y");
@@ -882,30 +905,38 @@ LVS.Look = (function () {
   var AVG = new WeakMap(), cv = null;
   function skinPx(r, g, b) { var mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 15 || !(r >= g && g >= b)) return false; var sat = (mx - mn) / mx; return sat > 0.1 && sat < 0.75 && (g - b) / Math.max(1, mx - mn) < 0.85; }
   var TAVG = new WeakMap();    // (the picture's own average, per set of uvs: the city's people share it)
-  function texAvg(mat, geo, mask, fb, skinOnly) {
-    var key = mat.map ? mat.map.uuid + "|" + (mask ? "m" : "") + (skinOnly ? "s" : "") : "c", cache = AVG.get(mat) || {};
+  // (dark: a beard's hair only, without its skin-coloured texels brighter than that, out.share: how much of it they are;
+  // out.med: the middle brightness)
+  function texAvg(mat, geo, mask, fb, skinOnly, dark) {
+    var dk = dark ? "d" + dark.toFixed(4) : "";
+    var key = mat.map ? mat.map.uuid + "|" + (mask ? "m" : "") + (skinOnly ? "s" : "") + dk : "c", cache = AVG.get(mat) || {};
     if (cache[key]) return cache[key];
     var c = mat.color ? [mat.color.r, mat.color.g, mat.color.b] : [1, 1, 1], t = [0.55, 0.4, 0.32];
     var img = mat.map && mat.map.image, uv = geo && geo.attributes.uv;
-    var tc = !mask && uv && mat.map ? (TAVG.get(uv) || {}) : null, tk = mat.map ? mat.map.uuid + (skinOnly ? "s" : "") + (fb ? "f" : "") : "";
+    var tc = !mask && uv && mat.map ? (TAVG.get(uv) || {}) : null, tk = mat.map ? mat.map.uuid + (skinOnly ? "s" : "") + (fb ? "f" : "") + dk : "";
     if (tc && tc[tk]) { t = tc[tk]; img = null; uv = null; }
     if (img && (img.width || img.videoWidth) && uv) {
       try {
         var W = 64, H = 64; cv = cv || document.createElement("canvas"); cv.width = W; cv.height = H;
         var cx = cv.getContext("2d", { willReadFrequently: true }); cx.clearRect(0, 0, W, H); cx.drawImage(img, 0, 0, W, H);
-        var px = cx.getImageData(0, 0, W, H).data, n = uv.count, step = Math.max(1, Math.floor(n / 4000)), s = [0, 0, 0], k = 0, flip = mat.map.flipY;
+        var px = cx.getImageData(0, 0, W, H).data, n = uv.count, step = Math.max(1, Math.floor(n / 4000)), s = [0, 0, 0], k = 0, flip = mat.map.flipY, ls = [], sk = 0;
         for (var i = 0; i < n; i += step) {
           if (mask && !mask(i)) continue;
           var u = uv.getX(i), v = uv.getY(i); u = u - Math.floor(u); v = v - Math.floor(v); if (flip) v = 1 - v;
           var o = (Math.min(H - 1, Math.floor(v * H)) * W + Math.min(W - 1, Math.floor(u * W))) * 4;
           var a = px[o + 3] / 255; if (a < 0.15 || (skinOnly && !skinPx(px[o], px[o + 1], px[o + 2]))) continue;
-          s[0] += a * sl(px[o] / 255); s[1] += a * sl(px[o + 1] / 255); s[2] += a * sl(px[o + 2] / 255); k += a;
+          var r0 = sl(px[o] / 255), g0 = sl(px[o + 1] / 255), b0 = sl(px[o + 2] / 255), l0 = 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0;
+          if (dark && l0 > dark && skinPx(px[o], px[o + 1], px[o + 2])) { sk++; continue; }
+          s[0] += a * r0; s[1] += a * g0; s[2] += a * b0; k += a; ls.push(l0);
         }
-        if (k > 3) t = [s[0] / k, s[1] / k, s[2] / k]; else if (fb) t = fb;
+        if (k > 3) { t = [s[0] / k, s[1] / k, s[2] / k]; t.med = median(ls); } else if (fb) t = fb.slice();
+        if (dark) t.share = sk / Math.max(1, sk + ls.length);
         if (tc) { tc[tk] = t; TAVG.set(geo.attributes.uv, tc); }
       } catch (e) { /* a picture we can't read: a typical skin */ }
     } else if (!mat.map) t = [1, 1, 1];
     var out = [Math.max(1e-4, t[0] * c[0]), Math.max(1e-4, t[1] * c[1]), Math.max(1e-4, t[2] * c[2])];
+    if (t.med !== undefined) out.med = Math.max(1e-4, t.med * lumOf(c));
+    if (t.share !== undefined) out.share = t.share;
     cache[key] = out; AVG.set(mat, cache);
     return out;
   }
@@ -919,24 +950,34 @@ LVS.Look = (function () {
     if (NOT_SKIN.test(n) && !/^skin/i.test(mat.name || "")) return false;
     return /skin|body|flesh|face|head|arm|leg|hand|foot|torso/i.test(n);
   }
+  // a beard, moustache or brows: sorted so in 🎒 (js/05h-inventory.js), or by its name
+  function beardOf(o) {
+    if (o.userData.hairItem) return false;
+    var id = o.userData.invItem, I = LVS.Inventory, d = null;
+    if (id && I && I._data) { try { d = I._data(); } catch (e) { d = null; } }
+    var it = d && d.items ? d.items[id] : null;
+    return !!(it && it.kind === "beard") || BEARD_RX.test(nameOf(o));
+  }
   function colourParts(rig, who) {
     var out = [], ticks = db().skin[marksKey(who)] || {}, biggest = null, nb = 0, anySkin = false;
     rig.root.traverse(function (o) {
       if (!(o.isMesh || o.isSkinnedMesh) || !o.material || o.userData.isCloth || o.userData.mpart || o.userData.isWeightOverlay) return;
       if (o.userData.noFace && !o.userData.faceMorph) return;
-      var mats = matsOf(o), kind = partOf(o), hair = o.userData.hairItem || HAIR_RX.test(nameOf(o)) && !NOT_HAIR.test(nameOf(o));
+      var mats = matsOf(o), kind = partOf(o), hair = o.userData.hairItem || HAIR_RX.test(nameOf(o)) && !NOT_HAIR.test(nameOf(o)), beard = beardOf(o);
+      var brow = beard && /brow(?!n)/i.test(nameOf(o)) && !/beard|moustache|mustache|goatee|stubble|sideburn/i.test(nameOf(o));
       mats.forEach(function (mt, i) {
         var mn = mt.name || "(no name)", c = null;
         if (kind === "eye" && !/cornea/i.test(mn)) c = "eye";
         else if (kind === "cornea" || kind === "teeth" || kind === "tongue") c = null;
+        else if (beard && !/^skin/i.test(mn)) c = "beard";
         else if (o.userData.hairItem || (HAIR_RX.test(mn + " " + (o.name || "")) && !NOT_HAIR.test(mn) && !/^skin/i.test(mn))) c = "hair";
         else if (hair && !/^skin/i.test(mn)) c = "hair";
         else if (ticks[mn] !== undefined) c = ticks[mn] ? "skin" : null;
         else if (guessSkin(o, mt)) c = "skin";
         if (ticks[mn] === true && c !== "eye") c = "skin";
         if (c === "skin") anySkin = true;
-        out.push({ m: o, i: i, mat: mt, name: mn, kind: c });
-        if (o.isSkinnedMesh && kind === "soft" && !hair) { var cnt = o.geometry.attributes.position.count; if (cnt > nb) { nb = cnt; biggest = { m: o, i: i, mn: mn }; } }
+        out.push({ m: o, i: i, mat: mt, name: mn, kind: c, brow: brow });
+        if (o.isSkinnedMesh && kind === "soft" && !hair && !beard) { var cnt = o.geometry.attributes.position.count; if (cnt > nb) { nb = cnt; biggest = { m: o, i: i, mn: mn }; } }
       });
     });
     // nothing named skin: her body is (a loaded model's one material). Not simply the biggest mesh: long
@@ -950,7 +991,7 @@ LVS.Look = (function () {
         if (D) bodyMs = D.parts ? D.parts.map(function (p) { return p.m; }) : [wb];
       } catch (e) {}
     }
-    if (!anySkin && bodyMs.length) out.forEach(function (e) { if (bodyMs.indexOf(e.m) >= 0 && e.kind !== "hair" && ticks[e.name] !== false && !/hair|eye|teeth|tongue|nail/i.test(e.name)) e.kind = "skin"; });
+    if (!anySkin && bodyMs.length) out.forEach(function (e) { if (bodyMs.indexOf(e.m) >= 0 && e.kind !== "hair" && e.kind !== "beard" && ticks[e.name] !== false && !/hair|eye|teeth|tongue|nail/i.test(e.name)) e.kind = "skin"; });
     return out;
   }
 
@@ -1001,6 +1042,23 @@ LVS.Look = (function () {
     var skinBase = null, nb = -1;
     parts.forEach(function (e) { if (e.kind === "skin" && e.m.isSkinnedMesh) { var c = e.m.geometry.attributes.position.count + (/^skin/i.test(e.name) ? 1e9 : 0); if (c > nb) { nb = c; skinBase = e; } } });
     var sbase = skinBase ? texAvg(skinBase.mat, skinBase.m.geometry, null, null, !/^skin/i.test(skinBase.name)) : null;
+    // hair and beards: the picture's base brightness (a beard's without its skin-coloured texels). A part cut in
+    // tiles (Hair_Short_mat.001_T1, _T2 …: one picture in pieces) has one base for all its tiles, each its own colour.
+    var slum = sbase ? lumOf(sbase) : 0, tiles = {};
+    var hairBase = function (e) { return texAvg(e.mat, e.m.geometry, null, [0.03, 0.02, 0.015], false, e.kind === "beard" && slum ? 0.25 * slum : 0); };
+    var tileKey = function (e) { return /_T\d+$/i.test(e.name) ? e.kind + "|" + e.name.replace(/_T\d+$/i, "") : null; };
+    var colOf = function (mt) { return mt.color ? [Math.max(1e-4, mt.color.r), Math.max(1e-4, mt.color.g), Math.max(1e-4, mt.color.b)] : [1, 1, 1]; };
+    parts.forEach(function (e) {
+      if ((e.kind !== "hair" && e.kind !== "beard") || !tileKey(e)) return;
+      var b = hairBase(e), c = colOf(e.mat), n = e.m.geometry.attributes.position.count, T = tiles[tileKey(e)] || (tiles[tileKey(e)] = { s: [0, 0, 0], med: 0, share: 0, n: 0 });
+      for (var q = 0; q < 3; q++) T.s[q] += n * b[q] / c[q];
+      T.med += n * (b.med !== undefined ? b.med : lumOf(b)) / lumOf(c); T.share += n * (b.share || 0); T.n += n;
+    });
+    var baseOf = function (e) {
+      var T = tiles[tileKey(e)]; if (!T || !T.n) return hairBase(e);
+      var c = colOf(e.mat), o = [0, 1, 2].map(function (q) { return Math.max(1e-4, T.s[q] / T.n * c[q]); });
+      o.med = Math.max(1e-4, T.med / T.n * lumOf(c)); o.share = T.share / T.n; return o;
+    };
     parts.forEach(function (e) {
       if (!e.kind) return;
       if (e.kind === "hair" && !(L.hair || fx.grey > 0)) return;
@@ -1015,12 +1073,16 @@ LVS.Look = (function () {
       }
       patchMat(mat, e.kind);
       if (mat.userData.lkPatch !== e.kind) return;
-      var U = uniOf(mat, e.kind), base = texAvg(mat, e.m.geometry, null, e.kind === "hair" ? [0.03, 0.02, 0.015] : null);
+      var U = uniOf(mat, e.kind), base = e.kind === "hair" || e.kind === "beard" ? baseOf(e) : texAvg(mat, e.m.geometry, null, null);
       if (e.kind === "skin") { setSkinU(U, L, fx, lm, sbase || base, info.child ? 0 : L.blush, bi); U.uLkSk.value = /^skin/i.test(e.name) ? 0 : 1; }
-      else if (e.kind === "hair") {
-        var bl = lumOf(base);
-        if (L.hair) { var h = lin(L.hair); U.uLkH.value.set(h.r, h.g, h.b, 1); U.uLkG.value.set(fx.grey, bl, Math.max(0.01, 0.2126 * h.r + 0.7152 * h.g + 0.0722 * h.b), 0); }
-        else { U.uLkH.value.set(0, 0, 0, 0); U.uLkG.value.set(fx.grey, bl, bl, 0); }
+      else if (e.kind === "hair" || e.kind === "beard") {
+        // (a picture with a few very bright strands, partings, goes by its middle brightness; a very dark one keeps them in check)
+        var bl = lumOf(base); if (base.med !== undefined) bl = Math.min(bl, 2 * base.med);
+        var g = fx.grey, gx = g * g * (3 - 2 * g) * (e.brow ? 0.5 : 1), dk = bl < 0.03 ? 1 : 0;   // (brows grey half as much)
+        if (L.hair) { var h = lin(L.hair); U.uLkH.value.set(h.r, h.g, h.b, 1); U.uLkG.value.set(gx, bl, Math.max(0.01, 0.2126 * h.r + 0.7152 * h.g + 0.0722 * h.b), dk); }
+        else { U.uLkH.value.set(0, 0, 0, 0); U.uLkG.value.set(gx, bl, bl, dk); }
+        // (a beard's skin texels: from a quarter of the skin's brightness up, lower on a shell that is mostly skin, a stubble)
+        if (e.kind === "beard") { var sm = sbase ? skinMul(L, sbase) : [1, 1, 1]; U.uLkB.value.set(sm[0], sm[1], sm[2], slum * (0.25 - 0.15 * (base.share || 0))); U.uLkS.value.set(fx.dull, slum); }
       } else if (e.kind === "eye") {
         var ec = lin(L.eye), r = lm && lm.ok ? lm.eyeRad : 0;
         U.uLkI.value.set(ec.r, ec.g, ec.b, r > 0 ? 1 : 0);

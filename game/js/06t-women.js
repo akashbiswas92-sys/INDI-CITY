@@ -82,8 +82,9 @@ LVS.Women = (function () {
     var base = noBase ? {} : K.base, rk = (root.userData && root.userData.restKeys) || {};   // 🔑 the rest pose's keys (js/08-animator.js)
     for (var i = 0; i < K.list.length; i++) {
       var m = K.list[i], d = m.morphTargetDictionary, inf = m.morphTargetInfluences, fr = (m.geometry.userData && m.geometry.userData.keyRest) || NONE;   // 👗 (js/05-character.js keyRest)
+      var kb = m.userData.keyBare;          // 👗 its own clothes all off: Outfit_Fit at 0, whatever a clip has (js/05h-inventory.js fitKeys)
       for (var n in d) {
-        var v = (w[n] !== undefined ? w[n] : fr[n] || 0) + (base[n] || 0) + (rk[n] || 0);
+        var v = kb && kb[n] !== undefined ? kb[n] : (w[n] !== undefined ? w[n] : fr[n] || 0) + (base[n] || 0) + (rk[n] || 0);
         inf[d[n]] = v > 1 ? 1 : v < 0 ? 0 : v;
       }
     }

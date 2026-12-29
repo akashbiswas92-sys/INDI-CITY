@@ -367,6 +367,7 @@ LVS.Population = (function () {
       if (nm === "HairTie") return;
       if (grey) o.material.color.setRGB(3.2, 3.1, 3.0);     // the strand texture is dark: lift it to grey
       else if (W) { var hc = HAIRS[Math.floor(rngF(seed * 6.13) * HAIRS.length) % HAIRS.length]; o.material.color.setRGB(hc[0], hc[1], hc[2]); }
+      else if (/_T\d+$/.test(nm)) { var hs = r.tiles || (r.tiles = {}), tk = nm.replace(/_T\d+$/, ""); if (hs[tk] === undefined) hs[tk] = 0.85 + r() * 0.3; o.material.color.setScalar(hs[tk]); }   // (hair cut in tiles, "…_T1", "…_T2": one shade for all)
       else o.material.color.setScalar(0.85 + r() * 0.3);
       o.material.envMapIntensity = 0.3;
     }

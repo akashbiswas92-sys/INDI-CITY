@@ -315,6 +315,9 @@ LVS.Citizens = (function () {
       if (kid && !on && KIDS.mustStayOn(it.kind)) on = true;                     // 🛡 children stay dressed (js/00c-children.js)
       m.visible = on;
     });
+    // 👗 none of its own tops and bottoms on: the fit to them (Outfit_Fit) off; dressed, back to the file's rest (js/05h-inventory.js fitKeys)
+    var Inv = LVS.Inventory;
+    if (Inv && Inv.fitKeys) Inv.fitKeys(rig, Inv.ownDressed(rig, T.map(function (it) { return { key: it.own.key, kind: it.kind }; })) === false);
   }
   // what one person has from their base (👤 One person, and for js/05h-inventory.js)
   function itemsOf(R) {

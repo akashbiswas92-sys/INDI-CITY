@@ -1379,6 +1379,9 @@ LVS.Inventory = (function () {
     });
     r.hide.forEach(function (key) { var m = meshByKey(rig, key); if (m) { m.visible = false; m.userData.invHide = true; seen[key] = 1; touched[key] = 1; } });
     Object.keys(touched).forEach(function (key) { if (!seen[key]) { var m = meshByKey(rig, key); if (m) { m.visible = true; delete m.userData.invHide; } delete touched[key]; } });
+    // 👗 its own clothes all off: Outfit_Fit to 0 (fitKeys)
+    var dr = ownDressed(rig, r.list.map(function (w) { var it = d.items[w.id]; return it && isOwn(it, c) ? { key: it.own.key, kind: it.kind } : null; }).filter(Boolean));
+    if (dr !== null) fitKeys(rig, !dr);
     // 2. items from other bodies: fitted or held by a bone (made once per body)
     var mine = rig._invMeshes || (rig._invMeshes = {});
     // (🎀 a hair accessory goes on the hair worn now: put on again when that hair changes, after it)
@@ -1417,6 +1420,33 @@ LVS.Inventory = (function () {
     rig._invGen = rig._clothGen;
   }
   function mkSig(it) { return it ? [it.kind, it.sub, it.part, it.file, it.mesh].join("|") : ""; }
+  /* 👗 a model that comes in its own clothes with no top and no bottom of them on (worn off here, by 👪 Citizens,
+     anything that hides them): the shape key its file has on at rest for them, "Outfit_Fit" (the skin pulled in under
+     the clothes, js/05-character.js keyRest), goes to 0 on every mesh that has it, whatever a clip has (js/06t-women.js,
+     js/08-animator.js read userData.keyBare); dressed again, back to the rest. With only a top or a bottom off it stays
+     on (nothing pokes through what is still worn). Set only from the clothes: never by skills or AI (js/06z-skills.js). */
+  var FIT_KEY = /^outfit_?fit$/i;
+  function fitKeys(rig, bare) {
+    ((rig && rig.skinnedMeshes) || []).forEach(function (m) {
+      var d = m.morphTargetDictionary, inf = m.morphTargetInfluences, ud = m.userData; if (!d || !inf) return;
+      if (bare) {
+        if (ud.keyBare) return;
+        var kb = null, was = {};
+        Object.keys(d).forEach(function (n) { if (FIT_KEY.test(n)) { (kb || (kb = {}))[n] = 0; was[n] = inf[d[n]]; inf[d[n]] = 0; } });
+        if (kb) { ud.keyBare = kb; ud.keyWas = was; }
+      } else if (ud.keyBare) {
+        var fr = (m.geometry.userData && m.geometry.userData.keyRest) || {}, w0 = ud.keyWas || {};
+        Object.keys(ud.keyBare).forEach(function (n) { if (d[n] !== undefined) inf[d[n]] = fr[n] !== undefined ? fr[n] : w0[n] || 0; });
+        delete ud.keyBare; delete ud.keyWas;
+      }
+    });
+  }
+  // its own top or bottom (a dress, a saree: both) is on: from its parts that are clothes ({key, kind}); null when none is known
+  function ownDressed(rig, parts) {
+    var cl = parts.filter(function (p) { var s = slotsOf({ kind: p.kind }); return s.indexOf("top") >= 0 || s.indexOf("bottom") >= 0; });
+    if (!cl.length) return null;
+    return cl.some(function (p) { var m = meshByKey(rig, p.key); return !!(m && m.visible); });
+  }
   function needBase(c) {
     if (hasBase(c)) return;
     try { LVS.Wardrobe.dress(c.rig, c.joints, kidBase(c)); } catch (e) { warn("child's base outfit", e); }
@@ -2111,6 +2141,7 @@ LVS.Inventory = (function () {
 
   return {
     open: open, close: close, isOpen: isOpen, wear: wear, loaded: loaded, sortParts: sortParts, addUpload: addUpload, giveTo: giveTo, toShared: toShared, fromShared: fromShared,
+    fitKeys: fitKeys, ownDressed: ownDressed,
     items: function (id) { return itemsOf(id).map(function (e) { return Object.assign({ on: !!e.w.on }, e.it); }); },
     worn: function (id, slot) { return itemsOf(id).filter(function (e) { return e.w.on && (!slot || slotsOf(e.it).indexOf(slot) >= 0 || e.it.kind === slot); }).map(function (e) { return e.it; }); },
     hidden: function (id) { var r = charRec(id); return r && r.hide ? r.hide.slice() : []; },
