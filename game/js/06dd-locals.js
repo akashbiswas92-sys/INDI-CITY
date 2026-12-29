@@ -740,21 +740,24 @@ LVS.Locals = (function () {
   // the way for somebody (you) at p to R, or to where R is going when you are R: { pts: [{ x, y, z, leg }] }
   function wayTo(R, p) {
     var P1 = R.T && R.T.spot && (R.played || !R.trip2) ? R.T.spot.pts : null, D = R.T && R.T.to, to = R.played ? { x: D.x, y: D.y, z: D.z, rec: R.T.rec, k: R.T.k } : { x: R.x, y: R.floorY, z: R.z, rec: R.rec, k: R.k }, A = within(p.x, p.y, p.z), ka = A ? storeyAt(A, p.y) : 0, B = recOf(to.rec), out = [], o = cur;
-    function add(x, y, z, l) { out.push({ x: x, y: y, z: z, leg: l !== false }); } function across(rec, k, a, b) { var c = floorOf(rec, k), y = rec.base + k * rec.fh, q; if (b === to && P1) b = P1[0]; if (c.s === "ok" && (q = c.S.path(c.S.near(a) || a, c.S.near(b) || b))) q.forEach(function (e) { add(e.x, y, e.z); }); add(b.x, y, b.z); } function climb(rec, a, b) { var q = open(rec) ? nav().stairs(rec, a, b) : null; if (q) q.forEach(function (e) { add(e.x, e.y, e.z); }); else { q = mouth(rec, b, a < b); add(q.x, rec.base + b * rec.fh, q.z); } }
+    function add(x, y, z, l, c) { out.push({ x: x, y: y, z: z, leg: l !== false, cross: !!c }); } function across(rec, k, a, b) { var c = floorOf(rec, k), y = rec.base + k * rec.fh, q; if (b === to && P1) b = P1[0]; if (c.s === "ok" && (q = c.S.path(c.S.near(a) || a, c.S.near(b) || b))) q.forEach(function (e) { add(e.x, y, e.z); }); add(b.x, y, b.z); } function climb(rec, a, b) { var q = open(rec) ? nav().stairs(rec, a, b) : null; if (q) q.forEach(function (e) { add(e.x, e.y, e.z); }); else { q = mouth(rec, b, a < b); add(q.x, rec.base + b * rec.fh, q.z); } }
     if (R.hidden && !R.played && B) { var d0 = to.k ? mouth(B, to.k, true) : doorIn(B); to = { x: d0.x, y: B.base + to.k * B.fh, z: d0.z, rec: to.rec, k: to.k }; }      // (not to be seen yet: as far as the stairs of their storey, which lays it out)
     if (A && A === B) { if (ka !== to.k) { across(A, ka, p, mouth(A, ka, ka > to.k)); climb(A, ka, to.k); across(A, to.k, mouth(A, to.k, ka < to.k), to); } else across(A, ka, p, to); }
     else {
       if (A) { if (ka) { across(A, ka, p, mouth(A, ka, true)); climb(A, ka, 0); across(A, 0, mouth(A, 0, false), doorIn(A)); } else across(A, 0, p, doorIn(A)); var d = doorOut(A); add(d.x, land(d.x, d.z), d.z); }
-      var r = nav().route(A ? { rec: A.id } : { x: p.x - o.ox, z: p.z - o.oz }, B ? { rec: B.id } : { x: to.x - o.ox, z: to.z - o.oz }); if (r) r.pts.forEach(function (e) { add(e.x + o.ox, land(e.x + o.ox, e.z + o.oz), e.z + o.oz); });
+      var r = nav().route(A ? { rec: A.id } : { x: p.x - o.ox, z: p.z - o.oz }, B ? { rec: B.id } : { x: to.x - o.ox, z: to.z - o.oz }); if (r) r.pts.forEach(function (e) { add(e.x + o.ox, land(e.x + o.ox, e.z + o.oz), e.z + o.oz, true, e.cross); });
       if (B) { var e = doorOut(B), f = doorIn(B); add(e.x, land(e.x, e.z), e.z); add(f.x, B.base, f.z); if (to.k) { across(B, 0, f, mouth(B, 0, false)); climb(B, 0, to.k); across(B, to.k, mouth(B, to.k, true), to); } else across(B, 0, f, to); }
     }
     if (P1 && !R.hidden) P1.forEach(function (e) { add(e.x, to.y, e.z); }); add(to.x, to.y, to.z, false); return out;
   }
   var trail = null;
+  // how far p is from the straight way between two points (a wide road is one long step)
+  function strays(a, b, p) { var x = b.x - a.x, z = b.z - a.z, t = clamp(((p.x - a.x) * x + (p.z - a.z) * z) / (x * x + z * z || 1), 0, 1); return hyp(a.x + x * t - p.x, a.z + z * t - p.z); }
   function goal(R, p) {
     if (!cur || !V || R.plKey !== cur.key || R.played && !(R.T && R.T.to)) { if (R.played) return null; var q = viewOf(R); return { x: q.x, y: q.y, z: q.z, leg: q.wait }; } var py = p.y || 0, to = R.played ? R.T.to : R, key = R.id + (R.T ? R.T.act : "") + (R.played ? 1 : 0) + R.hidden + (V.eye.rec ? V.eye.rec.id : ""), W = trail, i, b, bd, d;
-    if (!W || W.key !== key || W.V !== V || hyp(W.x - to.x, W.z - to.z) > 1.5 || st.elapsed - W.t > 4 || W.lost) W = trail = { key: key, V: V, x: to.x, z: to.z, t: st.elapsed, i: 0, pts: wayTo(R, p), lost: false };
-    b = W.i; bd = 1e9; for (i = W.i; i < Math.min(W.pts.length, W.i + 25); i++) { d = hyp(W.pts[i].x - p.x, W.pts[i].z - p.z) + Math.abs((W.pts[i].y || 0) - py) * 2; if (d < bd) { bd = d; b = i; } } if (bd > 9 && W.i > 0) W.lost = true; W.i = b; while (W.i < W.pts.length - 1 && hyp(W.pts[W.i].x - p.x, W.pts[W.i].z - p.z) < 0.7 && Math.abs(W.pts[W.i].y - py) < 1.2) W.i++; q = W.pts[W.i]; return { x: q.x, y: q.y, z: q.z, leg: q.leg || R.hidden && !R.played };
+    // (thought over again now and then, but not half-way over a road: from there the net only knows the way back to the kerb)
+    if (!W || W.key !== key || W.V !== V || W.lost || (hyp(W.x - to.x, W.z - to.z) > 1.5 || st.elapsed - W.t > 4) && !(W.i && W.pts[W.i].cross)) W = trail = { key: key, V: V, x: to.x, z: to.z, t: st.elapsed, i: 0, pts: wayTo(R, p), lost: false };
+    b = W.i; bd = 1e9; for (i = W.i; i < Math.min(W.pts.length, W.i + 25); i++) { d = hyp(W.pts[i].x - p.x, W.pts[i].z - p.z) + Math.abs((W.pts[i].y || 0) - py) * 2; if (d < bd) { bd = d; b = i; } } if (bd > 9 && W.i > 0 && strays(W.pts[W.i - 1], W.pts[W.i], p) > 9) W.lost = true; W.i = b; while (W.i < W.pts.length - 1 && hyp(W.pts[W.i].x - p.x, W.pts[W.i].z - p.z) < 0.7 && Math.abs(W.pts[W.i].y - py) < 1.2) W.i++; q = W.pts[W.i]; return { x: q.x, y: q.y, z: q.z, leg: q.leg || R.hidden && !R.played };
   }
   function approachPath(x, z, R) { if (!cur || R.plKey !== cur.key) return [{ x: R.x, z: R.z }]; var p = st.player; return wayTo(R, { x: x, z: z, y: hyp(p.x - x, p.z - z) < 1 ? p.y : land(x, z) }); }
   function placesFor(R) { return Object.keys(R.loc.places).map(function (k) { return R.loc.places[k]; }); }
