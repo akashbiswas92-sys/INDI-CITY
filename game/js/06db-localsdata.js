@@ -10,11 +10,14 @@
    written here and never worked out from an order. Never use one again.
 
    tag, title, ways
+   reach   (if the place is a big crowded one) how far round everybody's homes, places and spots the footpaths go, m
+   holy    (if there is such a place) [x, z, x, z, ...]: the outline of a holy precinct. No work, spot or home lies in it, and no way of theirs leads through
    homes   key: { rec, label }
              rec    the building's id: place + ":b" + its door in cm (LVS.Objects.bid)
              label  an INVENTED name. Never a map name, a sign or a brand
    places  key: { kind, label, and one of: rec (with k: its storey, 0 if left out) | post | at }
-             kind   school shop cafe chemist office clinic hotel police cart harbour sweep
+             kind   school shop cafe chemist office clinic hotel police cart harbour square sweep
+             use, sign   (with rec) an empty shop the map knows nothing about is fitted out as this (a use of js/03zb-daily.js), with this over its door
              post   [x, z] near a stall's place (the nearest of P.posts is taken)
              at     [x, z, yaw] a spot in the open
              A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
@@ -168,6 +171,132 @@ LVS.LocalsData = {
       { n: "11", surname: "Sen", skin: 0.88, home: "sag", k: 1, bhk: 1, off: 2, sea: "mid", market: "corner", out: 1, who: [
         { c: "a", first: "Anirban", kind: "man", role: "adult", age: 33, seed: 71101, outfit: "T-shirt & jeans", off: 7, job: { at: "nursing", what: "keeping the nursing home's books", from: 11, to: 20, post: 1 } },
         { c: "b", first: "Moushumi", kind: "woman", role: "adult", age: 29, seed: 71102, outfit: "Kurti & jeans", off: -2, job: { at: "guests", what: "welcoming guests", from: 9, to: 17.5, post: 1 } }
+      ] }
+    ]
+  },
+  amritsar: {
+    tag: "amr", title: "Heritage Street", ways: "assets/bharat/amritsar.ways.json", reach: 90,
+    // the precinct of the Harmandir Sahib with its lake: nobody has work, a stall or a meeting place in there (the game has no head coverings to wear)
+    holy: [-155.8, -57.9, -110, -123, -70, -94, -60.5, -91.3, -26.7, -137, 53.6, -92.2, 63, -88, 131, -40.5, 127, -24, 118, 5, 81, 57, 62, 85, 47.7, 108, 26.4, 121, -67.8, 81, -75.5, 76.8, -147, 32, -107.8, -23.6],
+    // the lanes to the north of it, between the ring road and the little school
+    homes: {
+      well: { rec: "amritsar:b-11262_-24658", label: "Courtyard House" },
+      tut: { rec: "amritsar:b-10831_-27420", label: "Sheesham House" },
+      kik: { rec: "amritsar:b-12171_-17420", label: "Kikar House" },
+      amb: { rec: "amritsar:b-8752_-22867", label: "Ambi House" },
+      cor: { rec: "amritsar:b-11532_-22739", label: "Phulwari Corner" }
+    },
+    places: {
+      school: { kind: "school", label: "the little school on the lane", rec: "amritsar:b-11238_-28898" },
+      clinic: { kind: "clinic", label: "the clinic up the road", rec: "amritsar:b-20339_-32180" },
+      phulkari: { kind: "shop", label: "the phulkari shop", rec: "amritsar:b-5645_-19220" },
+      juttis: { kind: "shop", label: "the jutti shop", rec: "amritsar:b-12853_-24726" },
+      kulcha: { kind: "cafe", label: "the kulcha shop", rec: "amritsar:b-10352_-26368" },
+      tea: { kind: "cafe", label: "the tea room", rec: "amritsar:b-11088_-22073" },
+      // (the map has no bookshop here: this empty shop is fitted out as one)
+      books: { kind: "shop", label: "the bookshop", rec: "amritsar:b-9972_-20811", use: "books", sign: "Books & Stationery" },
+      guests: { kind: "hotel", label: "the guest house off the ring road", rec: "amritsar:b-8200_-21222" },
+      lodge: { kind: "hotel", label: "the lodge on the ring road", rec: "amritsar:b-7700_-19086" },
+      juice: { kind: "cart", label: "the juice stall", post: [-97.76, -196.13] },
+      // by the garden, outside the precinct: where a visitor comes out of it to the north
+      ices: { kind: "cart", label: "the kulfi stall by the garden", post: [-137.07, -114.65] },
+      snacks: { kind: "cart", label: "the snack stall by the garden", post: [-159.73, -93.07] },
+      scarves: { kind: "square", label: "the scarf stand by the garden", at: [-58, -99.5, -0.6] },
+      guide: { kind: "square", label: "the garden path", at: [-65, -102.5, 0.25] },
+      photos: { kind: "square", label: "the lawn", at: [-76, -111, 0.7] },
+      beat: { kind: "police", label: "the police post by the garden", at: [-52, -106, -0.7] },
+      garden: { kind: "sweep", label: "the garden", at: [-88, -117, 0.6] }
+    },
+    spots: {
+      corner: { kind: "park", label: "the garden railings", at: [[-72.39, -170.17, -0.2], [-71.12, -169.38, -0.85], [-68.57, -167.79, -1], [-67.19, -167.17, -0.35], [-66.03, -166.21, -0.2], [-63.48, -164.62, -0.45], [-61.99, -164.17, -1], [-60.83, -163.21, -0.35], [-58.23, -161.71, -0.85], [-57.11, -160.66, -0.45], [-55.84, -159.87, -1], [-53.29, -158.28, -0.2], [-51.91, -157.66, -0.85], [-50.74, -156.7, -0.45]] },
+      lane: { kind: "park", label: "the head of the lane", at: [[-86.5, -278, -1.57], [-88, -277.5, 1.94], [-87, -279.5, 0.2], [-85.75, -276.75, -2.49], [-88.75, -278.75, 1.22], [-87.25, -276, 2.87], [-88.75, -276.25, 2.28], [-89.5, -277.5, 1.75], [-87.75, -280.75, 0.36], [-84.75, -275.75, -2.43], [-84, -279.25, -1.14], [-88, -274.75, 2.76], [-86.5, -274.5, -3.08], [-84.75, -280.75, -0.62]] },
+      court: { kind: "park", label: "the courtyard behind the shops", at: [[-110, -254, 1.57], [-111, -255, 0.92], [-111, -253, 2.23], [-109, -255, -0.61], [-109, -253, -2.53], [-112, -254, 1.57], [-110, -256, 0.15], [-110, -252, 2.99], [-108, -254, -1.57], [-112, -256, 0.86], [-112, -252, 2.29], [-108, -256, -0.7]] },
+      yard: { kind: "park", label: "the open ground by the crossroads", at: [[-104, -187, 1.57], [-105, -188, 0.92], [-105, -186, 2.23], [-103, -188, -0.61], [-103, -186, -2.53], [-106, -187, 1.57], [-104, -189, 0.15], [-104, -185, 2.99], [-102, -187, -1.57], [-106, -189, 0.86], [-106, -185, 2.29], [-102, -189, -0.7]] },
+      lot: { kind: "park", label: "the bit of open ground behind the guest house", at: [[-92, -219, 1.57], [-93, -220, 0.92], [-93, -218, 2.23], [-91, -220, -0.61], [-91, -218, -2.53], [-94, -219, 1.57], [-92, -221, 0.15], [-92, -217, 2.99], [-90, -219, -1.57], [-94, -221, 0.86]] },
+      gate: { kind: "park", label: "the open corner by the school", at: [[-118.4, -282.6, -1], [-117, -281.7, -1], [-115.6, -280.9, -1], [-114.3, -280.1, -1]] },
+      greens: { kind: "market", label: "the vegetable stall", at: [[-114.2, -214, -1.82], [-117.2, -215.75, 0.8], [-113.2, -213, -2.06], [-116.7, -212.25, 2.75], [-117.95, -213.25, 2.06], [-115.2, -211.5, -2.94], [-117.7, -217.5, 0.55], [-118.95, -214.5, 1.54], [-118.95, -216.25, 1.04], [-112.2, -212, -2.16]] },
+      juice: { kind: "market", label: "the juice stall", at: [[-96.2, -195.95, -1.66], [-98.2, -197.95, 0.21], [-96.95, -194.7, -2.6], [-95.45, -194.7, -2.11], [-99.2, -194.7, 2.36], [-99.7, -198.2, 0.74], [-100.2, -195.95, 1.63], [-98.2, -193.7, 2.98], [-100.95, -197.2, 1.23], [-97.2, -192.7, -2.97], [-99.95, -199.7, 0.54], [-94.45, -193.7, -2.19]] },
+      west: { kind: "market", label: "the stall over the road", at: [[-164.65, -272.2, 0.39], [-162.65, -269.7, -2.16], [-165.65, -273.2, 0.57], [-165.65, -269.2, 2.27], [-161.65, -268.7, -2.25], [-164.65, -268.2, 2.88], [-166.65, -270.95, 1.44], [-163.4, -267.2, -2.97], [-167.15, -269.45, 1.92], [-167.65, -271.95, 1.22], [-166.65, -274.2, 0.63], [-166.4, -267.95, 2.41]] }
+    },
+    families: [
+      { n: "01", surname: "Sandhu", skin: 0.86, home: "well", k: 1, bhk: 2, off: -24, sea: "corner", market: "greens", play: "court", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Balwinder", kind: "man", role: "adult", age: 44, seed: 80101, outfit: "Shirt & trousers", off: 4, job: { at: "phulkari", what: "minding the phulkari shop", from: 10, to: 20, post: 0 } },
+        { c: "b", first: "Paramjit", kind: "woman", role: "adult", age: 41, seed: 80102, outfit: "Salwar kameez", off: -3 },
+        { c: "c", first: "Gurkirat", kind: "boy", role: "kid", age: 12, seed: 80103, outfit: "T-shirt & shorts", off: 1 },
+        { c: "d", first: "Swaran", kind: "woman", role: "elder", age: 69, seed: 80104, outfit: "Salwar kameez", off: -6, sea: "court" }
+      ] },
+      { n: "02", surname: "Arora", skin: 0.9, home: "well", k: 2, bhk: 2, off: 19, sea: "corner", market: "greens", play: "court", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Ramesh", kind: "man", role: "adult", age: 39, seed: 80201, outfit: "Police khaki", off: -4, job: { at: "beat", what: "on duty by the garden", from: 8, to: 17, post: 0 } },
+        { c: "b", first: "Monika", kind: "woman", role: "adult", age: 36, seed: 80202, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 0 } },
+        { c: "c", first: "Ritika", kind: "girl", role: "kid", age: 9, seed: 80203, outfit: "Frock", off: 0 }
+      ] },
+      { n: "03", surname: "Dhillon", skin: 0.84, home: "well", k: 3, bhk: 2, off: 11, sea: "corner", market: "greens", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Harbans", kind: "man", role: "elder", age: 68, seed: 80301, outfit: "Kurta pyjama", off: -5, sea: "court" },
+        { c: "b", first: "Gurmeet", kind: "woman", role: "elder", age: 65, seed: 80302, outfit: "Salwar kameez", off: 4, sea: "court" },
+        { c: "c", first: "Navdeep", kind: "man", role: "adult", age: 27, seed: 80303, outfit: "T-shirt & jeans", off: 6, job: { at: "guide", what: "telling visitors the way", from: 7, to: 16, post: 0 } }
+      ] },
+      { n: "04", surname: "Masih", skin: 0.76, home: "well", k: 4, bhk: 2, off: -2, sea: "corner", market: "greens", play: "court", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Samson", kind: "man", role: "adult", age: 42, seed: 80401, outfit: "Shirt & trousers", off: -2, job: { at: "guests", what: "running the place", from: 7, to: 16, post: 0 } },
+        { c: "b", first: "Rosy", kind: "woman", role: "adult", age: 38, seed: 80402, outfit: "Salwar kameez", off: 5, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 1 } },
+        { c: "c", first: "Samuel", kind: "boy", role: "kid", age: 10, seed: 80403, outfit: "T-shirt & shorts", off: 1 },
+        { c: "d", first: "Rebecca", kind: "girl", role: "kid", age: 7, seed: 80404, outfit: "Frock", off: -1 }
+      ] },
+      { n: "05", surname: "Khanna", skin: 0.94, home: "tut", k: 1, bhk: 3, off: -17, sea: "lane", market: "west", play: "court", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Vipin", kind: "man", role: "adult", age: 41, seed: 80501, outfit: "Half sleeves", off: 6, job: { at: "kulcha", what: "cooking kulchas", from: 11, to: 21.5, post: 1 }, late: true },
+        { c: "b", first: "Nidhi", kind: "woman", role: "adult", age: 38, seed: 80502, outfit: "Kurti & jeans", off: -4, job: { at: "clinic", what: "taking patients' names", from: 9, to: 15, post: 0 } },
+        { c: "c", first: "Ishita", kind: "girl", role: "kid", age: 11, seed: 80503, outfit: "Frock", off: 2 },
+        { c: "d", first: "Kamlesh", kind: "woman", role: "elder", age: 67, seed: 80504, outfit: "Cotton saree", off: -7, sea: "gate" }
+      ] },
+      { n: "06", surname: "Bajwa", skin: 0.82, home: "tut", k: 2, bhk: 3, off: 25, sea: "lane", market: "west", play: "court", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Jagtar", kind: "man", role: "adult", age: 45, seed: 80601, outfit: "Kurta pyjama", off: 3, job: { at: "juttis", what: "minding the jutti shop", from: 10, to: 20, post: 0 } },
+        { c: "b", first: "Sarabjit", kind: "woman", role: "adult", age: 42, seed: 80602, outfit: "Salwar kameez", off: -5 },
+        { c: "c", first: "Tegbir", kind: "boy", role: "kid", age: 13, seed: 80603, outfit: "T-shirt & shorts", off: 2 },
+        { c: "d", first: "Gurleen", kind: "girl", role: "kid", age: 8, seed: 80604, outfit: "Frock", off: -1 }
+      ] },
+      { n: "07", surname: "Bhandari", skin: 0.92, home: "tut", k: 3, bhk: 3, off: 5, sea: "lane", market: "west", play: "court", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Rajan", kind: "man", role: "adult", age: 47, seed: 80701, outfit: "Shirt & trousers", off: -3, job: { at: "clinic", what: "keeping the register", from: 9, to: 18, post: 1 } },
+        { c: "b", first: "Anju", kind: "woman", role: "adult", age: 43, seed: 80702, outfit: "Saree", off: 5 },
+        { c: "c", first: "Lavanya", kind: "girl", role: "kid", age: 10, seed: 80703, outfit: "Frock", off: 1 },
+        { c: "d", first: "Omkar", kind: "man", role: "elder", age: 71, seed: 80704, outfit: "Kurta pyjama", off: -6, sea: "gate" }
+      ] },
+      { n: "08", surname: "Sethi", skin: 0.95, home: "kik", k: 1, bhk: 2, off: -13, sea: "corner", market: "juice", play: "yard", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Pankaj", kind: "man", role: "adult", age: 38, seed: 80801, outfit: "Shirt & trousers", off: 2, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 2 } },
+        { c: "b", first: "Shweta", kind: "woman", role: "adult", age: 35, seed: 80802, outfit: "Saree", off: -4, job: { at: "lodge", what: "at the lodge's front desk", from: 9, to: 17, post: 0 } },
+        { c: "c", first: "Daksh", kind: "boy", role: "kid", age: 8, seed: 80803, outfit: "T-shirt & shorts", off: 1 }
+      ] },
+      { n: "09", surname: "Randhawa", skin: 0.78, home: "kik", k: 2, bhk: 2, off: 8, sea: "corner", market: "juice", play: "yard", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Kuldeep", kind: "man", role: "adult", age: 46, seed: 80901, outfit: "Half sleeves", off: -2, job: { at: "garden", what: "looking after the garden", from: 6, to: 14, post: 0 } },
+        { c: "b", first: "Baljinder", kind: "woman", role: "adult", age: 43, seed: 80902, outfit: "Salwar kameez", off: 3, job: { at: "tea", what: "making tea", from: 7.5, to: 15, post: 0 } },
+        { c: "c", first: "Jaskirat", kind: "boy", role: "kid", age: 13, seed: 80903, outfit: "T-shirt & shorts", off: 2 }
+      ] },
+      { n: "10", surname: "Walia", skin: 0.88, home: "kik", k: 3, bhk: 2, off: 16, sea: "corner", market: "juice", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Tarsem", kind: "man", role: "adult", age: 52, seed: 81001, outfit: "Half sleeves", off: -6, job: { at: "juice", what: "pressing juice", from: 10, to: 19, post: 0 } },
+        { c: "b", first: "Rajinder", kind: "woman", role: "adult", age: 48, seed: 81002, outfit: "Cotton saree", off: 4 },
+        { c: "c", first: "Amandeep", kind: "man", role: "adult", age: 23, seed: 81003, outfit: "T-shirt & jeans", off: 7, job: { at: "kulcha", what: "at the counter", from: 11, to: 20, post: 0 } }
+      ] },
+      { n: "11", surname: "Chopra", skin: 0.96, home: "kik", k: 4, bhk: 2, off: 22, sea: "corner", market: "juice", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Nitin", kind: "man", role: "adult", age: 33, seed: 81101, outfit: "Shirt & trousers", off: 5, job: { at: "guests", what: "at the front desk", from: 14, to: 22.5, post: 1 }, late: true },
+        { c: "b", first: "Pallavi", kind: "woman", role: "adult", age: 30, seed: 81102, outfit: "Kurti & jeans", off: -2, job: { at: "books", what: "minding the bookshop", from: 10, to: 19, post: 0 } }
+      ] },
+      { n: "12", surname: "Grewal", skin: 0.8, home: "amb", k: 1, bhk: 2, off: -8, sea: "corner", market: "juice", play: "yard", out: 0, who: [
+        { c: "a", first: "Charanjit", kind: "woman", role: "adult", age: 47, seed: 81201, outfit: "Salwar kameez", off: -5, job: { at: "scarves", what: "lending head scarves to visitors", from: 9, to: 18.5, post: 0 } },
+        { c: "b", first: "Manpreet", kind: "woman", role: "adult", age: 22, seed: 81202, outfit: "Kurti & jeans", off: 6, job: { at: "phulkari", what: "showing the shawls", from: 11, to: 19.5, post: 1 } },
+        { c: "c", first: "Manvir", kind: "boy", role: "kid", age: 12, seed: 81203, outfit: "T-shirt & shorts", off: 0 }
+      ] },
+      { n: "13", surname: "Dogra", skin: 0.87, home: "amb", k: 2, bhk: 2, off: 13, sea: "corner", market: "juice", out: 1, who: [
+        { c: "a", first: "Vikrant", kind: "man", role: "adult", age: 29, seed: 81301, outfit: "Half sleeves", off: -3, job: { at: "juttis", what: "stitching juttis", from: 9, to: 18, post: 1 } },
+        { c: "b", first: "Sumit", kind: "man", role: "adult", age: 26, seed: 81302, outfit: "T-shirt & jeans", off: 5, job: { at: "photos", what: "taking visitors' photographs", from: 10, to: 19, post: 0 } }
+      ] },
+      { n: "14", surname: "Luthra", skin: 0.93, home: "amb", k: 3, bhk: 2, off: 15, sea: "corner", market: "juice", play: "yard", out: 0, who: [
+        { c: "a", first: "Satpal", kind: "man", role: "elder", age: 69, seed: 81401, outfit: "Kurta pyjama", off: -4, sea: "lot" },
+        { c: "b", first: "Gaurav", kind: "man", role: "adult", age: 35, seed: 81402, outfit: "Half sleeves", off: 4, job: { at: "snacks", what: "selling hot snacks", from: 10, to: 19, post: 0 } },
+        { c: "c", first: "Aanya", kind: "girl", role: "kid", age: 10, seed: 81403, outfit: "Frock", off: 1 }
+      ] },
+      { n: "15", surname: "Nagpal", skin: 0.91, home: "cor", k: 1, bhk: 2, off: -21, sea: "corner", market: "greens", play: "court", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Dinesh", kind: "man", role: "adult", age: 43, seed: 81501, outfit: "Half sleeves", off: -7, job: { at: "ices", what: "selling kulfi", from: 11, to: 20, post: 0 } },
+        { c: "b", first: "Reena", kind: "woman", role: "adult", age: 40, seed: 81502, outfit: "Salwar kameez", off: 3 },
+        { c: "c", first: "Mitali", kind: "girl", role: "kid", age: 11, seed: 81503, outfit: "Frock", off: 1 },
+        { c: "d", first: "Nikhil", kind: "boy", role: "kid", age: 8, seed: 81504, outfit: "T-shirt & shorts", off: 0 }
       ] }
     ]
   }
