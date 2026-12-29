@@ -10,6 +10,8 @@
    written here and never worked out from an order. Never use one again.
 
    tag, title, ways
+   about, front, walk, speak   words for their talk: "an old quarter of ...", where one goes of an evening ("the seafront"), "Taking a walk (by the sea)", and
+             the languages of the place
    reach   (if the place is a big crowded one) how far round everybody's homes, places and spots the footpaths go, m
    holy    (if there is such a place) [x, z, x, z, ...]: the outline of a holy precinct. No work, spot or home lies in it, and no way of theirs leads through
    homes   key: { rec, label }
@@ -18,6 +20,7 @@
    places  key: { kind, label, and one of: rec (with k: its storey, 0 if left out) | post | at }
              kind   school shop cafe chemist office clinic hotel police cart harbour square sweep
              use, sign   (with rec) an empty shop the map knows nothing about is fitted out as this (a use of js/03zb-daily.js), with this over its door
+             wait   (a school in a narrow lane) [[x, z], ...]: where the grown-ups wait, out of the way; else beside its door
              post   [x, z] near a stall's place (the nearest of P.posts is taken)
              at     [x, z, yaw] a spot in the open
              A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
@@ -47,6 +50,7 @@ window.LVS = window.LVS || {};
 LVS.LocalsData = {
   mumbai: {
     tag: "mum", title: "Colaba", ways: "assets/bharat/mumbai.ways.json",
+    about: "an old quarter of Mumbai by the sea", front: "the seafront", walk: "by the sea", speak: "Hindi/Marathi",
     // four blocks round one corner, two minutes from the school and the seafront
     homes: {
       nak: { rec: "mumbai:b-4220_24583", label: "Nakshatra House" },
@@ -176,6 +180,7 @@ LVS.LocalsData = {
   },
   amritsar: {
     tag: "amr", title: "Heritage Street", ways: "assets/bharat/amritsar.ways.json", reach: 90,
+    about: "an old quarter of Amritsar near the Harmandir Sahib", front: "the garden", walk: "by the garden", speak: "Hindi/Punjabi",
     // the precinct of the Harmandir Sahib with its lake: nobody has work, a stall or a meeting place in there (the game has no head coverings to wear)
     holy: [-155.8, -57.9, -110, -123, -70, -94, -60.5, -91.3, -26.7, -137, 53.6, -92.2, 63, -88, 131, -40.5, 127, -24, 118, 5, 81, 57, 62, 85, 47.7, 108, 26.4, 121, -67.8, 81, -75.5, 76.8, -147, 32, -107.8, -23.6],
     // the lanes to the north of it, between the ring road and the little school
@@ -187,7 +192,7 @@ LVS.LocalsData = {
       cor: { rec: "amritsar:b-11532_-22739", label: "Phulwari Corner" }
     },
     places: {
-      school: { kind: "school", label: "the little school on the lane", rec: "amritsar:b-11238_-28898" },
+      school: { kind: "school", label: "the little school on the lane", rec: "amritsar:b-11238_-28898", wait: [[-116.2, -283.8], [-110.8, -292.6], [-117.4, -283.8], [-110, -293.8], [-115.2, -282.8], [-109, -294.9], [-118.8, -285], [-113.8, -281.9]] },
       clinic: { kind: "clinic", label: "the clinic up the road", rec: "amritsar:b-20339_-32180" },
       phulkari: { kind: "shop", label: "the phulkari shop", rec: "amritsar:b-5645_-19220" },
       juttis: { kind: "shop", label: "the jutti shop", rec: "amritsar:b-12853_-24726" },
@@ -227,7 +232,7 @@ LVS.LocalsData = {
       ] },
       { n: "02", surname: "Arora", skin: 0.9, home: "well", k: 2, bhk: 2, off: 19, sea: "corner", market: "greens", play: "court", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Ramesh", kind: "man", role: "adult", age: 39, seed: 80201, outfit: "Police khaki", off: -4, job: { at: "beat", what: "on duty by the garden", from: 8, to: 17, post: 0 } },
-        { c: "b", first: "Monika", kind: "woman", role: "adult", age: 36, seed: 80202, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 0 } },
+        { c: "b", first: "Monika", kind: "woman", role: "adult", age: 36, seed: 80202, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 3 } },
         { c: "c", first: "Ritika", kind: "girl", role: "kid", age: 9, seed: 80203, outfit: "Frock", off: 0 }
       ] },
       { n: "03", surname: "Dhillon", skin: 0.84, home: "well", k: 3, bhk: 2, off: 11, sea: "corner", market: "greens", out: 1, pair: ["a", "b"], who: [

@@ -1497,7 +1497,9 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   away from Colaba the train takes you there first. They are kept apart from the people of the bayfront: ask `Population.near()`, `folk()` or
   `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first. To change who lives where, edit `06db`
   and run `node tools/bharat/people.mjs mumbai <port>` on a served build: it makes their footpaths anew and checks them. People, houses and house
-  names are invented. Another place needs an entry in `06db` and a ways file. Check: `npm run locals`, `localspeople`, `localsin`, and
+  names are invented. Another place needs an entry in `06db` and a ways file. Amritsar has 15 families, 49 people,
+  in the lanes north of the garden (`people.mjs amritsar <port>`; the tests take `PLACE=amritsar`): `holy` is the outline of the shrine's precinct, where
+  nobody has work, a spot or a way, `reach` how far the footpaths go, and `use`/`sign` turn an empty shop into what they need (the bookshop). Check: `npm run locals`, `localspeople`, `localsin`, and
   `localshome` (the bayfront's people live exactly as before).
 - **🏖 Sand** (`js/03zf-sand.js`): how the beaches look and behave: feet sink, walking is slower, footprints and tyre tracks stay until a
   wave or time takes them, wheels lose grip, balls stop. Check: `node tests/sand.test.cjs`.

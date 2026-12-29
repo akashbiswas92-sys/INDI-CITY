@@ -138,7 +138,7 @@ LVS.Daily = (function () {
       if (/counter|teller|display/.test(it.kind) && !k) { var q0 = it.W(0, 0.35); pushed.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); R.posts.push(pushed[pushed.length - 1]); }
       else if (/desk|office/.test(it.kind) && d[2]) { q0 = it.W(d[2][0], d[2][1]); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }
       else if (it.kind === "board") { q0 = it.W(-0.75, d[1] + 0.4); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); }
-      else if (it.kind === "bench2" && d[2]) { q0 = it.W(d[2][0], d[2][1]); R.seats.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }
+      else if (it.kind === "bench2" && d[2]) { [1, -1].forEach(function (e) { q0 = it.W(d[2][0] * e, d[2][1]); R.seats.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }); }      // (two chairs to a bench)
       else if (it.kind === "stove") { q0 = it.W(0, d[1] + 0.35); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + Math.PI, k: k, kind: it.kind, sit: false }); }
     });
     if (!R.hots || !R.hots.some(function (h) { return h.y === A.y; })) { var d = R.doors[0]; if (!k) hot(R, d.x - d.nx * 1.4, d.z - d.nz * 1.4, A.y, 1.2, up.do, null); }     // too small for its furniture: ask at the door

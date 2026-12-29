@@ -89,7 +89,7 @@
    ---- R.loc: { key, tag, title, people, families, and wanted(R, h), begin(R, act, atOnce), release(R), arrive(R),
      doingText(R), resume(R), rebody(R, keepForm), approachPath(x, z, R) }: Population's functions of the same names call
      these for R.loc. wanted() changes nothing (Talk asks it hundreds of times). Acts: only names home has, never bath,
-     temple or outing. "park" is the seafront here. Nobody undresses, of any age.
+     temple or outing. "park" is R.loc.front here (the seafront, the garden). Nobody undresses, of any age.
 
    ---- LVS.LocalsNav (js/06dc-localsnav.js). P below is a storey's plan, rec.fd[k].P
      street(json) → bool      take a ways file: { v, nodes: [x, z, ...] (dm, place), edges: [a, b, cross, ...],
@@ -218,10 +218,10 @@ LVS.Locals = (function () {
   /* ================= who ================= */
   function placeOf(L, key) {
     var D = L.data.places[key], o = LVS.Bharat.PLACES[L.key], q = D.post || D.at, d = D.rec ? doorOf(L.key, D.rec) : { x: o.ox + q[0], z: o.oz + q[1] };
-    return { key: key, kind: D.kind, label: D.label, x: d.x, z: d.z, yaw: D.at ? D.at[2] : undefined, building: D.rec ? token(L.key, D.rec, D.k || 0, 0, "room", D.label) : null };
+    return { key: key, kind: D.kind, label: D.label, x: d.x, z: d.z, yaw: D.at ? D.at[2] : undefined, wait: D.wait || null, building: D.rec ? token(L.key, D.rec, D.k || 0, 0, "room", D.label) : null };
   }
   function settle(key, D) {
-    var L = locs[key] = { key: key, tag: D.tag, title: D.title, data: D, people: [], families: [], places: {},
+    var L = locs[key] = { key: key, tag: D.tag, title: D.title, data: D, about: D.about || "an old quarter of " + LVS.Bharat.PLACES[key].city, front: D.front || "the square", walk: D.walk || "round the old streets", speak: D.speak || "Hindi", people: [], families: [], places: {},
       wanted: wanted, begin: begin, release: release, arrive: arrived, doingText: doingText, resume: resume, rebody: rebody, approachPath: approachPath };
     Object.keys(D.places).forEach(function (k) { L.places[k] = placeOf(L, k); });
     D.families.forEach(function (F) {
@@ -287,7 +287,7 @@ LVS.Locals = (function () {
   function away(R, act) {
     if (HOMEACT[act]) return 0; var K = act === "errand" && runs(R) ? "run" : act, c = R.far[K]; if (c !== undefined) return c; var L = R.loc, N = nav(), H = R.family.home, q = null, m = null, key = act === "work" ? "work" : act === "school" || act === "errand" && runs(R) ? "school" : act === "play" ? "play" : act === "park" ? "sea" : act === "errand" ? "market" : null;
     if (key) m = N.length(R.id, key); if (m === null || m === undefined) { q = act === "work" ? R.job.place : key === "school" ? schoolOf(L) : key ? spotAt(L, key === "play" ? R.family.play : key === "sea" ? R.sea || R.family.sea || R.family.market : R.family.market || R.family.sea, 0) : friendOf(R).home; m = q ? hyp(q.x - H.x, q.z - H.z) * 1.3 : 0; }
-    return (R.far[K] = m + 14 + H.k * 10 + (key === "school" ? 40 : 0));      // (their own rooms and stairs; and the queue at the school door, and the way to one's seat)
+    return (R.far[K] = m + 14 + H.k * 10 + (key === "school" || key === "work" && R.job.place.kind === "school" ? 40 : 0));      // (their own rooms and stairs; and, for teachers too, who bring their own children, the queue at the school door, and the way to one's seat)
   }
   // how fast they go: brisk to work and to school, and with the family no faster than its slowest
   function pace(R, act) { var b = HELD[act] || act === "errand" && runs(R), v = act === "school" || act === "park" || act === "play" || b && act === "errand" ? R.family.slow : R.speed; return act === "school" || b && act === "errand" ? clamp(v * 1.3, 1.25, 1.6) : b ? clamp(v * 1.2, 1.1, 1.6) : v; }
@@ -327,10 +327,10 @@ LVS.Locals = (function () {
     for (var i = 0; i < L.length; i++) { var c = roomy(R, L[i].x, L[i].z, 0.1); if (!c.full) { c.yaw = L[i].yaw; return c; } } return null;
   }
   function target(R, act, by) {
-    var L = R.loc, F = R.family, T = { act: act, token: null, rec: null, k: 0, x: 0, z: 0, yaw: null, out: false, spot: null, label: "", friend: null, fam: null, run: false, wander: false }, pl = null, sp = null, q, d;
+    var L = R.loc, F = R.family, T = { act: act, token: null, rec: null, k: 0, x: 0, z: 0, yaw: null, out: false, spot: null, label: "", friend: null, fam: null, run: false, wander: false }, pl = null, sp = null, q, d, e, o;
     function into(tk, fam) { T.token = tk; T.rec = tk.rec; T.k = tk.k; T.x = tk.door.x; T.z = tk.door.z; T.label = tk.label; T.fam = fam || null; }
     if (act === "work" && R.job) pl = R.job.place; else if (act === "school") pl = schoolOf(L);
-    else if (act === "errand" && runs(R) && (q = schoolOf(L))) { d = recOf(q.building && q.building.rec); T.run = true; T.out = true; T.label = q.label; T.x = q.x; T.z = q.z; if (d) { d = d.doors[0]; var e = L.families.indexOf(F), o = (e % 2 ? 1 : -1) * (2.3 + (e >> 1) % 4 * 0.95); T.x += d.nx * 1.5 - d.nz * o; T.z += d.nz * 1.5 + d.nx * o; T.yaw = Math.atan2(-d.nx, -d.nz); q = roomy(R, T.x, T.z); T.x = q.x; T.z = q.z; } }
+    else if (act === "errand" && runs(R) && (q = schoolOf(L))) { d = recOf(q.building && q.building.rec); T.run = true; T.out = true; T.label = q.label; T.x = q.x; T.z = q.z; if (q.wait) { sp = LVS.Bharat.PLACES[L.key]; e = q.wait[L.families.indexOf(F) % q.wait.length]; T.yaw = Math.atan2(q.x - sp.ox - e[0], q.z - sp.oz - e[1]); q = roomy(R, sp.ox + e[0], sp.oz + e[1]); T.x = q.x; T.z = q.z; sp = null; } else if (d) { d = d.doors[0]; e = L.families.indexOf(F), o = (e % 2 ? 1 : -1) * (2.3 + (e >> 1) % 4 * 0.95); T.x += d.nx * 1.5 - d.nz * o; T.z += d.nz * 1.5 + d.nx * o; T.yaw = Math.atan2(-d.nx, -d.nz); q = roomy(R, T.x, T.z); T.x = q.x; T.z = q.z; } }
     else if (act === "errand") sp = spotAt(L, F.market, Math.floor(R.rnd() * 9)) || spotAt(L, F.sea, 0);
     else if (act === "park" || act === "play") sp = spotAt(L, act === "play" || by && by.key === F.play || F.minder === R && playtime(F) ? F.play : R.sea && !(evening(F) && at(Pop.hourNow(), 16.8, 20)) ? R.sea : F.sea, Pop.clock.day) || spotAt(L, F.market, 0);
     else if (act === "visit") { T.friend = friendOf(R); into(T.friend.home.building, T.friend); }
@@ -441,6 +441,19 @@ LVS.Locals = (function () {
   function spotOf(R, g, w) {
     if (w === "me") return { x: R.x, z: R.z }; if (w === "end") return g.t === "in" ? R.T.spot : { x: R.T.x, z: R.T.z }; if (w === "door") return doorIn(g.rec); if (w === "down") return mouth(g.rec, g.k, true); if (w === "up") return mouth(g.rec, g.k, false); return w;
   }
+  // whoever waits outside for children goes home the way they do, from the door they come out of (from where they stand the other way round may be shorter)
+  function comesOutOf(R) {
+    var G = R.group, b = null; if (G && G.lead === R && G.all) G.all.forEach(function (M) { var q = M !== R && M.trip2, g = q && q.legs.filter(function (e) { return e.t === "out"; })[0]; if (g && g.a && g.a.doors && hyp(g.a.doors[0].x - R.x, g.a.doors[0].z - R.z) < 9) b = g.a; }); return b;
+  }
+  // … and whoever walks home with somebody takes the same way: from where they are over to it, if nothing stands in between.
+  // → its points; null: a way of their own; "wait": theirs isn't found yet
+  function theirWay(R, g) {
+    var G = R.group, L = G && G.lead, q = L && L !== R && L.plKey === R.plKey && L.trip2, e = q && q.legs[q.i], i, k, d, b = 0, bd = 1e9, p, n; if (!e || e.t !== "out" || g.a !== "me" || !g.b.id || e.b.id !== g.b.id || hyp(L.x - R.x, L.z - R.z) > 25) return null;
+    if (!e.pts) return (g.wait = (g.wait || 0) + 1) < 30 ? "wait" : null;
+    on(e, e.d); k = O.i; p = [{ x: O.x, z: O.z }].concat(e.pts.slice(k)); for (i = 0; i < Math.min(p.length, 10); i++) { d = hyp(p[i].x - R.x, p[i].z - R.z) + i * 0.5; if (d < bd) { bd = d; b = i; } }
+    d = hyp(p[b].x - R.x, p[b].z - R.z); n = Math.ceil(d / 0.4); for (i = 1; i < n; i++) { var x = R.x + (p[b].x - R.x) * i / n, z = R.z + (p[b].z - R.z) * i / n; if (LVS.Physics.resolveCircle(x, z, 0.22).hit || LVS.Bharat.ground(x, z) === null) return null; }
+    return [{ x: R.x, z: R.z }].concat(p.slice(b));
+  }
   // find a leg's points. → "ok", "wait" (soon), "shut" (nobody can look in), "none" (there is no way)
   function chart(R, g) {
     var p = null, a, b, c, P = cur, o = P ? { ox: P.ox, oz: P.oz } : null;
@@ -449,8 +462,10 @@ LVS.Locals = (function () {
     } else if (g.t === "up") { if (!open(g.rec)) return "shut"; p = nav().stairs(g.rec, g.k, g.k1); if (!p) return "none"; }
     else if (g.t === "free") { a = { x: R.x, z: R.z }; b = { x: R.T.x, z: R.T.z }; p = [a, b]; }
     else {
-      if (V.asked === V.frame) return "wait"; V.asked = V.frame; a = g.a === "me" ? { x: R.x - o.ox, z: R.z - o.oz } : { rec: g.a.id }; b = g.b === "end" ? { x: R.T.x - o.ox, z: R.T.z - o.oz } : { rec: g.b.id }; c = nav().route(a, b); if (!c || !c.pts || !c.pts.length) return "none"; p = c.pts.map(function (q) { return { x: q.x + o.ox, z: q.z + o.oz, cross: !!q.cross }; });
-      p.unshift(g.a === "me" ? { x: R.x, z: R.z } : { x: g.a.doors[0].x, z: g.a.doors[0].z }, g.a === "me" ? { x: R.x, z: R.z } : doorOut(g.a)); if (g.b === "end") p.push({ x: R.T.x, z: R.T.z }); else p.push(doorOut(g.b), { x: g.b.doors[0].x, z: g.b.doors[0].z });
+      p = theirWay(R, g); if (p === "wait") return p; if (!p) {
+      if (V.asked === V.frame) return "wait"; V.asked = V.frame; a = g.a === "me" ? { x: R.x - o.ox, z: R.z - o.oz } : { rec: g.a.id }; na = g.a === "me" ? comesOutOf(R) : null; if (na) a = { rec: na.id }; b = g.b === "end" ? { x: R.T.x - o.ox, z: R.T.z - o.oz } : { rec: g.b.id }; c = nav().route(a, b); if (!c || !c.pts || !c.pts.length) return "none"; p = c.pts.map(function (q) { return { x: q.x + o.ox, z: q.z + o.oz, cross: !!q.cross }; });
+      if (na) { a = 0; for (nb = 1; nb < Math.min(p.length, 14); nb++) if (hyp(p[nb].x - R.x, p[nb].z - R.z) < hyp(p[a].x - R.x, p[a].z - R.z)) a = nb; p = p.slice(Math.min(a, p.length - 1)); }
+      p.unshift(g.a === "me" ? { x: R.x, z: R.z } : { x: g.a.doors[0].x, z: g.a.doors[0].z }, g.a === "me" ? { x: R.x, z: R.z } : doorOut(g.a)); if (g.b === "end") p.push({ x: R.T.x, z: R.T.z }); else p.push(doorOut(g.b), { x: g.b.doors[0].x, z: g.b.doors[0].z }); }
     }
     var S = [0], Q = [p[0]], i; for (i = 1; i < p.length; i++) { var l = hyp(p[i].x - Q[Q.length - 1].x, p[i].z - Q[Q.length - 1].z); if (l < 0.03) { if (p[i].cross) Q[Q.length - 1].cross = true; continue; } S.push(S[S.length - 1] + l); Q.push(p[i]); } if (Q.length < 2) { Q.push({ x: Q[0].x + 0.001, z: Q[0].z }); S.push(0.001); }
     var part = g.len ? clamp(g.d / g.len, 0, 1) : 0; g.pts = Q; g.S = S; g.len = S[S.length - 1]; g.d = R.hidden ? part * g.len : 0; g.i = 0; R.trip2.pts = Q; R.trip2.len = R.trip2.legs.reduce(function (n, e) { return n + e.len; }, 0); return "ok";
@@ -480,6 +495,7 @@ LVS.Locals = (function () {
     if (!g.pts) { g.s = chart(R, g); if (g.s === "ok") q.pts = g.pts; }
     if (L && L !== R && small(R) && seen && (L.talk || L.ctl || L.gest || L.played)) { R.v = 0; if (L.played && !R.sees && st.elapsed - R.seenT > 0.5) begin(R, R.act, true); return; }      // (they wait by whoever they walk with)
     if (L && L !== R && !(L.group && L.group.all === G.all)) L = null;      // (whoever took them has gone on somewhere else: the last steps they go by themselves)
+    if (G && g.t === "in" && !q.legs[q.i + 1] && g.rec === recOf((schoolOf(R.loc).building || {}).rec)) G = L = null;      // (in at the school door, all go to their own places: nobody waits for anybody in the doorway)
     var quick = mayHurry(R) && !(G && G.all && G.all.some(function (M) { return M !== R && M.trip2 && M.group && M.group.lead === G.lead && !mayHurry(M); })); if (quick && seen && R.rec === null && look(R)) { quick = false; R.sees = true; R.seenT = st.elapsed; }      // (they may have come into view this very moment)
    
     if (!g.pts) {                                         // no way known, or no way to look in: out of sight they get there all the same
@@ -497,18 +513,18 @@ LVS.Locals = (function () {
       if (b1 !== null && Math.abs(a1 - b1) > 6 && Math.abs(d1 - g.d) > 2) { on(g, d1); var y1 = land(O.x, O.z, R.floorY); if (!sight(O.x, y1, O.z, null)) { g.d = d1; R.lat = 0; set(R, O.x, O.z, y1); q.still = q.lag = 0; g.over = pt1(g); } }
     }
     // at their own pace, minding the others
-    v = g.t === "free" && R.act === "play" ? R.speed * 1.5 : pace(R, q.act); var dl, wait = false, lat = 0, i;
+    v = g.t === "free" && R.act === "play" ? R.speed * 1.5 : pace(R, q.act); var dl, wait = false, lat = 0, i, lim;
     if (G && L && L !== R && L.trip2 && !L.talk) { var a = toDoor(q, L.trip2), b = toDoor(L.trip2, q); if (a !== null && b !== null) { v = clamp(L.v + (a - b - behind(G, g, g.d)) * 0.8, 0, Math.max(R.speed * 1.5, L.v * 1.3)); if (L.trip2.door) v = pace(R, q.act); else if (g.t === "out" && g.d > 2.5 && g.len - g.d > 3) lat = G.side; } }
     else if (G && L === R && G.all) { v = G.pace; var b0 = 0; for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2, q) : null; if (a0 !== null) b0 = toDoor(q, M.trip2); if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (dl > (small(M) && (b0 < 4 || M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t !== "out") ? 3 : 6)) { wait = true; if (small(M) && (q.long = (q.long || 0) + dt) < 150) q.slow = 0; } else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = q.long = 0; }
     on(g, g.d); var pt = g.pts[O.i], c0 = g.S[O.i - 1];
     if (seen && g.t === "out" && pt.cross && g.over !== O.i && g.d < c0 + 0.5) { if ((q.look = (q.look || 0) - dt) < 0) { q.look = 0.35; q.kerb = (q.kerb || 0) + 0.35; if (q.kerb > 9 || V.shown.some(function (M) { return M !== R && M.crossing && M.v > 0.3 && hyp(M.x - R.x, M.z - R.z) < 5 && (M.vx || 0) * O.ux + (M.vz || 0) * O.uz > 0.2; }) || G && L && L !== R && L.trip2 && L.trip2.legs[L.trip2.i] && L.trip2.legs[L.trip2.i].t === "out" && toDoor(L.trip2) < g.len - g.d - 0.8 || LVS.CityLife.mayCross(R.x, R.z, pt.x, pt.z)) { g.over = O.i; q.kerb = 0; } } if (g.over !== O.i) { v = 0; R.face = Math.atan2(O.ux, O.uz); } } R.crossing = !!(pt.cross && g.over === O.i);
     // no way forward for a good while (others in the way, and they in each other's): they squeeze past; two in a doorway who can't even so (tight): one of them goes back a few steps, and only if that doesn't help either right past each other
-    if (seen && g.t !== "free" && !wait) { if (q.markI !== q.i || g.d > q.mark + 1.2) { q.markI = q.i; q.mark = g.d; q.still = q.tight = 0; } else if ((q.still = (q.still || 0) + dt) > (g.t === "out" ? 18 : 13)) { q.still = 11; q.tight = (q.tight || 0) + 1; R.push = 3; R.back = 0; if (q.tight % 3 === 2 && headOn(R)) { q.still = 7; R.push = 0; R.back = 3.5; } if (pt.cross) g.over = O.i; } }
+    if (seen && g.t !== "free" && !wait) { if (q.markI !== q.i || g.d > q.mark + 1.2) { q.markI = q.i; q.mark = g.d; q.still = q.tight = 0; } else if ((q.still = (q.still || 0) + dt) > (lim = atDoor(g) ? 7 : g.t === "out" ? 18 : 13)) { q.still = Math.min(11, lim - 3); q.tight = (q.tight || 0) + 1; R.push = 3; R.back = 0; if (q.tight % 3 === 2 && headOn(R)) { q.still = Math.min(7, lim - 6); R.push = 0; R.back = 3.5; } if (pt.cross) g.over = O.i; } }
     var how = seen ? meet(R, g, lat) : null; if (how) { v *= how.slow; lat = how.lat; }
     R.lat += clamp(lat - R.lat, -dt * 0.9, dt * 0.9); R.v += clamp(v - R.v, -dt * 5, dt * 3); if (R.v < 0.02) R.v = 0;
     if (R.back > 0) { R.back -= dt; g.d = Math.max(0, g.d - 0.7 * dt); } else { var step = R.v * dt; on(g, g.d); if (hyp(O.x + O.uz * R.lat - R.x, O.z - O.ux * R.lat - R.z) < 0.7 || R.hidden) g.d = Math.max(g.d, Math.min(g.len, g.d + step)); else if ((q.lag = (q.lag || 0) + dt) > 1.5) { g.d = Math.min(g.len, g.d + 0.8 * dt); if (q.lag > 9 && !R.sees) { set(R, O.x, O.z); q.lag = 0; } } }
     if (g.d >= g.len - 0.02 && (R.hidden || hyp(g.pts[g.pts.length - 1].x - R.x, g.pts[g.pts.length - 1].z - R.z) < 0.45 || q.lag > 6) || seen && g.t === "out" && typeof g.b !== "string" && q.still > 5 && g.len - g.d < 1.2 && hyp(g.pts[g.pts.length - 1].x - R.x, g.pts[g.pts.length - 1].z - R.z) < 1.3) { var e = q.legs[q.i + 1]; if (!e) { finish(R); return; }
-      if (seen && G && L === R && G.all && (e.t === "in" || e.t === "up") && (q.doorT = (q.doorT || 0) + dt) < 25 && G.all.some(function (M) { var u = M !== R && small(M) && !M.hidden && M.group && M.group.all === G.all && M.trip2; return u && u.legs[u.i] && u.legs[u.i].t === "out"; })) { q.door = true; R.v = 0; q.lag = 0; return; }      // (the little ones go in first)
+      if (seen && G && L === R && G.all && (e.t === "in" || e.t === "up") && (q.doorT = (q.doorT || 0) + dt) < (V.shown.some(function (M) { return M !== R && !(M.group && M.group.all === G.all) && hyp(M.x - R.x, M.z - R.z) < 1.6; }) ? 3 : 25) && G.all.some(function (M) { var u = M !== R && small(M) && !M.hidden && M.group && M.group.all === G.all && M.trip2; return u && u.legs[u.i] && u.legs[u.i].t === "out"; })) { q.door = true; R.v = 0; q.lag = 0; return; }      // (the little ones go in first; not for long where others want to go in too)
       q.door = false; if (seen && !(e.t === "in" || e.t === "up") || R.hidden || goesOn(R, e)) { onto(R, q, 0); g = q.legs[q.i]; if (!g.pts) { place(R, g, dt); return; } } else { R.v = 0; return; } }
     on(g, Math.min(g.d, g.len)); var X = O.x + O.uz * R.lat, Z = O.z - O.ux * R.lat; if (R.hidden) { set(R, X, Z); heights(R, g); whereabouts(R, g); if (mayAppear(R, g)) show(R); return; }
     var dx = X - R.x, dz = Z - R.z, l = hyp(dx, dz), m = Math.min(l, Math.max(R.v * 1.35, 0.5) * dt), nx = l > 1e-5 ? R.x + dx / l * m : R.x, nz = l > 1e-5 ? R.z + dz / l * m : R.z;
@@ -516,6 +532,8 @@ LVS.Locals = (function () {
     var o = bumps(R, nx, nz); if (o) { var q1 = aside(R, g, o, dx, dz, dt); nx = q1 ? q1.x : x0; nz = q1 ? q1.z : z0; R.jam = (R.jam || 0) + dt; } else R.jam = Math.max(0, (R.jam || 0) - dt * 2); if (R.push > 0) R.push -= dt; if (R.jam > 4) { R.push = 3; R.jam = 0; }
     set(R, nx, nz); heights(R, g, dt); whereabouts(R, g); dx = nx - x0; dz = nz - z0; l = hyp(dx, dz) / Math.max(dt, 1e-3); if (l > 0.12) { R.vx = dx / dt; R.vz = dz / dt; if (l > 0.3) R.face = R.back > 0 ? R.face : Math.atan2(O.ux * 0.6 + dx / dt / l * 0.4, O.uz * 0.6 + dz / dt / l * 0.4); if (!(q.still > 5)) q.lag = Math.max(0, (q.lag || 0) - dt * 2); } R.trip2.s = q.done0 ? q.done0 + g.d : g.d;
   }
+  // a street door, with a whole school at it: people make way for each other sooner than on a pavement
+  function atDoor(g) { return g.t === "out" ? !!g.b.doors && g.len - g.d < 2.5 : g.t === "in" && g.a === "door" && g.d < 1.5; }
   // round whoever is in the way, on the side one is going to, if there is room
   function aside(R, g, o, dx, dz, dt) {
     var a = R.x - o.x, b = R.z - o.z, l = hyp(a, b) || 1, e, i, m = Math.max(0.5, R.speed * 0.6) * dt, c; a /= l; b /= l; e = dx * -b + dz * a >= 0 ? 1 : -1; for (i = 0; i < 2; i++, e = -e) { var x = R.x + (-b * e + a * 0.25) * m, z = R.z + (a * e + b * 0.25) * m; if (bumps(R, x, z)) continue; if (g.rec) { if (wallAt(g.rec, x, z, R.floorY, 0.22)) continue; } else { c = LVS.Physics.resolveCircle(x, z, 0.24); if (c.hit || LVS.Bharat.ground(x, z) === null) continue; } return { x: x, z: z }; } return null;
@@ -540,12 +558,20 @@ LVS.Locals = (function () {
   function goesOn(R, e) { if (e.pts) return true; e.s = chart(R, e); return e.s === "ok" || !open(e.rec) || e.s === "shut" && (e.shutT = (e.shutT || 0) + V.dt) > 4 || !R.sees && st.elapsed - R.seenT > 0.5; }
   function finish(R) { var T = R.T, G = R.group; if (T.rec && (!T.spot || !open(recOf(T.rec)))) { if (!R.hidden) hide(R); R.group = null; put(R); return; } R.lat = 0; there(R); if (T.out) { R.rec = null; R.inside = null; R.k = 0; if (R.hidden) set(R, T.x, T.z, land(T.x, T.z)); } else { var rec = recOf(T.rec); R.rec = T.rec; R.k = T.k; R.inside = T.token; if (R.hidden) set(R, T.spot.x, T.spot.z, rec.base + T.k * rec.fh); } if (G && G.lead === R && G.all) G.all.forEach(function (M) { if (M.group === G || M.group && M.group.lead === R) if (M !== R && !M.trip2) M.group = null; }); R.group = null; }
 
+  // two at the same street door, both going in or both coming out: how far the other is ahead (they go one after the other, and never
+  // stand in each other's way as those do who come towards each other); null: not so
+  function inFront(g, o) {
+    var q = o.trip2, e = q && !q.door && q.legs[q.i]; if (!e || !e.pts || e.t !== g.t) return null;
+    if (g.t === "out") return g.b.doors && e.b === g.b && g.len - g.d < 3 && e.len - e.d < 3 ? g.len - g.d - e.len + e.d : g.a.doors && e.a === g.a && g.d < 3 && e.d < 3 ? e.d - g.d : null;
+    return g.t === "in" && g.a === "door" && e.a === "door" && e.rec === g.rec && g.d < 3 && e.d < 3 ? e.d - g.d : null;
+  }
   // whom to step round, whom to follow, whom to let pass
   function meet(R, g, lat0) {
-    var L = V.shown, i, o, s = 1, lat = lat0, room = g.t === "out" ? 0.85 : g.t === "free" ? 0.8 : g.t === "up" ? 0.27 : 0.34, p = st.player, stop = null; on(g, Math.min(g.len, g.d + 0.15)); var ux = O.ux, uz = O.uz; if (R.push > 0) return { slow: 0.8, lat: lat0 };
+    var L = V.shown, i, o, s = 1, lat = lat0, room = g.t === "out" ? 0.85 : g.t === "free" ? 0.8 : g.t === "up" ? 0.27 : 0.34, p = st.player, stop = null, w; on(g, Math.min(g.len, g.d + 0.15)); var ux = O.ux, uz = O.uz; if (R.push > 0) return { slow: 0.8, lat: lat0 };
     for (i = 0; i <= L.length; i++) {
       if (i < L.length) { o = L[i]; if (o === R || Math.abs(o.floorY - R.floorY) > 1.2) continue; } else { if (p.inVehicle || watched() || Math.abs(p.y - R.floorY) > 1.2 || p.resident === R) break; o = p; }
       var ex = o.x - R.x, ez = o.z - R.z, e = hyp(ex, ez); if (e > 2.4) continue; var f = ex * ux + ez * uz, h = ex * uz - ez * ux, vx = o.vx || 0, vz = o.vz || 0, same = vx * ux + vz * uz > 0.25; if (f < -0.05 || o.lie) continue;
+      if (o !== p && (w = inFront(g, o)) !== null) { if ((w > 0.05 || w > -0.05 && o.id > R.id) && Math.abs(h) < 0.62) s = Math.min(s, clamp((f - 0.5) / 0.7, 0, 1)); continue; }
       if (Math.abs(h) < 0.62) {
         if (same && R.group && o.group && o.group.lead === R.group.lead) { if (f < 0.6) s = Math.min(s, 0.3); continue; }
         if (same) { s = Math.min(s, clamp((f - 0.55) / 0.7, 0, 1)); continue; }
@@ -609,6 +635,7 @@ LVS.Locals = (function () {
   function hide(R) { R.hidden = true; R.held = 0; R.v = R.vx = R.vz = 0; }
   // come into being only out of view, through a door, or with the room itself
   function mayAppear(R, g, c) {
+    if (g && g.t === "out" && small(R) && R.group && R.group.lead !== R && R.group.lead.trip2 && R.group.lead.hidden && watched() !== R) return false;      // (whoever takes them has no body yet: a little one isn't seen walking by itself)
     var near1 = V.shown.some(function (o) { return o !== R && hyp(o.x - R.x, o.z - R.z) < GAP && Math.abs(o.floorY - R.floorY) < 1 && !(o.spotTok && o.spotTok === R.spotTok && (o.lie || o.seatH || R.lie || R.seatH)); }); if (near1 && watched() !== R && look(R)) return false;      // (unseen they come all the same: apart() makes room)
     if (near1 && !g && !R.rec && !R.post && R.T && R.T.out) { var q = roomy(R, R.T.x, R.T.z, 8); if (!q.full) { R.T.x = q.x; R.T.z = q.z; set(R, q.x, q.z); } }
     if (st.elapsed - V.t0 < 3) return !(LVS.LocalsDraw.coming(R) && st.elapsed - V.t0 < 2.2); if (!g && watched() === R && !LVS.LocalsDraw.coming(R)) return true; if (LVS.LocalsDraw.coming(R) && (R.held = (R.held || 0) + V.dt) < 1.5) return false; if (c && st.elapsed - c.t < 2.5 || g && g.c && st.elapsed - g.c.t < 2.5) return true;
@@ -673,7 +700,9 @@ LVS.Locals = (function () {
   function update(dt) {
     if (!st) return; var t0 = performance.now(), h = Pop.hourNow(), now = Pop.gameNow(), i, R, L, p = st.player, jump = was !== null && Math.abs(now - was) > 20 + dt * Pop.clock.speed * 2; was = now;
     if (!cur || !V) {                                     // only their clock, one person a frame
-      R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); } if (R && !R.played && R.root && R.root.parent) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; } if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
+      R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); }
+      for (i = 0; i < folks.length; i++) if ((R = folks[i]).root && R.root.parent && !R.played) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; }      // (a body you were in and left there: at once, however many people the places have)
+      if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
     }
     L = V.L.people; V.dt = dt; if (!V.L.net && st.elapsed - (V.L.netT || 0) > 20) ways(V.L); frameV(); if (jump) L.forEach(function (R) { if (!R.played && !R.talk && !R.ctl && !R.gest) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); if (jump) V.t0 = st.elapsed; dig();
     for (i = 0; i < L.length; i++) if (L[i].played) mirror(L[i], p); V.shown = L.filter(function (R) { return !R.hidden && !R.played; });
