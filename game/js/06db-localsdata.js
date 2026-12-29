@@ -13,6 +13,7 @@
    about, front, walk, speak   words for their talk: "an old quarter of ...", where one goes of an evening ("the seafront"), "Taking a walk (by the sea)", and
              the languages of the place
    reach   (left out: the whole map) the footpaths are kept only so many metres round everybody's homes, places and spots
+   early   (left out: 0) metres' worth of time in hand on the way to school: many families on one narrow pavement
    homes   key: { rec, label }
              rec    the building's id: place + ":b" + its door in cm (LVS.Objects.bid)
              label  an INVENTED name. Never a map name, a sign or a brand
@@ -177,7 +178,7 @@ LVS.LocalsData = {
     ]
   },
   jaipur: {
-    tag: "jai", title: "the Pink City", ways: "assets/bharat/jaipur.ways.json", reach: 150,
+    tag: "jai", title: "the Pink City", ways: "assets/bharat/jaipur.ways.json", reach: 150, early: 34,
     about: "the old walled city of Jaipur", front: "the big crossing", walk: "round the old bazaar", speak: "Hindi/Rajasthani",
     // four houses on both sides of one bazaar street, across from the school; and one by the observatory, for those who work there
     homes: {

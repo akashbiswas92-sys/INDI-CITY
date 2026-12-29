@@ -287,7 +287,7 @@ LVS.Locals = (function () {
   function away(R, act) {
     if (HOMEACT[act]) return 0; var K = act === "errand" && runs(R) ? "run" : act, c = R.far[K]; if (c !== undefined) return c; var L = R.loc, N = nav(), H = R.family.home, q = null, m = null, key = act === "work" ? "work" : act === "school" || act === "errand" && runs(R) ? "school" : act === "play" ? "play" : act === "park" ? "sea" : act === "errand" ? "market" : null;
     if (key) m = N.length(R.id, key); if (m === null || m === undefined) { q = act === "work" ? R.job.place : key === "school" ? schoolOf(L) : key ? spotAt(L, key === "play" ? R.family.play : key === "sea" ? R.sea || R.family.sea || R.family.market : R.family.market || R.family.sea, 0) : friendOf(R).home; m = q ? hyp(q.x - H.x, q.z - H.z) * 1.3 : 0; }
-    return (R.far[K] = m + 14 + H.k * 10 + (key === "school" ? 20 : 0));      // (their own rooms and stairs; and the queue at the school door, and the way to one's seat)
+    return (R.far[K] = m + 14 + H.k * 10 + (key === "school" ? L.data.early || 0 : 0));      // (their own rooms and stairs; and, where it takes that, the queue on the pavement and at the school door)
   }
   // how fast they go: brisk to work and to school, and with the family no faster than its slowest
   function pace(R, act) { var b = HELD[act] || act === "errand" && runs(R), v = act === "school" || act === "park" || act === "play" || b && act === "errand" ? R.family.slow : R.speed; return act === "school" || b && act === "errand" ? clamp(v * 1.3, 1.25, 1.6) : b ? clamp(v * 1.2, 1.1, 1.6) : v; }
