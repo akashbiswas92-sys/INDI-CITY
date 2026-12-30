@@ -117,7 +117,7 @@ LVS.Skills = (function () {
        breasts and nipples (no part in these skills); the corrective keys js/08e-correctives.js works
        out from the bones (Fix_*, Leg_Spread, Arm_Raise, Arm_Up, Anus_Squat, Labia_Part, and on its
        bodies every key of its FORMULAS, Glute_Flex included: they follow the bones by themselves, a
-       skill writing them would fight it); body shape and size (Body_Morph_*, height, weight,
+       skill writing them would fight it); body shape and size (Body_Morph_*, Fat, Thin, a whole-body Muscle, height, weight,
        proportions, age: a skill doesn't change who someone is); the game's own made-face keys; a key the
        model's file sets for its own clothes (Outfit_Fit: js/05h-inventory.js fitKeys, the clothes worn set it). */
   var KEY_PREFIX = /^(?:[A-Za-z0-9]+__|[ep]?CTRL(?=[A-Z_])|PHM(?=[A-Z])|facs_(?:bs|jnt|ctrl|cbs)_|Fcl_(?:ALL_|BRW_|EYE_|MTH_|HA_)?|blendShape\d*[._]|BS_|SK_|shapekey_|[A-Z]\d{1,3}_(?=[A-Za-z])|(?:head|face|cc_base|base|body)[_ .])/i;
@@ -127,6 +127,9 @@ LVS.Skills = (function () {
   var KEY_CORR = /((?:^|[^a-z])fix(?:_|\b|[A-Z])|leg_?spread|arm_?raise|arm_?up|anus_?squat|labia_?part|^ctl|correct|jcm|^pjc|_jcs|^jcs)/i;
   var KEY_FIT = /outfit_?fit/i;
   var KEY_SHAPE = /(body_?morph|morph_?body|body_?shape|bodyshape|physique|height|weight|(?:^|_|\b)fat(?=[_.\s-]|$)|fatness|thin(?=[_.\s-]|$)|slim|skinny|obese|overweight|pregnan|(?:^|_|\b)(?:age|older|younger|elder|child|baby|teen|kid)(?=[_.\s-]|\d|$)|aging|ageing|proportion|(?:^|_)size|size(?=[_.\s-]|$)|scale|tall|long_?leg|short_?leg|bmi|gender|masculin|feminin|maleness|femaleness)/i;
+  // 💪 a whole-body muscle key ("Muscle", "Muscular", "Body_Muscle" …: the Look's build, js/09c-look.js): body shape too;
+  // a limb's or a region's flex key (Arm_Muscle, Thigh_Muscle …) names its place and stays allowed
+  var KEY_BUILD = /^(?:(?:full|whole)?_?body[_ .-]?)?(?:muscles?|muscular|muscularity|musculature|muscled)(?:[_ .-]?(?:body|build|mass|tone))?(?:[_ .]\d+)?$/i;
   function keyBase(n) { var s = String(n).replace(/^.*[.:|/\\](?=[A-Za-z]{2})/, ""), g = 0; while (KEY_PREFIX.test(s) && g++ < 4) s = s.replace(KEY_PREFIX, ""); return s || String(n); }
   // why a key may not be used ("" when it may); o: {kid, owned: {name: 1} (the keys js/08e drives on this body)}
   function keyWhy(n, o) {
@@ -139,7 +142,7 @@ LVS.Skills = (function () {
     if (KEY_BREAST.test(n) || KEY_BREAST.test(b)) return "breasts have no part in these skills";
     if (KEY_CORR.test(n) || KEY_CORR.test(b) || (o.owned && o.owned[n])) return "a corrective key: js/08e-correctives.js drives it from the bones";
     if (KEY_FIT.test(n) || KEY_FIT.test(b)) return "the body's fit to its own clothes: the clothes it wears set it";
-    if (KEY_SHAPE.test(b)) return "a body-shape or size key: a skill doesn't change who someone is";
+    if (KEY_SHAPE.test(b) || KEY_BUILD.test(n) || KEY_BUILD.test(b)) return "a body-shape or size key: a skill doesn't change who someone is";
     if (o.kid) return KIDS.childKeyWhy(b);   // 🛡 a child: only face, breath, hands, feet and limb muscles (js/00c-children.js)
     return "";
   }
