@@ -95,7 +95,7 @@ LVS.Population = (function () {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
     if (KINDS[f] && (KINDS[f].cast || R.loc) && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }
-    if (R.root && KINDS[f].ownBody && !templateSoon(f, R.outfit)) { if (later.indexOf(R) < 0) later.push(R); return false; }      // (their clothes in this size first)
+    if (R.root && !templateSoon(f, R.outfit)) { if (later.indexOf(R) < 0) later.push(R); return false; }      // (their clothes in this size first)
     if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
     R.form = f === R.kind ? null : f;
     if (R.root) rebody(R, true);
