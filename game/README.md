@@ -1505,19 +1505,19 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   the plate in the lap, and the plate empties. Check: `node tests/locals.test.cjs eat class` on a served build.
 - **🏨 The grand hotel by the Gateway** (`js/03zg-taj.js`, `03zg-tajkit.js`, `03zg-tajrooms.js`): walk in at the main entrance facing the sea and up to
   the top guest floor: lobby, grand staircase, atrium, dining room, rooms and bathrooms. Check: `node tests/taj.test.cjs`.
-- **👪 Residents** (`js/06db-localsdata.js`, `06dc-localsnav.js`, `06dd-locals.js`, `06de-localsdraw.js`): 16 families, 52 people, live in four
-  blocks of Colaba, with flats, beds, work, school, meals and evenings by the sea; 14 families, 51 people, in five houses on the lanes behind
-  the ghats of Varanasi, with a school, a silk weaving shop, stalls and boats, and evenings on the river steps; 16 more, 50 people, in five
-  houses of Jaipur's walled city, most by the bazaar and the school, two by the observatory; and in Amritsar 15 families, 49 people, in the lanes north
-  of the garden. 👥 Cast lists them: Watch (indoors too), Play, Walk to;
-  away from their place the train takes you to them first. They are kept apart from the people of the bayfront: ask `Population.near()`, `folk()` or
-  `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first. To change who lives where, edit `06db`
-  and run `node tools/bharat/people.mjs mumbai <port>` on a served build: it makes their footpaths anew and checks them. People, houses and house
-  names are invented. Another place needs an entry in `06db` and a ways file. Amritsar has 15 families, 49 people,
-  in the lanes north of the garden (`people.mjs amritsar <port>`; the tests take `PLACE=amritsar`): `holy` is the outline of the shrine's precinct, where
-  nobody has work, a spot or a way, `reach` how far the footpaths go, and `use`/`sign` turn an empty shop into what they need (the bookshop). Check: `npm run locals`, `localspeople`, `localsin`
-  (`PLACE=varanasi` for `locals`, `localsnav.test.cjs` and `localsdata.test.cjs`: that place), and
-  `localshome` (the bayfront's people live exactly as before).
+- **👪 Residents** (`js/06db-localsdata.js`, `06dc-localsnav.js`, `06dd-locals.js`, `06de-localsdraw.js`): people who live in the real places, with
+  flats, beds, work, school, meals and evenings out. Four blocks of Colaba: 16 families, 52 people. Jaipur's walled city: 16 families, 50 people, in
+  five houses, most by the bazaar and the school, one by the observatory. The lanes behind the ghats of Varanasi: 14 families, 51 people, with a
+  silk weaving shop, stalls and boats. The lanes north of the garden in Amritsar: 15 families, 49 people. 👥 Cast lists them: Watch (indoors
+  too), Play, Walk to; away from their place the train takes you to them first. They are kept apart from the people of the bayfront: ask
+  `Population.near()`, `folk()` or `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first.
+  - To change who lives where, edit `06db` (its header explains every field: `about`, `front`, `walk`, `speak` are a place's own words, `reach` how
+    far the footpaths go, `holy` the outline of a shrine's precinct where nobody has work, a spot or a way, `use`/`sign` fit out an empty shop,
+    `wait` is where grown-ups stand at a school in a narrow lane) and run `node tools/bharat/people.mjs <place> <port>` on a served build: it
+    makes their footpaths (`assets/bharat/<place>.ways.json`) anew and checks them. Another place needs an entry in `06db` and such a file.
+    People, houses and house names are invented.
+  - Check: `npm run locals`, `localspeople`, `localsin`, `node tests/localsnav.test.cjs` and `localsdata.test.cjs`; `PLACE=jaipur`, `varanasi` or
+    `amritsar` before `locals`, `localsnav` and `localsdata` takes that place. `localshome`: the bayfront's people live exactly as before.
 - **🏖 Sand** (`js/03zf-sand.js`): how the beaches look and behave: feet sink, walking is slower, footprints and tyre tracks stay until a
   wave or time takes them, wheels lose grip, balls stop. Check: `node tests/sand.test.cjs`.
 - **🌊 Mumbai Bayfront** (`js/03yd-bayfront.js`, `03ye-homes.js`, `03yf-seatraffic.js`): the home seafront's fronts, homes of 1 RK to 4 BHK

@@ -85,7 +85,8 @@ LVS.LocalsDraw = (function () {
   function press(R, V) {
     var e = V.eye, d = R._d = hyp(R.x - e.x, R.z - e.z), mine = !!(R.root && R.root.parent), now = st.elapsed; if (R.talk || R.ctl || R.gest || LVS.Locals.watched() === R) return -100 + d; if (now - (R.soonT || -9) < 2) return d;
     if (R.rec) { var B = V.recs[R.rec]; if (!B || !LVS.Interiors.isLive(B)) return 1e9; var up = Math.abs(R.floorY - e.y); if (up > B.fh * 1.6 && !(V.eye.up && V.eye.rec === B)) return 1e9; if (d > 40) return 1e9; d += up * 3; if (R.hidden) d += 8; if (with1(R, V)) d -= 10; } else if (R.hidden) return 1e9; else if (LVS.Quality.effective() === "low" && d > (mine ? 30 : 22)) return 1e9;      // (on a weak phone the crowd's figures begin nearer)
-    if (d > (mine ? KEEP + 6 : KEEP)) return 1e9; if (R.trip2 && R.rec && R.rec === e.rec) d -= 14; if (mine && d < 25 && !upstairs(R, V)) d -= 40; if (!R.sees) d += 14; return mine ? d - 8 : d;
+    if (d > (mine ? KEEP + 6 : KEEP)) return 1e9; if (R.trip2 && R.rec && R.rec === e.rec) d -= 14; if (mine && d < 25 && !upstairs(R, V)) d -= 40; if (!R.sees) d += 14; if (pupil(R) && R._d > 1.6) d += 15;      // (they can sit there as a figure: their teacher, who can't, comes first)
+    return mine ? d - 8 : d;
   }
   // at rest on another storey of the house one looks into: nobody misses their body, and whoever comes up the stairs needs it
   function upstairs(R, V) { return !!R.rec && R.rec === V.eye.rec && R.k !== V.eye.k && !R.trip2 && !R.sees; }
@@ -96,9 +97,9 @@ LVS.LocalsDraw = (function () {
     if (now >= next) {
       Q = L.filter(function (R) { return !R.played && R._p < 1e8; }).sort(function (a, b) { return a._p - b._p; }); R = null; for (i = 0; i < Math.min(Q.length, C) && !R; i++) if (!(Q[i].root && Q[i].root.parent) && dressed(Q[i]) && may(Q[i]) && !(got >= C && upstairs(Q[i], V)) && (W + tris(Q[i]) <= most || Q[i]._d < 6 || Q[i]._p < -50)) R = Q[i];
       var H = holders(L), old = H.filter(function (o) { return (R || got > C) && (o._p > 1e8 || got > C && Q.indexOf(o) >= C) && loose(o, now); }).sort(function (a, b) { return b._d - a._d; })[0]; if (!old && R && got >= C) old = H.filter(function (o) { return o._d > 25 && o._p > R._p + 15 && loose(o, now, true); }).sort(function (a, b) { return b._p - a._p; })[0];
-      if (!old && R && got >= C && R._d < SELF) old = H.filter(function (o) { return !o.talk && !o.ctl && !o.gest && LVS.Locals.watched() !== o && !o.sees && now - o.seenT > 1 && (o._d > 8 && o._d > R._d || upstairs(o, V)) && !LVS.Locals._sight(o); }).sort(function (a, b) { return b._d - a._d; })[0];      // (somebody right beside you, and one behind your back who isn't)
+      if (!old && R && got >= C && R._d < SELF) old = H.filter(function (o) { return !o.talk && !o.ctl && !o.gest && LVS.Locals.watched() !== o && !o.sees && now - o.seenT > 1 && (o._d > 8 && o._d > R._d || upstairs(o, V) || pupil(o) && !pupil(R)) && !LVS.Locals._sight(o); }).sort(function (a, b) { return b._d - a._d; })[0];      // (somebody right beside you, and one behind your back who isn't)
       if (!old) old = H.filter(function (o) { return now - (o.wantT || 0) > 3 && loose(o, now); })[0]; if (old && (got >= C || !R)) { drop(old); got--; next = now + 0.03; } else if (R && got < C) { if (embody(R)) got++; next = now + 0.12; }
-      if (!R && now - fitT > 1) { R = Q.slice(0, C).filter(function (o) { return o._d < 20 && !unfit[form(o) + o.outfit] && !dressed(o); })[0]; if (R) { fitT = now; try { if (!Pop.ensureTemplate(form(R), R.outfit)) unfit[form(R) + R.outfit] = 1; } catch (e) { unfit[form(R) + R.outfit] = 1; } } }
+      if (!R && now > fitT) { R = Q.slice(0, C).filter(function (o) { return o._d < 20 && !unfit[form(o) + o.outfit] && !dressed(o); })[0]; if (R) { fitT = now + 0.15; try { i = Pop.templateSoon(form(R), R.outfit); if (i) fitT = now + 0.8; else if (i === null) unfit[form(R) + R.outfit] = 1; } catch (e) { unfit[form(R) + R.outfit] = 1; } } }
     }
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) continue; var body = lit(R), was = R.lod; if (!R.hidden && R._hid) { R.freshT = now; was = "ghost"; } R._hid = R.hidden;

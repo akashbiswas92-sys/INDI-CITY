@@ -95,6 +95,7 @@ LVS.Population = (function () {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
     if (KINDS[f] && KINDS[f].cast && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }
+    if (R.root && KINDS[f].ownBody && !templateSoon(f, R.outfit)) { if (later.indexOf(R) < 0) later.push(R); return false; }      // (their clothes in this size first)
     if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
     R.form = f === R.kind ? null : f;
     if (R.root) rebody(R, true);
@@ -349,13 +350,24 @@ LVS.Population = (function () {
 
   function tkey(k, oi) { return srcOf(k) + ":" + KINDS[k].kind + ":" + (KINDS[k].ownClothes ? 0 : oi); }      // bodies that share files share their dressed copies too
   function template(k, oi) {
-    var key = tkey(k, oi);
+    var key = tkey(k, oi), g, q;
     if (templates[key]) return templates[key];
+    delete halfMade[key]; g = making(k, oi, key); do q = g.next(); while (!q.done); return q.value;
+  }
+  // the same a step at a time, for whoever changes in the middle of play: a dense body takes a quarter of a second. → true once it is there
+  var halfMade = {};
+  function templateSoon(k, oi) {
+    var key = tkey(k, oi); if (templates[key]) return true;
+    try { if ((halfMade[key] || (halfMade[key] = making(k, oi, key))).next().done) delete halfMade[key]; } catch (e) { delete halfMade[key]; throw e; }
+    return !!templates[key];
+  }
+  function* making(k, oi, key) {
     var K = kinds[k];
     if (KINDS[k].ownClothes) { templates[key] = cloneRig(K.rig, false); templates[key].ankOffL = null; return templates[key]; }   // 👪 dressed as it came
     var t = cloneRig(K.rig, KINDS[k].ownBody ? "light" : true);
     LVS.Wardrobe.dress(t, K.joints, OUT[k][oi]);
     t.ankOffL = null;
+    yield;
     // skin under the clothes is never seen: drop those triangles from this outfit's body
     var g = t.body && t.body.geometry, hid = g && g.attributes.aHide;
     if (hid && g.index) {
@@ -365,8 +377,9 @@ LVS.Population = (function () {
     }            // no leg-clearance pass for the crowd (cheaper; the base bodies don't need it)
     // the own bodies are dense: each garment keeps only the vertices it uses
     if (KINDS[k].ownBody) t.root.traverse(function (o) { if (o.isSkinnedMesh && o.userData.isCloth && !o.userData.glbCloth) compact(o); });
+    yield;
     // and so does the body (what the clothes don't hide), its face apart (js/06d below: ownParts)
-    if (KINDS[k].ownBody && t.body) ownParts(k, t);
+    if (KINDS[k].ownBody && t.body) yield* ownParts(k, t);
     templates[key] = t;
     return t;
   }
@@ -407,6 +420,8 @@ LVS.Population = (function () {
       return new THREE.BufferAttribute(out, k, a.normalized);
     };
     Object.keys(g.attributes).forEach(function (nm) { if (!g.attributes[nm].isInterleavedBufferAttribute) ng.setAttribute(nm, pick(g.attributes[nm])); });
+    // (measured before the shape keys are on it: three.js goes over every key point by point. None moves a point by more than the 15 cm added)
+    ng.computeBoundingSphere(); if (g.morphAttributes.position) ng.boundingSphere.radius += 0.15;
     Object.keys(g.morphAttributes).forEach(function (nm) { ng.morphAttributes[nm] = g.morphAttributes[nm].map(function (a) { var b = pick(a); b.name = a.name; return b; }); });
     ng.morphTargetsRelative = g.morphTargetsRelative;
     var ni = new (used > 65535 ? Uint32Array : Uint16Array)(ia.length);
@@ -414,7 +429,6 @@ LVS.Population = (function () {
     ng.setIndex(new THREE.BufferAttribute(ni, 1));
     g.groups.forEach(function (gr) { ng.addGroup(gr.start, gr.count, gr.materialIndex); });
     ng.userData = g.userData;
-    ng.computeBoundingSphere();
     o.geometry = ng;
   }
 
@@ -447,7 +461,7 @@ LVS.Population = (function () {
     faceVerts[k] = F;
     return F;
   }
-  function ownParts(k, t) {
+  function* ownParts(k, t) {
     var body = t.body, g = body.geometry, ix = g.index;
     if (!ix || !g.morphTargetsRelative || !g.morphAttributes.position || !body.parent || Array.isArray(body.material)) { compact(body, true); trimKeys(body); return; }
     var F = faceOf(k, g), ia = ix.array, head = [], rest = [], h = 0;
@@ -475,6 +489,7 @@ LVS.Population = (function () {
       for (var nm in hm.morphTargetDictionary) if (d0[nm] !== undefined) hm.morphTargetInfluences[hm.morphTargetDictionary[nm]] = body.morphTargetInfluences[d0[nm]] || 0;   // (the file's rest values)
       if (t.skinnedMeshes) t.skinnedMeshes = t.skinnedMeshes.concat([hm]);
       g.setIndex(rest);
+      yield;
     }
     compact(body, true); trimKeys(body);
   }
@@ -1923,7 +1938,7 @@ LVS.Population = (function () {
     bodyRig: function (kind, oi, seed, skin) { return kinds[kind] ? bodyRig(kind, oi, seed, skin, false) : null; },
     // 👪 js/06y-citizens.js: a body of a group's list, loaded (a loaded 3D character's too); which one a resident wears
     loadBody: function (k) { if (!KINDS[k] && !ensureKind(k)) return Promise.reject(new Error("no body " + k)); return loadKind(k); },
-    formOf: formOf, wantForm: wantForm, freeToRefit: freeToRefit, ensureTemplate: function (k, oi) { return kinds[k] ? template(k, oi) : null; },
+    formOf: formOf, wantForm: wantForm, freeToRefit: freeToRefit, ensureTemplate: function (k, oi) { return kinds[k] ? template(k, oi) : null; }, templateSoon: function (k, oi) { return kinds[k] ? templateSoon(k, oi) : null; },
     homeW: function (fam, lx, lz) { var b = fam && fam.home && fam.home.building; return b ? W(b, lx, lz) : null; },
     homeYaw: function (fam, ly) { var b = fam && fam.home && fam.home.building; return b ? yawIn(b, ly) : ly; },
     KINDS: KINDS, hourNow: hourNow, clockText: clockText, wanted: wanted, begin: begin, arrive: arrive, release: release, doingText: doingText,

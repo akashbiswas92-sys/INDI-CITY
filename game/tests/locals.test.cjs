@@ -82,7 +82,7 @@ let bad = 0; const ok = (v, t, x) => { if (!v) bad++; console.log((v ? "  ok   "
           await T.go(24, here); A.forEach(R => { if (R.act !== "eat" || !R.meal) return; if (R.meal.n < 3) T.note(o.bad, "still a full plate", R, R.meal.n); o.empty++; }); }
         T.clock(2); await T.go(8, here); o.left += M._on().filter(e => e.R.act !== "eat").length; o.matsLeft += M._mats().length; }
       return o; });
-    ok(R.eaters > 25 && !R.bad.standing, "whoever eats at home sits: at the table, on a mat, on the sofa or a bed", { eaters: R.eaters, by: R.by }); ok(!Object.keys(R.bad).length && R.empty > 15, "each with a plate before them that empties", R.bad); ok(R.mats > 0 && !R.left && !R.matsLeft, "at night the plates and mats are put away", { mats: R.mats, plates: R.left, left: R.matsLeft });
+    ok(R.eaters > 25 && !R.bad.standing, "whoever eats at home sits: at the table, on a mat, on the sofa or a bed", { eaters: R.eaters, by: R.by }); ok(!Object.keys(R.bad).length && R.empty > 15, "each with a plate before them that empties", R.bad); ok((R.mats > 0 || !R.by.floor) && !R.left && !R.matsLeft, "at night the plates and mats are put away", { mats: R.mats, plates: R.left, left: R.matsLeft });
   }
 
   /* ---- a full class, with you standing in it: more pupils than there are bodies, and nobody pops up ---- */
