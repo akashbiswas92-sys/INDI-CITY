@@ -3,6 +3,8 @@ NEW SIX CAST CHARACTERS - HANDOVER FOR THE GAME SESSION
 Repository: /home/user/akashbiswas92-sys/indi-city/game. This session did not change, commit or push any of it.
 EXPORTED on 2026-12-25 after the user confirmed ("All good export"). The delivered files are in
 /home/user/N6_exports/. N6_README.txt there lists every file with its size and md5.
+RE-EXPORTED on 2026-12-30 after the user confirmed ("Yes export once it passes"): all 12 GLBs now have the
+Fat / Thin / Muscle build shape keys on the body and every worn piece. How to drive them: section E at the end.
 The JS below is for the game session to adapt and add itself. None of it is in the repo.
 
 Delivered files (/home/user/N6_exports/):
@@ -280,10 +282,13 @@ C. GAME CHANGES NEEDED (where they would go)
      iris by landmarks (uLkE0/uLkE1), so it should be safe. Check in game that
      teeth and tongue keep their colour when the 🎲 eye colour changes.
 10. Build.
-   - None of the six bodies has fat, thin or muscle shape keys, so 🎲 fat and
-     muscle come entirely from 09c-look.js's own vertex shaping.
-   - The loose clothes (saree, anarkali, dhoti, kurta) must be pushed out with the
-     body (clothOut, line 535).
+   - Since the 2026-12-30 export all six have Fat, Thin and Muscle shape keys on the
+     body and on every worn piece (section E). The game does not use them yet: today
+     🎲 fat and muscle still come only from 09c-look.js's own vertex shaping. Use
+     either the keys or the 09c shaping for these bases, not both.
+   - With 09c shaping: the loose clothes (saree, anarkali, dhoti, kurta) must be pushed
+     out with the body (clothOut, line 535). With the keys this is not needed: each
+     garment has its own Fat/Thin/Muscle keys that follow the body.
    - Cast garments are not userData.isCloth: they are the model's own meshes. So
      the clothOut path may not apply to them. Check fat 0.3-0.5 on each cast body
      and mark the cast garments as cloth for the Look shaping if needed.
@@ -387,3 +392,68 @@ PATCH AFTER EXPORT (2026-12-25 17:31 UTC): see N6_README.txt "PATCH AFTER EXPORT
 Default morph weights now equal the rest values (Outfit_Fit 1 when dressed), and the
 Teal/Anarkali skin materials use baseColorTexture (no emission), like the other bodies.
 Leather and Pagri beard/brows/hair materials are alphaMode MASK (cutoff 0.5), not BLEND.
+
+
+E. BUILD SHAPE KEYS: Fat / Thin / Muscle (RE-EXPORT 2026-12-30)
+---------------------------------------------------------------
+The user confirmed this export ("Yes export once it passes"). All 12 GLBs in /home/user/N6_exports were
+replaced (sizes and md5 in N6_README.txt). The export settings and the three post-export patches of
+2026-12-25 (rest weights, base colour from emission, MASK alpha) were applied the same way again. The
+colour-variant zips are unchanged.
+What is in the files:
+- Every mesh except Eye_L, Eye_R, Teeth and Tongue has three new morph targets, Fat, Thin and Muscle.
+  They are the LAST three entries of mesh.extras.targetNames, in that order. Their default weight
+  (mesh.weights) is 0, and every clip holds them at 0.
+- In Blender each piece's keys are driven from the body key, so clothes, hair, beards, brows, shoes,
+  nails, jewellery and headwear follow the body. A GLB has no drivers: the game must set the same
+  value on the body and on every piece itself.
+- Pieces that had no shape keys before now have only these three: w_teal Bracelet_Gold_R and
+  Earring_Stud_L; w_saree Acc_Bracelet_Gold, Acc_Earrings_Jhumka and Acc_Maang_Tikka; m_kurta
+  Acc_Gandhi_Topi_Cap and Hair_Grey_Short; m_leather Watch_Steel. Every clip now also has a weights
+  track (all 0) for these meshes.
+- Largest body movement at 1, in mm (Fat / Thin / Muscle): w_teal 20.8 / 13.9 / 10.6,
+  w_saree 19.7 / 12.6 / 7.0, w_anarkali 21.8 / 14.4 / 7.4, m_pagri 24.8 / 15.7 / 10.8,
+  m_kurta 26.1 / 16.4 / 10.0, m_leather 24.8 / 15.7 / 10.7. The genitals and anus do not move with them.
+- All other shape keys, rest values, clips, bones, weights, materials and images are the same as in the
+  2026-12-25 files. Also new this round: the m_leather jacket hem is longer and its hem and collar edges
+  and the jeans were fixed; the m_kurta dhoti Thin key and the kurta Fat/Muscle keys were tweaked.
+- Checked in the game's own loader (js/05-character.js loadFile -> normalizeModel -> 08c capture, headless
+  Chromium): Fat, Thin and Muscle are kept on every part they move. Each character has 3 more shape keys
+  and uses about 5-10 MB more graphics memory than before (for example w_teal: "122 in the file, 122 kept",
+  137.6 MB instead of 129.7 MB).
+How to drive them:
+1. Look the keys up BY NAME on each mesh: mesh.morphTargetDictionary["Fat"] and so on. Never use a fixed
+   index. The index differs per mesh, and normalizeModel() keeps only the keys that move each part, which
+   changes the index after loading. Skip a mesh that does not have the key.
+2. Set the SAME values on the body "model" and on every piece of that person: all meshes of the person's
+   rig that came with the cast GLB. A piece with a different value, or none, lets the body poke through
+   the clothes (Fat) or leaves the clothes floating off the body (Thin).
+3. Set them every frame AFTER the animation update (mixer.update, or wherever the game applies the clip
+   weights). Every clip writes 0 to Fat, Thin and Muscle, so a value set before the update is overwritten.
+4. Use one build value per person, b in [-1, 1]: Fat = max(b, 0) and Thin = max(-b, 0), so the two are
+   never on together. Muscle is a separate value m in [0, 1].
+   Mixes of Muscle with Fat or with Thin were NOT checked. Check a few in the game before using them
+   together, or keep Muscle at 0 when |b| is large.
+5. Leave the rest of the morph logic as it is: Outfit_Fit = 1 when dressed (keyRest), the face keys, and
+   the 08e correctives and 08f.
+6. Ranges: the preset's note-only block build_shape_keys (in N6_citizens_preset.json) suggests starting
+   ranges per base and per group. They are the same numbers as the per_base_rnd fat/muscle ranges
+   (build = fat, muscle = muscle), not tuned in the game. All five groups are adult groups (w18, w31,
+   m31, m46, m60).
+Example (three.js; fit it into the game's update loop):
+-----8<-----
+function n6SetBuild(rig, b, m) {          // rig: the person's root Object3D; b in [-1, 1]; m in [0, 1]
+  var v = { Fat: Math.max(b, 0), Thin: Math.max(-b, 0), Muscle: m || 0 };
+  rig.traverse(function (o) {
+    var d = o.morphTargetDictionary, inf = o.morphTargetInfluences;
+    if (!d || !inf) return;
+    for (var k in v) if (d[k] !== undefined) inf[d[k]] = v[k];
+  });
+}
+// each frame:  mixer.update(dt);  n6SetBuild(rig, R.build, R.muscle);
+-----8<-----
+Notes:
+- If the game drives these keys, turn off the 🎲 fat/muscle vertex shaping of js/09c-look.js for these
+  six bases, or the build is applied twice.
+- The web copies (meshopt + WebP) carry the same keys; see N6_WEB_NOTES.txt next to them. They are not in
+  the game repo yet.

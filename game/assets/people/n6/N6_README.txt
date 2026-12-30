@@ -1,37 +1,96 @@
 N6 EXPORTS - SIX NEW CAST CHARACTERS (README)
 =============================================
 Exported 2026-12-25, after you confirmed ("All good export").
+Re-exported 2026-12-30 with Fat / Thin / Muscle build shape keys, after you confirmed
+("Yes export once it passes"). What changed: section 0.
 These are adult city residents for the game, built from your own Meshy models.
 Folder: /home/user/N6_exports/
+
+
+0. UPDATE 2026-12-30: BUILD SHAPE KEYS (RE-EXPORT)
+--------------------------------------------------
+All 12 GLBs were exported again from the same W.blend / G.blend files and replaced in this
+folder. The colour-variant zips are the same files as on 2026-12-25.
+What changed:
+- New shape keys Fat, Thin and Muscle on the body "model" and on every worn piece (clothes,
+  hair, beards, brows, shoes, nails, jewellery, headwear). In Blender each piece's key is
+  driven from the body key. In the GLB they are the last 3 morph targets of each mesh, in that
+  order, at 0 at rest and 0 in every clip. Eye_L, Eye_R, Teeth and Tongue have none.
+  Largest body movement at 1, in mm (Fat / Thin / Muscle): Teal 20.8 / 13.9 / 10.6,
+  Saree 19.7 / 12.6 / 7.0, Anarkali 21.8 / 14.4 / 7.4, Pagri 24.8 / 15.7 / 10.8,
+  Kurta 26.1 / 16.4 / 10.0, Leather 24.8 / 15.7 / 10.7.
+  How the game drives them: N6_game_handover.txt, section E.
+- m_leather: the jacket hem is longer and its hem and collar edges and the jeans were fixed.
+- m_kurta: the dhoti Thin key and the kurta Fat and Muscle keys were tweaked.
+- Pieces that had no keys before now have only these 3: Teal Bracelet_Gold_R and
+  Earring_Stud_L; Saree Acc_Bracelet_Gold, Acc_Earrings_Jhumka and Acc_Maang_Tikka; Kurta
+  Acc_Gandhi_Topi_Cap and Hair_Grey_Short; Leather Watch_Steel. Every clip now has a weights
+  track (all 0) for them. These are the only new animation channels.
+- GLB vertex counts: Saree_Crimson_Silk +191, Anarkali Dress_Anarkali_Crimson +7 and body +30.
+  The .blend counts did not change: the exporter splits these vertices off as exact copies
+  because the new keys' normals differ across those corners. Leather Jacket_Leather_Black +18
+  comes from the jacket fix.
+- Everything else is the same as on 2026-12-25: all earlier shape keys and their rest values,
+  clips, bones, skin weights, materials (with the 2026-12-25 patches: base colour, rest weights,
+  MASK alpha) and images. Export settings and patches were the same.
+- Each GLB is 10-15% larger (3 more morph targets per mesh, more animation weight columns).
+Verification (a separate verifier; all 12 files PASS):
+- The old content, rebuilt from these blends with the 3 keys stripped, equals the 2026-12-25
+  files byte for byte (Teal, Saree, Anarkali, Pagri, Kurta). For Leather it differs only in the
+  jacket and jeans data.
+- The new keys match the .blend shape keys within 0.001 mm. Every old rest weight is unchanged
+  and the new ones are 0.
+- The genitals and anus do not move with the new keys (women 0.000 mm; men at most 0.001 mm).
+- Clips: same names, channels and values as before; the new key columns are all 0.
+- Nodes, skins (joints, inverse bind matrices), materials, textures and images are identical.
+- gltf-transform 4.5.1 and three.js r187 load all 12 files with no errors. In three.js, Fat = 1
+  set after the mixer update keeps every skinned position finite.
+- Dressed renders of all six at rest look right; the Leather hem is visibly lower.
+- In the men's blends, 106 loose body vertices (no faces) are left out by the exporter, as they
+  were on 2026-12-25.
+- The game's own loader (05-character.js loadFile, normalizeModel, 08c capture) keeps Fat, Thin
+  and Muscle on every part they move.
+Not checked: mixes of Muscle with Fat or with Thin.
+Compressed web copies (meshopt + WebP, same recipe as the copies in game/assets/people/n6) were
+made from these game GLBs. They are NOT in the game repo yet (no push has been approved). They are
+in /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_keys/ with N6_WEB_NOTES.txt:
+  N6_Teal_game.glb            43,790,412  fc805dfd684646bd5236be51a4f58f3c
+  N6_Saree_game.glb           46,660,188  466c941d06dd1b849338dda99fd68ee2
+  N6_Anarkali_game.glb        43,612,004  74493fe3747021e1471988545a3e4056
+  N6_Pagri_game.glb           35,251,780  972697595e7668c9a90e1a3193e7f631
+  N6_Kurta_game.glb           28,336,844  36d8c196cba2498478ba9ac65998f57b
+  N6_Leather_game.glb         34,511,428  1273ae6c85ec7e15abf42f612a64cb71
+  Saree is 46.66 MB (44.50 MiB) as a web copy: above the 45 MB limit used for the web copies on
+  2026-12-25 (it was 40.93 MB then). The others are 28.3 to 43.8 MB.
 
 
 1. FILES
 --------
   file                                      bytes  md5
-  N6_Teal_full.glb                    110,876,712  b8d81ef09be103440f100404ba816794
-  N6_Teal_game.glb                    109,961,164  b3e43205494583363498018cc6a0a8dc
+  N6_Teal_full.glb                    123,696,828  f0b55331c147a368f032b3f0238dc454
+  N6_Teal_game.glb                    122,784,940  8489a0a9f33073b98f0e886fdd3fc366
   N6_Teal_colour_variants.zip          24,019,110  986fc79929df1825a9a8757360a63c13
-  N6_Saree_full.glb                   114,827,700  9225fe52bdb44155589ded0b709bd723
-  N6_Saree_game.glb                   119,998,472  31171062b8170bb84b680ad635cd7767
+  N6_Saree_full.glb                   130,212,472  03e92f896ee66577c572dbd1497aefd5
+  N6_Saree_game.glb                   135,361,076  caf2e5ef911dd842f3cc41683a8c871f
   N6_Saree_colour_variants.zip         59,844,896  48bddc301e2bcc02ad02f73f324c62b1
-  N6_Anarkali_full.glb                 99,137,100  c2b527b133891db81eaac4dba944c138
-  N6_Anarkali_game.glb                101,063,884  a2d4066566bf4f9a3c7bccd87738f393
+  N6_Anarkali_full.glb                110,840,596  464b8272b6989009948e7a47f1872fc0
+  N6_Anarkali_game.glb                112,774,068  fedbc9e23f1dce5a71d881e54f688321
   N6_Anarkali_colour_variants.zip      30,439,070  0b258d51afa79ef924e6b60f3c302c76
-  N6_Pagri_full.glb                    92,385,040  cb6ff5f2124de306e3e8f2cd7dd629d2
-  N6_Pagri_game.glb                   104,865,340  12013762fee3699ebf1164690b876285
+  N6_Pagri_full.glb                   103,225,420  526e66533ce6626b64859bb0f0a0243f
+  N6_Pagri_game.glb                   115,732,316  535955770dc5f6fd9dce2c3e64d039d3
   N6_Pagri_colour_variants.zip        139,921,104  f7d944357c8982b6b757ecb47ccd7e91
-  N6_Kurta_full.glb                    80,427,496  94615f96e7581343d8abf211e71cc0db  (hard link)
-  N6_Kurta_game.glb                    80,427,496  94615f96e7581343d8abf211e71cc0db  (hard link: same file as the full GLB)
+  N6_Kurta_full.glb                    88,940,132  0bcf2c33d54bed6e6d701c90d2b301ed  (hard link)
+  N6_Kurta_game.glb                    88,940,132  0bcf2c33d54bed6e6d701c90d2b301ed  (hard link: same file as the full GLB)
   N6_Kurta_colour_variants.zip         12,989,150  e207a973da2617e77e30cdf0059eccde
-  N6_Leather_full.glb                  97,914,364  f00b8f8a8664c2259f9d5c586ff2f901  (hard link)
-  N6_Leather_game.glb                  97,914,364  f00b8f8a8664c2259f9d5c586ff2f901  (hard link: same file as the full GLB)
+  N6_Leather_full.glb                 109,545,652  84faae922b5962316680652d401d1f76  (hard link)
+  N6_Leather_game.glb                 109,545,652  84faae922b5962316680652d401d1f76  (hard link: same file as the full GLB)
   N6_Leather_colour_variants.zip       25,798,440  6d2929613ff52cd659a2310c0e68d924
-  N6_citizens_preset.json                 148,013  548f2040e5324d0922838bfd34d3fb20
-  N6_game_handover.txt                     25,535  94f47f1c141798fe84ff30ac789cfb51
+  N6_citizens_preset.json                 152,931  99e612e1a6d5241980fa968d93f31723
+  N6_game_handover.txt                     31,193  e7b2402a9517bd4d042976cb42208d19
   N6_README.txt                             (this file)
 
-Total: 1,502,980,786 bytes (1.50 GB) as listed.
-On disk: 1,324,640,182 bytes (1.32 GB). The Kurta and Leather game GLBs are hard
+Total: 1,644,795,178 bytes (1.64 GB) as listed.
+On disk: 1,446,309,394 bytes (1.45 GB). The Kurta and Leather game GLBs are hard
 links to their full GLBs (byte-identical), so each takes space only once.
 Every GLB and zip was read back and checked by a separate verifier (glTF structure,
 skin, morph targets, clips, images, zip contents and md5, re-import and dressed renders).
@@ -45,48 +104,50 @@ targets with normals; the key names are in mesh.extras.targetNames. One animatio
 per NLA track. Images are packed. Y-up. The body object is called "model". Its skin
 materials start with "Skin" (Skin, SkinGenital, SkinGroin or SkinAnus), as the game expects.
 "Body verts" is the GLB vertex count of the body mesh "model" alone (Blender count in brackets).
+The key counts include Fat, Thin and Muscle (since 2026-12-30): the last 3 keys of every mesh
+except Eye_L, Eye_R, Teeth and Tongue. Counts are the same in the full and game GLB.
 
 w_teal - woman, teal tunic and jeans (Naina copy). Load height 1.62 m.
-  12 objects: model 109 keys, Top_Teal_Tunic 24, Jeans_Blue 29, Hair_Shoulder_Wavy 35,
-  Shoes_Flats 4, Nails 5, Teeth 59, Tongue 65, Eye_L 4, Eye_R 4, Bracelet_Gold_R 0,
-  Earring_Stud_L 0. 338 morph targets in all.
+  12 objects: model 112 keys, Top_Teal_Tunic 27, Jeans_Blue 32, Hair_Shoulder_Wavy 38,
+  Shoes_Flats 7, Nails 8, Teeth 59, Tongue 65, Eye_L 4, Eye_R 4, Bracelet_Gold_R 3,
+  Earring_Stud_L 3. 362 morph targets in all.
   86 clips. Body verts 63,493 (54,494). All meshes: 198,878 full / 198,883 game.
   Images: full 11 (largest 4096, the hair); game 15 (largest 2048, the hair in 5 tiles).
 
 w_saree - woman, crimson silk saree with gold jewellery (Zara copy). Load height 1.52 m.
-  18 objects: model 92 keys, Saree_Crimson_Silk 23, Hair_Bun_Low 9, Eyelid_Cover 32,
-  Lips_Decal 47, Teeth 59, Tongue 59, Eye_L 4, Eye_R 4, Nails 4, Sandals_Gold 4,
-  Acc_Bindi 10, Acc_Gold_Jewellery 10, Acc_Back_Chain 3, Acc_Choker_Pendant 3,
-  Acc_Bracelet_Gold 0, Acc_Earrings_Jhumka 0, Acc_Maang_Tikka 0. 363 morph targets.
-  83 clips. Body verts 66,788 (49,940). All meshes: 230,597.
+  18 objects: model 95 keys, Saree_Crimson_Silk 26, Hair_Bun_Low 12, Eyelid_Cover 35,
+  Lips_Decal 50, Teeth 59, Tongue 59, Eye_L 4, Eye_R 4, Nails 7, Sandals_Gold 7,
+  Acc_Bindi 13, Acc_Gold_Jewellery 13, Acc_Back_Chain 6, Acc_Choker_Pendant 6,
+  Acc_Bracelet_Gold 3, Acc_Earrings_Jhumka 3, Acc_Maang_Tikka 3. 405 morph targets.
+  83 clips. Body verts 66,788 (49,940). All meshes: 230,788.
   Images: full 14 (largest 2040 x 3207, the saree); game 15 (largest 2048, saree in 2 tiles).
 
 w_anarkali - woman, crimson anarkali dress and churidar (Carol copy). Load height 1.56 m.
-  10 objects: model 105 keys, Dress_Anarkali_Crimson 33, Churidar_Red 26,
-  Hair_Long_Open 44, Jutti_Gold 4, Eye_L 4, Eye_R 4, Nails 4, Teeth 59, Tongue 65.
-  348 morph targets. 86 clips. Body verts 60,584 (50,834). All meshes: 183,650.
+  10 objects: model 108 keys, Dress_Anarkali_Crimson 36, Churidar_Red 29,
+  Hair_Long_Open 47, Jutti_Gold 7, Eye_L 4, Eye_R 4, Nails 7, Teeth 59, Tongue 65.
+  366 morph targets. 86 clips. Body verts 60,614 (50,834). All meshes: 183,687.
   Images: full 11 (largest 4080 x 2028, the dress); game 12 (largest 2048, dress in 2 tiles).
 
 m_pagri - man, beige pagri, kurta and dhoti, beard. Load height 1.60 m.
-  12 objects: model 99 keys, Beard_Full 99, Hair_Short 99, Acc_Pagri_Beige 17,
-  Kurta_Beige 16, Dhoti_Beige 11, Chappal_Leather 4, Eye_L 4, Eye_R 4, Nails 4, Teeth 59,
-  Tongue 59. 475 morph targets. 83 clips. Body verts 65,883 (47,649).
+  12 objects: model 102 keys, Beard_Full 102, Hair_Short 102, Acc_Pagri_Beige 20,
+  Kurta_Beige 19, Dhoti_Beige 14, Chappal_Leather 7, Eye_L 4, Eye_R 4, Nails 7, Teeth 59,
+  Tongue 59. 499 morph targets. 83 clips. Body verts 65,883 (47,649).
   All meshes: 167,998 full / 168,157 game.
   Images: full 13 (largest 4096 x 1984, the hair); game 19 (largest 2048: kurta 4 tiles,
   hair 3, beard 2). The hair keeps its custom normals.
 
 m_kurta - elder, white kurta, dhoti and Gandhi topi, moustache. Load height 1.60 m.
-  12 objects: model 99 keys, Kurta_White 34, Dhoti_White 31, Moustache_White 46, Teeth 59,
-  Tongue 59, Eye_L 4, Eye_R 4, Nails 4, Chappal_Brown 4, Acc_Gandhi_Topi_Cap 0,
-  Hair_Grey_Short 0. 344 morph targets. 83 clips. Body verts 65,883 (47,649).
+  12 objects: model 102 keys, Kurta_White 37, Dhoti_White 34, Moustache_White 49, Teeth 59,
+  Tongue 59, Eye_L 4, Eye_R 4, Nails 7, Chappal_Brown 7, Acc_Gandhi_Topi_Cap 3,
+  Hair_Grey_Short 3. 368 morph targets. 83 clips. Body verts 65,883 (47,649).
   All meshes: 140,847. Images: 12 (largest 2048).
 
 m_leather - man, leather jacket, henley, jeans and boots, moustache. Load height 1.60 m.
-  17 objects: model 99 keys, Jacket_Leather_Black 33, Henley_Grey 42, Jeans_Black 11,
-  Jeans_Black_Lining 12, Boots_Black 4, Hair_Short_Dark 28, Brows_Dark 31,
-  Beard_Moustache 47, Beard_SoulPatch 46, Beard_Stubble 50, Eye_L 4, Eye_R 4, Nails 4,
-  Teeth 59, Tongue 59, Watch_Steel 0. 533 morph targets. 83 clips.
-  Body verts 65,883 (47,649). All meshes: 178,350. Images: 17 (largest 2048).
+  17 objects: model 102 keys, Jacket_Leather_Black 36, Henley_Grey 45, Jeans_Black 14,
+  Jeans_Black_Lining 15, Boots_Black 7, Hair_Short_Dark 31, Brows_Dark 34,
+  Beard_Moustache 50, Beard_SoulPatch 49, Beard_Stubble 53, Eye_L 4, Eye_R 4, Nails 7,
+  Teeth 59, Tongue 59, Watch_Steel 3. 572 morph targets. 83 clips.
+  Body verts 65,883 (47,649). All meshes: 178,368. Images: 17 (largest 2048).
 
 The women's blends have 6 more actions (VA_* shape-key actions, 89-92 in all). They
 are not on NLA tracks, so they are not in the GLBs, as planned.
@@ -186,6 +247,9 @@ From the build (see new6_game_versions.txt and new6_final_check.txt):
     raised sleeve and the collar in Reach_High, 6 inner-thigh skin pixels in one Run_Loop
     view, and the jacket is shorter than the original's (no ribbed hem band). Light henley
     colours show faint fold shading; tan and olive jackets show a few dark seam lines.
+    2026-12-30: the jacket hem is now longer (lowest point 0.755-0.792 m, was 0.802-0.826 m)
+    and covers the henley; the jacket hem and collar edges and the jeans were fixed. The other
+    points above were not measured again.
 13. w_saree: the saffron saree makes the shaded side of the choli red. The lips
     (Lips_Decal) do not follow the skin tone in the game.
 14. Housekeeping: a stray folder /vtex (23 unused JPEGs, 8 MB) is still on the disk.
@@ -254,3 +318,5 @@ The md5 and byte sizes in the file list above are the patched ones.
    hair; full and game): alpha mode BLEND -> MASK with alphaCutoff 0.5. Blender drew them
    with hashed (dithered) alpha, which glTF cannot store; as BLEND they rendered patchy
    and badly sorted in a lit engine. MASK matches the Blender look (checked by re-import).
+The 2026-12-30 re-export applied the same three patches again (Fat, Thin and Muscle rest at 0).
+The sizes and md5 in section 1 are those of the final, patched 2026-12-30 files.

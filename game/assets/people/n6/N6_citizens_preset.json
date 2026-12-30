@@ -1,5 +1,5 @@
 {
- "_about": "Citizens Studio preset for the six new cast characters, in the shape of localStorage \"lvs-citizens\" (js/06y-citizens.js). Only cats is read by the game; every other top-level key is a note for the game session. Replace each placeholder cast id (cast:wteal ...) with the id 👥 Cast gives the loaded GLB (c + base36), and map each cats.<group>.items part name to its 🎒 item id before saving. See N6_game_handover.txt. Versions: every garment_colours piece lists variants[].file for the full version (W.blend, cast_ids.*.blend) and variants[].game_files (one {material, file} per tile) for the game version (G.blend, cast_ids.*.blend_game). DELIVERED COPY (2026-12-25, N6_exports): every file path that pointed into the temporary work folder is now relative. Texture and json paths are paths inside the character's colour-variant zip (cast_ids.<id>.colour_variants_zip, for example N6_Teal_colour_variants.zip): full/tex/... for the full version, game/tex/... and game/gtex/... for the game version. Keys that named a .blend (blend, blend_game) now name the GLB exported from it (N6_<Name>_full.glb from W.blend, N6_<Name>_game.glb from G.blend). Each rewritten key keeps the old absolute path in <key>_source (that folder is temporary and may be gone). A path whose file is not in the zip is null, with <key>_note saying so. The cats block is unchanged.",
+ "_about": "Citizens Studio preset for the six new cast characters, in the shape of localStorage \"lvs-citizens\" (js/06y-citizens.js). Only cats is read by the game; every other top-level key is a note for the game session. Replace each placeholder cast id (cast:wteal ...) with the id 👥 Cast gives the loaded GLB (c + base36), and map each cats.<group>.items part name to its 🎒 item id before saving. See N6_game_handover.txt. Versions: every garment_colours piece lists variants[].file for the full version (W.blend, cast_ids.*.blend) and variants[].game_files (one {material, file} per tile) for the game version (G.blend, cast_ids.*.blend_game). DELIVERED COPY (2026-12-25, N6_exports): every file path that pointed into the temporary work folder is now relative. Texture and json paths are paths inside the character's colour-variant zip (cast_ids.<id>.colour_variants_zip, for example N6_Teal_colour_variants.zip): full/tex/... for the full version, game/tex/... and game/gtex/... for the game version. Keys that named a .blend (blend, blend_game) now name the GLB exported from it (N6_<Name>_full.glb from W.blend, N6_<Name>_game.glb from G.blend). Each rewritten key keeps the old absolute path in <key>_source (that folder is temporary and may be gone). A path whose file is not in the zip is null, with <key>_note saying so. The cats block is unchanged. UPDATE 2026-12-30: the GLBs were re-exported with Fat/Thin/Muscle build keys; the note-only block build_shape_keys describes them and suggests ranges; cast_ids.*.body_verts_glb_game follows the new GLBs. The cats block is unchanged.",
  "cats": {
   "w18": {
    "bases": [
@@ -539,7 +539,7 @@
    "blend_game": "N6_Anarkali_game.glb",
    "blend_game_source": "/tmp/claude-0/s/342478707918/scratchpad/n6w/w_anarkali/G.blend",
    "body_verts_blender": 50834,
-   "body_verts_glb_game": 60584,
+   "body_verts_glb_game": 60614,
    "colour_variants_zip": "N6_Anarkali_colour_variants.zip"
   },
   "cast:mpagri": {
@@ -1306,6 +1306,286 @@
     "styles": true
    }
   }
+ },
+ "build_shape_keys": {
+  "_about": "NOTE ONLY, not read by the game (added 2026-12-30). Since the 2026-12-30 export every N6 GLB has three build shape keys, Fat, Thin and Muscle, as the last three morph targets of the body \"model\" and of every worn piece (Eye_L, Eye_R, Teeth and Tongue have none). All are 0 at rest and 0 in every clip. See N6_game_handover.txt section E.",
+  "morph_targets": [
+   "Fat",
+   "Thin",
+   "Muscle"
+  ],
+  "control": {
+   "build": "one number b in [-1, 1] per person: Fat = max(b, 0), Thin = max(-b, 0)",
+   "muscle": "a separate number m in [0, 1]: Muscle = m",
+   "apply_to": "the body and every piece of the same person, the same values on each (look the keys up by name per mesh)",
+   "when": "every frame, after the animation mixer update (every clip writes 0 to these keys)",
+   "not_checked": "mixes of Fat or Thin with Muscle were not checked (only each key on its own)"
+  },
+  "suggested_ranges_note": "Suggested starting ranges only, not tuned in the game: the same numbers as each character's per_base_rnd fat and muscle ranges (build = fat, muscle = muscle). If the game drives these keys, the 🎲 fat/muscle vertex shaping of js/09c-look.js would add a second build on top; use one or the other for these bases.",
+  "per_base": {
+   "cast:wteal": {
+    "w18": {
+     "build": [
+      -0.3,
+      0.35
+     ],
+     "muscle": [
+      0,
+      0.1
+     ]
+    },
+    "w31": {
+     "build": [
+      -0.25,
+      0.45
+     ],
+     "muscle": [
+      0,
+      0.1
+     ]
+    }
+   },
+   "cast:wsaree": {
+    "w18": {
+     "build": [
+      -0.3,
+      0.4
+     ],
+     "muscle": [
+      0,
+      0.1
+     ]
+    },
+    "w31": {
+     "build": [
+      -0.25,
+      0.5
+     ],
+     "muscle": [
+      0,
+      0.1
+     ]
+    }
+   },
+   "cast:wanarkali": {
+    "w18": {
+     "build": [
+      -0.3,
+      0.35
+     ],
+     "muscle": [
+      0,
+      0.1
+     ]
+    },
+    "w31": {
+     "build": [
+      -0.25,
+      0.45
+     ],
+     "muscle": [
+      0,
+      0.1
+     ]
+    }
+   },
+   "cast:mpagri": {
+    "m31": {
+     "build": [
+      -0.25,
+      0.3
+     ],
+     "muscle": [
+      0.0,
+      0.25
+     ]
+    },
+    "m46": {
+     "build": [
+      -0.2,
+      0.4
+     ],
+     "muscle": [
+      0.0,
+      0.25
+     ]
+    }
+   },
+   "cast:mkurta": {
+    "m60": {
+     "build": [
+      -0.3,
+      0.4
+     ],
+     "muscle": [
+      0,
+      0.2
+     ]
+    },
+    "m46": {
+     "build": [
+      -0.25,
+      0.5
+     ],
+     "muscle": [
+      0,
+      0.25
+     ]
+    }
+   },
+   "cast:mleather": {
+    "m31": {
+     "build": [
+      -0.3,
+      0.4
+     ],
+     "muscle": [
+      0,
+      0.3
+     ]
+    },
+    "m46": {
+     "build": [
+      -0.2,
+      0.55
+     ],
+     "muscle": [
+      0,
+      0.25
+     ]
+    }
+   }
+  },
+  "per_group": {
+   "w18": {
+    "build": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0,
+     0.1
+    ]
+   },
+   "w31": {
+    "build": [
+     -0.25,
+     0.5
+    ],
+    "muscle": [
+     0,
+     0.1
+    ]
+   },
+   "m31": {
+    "build": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0.0,
+     0.3
+    ]
+   },
+   "m46": {
+    "build": [
+     -0.25,
+     0.55
+    ],
+    "muscle": [
+     0.0,
+     0.25
+    ]
+   },
+   "m60": {
+    "build": [
+     -0.3,
+     0.4
+    ],
+    "muscle": [
+     0,
+     0.2
+    ]
+   }
+  },
+  "meshes_with_keys": {
+   "cast:wteal": [
+    "Bracelet_Gold_R",
+    "Earring_Stud_L",
+    "Hair_Shoulder_Wavy",
+    "Jeans_Blue",
+    "model",
+    "Nails",
+    "Shoes_Flats",
+    "Top_Teal_Tunic"
+   ],
+   "cast:wsaree": [
+    "Acc_Back_Chain",
+    "Acc_Bindi",
+    "Acc_Bracelet_Gold",
+    "Acc_Choker_Pendant",
+    "Acc_Earrings_Jhumka",
+    "Acc_Gold_Jewellery",
+    "Acc_Maang_Tikka",
+    "Eyelid_Cover",
+    "Hair_Bun_Low",
+    "Lips_Decal",
+    "model",
+    "Nails",
+    "Sandals_Gold",
+    "Saree_Crimson_Silk"
+   ],
+   "cast:wanarkali": [
+    "Churidar_Red",
+    "Dress_Anarkali_Crimson",
+    "Hair_Long_Open",
+    "Jutti_Gold",
+    "model",
+    "Nails"
+   ],
+   "cast:mpagri": [
+    "Acc_Pagri_Beige",
+    "Beard_Full",
+    "Chappal_Leather",
+    "Dhoti_Beige",
+    "Hair_Short",
+    "Kurta_Beige",
+    "model",
+    "Nails"
+   ],
+   "cast:mkurta": [
+    "Acc_Gandhi_Topi_Cap",
+    "Chappal_Brown",
+    "Dhoti_White",
+    "Hair_Grey_Short",
+    "Kurta_White",
+    "model",
+    "Moustache_White",
+    "Nails"
+   ],
+   "cast:mleather": [
+    "Beard_Moustache",
+    "Beard_SoulPatch",
+    "Beard_Stubble",
+    "Boots_Black",
+    "Brows_Dark",
+    "Hair_Short_Dark",
+    "Henley_Grey",
+    "Jacket_Leather_Black",
+    "Jeans_Black",
+    "Jeans_Black_Lining",
+    "model",
+    "Nails",
+    "Watch_Steel"
+   ]
+  },
+  "adult_groups_only": [
+   "m31",
+   "m46",
+   "m60",
+   "w18",
+   "w31"
+  ]
  },
  "garment_colours": {
   "cast:wteal": {
