@@ -460,7 +460,10 @@ LVS.Locals = (function () {
   // same door; and at its end over to their own place. → its points; null: a way of their own; "wait": theirs isn't found yet
   function theirWay(R, g) {
     var G = R.group, L = G && G.lead, q = L && L !== R && L.plKey === R.plKey && L.trip2, e = q && q.legs[q.i], i, k, d, b = 0, bd = 1e9, p, n, own = g.b === "end", door = g.a !== "me";
+    // (out of the door before them, as the little ones go, or after them: it is the same street all the same)
+    if (e && e.t !== "out" && door) e = q.legs.filter(function (f) { return f.t === "out"; })[0];
     if (!e || e.t !== "out" || (own ? e.b !== "end" || hyp(L.T.x - R.T.x, L.T.z - R.T.z) > 25 : !g.b.id || e.b.id !== g.b.id) || (door ? e.a !== g.a : hyp(L.x - R.x, L.z - R.z) > 25)) return null;
+    if (!e.pts && e !== q.legs[q.i]) { p = q.pts; e.s = chart(L, e); q.pts = p; }      // (whoever takes them is still inside: their way is found now, for both)
     if (!e.pts) return (g.wait = (g.wait || 0) + 1) < 30 ? "wait" : null;
     if (door) p = e.pts.slice(); else {
       on(e, e.d); k = O.i; p = [{ x: O.x, z: O.z }].concat(e.pts.slice(k)); for (i = 0; i < Math.min(p.length, 10); i++) { d = hyp(p[i].x - R.x, p[i].z - R.z) + i * 0.5; if (d < bd) { bd = d; b = i; } }
@@ -717,13 +720,15 @@ LVS.Locals = (function () {
     if (!L || L.length < 2) { R.party = null; begin(R, n.act, false, n.due); return true; } lead = L[0]; var w = L.reduce(function (v, M) { return Math.min(v, pace(M, M === R ? n.act : M._next || M.act)); }, 9); if (kindOf(lead, home ? lead.act : lead === R ? n.act : lead._next) === "school") w = Math.max(w, 1.25);
     L.forEach(function (M, i) {
       var a = M === R ? n.act : home ? wanted(M, atSchool(M) ? (h + 0.12) % 24 : h) : M._next; if (home && !HOMEACT[a]) { a = a === "work" ? a : "idle"; if (a === "idle") M.stayTo = Pop.gameNow() + 20; } M.balk = 0; M.party = home ? null : L; var q = kindOf(M, a); begin(M, a, false, n.due, i && !home && lead.T.out && (q === "sea" || q === "play") ? lead.T : undefined); if (!M.trip2) return;
-      M.trip2.wait = i * 1.2; M.group = { lead: lead, from: { x: lead.x, z: lead.z }, n: i, side: i % 2 ? 0.68 : 0, back: i % 2 ? 0.25 + Math.floor(i / 2) * 1.05 : Math.floor(i / 2) * 1.05, pace: w, all: L };
+      M.trip2.wait = hyp(M.x - lead.x, M.z - lead.z) > 6 ? 0 : i * 1.2; M.group = { lead: lead, from: { x: lead.x, z: lead.z }, n: i, side: i % 2 ? 0.68 : 0, back: i % 2 ? 0.25 + Math.floor(i / 2) * 1.05 : Math.floor(i / 2) * 1.05, pace: w, all: L };
     });
     return true;
   }
   // whoever came with little ones waits until they are in class, or can be taken along; the others wait for whoever leads them
   function waits(R, n, now) {
-    var F = R.family, f = Pop.hourNow() - (F.off || 0) / 60;
+    var F = R.family, f = Pop.hourNow() - (F.off || 0) / 60, G = R.group;
+    // (late, and off somewhere else: not before the little ones they bring are off the street)
+    if (G && G.lead === R && G.all && R.trip2 && now < R.due + 90 && G.all.some(function (M) { var q = M !== R && small(M) && !busy(M) && M.group && M.group.all === G.all && M.trip2; return q && q.legs.some(function (g, i) { return g.t === "out" && i >= q.i; }); })) return true;
     if (R.role !== "kid" && atSchool(R)) {
       if (R === F.fetches && at(f, OVER - 3, OVER + 1.2)) return F.members.some(function (M) { return small(M) && M.act === "school" && (!idle(M) || HELD[wanted(M, Pop.hourNow())]); });
       if (R === F.takes && !HELD[R.act] && f < 12) return F.members.some(function (M) { return small(M) && M.act === "school" && M.trip2; });
