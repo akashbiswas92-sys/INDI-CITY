@@ -471,14 +471,20 @@ LVS.NativeAnim = (function () {
     var pos = body.geometry.attributes.position, n = pos.count, lo = Infinity, hi = -Infinity, i;
     for (i = 0; i < n; i++) { var y = pos.getY(i); if (y < lo) lo = y; if (y > hi) hi = y; }
     var cut = lo + (hi - lo) * 0.03, out = [];       // the lowest 3% of her height: soles, heels and toes
-    for (i = 0; i < n; i++) if (pos.getY(i) < cut) out.push(i);
+    var si = body.geometry.attributes.skinIndex, nb = body.skeleton.bones.length;
+    for (i = 0; i < n; i++) if (pos.getY(i) < cut && si.getX(i) < nb && si.getY(i) < nb && si.getZ(i) < nb && si.getW(i) < nb) out.push(i);   // (only points on bones it has)
     var step = Math.max(1, Math.floor(out.length / 700));
     return out.filter(function (v, k) { return k % step === 0; });
   }
   function groundLift(rig, clip) {
     var body = LVS.Wardrobe && LVS.Wardrobe.bodyOf ? LVS.Wardrobe.bodyOf(rig) : null;
     if (!body || !body.applyBoneTransform || !rig.root || !rig.bones[0] || !rig.bones[0].parent) return 0;
-    var nv = rig.native, sole = nv.sole || (nv.sole = soleOf(body));
+    // the soles of this body's own mesh: kept with its geometry, not the rig (a resident's body is cut down to the skin
+    // its clothes leave showing, so the same rig may wear another geometry, with other vertex numbers, later on)
+    var g = body.geometry, pa = g.attributes.position, sk = body.skeleton;
+    if (!g.attributes.skinIndex || !sk || sk.bones.some(function (b) { return !b; })) return 0;
+    var sole = g.userData.soleV && g.userData.soleN === pa.count ? g.userData.soleV : (g.userData.soleV = soleOf(body));
+    g.userData.soleN = pa.count;
     if (!sole.length) return 0;
     if (!_gv) _gv = new THREE.Vector3();
     var keepQ = rig.bones.map(function (b) { return b.quaternion.clone(); }), keepP = rig.bones[0].position.clone();

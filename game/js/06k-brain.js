@@ -519,6 +519,7 @@ LVS.Brain = (function () {
     function has(kinds, under) {
       return worn.some(function (pc) {
         if (pc.kind === "glb") { var s = glbSlot(pc); return (s === "both" || kinds.indexOf(s) >= 0) && underwear(pc) === under; }
+        if (pc.kind === "saree") return !under;                // 🥻 a saree is a whole outfit: its blouse on top, its skirt and pleats below
         return kinds.indexOf(pc.kind) >= 0 && underwear(pc) === under;
       });
     }
