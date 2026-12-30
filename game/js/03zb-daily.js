@@ -333,7 +333,7 @@ LVS.Daily = (function () {
   function init(s) { st = s; (function reg() { if (LVS.Civic && LVS.Civic.provide) LVS.Civic.provide(nearest); else setTimeout(reg, 500); })(); }
   /* one piece by itself, for 🏗 World Studio, and what ✋ USE does at it, wherever it's put */
   var extra = [];
-  function piece(k) { var s = pen(); s.trade = { island: "saree", clothes: "suit", folds: "print", dummy: "saree" }[k]; (THING[k] || function (q) { (IT[k] || FREE[k])(q, 3); })(s); var m = new THREE.Mesh(bake(s, !!THING[k]), paintMat()); if (s.p) m.add(models(s.p)); if (s.f.length) m.add(LVS.Fittings.batch(s.f)); if (s.c) m.add(LVS.Classes.cards(s.c)); m.castShadow = m.receiveShadow = true; m.userData.noEdit = true; if (k === "pool") m.add(water()); if (LET[k]) m.add(new THREE.Mesh(letters(k), lmat)); return m; }
+  function piece(k) { var s = pen(); s.trade = { island: "saree", clothes: "suit", folds: "print", dummy: "saree", hung: "bangle" }[k]; (THING[k] || function (q) { (IT[k] || FREE[k])(q, 3); })(s); var m = new THREE.Mesh(bake(s, !!THING[k]), paintMat()); if (s.p) m.add(models(s.p)); if (s.f.length) m.add(LVS.Fittings.batch(s.f)); if (s.c) m.add(LVS.Classes.cards(s.c)); m.castShadow = m.receiveShadow = true; m.userData.noEdit = true; if (k === "pool") m.add(water()); if (LET[k]) m.add(new THREE.Mesh(letters(k), lmat)); return m; }
   function useAt(k, x, z, y, yaw, s) {
     var c = Math.cos(yaw) * s, e = Math.sin(yaw) * s, W = function (u, v) { return [x + u * c + v * e, z - u * e + v * c]; }, g = k.split(":"), h = null, q, D = null;
     if (g[0] === "cart") { var S = SELL[g[1]]; q = W(0, 0.95); h = { label: S[0], act: function () { if (C().pay(S[1])) { C().feed(S[2]); toast(S[3]); } } }; }
