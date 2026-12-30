@@ -1,15 +1,33 @@
-N6 web copies (game/assets/people/n6)
+N6 web copies (for game/assets/people/n6) - 2026-12-30 build, with Fat / Thin / Muscle keys
 
-These six GLBs are web-compressed copies of the N6_*_game.glb files described in N6_README.txt.
-The md5 values in N6_README.txt are for the uncompressed originals; the web copies are listed below.
+These six GLBs are web-compressed copies of the N6_*_game.glb files described in N6_README.txt
+(re-exported 2026-12-30 with the Fat / Thin / Muscle build shape keys; how to drive them:
+N6_game_handover.txt section E). The md5 values in N6_README.txt are for the uncompressed
+originals; the web copies are listed below. NOT yet copied into the game repo or pushed.
 
+Same recipe as the 2026-12-25 web copies (webtool/build2.mjs, patched gltf-transform 4.5.1,
+meshoptimizer 1.3.0, sharp; env MESHOPT_INDEX_MODE=INDICES MESHOPT_ANIM_T=none
+MESHOPT_NORMAL_FILTER=none MESHOPT_MORPH_EXP_MODE=Clamped MESHOPT_MORPH_NRM_EXP=10).
 Encoding: EXT_meshopt_compression + EXT_texture_webp (both required). No KHR_mesh_quantization, no Draco, no KTX2.
-Bit-identical to the originals: base POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0, morph positions, index arrays,
-inverse bind matrices, node transforms, names, targetNames, default weights, materials and alpha modes.
-Lossy only: morph normals (meshopt exponential filter, max error 0.002), animation tracks (posed vertices within 0.1 mm),
-and textures (WebP q88, same pixel sizes, alpha exact, colour under transparent texels kept).
-Checked through the game's own LVS.Character.loadFile -> normalizeModel -> NativeAnim.capture -> 08f path in headless
-Chromium: baked geometry, bones and shape-key plan identical to the originals for all six.
+Bit-identical to the originals: base POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0, morph positions
+(Fat, Thin and Muscle included), index arrays, inverse bind matrices, node transforms, names, targetNames,
+default weights, materials and alpha modes.
+Lossy only: morph normals (meshopt exponential filter, max error 0.002), animation tracks (rotation < 0.006 deg,
+translation < 0.002 mm, weights < 1e-5), and textures (WebP q88, same pixel sizes, alpha exact, colour under
+transparent texels kept).
+Checks run (the recipe's own): v2check.mjs, all 19 identity checks pass on all six; and the game's own
+LVS.Character.loadFile -> normalizeModel -> NativeAnim.capture -> 08f path in headless Chromium: baked geometry,
+bones and shape-key plan identical to the originals for all six, with Fat, Thin and Muscle kept
+(for example Teal "122 in the file, 122 kept"; 3 more than on 2026-12-25).
+
+Size: each copy is 12-14% larger than on 2026-12-25 (3 more morph targets per mesh, lossless morph positions):
+  N6_Anarkali_game.glb     38.87 MB ->  43.61 MB
+  N6_Kurta_game.glb        25.25 MB ->  28.34 MB
+  N6_Leather_game.glb      30.36 MB ->  34.51 MB
+  N6_Pagri_game.glb        30.85 MB ->  35.25 MB
+  N6_Saree_game.glb        40.93 MB ->  46.66 MB
+  N6_Teal_game.glb         38.97 MB ->  43.79 MB
+Saree is 46.66 MB (44.50 MiB): above the 45 MB limit used on 2026-12-25 (decimal MB).
 
 Known in the originals too (not caused by compression):
 - 08f never switches on for Saree: the first part with a switch key has a single key that is never driven above 0.
@@ -17,10 +35,20 @@ Known in the originals too (not caused by compression):
 
 Credit: the residents' dastar used "Sikh Turban" by harshkumar4756 (Sketchfab), licensed under CC BY 4.0, as a reference.
 
+Web copies:
 File                    bytes        md5
-N6_Anarkali_game.glb    38874952     32f72c7305d0a7df9225d11b1289c71e
-N6_Kurta_game.glb       25250916     c2da1a460273772aa09c7f8d2623a790
-N6_Leather_game.glb     30358292     630c8c58ae549f26810b58698f81fee3
-N6_Pagri_game.glb       30848952     d8115b2cf9c3d174243320a1e59b8054
-N6_Saree_game.glb       40930588     27d3194a39793eda8b6e4d8b0237206b
-N6_Teal_game.glb        38968120     97f28aeb1bcaa756ea6cf0a6b2a265a4
+N6_Anarkali_game.glb    43612004     74493fe3747021e1471988545a3e4056
+N6_Kurta_game.glb       28336844     36d8c196cba2498478ba9ac65998f57b
+N6_Leather_game.glb     34511428     1273ae6c85ec7e15abf42f612a64cb71
+N6_Pagri_game.glb       35251780     972697595e7668c9a90e1a3193e7f631
+N6_Saree_game.glb       46660188     466c941d06dd1b849338dda99fd68ee2
+N6_Teal_game.glb        43790412     fc805dfd684646bd5236be51a4f58f3c
+
+Made from (N6_exports, 2026-12-30):
+File                    bytes        md5
+N6_Anarkali_game.glb    112774068    fedbc9e23f1dce5a71d881e54f688321
+N6_Kurta_game.glb       88940132     0bcf2c33d54bed6e6d701c90d2b301ed
+N6_Leather_game.glb     109545652    84faae922b5962316680652d401d1f76
+N6_Pagri_game.glb       115732316    535955770dc5f6fd9dce2c3e64d039d3
+N6_Saree_game.glb       135361076    caf2e5ef911dd842f3cc41683a8c871f
+N6_Teal_game.glb        122784940    8489a0a9f33073b98f0e886fdd3fc366
