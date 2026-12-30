@@ -393,7 +393,9 @@ LVS.Cast = (function () {
       var rec = recs[def.id] = { id: def.id, name: def.name, def: def, added: !!def.added };
       if (order.indexOf(def.id) < 0) order.push(def.id);
       st.scene.add(rig.root);
-      makePed(rec, snap, def.at[0], def.at[1], def.dir > 0 ? 0 : Math.PI).plKey = def.plKey && def.plKey === world() ? def.plKey : null;
+      if (parked[def.id]) { rec.ped = parked[def.id]; delete parked[def.id]; }      // 📉 back after being let go (below): where they were
+      var la = lastAt[def.id] && lastAt[def.id].w === "home" ? lastAt[def.id] : null;
+      makePed(rec, snap, la ? la.x : def.at[0], la ? la.z : def.at[1], la ? la.yaw : def.dir > 0 ? 0 : Math.PI).plKey = def.plKey && def.plKey === world() ? def.plKey : null;
       reapplySwaps();
       renderPanel();
       return rec;
@@ -513,9 +515,10 @@ LVS.Cast = (function () {
   }
   // each built-in cast member's state, shown in the panel until she arrives
   var status = {};
-  function tryLoad(def) {
+  function tryLoad(def, asked) {
+    if (def.onDemand) { if (asked) makeRoom(def.id); touch(def.id); }      // 📉 you asked for them: another may go (below)
     status[def.id] = "loading"; renderPanel();
-    return load(def).then(function () { delete status[def.id]; renderPanel(); }).catch(function (e) {
+    return load(def).then(function () { delete status[def.id]; touch(def.id); renderPanel(); }).catch(function (e) {
       var tg = e && e.target, msg = e && e.message ? e.message
         : tg && tg.status ? "download failed (HTTP " + tg.status + ")" : "download failed (network)";
       status[def.id] = "failed: " + msg.slice(0, 60);
@@ -530,7 +533,7 @@ LVS.Cast = (function () {
      (its Retry is in the panel); until then those people keep the bodies they had (js/06d-population.js). → Promise(rec) */
   var bringQ = Promise.resolve(), bringing = {}, playT = 0, BRING_AFTER = 15;   // (s of play first: the city's start isn't slowed by them)
   function defOf(id) { return DEFS.filter(function (d) { return d.id === id; })[0] || null; }
-  function canBring(id) { var d = defOf(id); return !!(d && d.onDemand && !recs[id] && (status[id] === "ondemand" || status[id] === "loading")); }
+  function canBring(id) { var d = defOf(id); return !!(d && d.onDemand && !recs[id] && (status[id] === "ondemand" || status[id] === "loading") && room(id)); }
   function bring(id) {
     if (recs[id]) return Promise.resolve(recs[id]);
     if (!canBring(id)) return Promise.reject(new Error(id + " can't be loaded now"));
@@ -540,12 +543,89 @@ LVS.Cast = (function () {
         return new Promise(function (res) { var t = setInterval(function () { if (recs[id] || playT >= BRING_AFTER) { clearInterval(t); res(); } }, 500); });
       }).then(function () {
         if (recs[id]) return null;
-        if (status[id] === "ondemand") return tryLoad(defOf(id));
+        if (status[id] === "ondemand") return room(id) ? tryLoad(defOf(id)) : null;      // (📉 no room left meanwhile: they keep the bodies they have)
         return new Promise(function (res) { var t = setInterval(function () { if (recs[id] || status[id] !== "loading") { clearInterval(t); res(); } }, 500); });   // (already on its way: Load in the panel)
       }).then(function () { delete bringing[id]; if (!recs[id]) throw new Error(defOf(id).name + " didn't load"); return recs[id]; });
       bringQ = job.catch(function () {});
     }
     return bringing[id];
+  }
+
+  /* ---------------- 📉 how many of the big ones stay loaded ----------------
+     The characters loaded when asked are big (a full rig, 80+ clips, hundreds of shape keys). With
+     📱 Memory saver on (phones) at most LVS.MemSaver.keep() of them stay loaded, counting those the
+     city's people wear as a body (js/06d-population.js). One nobody needs is let go:
+     - when you load another (Load, a scene): the one used longest ago goes first;
+     - else, while there are too many, one that has been out of sight for a while.
+     Never the one you play, one living as a resident (🔁 Swap, 🏠 Move in), one in a scene. The
+     people in its body change, out of sight, to the body their line gives, and get it back when
+     there is room again (bring, after a while). It comes back when asked, where it was, as it was
+     (its outfit, rig and hair are kept on the device). */
+  var used = {}, goneAt = {}, parked = {}, lastAt = {}, trimT = 0, AGAIN_AFTER = 90;
+  function keepMax() { return LVS.MemSaver && LVS.MemSaver.keep ? LVS.MemSaver.keep() : Infinity; }
+  function touch(id) { used[id] = playT; }
+  function heldByPeople(id) { var P = LVS.Population; return !!(P && P.castHeld && P.castHeld(id)); }
+  // the big ones in memory now (loaded, loading, or made into the city's people's bodies; not those only asked for)
+  function bigOnes() { return DEFS.filter(function (d) { return d.onDemand && (recs[d.id] || status[d.id] === "loading" || heldByPeople(d.id)); }).map(function (d) { return d.id; }); }
+  function room(id) {
+    var L = bigOnes(); if (L.indexOf(id) >= 0) return true;
+    if (goneAt[id] !== undefined && playT - goneAt[id] < AGAIN_AFTER) return false;     // (just let go: not straight back)
+    return L.length < keepMax();
+  }
+  // one that must stay
+  function needed(id) {
+    var r = recs[id]; if (status[id] === "loading") return true;
+    if (!r) return false;
+    return (id === active && !st.player.resident) || !!r.inResident || !!(r.ped && r.ped.scene);
+  }
+  function seen(id) {
+    var q = recs[id] && recs[id].ped, c = st.camera && st.camera.position, P = LVS.Population;
+    if (q && !q.off && q.mesh && c && (q.plKey || "home") === world() && Math.hypot(q.x - c.x, q.z - c.z) < 60) return true;
+    return !!(P && P.castSeen && P.castSeen(id));
+  }
+  // let one go: its roaming body and model leave memory and the graphics card; the people in it change back
+  function letGo(id, say) {
+    if (needed(id)) return false;
+    var r = recs[id], P = LVS.Population, out = P && P.letGoCast ? P.letGoCast(id) : true;
+    goneAt[id] = playT;
+    if (!r) return out;
+    var q = r.ped, gone = q && q.cust;
+    if (q) {
+      lastAt[id] = { x: q.x, z: q.z, yaw: q.mesh ? q.mesh.rotation.y : 0, w: q.plKey || "home" };
+      if (q.mesh && q.mesh.parent) q.mesh.parent.remove(q.mesh);
+      q.off = true; q.cust = null; q.mesh = null; q.wd = null; q.bareGo = null; q.lodFar = q.shd = q.farHid = undefined;
+      parked[id] = q;                     // (the same walker comes back with them)
+    }
+    if (gone) {
+      if (gone.root && gone.root.parent) gone.root.parent.remove(gone.root);
+      LVS.Character.disposeObject(gone.root);
+      if (gone.customSrc && gone.customSrc !== st.player.customSrc) LVS.Character.disposeObject(gone.customSrc);
+    }
+    delete recs[id]; order = order.filter(function (o) { return o !== id; });
+    status[id] = "ondemand";
+    dropDrawnLists();
+    if (say) toast("📱 " + r.name + " stepped out to save memory (👥 Cast → Load brings them back)", 2600);
+    renderPanel();
+    return out;
+  }
+  function oldestFirst(L) { return L.filter(function (id) { return !needed(id); }).sort(function (a, b) { return (used[a] || 0) - (used[b] || 0); }); }
+  // you asked for one: room for it
+  function makeRoom(id) {
+    var max = keepMax(), L = bigOnes().filter(function (x) { return x !== id; });
+    while (L.length >= max) {
+      var c = oldestFirst(L)[0]; if (!c) return;
+      letGo(c, true);
+      L = L.filter(function (x) { return x !== c; });
+    }
+  }
+  // every few seconds: who is still needed, and one let go while there are too many
+  function trim(dt) {
+    if ((trimT -= dt) > 0 || !st) return;
+    trimT = 3;
+    DEFS.forEach(function (d) { if (d.onDemand && (recs[d.id] || heldByPeople(d.id)) && (needed(d.id) || seen(d.id))) touch(d.id); });
+    var L = bigOnes(); if (L.length <= keepMax()) return;
+    var C = oldestFirst(L).filter(function (id) { return playT - (used[id] || 0) > 20; });
+    for (var i = 0; i < C.length; i++) { var loaded = !!recs[C[i]]; if (letGo(C[i], false) || loaded) return; }   // (one whose people can't change yet: the next)
   }
 
   /* ---------------- who you play ---------------- */
@@ -973,6 +1053,7 @@ LVS.Cast = (function () {
     if (!st) return;
     playT += Math.min(dt || 0, 0.25);
     followWorld();
+    trim(dt || 0);
     dressLeftBodies(dt);
     if (st.watch) {
       var R = st.watch, p = st.player;
@@ -1259,7 +1340,7 @@ LVS.Cast = (function () {
     if (c === "mv-go") { moveIn(); return; }
     if (c === "inv" && LVS.Inventory) { var isrc = srcOf(b.dataset.id); if (isrc) LVS.Inventory.open(LVS.Inventory.charId(isrc, null)); return; }
     if (c === "anims") { animFor = b.dataset.id; animMap = null; animPad = null; renderPanel(); return; }
-    if (c === "retry") { var dd = DEFS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (dd) tryLoad(dd); return; }
+    if (c === "retry") { var dd = DEFS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (dd) tryLoad(dd, true); return; }
     if (c === "rm") { if (confirm("Remove " + recs[b.dataset.id].name + " from the city?")) removeCharacter(b.dataset.id); return; }
     var shut = function (ok) { if (ok) panel.style.display = "none"; };
     if (c === "sec") { secOpen[b.dataset.k] = b.dataset.on !== "1"; renderPanel(); return; }
@@ -1451,5 +1532,7 @@ LVS.Cast = (function () {
     srcOf: srcOf,
     defs: function () { return DEFS.map(function (d) { return { id: d.id, name: d.name, onDemand: !!d.onDemand, status: status[d.id] || null, height: d.height, bare: d.bare, sex: d.sex || null, keepOn: d.keepOn || null, shares: d.shares || null }; }); },
     canBring: canBring, bring: bring,
-    loadDef: function (id) { var d = DEFS.filter(function (x) { return x.id === id; })[0]; return d && !recs[id] && status[id] !== "loading" ? tryLoad(d) : null; } };
+    loadDef: function (id) { var d = DEFS.filter(function (x) { return x.id === id; })[0]; return d && !recs[id] && status[id] !== "loading" ? tryLoad(d, true) : null; },
+    // 📉 the big ones loaded when asked (📱 Memory saver): which are in memory, how many may be, let one go
+    bigOnes: bigOnes, keepMax: keepMax, letGo: letGo };
 })();

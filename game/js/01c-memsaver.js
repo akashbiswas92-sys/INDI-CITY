@@ -8,7 +8,10 @@
      it is loaded — the pictures of loaded characters already were;
    - very heavy loaded characters (over 150,000 vertices) roaming the city are
      drawn only within 45 m (others from 90 m), and wear their lighter copy
-     (js/06-pedestrians.js makeLod) from 22 m as before.
+     (js/06-pedestrians.js makeLod) from 22 m as before;
+   - at most a few of the big 3D characters of 👥 Cast that are loaded when
+     asked stay loaded at once (keep(): 3, 2 with 6 GB or less):
+     one nobody needs is let go when another comes (js/06c-cast.js).
    On by default on phones (and in the Android app) with up to 12 GB of
    memory; off on computers. Stored in localStorage "lvs-memsaver" (on | off).
    ========================================================================= */
@@ -86,6 +89,8 @@ LVS.MemSaver = (function () {
     ud.lvsVerts = n;
     return n;
   }
+  // 👥 how many of the big 3D characters loaded when asked stay loaded (js/06c-cast.js): all of them with the saver off
+  function keep() { return on ? (memGb() <= 6 ? 2 : 3) : Infinity; }
   // how far (times the people's drawing distance) a roaming 3D character is drawn
   function castReach(root) { return on && vertsOf(root) > HEAVY ? 0.56 : 1.6; }
 
@@ -95,8 +100,8 @@ LVS.MemSaver = (function () {
     listeners.forEach(function (f) { try { f(on); } catch (e) {} });
   }
   return {
-    on: function () { return on; }, set: set, toggle: function () { set(!on); return on; }, byDefault: byDefault, phone: phone,
-    onChange: function (f) { listeners.push(f); }, castReach: castReach, vertsOf: vertsOf, HEAVY: HEAVY, CAP: CAP,
+    on: function () { return on; }, set: set, toggle: function () { set(!on); return on; }, byDefault: byDefault, phone: phone, memGb: memGb,
+    onChange: function (f) { listeners.push(f); }, castReach: castReach, keep: keep, vertsOf: vertsOf, HEAVY: HEAVY, CAP: CAP,
     label: function () { return on ? "On" : "Off"; },
     stats: function () { return { on: on, smaller: made.n, savedMb: Math.round(made.saved / 1048576) }; },
     _cap: cap

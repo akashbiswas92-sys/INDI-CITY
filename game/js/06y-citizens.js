@@ -642,7 +642,7 @@ LVS.Citizens = (function () {
     if (p && pvBuild < pv.length) {
       var q = pv[pvBuild];
       if (!p.kindOf(q.form)) {
-        if (!loading[q.form]) { loading[q.form] = true; pvMsg = "Loading " + baseName(q.base) + "…"; p.loadBody(q.form).catch(function () { pvMsg = "Couldn't load " + baseName(q.base); }).then(function () { delete loading[q.form]; }); }
+        if (!loading[q.form]) { loading[q.form] = true; pvMsg = "Loading " + baseName(q.base) + "…"; p.loadBody(q.form, true).catch(function () { pvMsg = "Couldn't load " + baseName(q.base); }).then(function () { delete loading[q.form]; }); }
       } else { try { makePerson(q); } catch (e) { if (window.console) console.warn("Citizens preview:", e && e.message ? e.message : e); } pvBuild++; if (pvBuild >= pv.length) pvMsg = ""; }
     }
     pv.forEach(function (q) { if (q.rig) { pvPlace(q.i, q.rig.root); q.t += dt || 0; LVS.Animator.update(q.rig, "idle", q.t, q.rest, null); } });

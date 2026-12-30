@@ -2539,6 +2539,24 @@ new shape: a taller body or a bigger head carries its horns and tail along.)
 
 ## Fast loading on phones
 
+### 📱 Memory on phones (`js/01c-memsaver.js`, `js/01e-gpumem.js`, `js/06c-cast.js`)
+
+- With 📱 Memory saver on (phones and the Android app), at most 3 of the big
+  built-in characters are kept at once (2 on phones with 6 GB or less): the
+  ones loaded from 👥 Cast and the ones the city's people wear. One that has
+  been out of sight and unused for 20 s steps out ("📱 X stepped out to save
+  memory"); 👥 Cast → Load brings it back. Never the one you play, one living
+  as a resident, one in a scene, or one still loading.
+- Geometries that share the same shape keys share one copy of them on the
+  graphics card, and the copy in memory is let go once it is there.
+- A geometry that is simply dropped also lets go of what three.js kept for
+  drawing it, and disposing one never deletes points another still draws.
+- Leaving a 🇮🇳 place frees its meshes.
+- Measured (SwiftShader, all ten loaded one after another): 8.9 GB before,
+  5.1 GB after; 6 minutes at home with the people bringing characters: 7.8 GB
+  before, 5.1 GB after.
+
+
 - The total download dropped from about 42 MB to about 18 MB. The hero went
   from 13 MB to 1 MB. The crowd's walk/run/idle clips went from 6.5 MB of FBX
   to 184 KB of gzipped three.js JSON. Faces are now 1024 px, ground normal maps
