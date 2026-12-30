@@ -38,6 +38,41 @@ LVS.Classes = (function () {
     return out;
   }
 
+  /* ---------------- a small school divided by hand ----------------
+     Its whole floor used to be one room with the stairs and a lift standing in it. In the frame of
+     its front door (u along the front, v inwards): walls [u, v, u, v, doors along it], classes
+     { u, v: the middle of the board; the class looks along +u }, and what stands by the walls
+     [kind, u, v, the way it faces, free on the floor]. Every storey is the same. No lift: four
+     storeys of a lane school have stairs only (js/03u-bharat.js leaves it out). */
+  var DH = 2.12, SPLIT = { "amritsar:b-11238_-28898": {
+    walls: [[-3.1, 0.05, -3.1, 13.55, [[2.3, 3.45], [8.6, 9.75]]], [-9.95, 6.36, -3.1, 6.36, []], [-9.98, 0.05, -9.98, 4.5, [[0.35, 1.35]]]],
+    cls: [{ u: -9.88, v: 3.2 }, { u: -9.86, v: 10.05, outer: true }],
+    things: [["map", -5, 6.27, [0, -1]], ["chart", -7.6, 6.27, [0, -1]], ["chart", -5, 6.45, [0, 1]], ["notice", -7.4, 6.45, [0, 1]], ["notice", -3.01, 5.1, [1, 0]], ["chart", -3.01, 11.6, [1, 0]], ["books", -8.6, 15.27, [0, -1]], ["books", -2.0, 13.47, [0, -1]], ["cooler", 0.35, 13.47, [0, -1]], ["books", -13.65, 1.5, [1, 0]], ["books", -12.6, 4.4, [0, -1]], ["tdesk", -11.7, 2.4, [1, 0], true]] } };
+  function split(R, k, A, s, pier) {
+    var Q = SPLIT[R.id]; if (!Q) return null; var d = R.doors[0], W = function (u, v) { return [d.x + u * d.nz - v * d.nx, d.z - u * d.nx - v * d.nz]; }, turn = function (u, v) { return Math.atan2(u * d.nz - v * d.nx, -u * d.nx - v * d.nz); }, y = A.y, H = A.h;
+    Q.walls.forEach(function (w) {
+      var a = W(w[0], w[1]), b = W(w[2], w[3]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, ry = Math.atan2(-uz, ux), at = 0;
+      function bx(c, t0, t1, y0, y1, th, off) { var m = (t0 + t1) / 2, o = off || 0; s.box(c, a[0] + ux * m - uz * o - A.ox, y + (y0 + y1) / 2, a[1] + uz * m + ux * o - A.oz, t1 - t0, y1 - y0, th, ry); }
+      function solid(t0, t1) { if (t1 - t0 < 0.05) return; bx("cream", t0, t1, 0, H, 0.12); bx("sky", t0, t1, 0.1, 1.05, 0.136); bx("teal", t0, t1, 1.05, 1.08, 0.14); bx("concrete", t0, t1, 0, 0.1, 0.15); A.wall(a[0] + ux * (t0 + 0.06), a[1] + uz * (t0 + 0.06), a[0] + ux * (t1 - 0.06), a[1] + uz * (t1 - 0.06), y - 0.1, y + H, 0.06); }
+      w[4].forEach(function (g) {       // a doorway: its frame, the wall over it, the leaf folded back inside the class
+        var t0 = g[0] - w[1], t1 = g[1] - w[1]; solid(at, t0); at = t1; bx("cream", t0, t1, DH, H, 0.12); bx("wood", t0 - 0.01, t0 + 0.06, 0, DH, 0.18); bx("wood", t1 - 0.06, t1 + 0.01, 0, DH, 0.18); bx("wood", t0, t1, DH - 0.05, DH + 0.03, 0.18); bx("teal", t1 + 0.03, t1 + 0.98, 0.02, DH - 0.06, 0.04, 0.11); bx("brass", t1 + 0.85, t1 + 0.93, 0.98, 1.0, 0.09, 0.13);
+      }); solid(at, l);
+    });
+    // the same painted dado round the outer walls, under the windows
+    A.ring.forEach(function (a, i) {
+      var b = A.ring[(i + 1) % A.ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.3) return; var ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, nx = -uz, nz = ux, ry = Math.atan2(-uz, ux), at = 0.1; if (!LVS.Interiors.has(A.ring, (a[0] + b[0]) / 2 + nx * 0.2, (a[1] + b[1]) / 2 + nz * 0.2)) { nx = -nx; nz = -nz; }
+      function dado(t0, t1) { if (t1 - t0 < 0.05) return; var m = (t0 + t1) / 2; [["sky", 0.1, 0.88, 0.02, 0.075], ["concrete", 0, 0.1, 0.03, 0.08]].forEach(function (q) { s.box(q[0], a[0] + ux * m + nx * q[4] - A.ox, y + (q[1] + q[2]) / 2, a[1] + uz * m + nz * q[4] - A.oz, t1 - t0, q[2] - q[1], q[3], ry); }); }
+      R.doors.filter(function (e) { return (e.k || 0) === k; }).map(function (e) { var x = e.x - a[0], z = e.z - a[1]; return Math.abs(x * uz - z * ux) < 0.4 ? x * ux + z * uz : -9; }).filter(function (t) { return t > 0 && t < l; }).sort(function (p, q) { return p - q; }).forEach(function (t) { dado(at, t - 0.68); at = t + 0.68; }); dado(at, l - 0.1);
+    });
+    var cls = Q.cls.map(function (q) {
+      var ry = turn(1, 0), c = Math.cos(ry), e = Math.sin(ry), p = W(q.u, q.v), kind = "board", g = q.outer && pier && pier(R, k, A, p[0], p[1], 0.96); if (g && g.no) { g = pier(R, k, A, p[0], p[1], 0.72); kind = "board2"; if (g && g.no) { g = null; kind = "board3"; } } if (g) p = [p[0] + g.x, p[1] + g.z];
+      var P = function (u, v) { return [p[0] + u * c + v * e, p[1] - u * e + v * c]; }, side = -c * d.nx + e * d.nz > 0 ? 1 : -1, off = g ? (W(q.u, q.v)[0] - p[0]) * c - (W(q.u, q.v)[1] - p[1]) * e : 0, L = [];      // (the rows stand in the middle of the room, not of a board that had to move)
+      [0, -COL, COL].forEach(function (u) { for (var r = 0; r < 3; r++) L.push([u + off, 2.75 + r * ROW]); });
+      return { x: p[0], z: p[1], ry: ry, at: P, L: L, board: kind, n: L.length, side: side, box: [off - COL - 0.7, off + COL + 0.7, 5.6], has: function (x, z, m) { x -= p[0]; z -= p[1]; var u = x * c - z * e, v = x * e + z * c; return Math.abs(u - off) < COL + 0.7 + m && v > -m && v < 5.6 + m; } };
+    });
+    return { cls: cls, things: Q.things.map(function (q) { var p = W(q[1], q[2]); if (q[0] === "books" && pier) { var g = pier(R, k, A, p[0], p[1], 0.94); if (g && !g.no) p = [p[0] + g.x, p[1] + g.z]; else if (g) return null; } return { kind: q[0], x: p[0], z: p[1], ry: turn(q[3][0], q[3][1]), at: !!q[4] }; }).filter(Boolean) };
+  }
+
   /* ---------------- the pieces ---------------- */
   var BOOK = ["navy", "maroon", "green", "tomato", "teal", "plum"], BAGS = ["blue", "tomato", "teal", "navy", "plum", "green"];
   // a desk and the bench joined to it by the same end boards, as in most schools: whoever sits there looks to -z
@@ -140,7 +175,7 @@ LVS.Classes = (function () {
   function seat(R, k, seats) {
     var L = LVS.Locals && LVS.Locals.schooled ? LVS.Locals.schooled(R.id, k) : { pupils: 0, teachers: 0 }, D = (R.pupils || (R.pupils = {}))[k] = { on: null, t: 0, who: [] }, r = rng(Math.round(Math.abs(R.doors[0].x * 3 + R.doors[0].z * 5)) + k * 31 + 1), all = seats.map(function (q, i) { q.crowd = false; return { q: q, i: i, h: r() }; }).sort(function (a, b) { return a.h - b.h; });
     var keep = L.pupils ? Math.min(all.length, L.pupils + 4) : 0, near = all.filter(function (e) { return !L.teachers || e.q.cls < L.teachers; }); near.slice(0, keep).forEach(function (e) { e.keep = true; });      // (left free for the children who live here, in the classes their teachers teach)
-    all.forEach(function (e) { if (e.keep || e.h > 0.86) return; e.q.crowd = true; var girl = r() < 0.5, c = rgb(SHIRT[r() * SHIRT.length | 0]), b = rgb(DARK[r() * DARK.length | 0]); D.who.push({ x: e.q.x, z: e.q.z, y: e.q.y + (e.q.h || 0.41), yaw: e.q.yaw, move: "sit", who: girl ? girlOf(r, c, b) : { kind: "boy", face: 14, top: c, bottom: b, trim: b, skin: 0.25 + r() * 0.5, size: 0.96 + r() * 0.12, wide: 1 } }); });
+    all.forEach(function (e) { if (e.keep || e.h > (SPLIT[R.id] ? 0.7 : 0.86)) return; e.q.crowd = true; var girl = r() < 0.5, c = rgb(SHIRT[r() * SHIRT.length | 0]), b = rgb(DARK[r() * DARK.length | 0]); D.who.push({ x: e.q.x, z: e.q.z, y: e.q.y + (e.q.h || 0.41), yaw: e.q.yaw, move: "sit", who: girl ? girlOf(r, c, b) : { kind: "boy", face: 14, top: c, bottom: b, trim: b, skin: 0.25 + r() * 0.5, size: 0.96 + r() * 0.12, wide: 1 } }); });
     (R.posts || []).filter(function (q) { return q.k === k && /^board/.test(q.kind); }).forEach(function (q, i) { if (i < L.teachers) return; q.crowd = true; var w = r() < 0.6, c = rgb(SAREE[r() * 4 | 0]); D.who.unshift({ x: q.x, z: q.z, y: q.y, yaw: q.yaw, move: "talk", ph: r(), who: { kind: w ? "saree" : "office", face: w ? 10 : (r() * 8 | 0), top: w ? rgb(0xe4c980) : rgb(0xdfe6ee), bottom: w ? c : rgb(0x2c3a52), trim: rgb(0xc9992e), skin: 0.45, size: 1, wide: 1 } }); });
   }
   var hour = null;
@@ -153,5 +188,5 @@ LVS.Classes = (function () {
     });
   }
   if (LVS.Daily && LVS.Daily._pieces) pieces(LVS.Daily._pieces.IT, LVS.Daily._pieces.FREE);
-  return { plan: plan, cards: cards, seat: seat, draw: draw };
+  return { plan: plan, split: split, small: function (id) { return !!SPLIT[id]; }, cards: cards, seat: seat, draw: draw };
 })();
