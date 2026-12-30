@@ -1483,8 +1483,9 @@ LVS.Face = (function () {
      of the ones that go both ways, or blinkL / blinkR / blink / tongue. */
   var BODY_RX = /labia|vulva|vagin|anus|penis|testic|scrot|nipple|areol|breast|genital|clit|glute|buttock|crotch|groin|pubic|pubis|perine|foreskin|phallus|uterus/i;
   var BODY_T = /^(anal|butt|ass|asshole|cock|dick|balls|belly|navel|erect\w*|boobs?|tits?|pussy|cum|sperm|shaft|nips?|bust|hips?|thighs?)$/;
+  var BUILD_RX = /^(?:body[_ .]?)?(?:fat|thin|muscles?|muscular)$/i;    // 💪 the body's build (the 🪞 Look's: js/09c-look.js), never the face's
   function bodyKey(n) {
-    if (BODY_RX.test(n)) return true;
+    if (BODY_RX.test(n) || BUILD_RX.test(n)) return true;
     var t = String(n).replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
     return t.some(function (w) { return BODY_T.test(w); });
   }

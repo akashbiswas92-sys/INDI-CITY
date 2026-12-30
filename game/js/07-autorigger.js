@@ -1233,11 +1233,13 @@ LVS.AutoRigger = (function () {
     srcGrp.traverse(function (o) {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.isWeightOverlay) return;
       meshNo++;
-      var geo = o.geometry.clone();
+      // 📉 copied without its shape keys first (they are added below): no passing copy of them on the way
+      var keys0 = o.geometry.morphAttributes; o.geometry.morphAttributes = {};
+      var geo; try { geo = o.geometry.clone(); } finally { o.geometry.morphAttributes = keys0; }
       // the shape keys of a mesh as it was loaded (not moved, not turned): the model's own offsets, not a
       // copy of them (an own body's keys are 70 MB and more; nothing writes into a model's keys)
-      var sameKeys = !flipped && !!geo.morphAttributes.position && o.matrixWorld.elements.every(function (x, i) { return x === IDENT4[i]; });
-      if (sameKeys) Object.keys(o.geometry.morphAttributes).forEach(function (k) { geo.morphAttributes[k] = o.geometry.morphAttributes[k].slice(); });
+      var sameKeys = !flipped && !!keys0.position && o.matrixWorld.elements.every(function (x, i) { return x === IDENT4[i]; });
+      Object.keys(keys0).forEach(function (k) { geo.morphAttributes[k] = sameKeys ? keys0[k].slice() : keys0[k].map(function (a) { return a.clone(); }); });
       geo.applyMatrix4(o.matrixWorld);
       if (flipped) geo.rotateY(Math.PI);
       // shape keys turn with the mesh

@@ -68,7 +68,7 @@ LVS.Population = (function () {
     var f = LVS.Bodies.pick(R.kind, age, R.seed);
     if (f !== R.kind && !KINDS[f] && ensureKind(f)) wantCast(f);
     else if (KINDS[f] && KINDS[f].cast && !kinds[f]) wantCast(f);
-    if (kinds[f] && fits(R, f)) return f;
+    if (kinds[f] && !away[f] && fits(R, f)) return f;
     // (a 3D character still on its way: the body the lines give, as before, until it is in)
     var l = KINDS[f] && KINDS[f].cast && LVS.Bodies.lineFor ? LVS.Bodies.lineFor(R.kind, age, R.seed) : null;
     return l && l !== R.kind && kinds[l] && fits(R, l) ? l : R.kind;
@@ -94,11 +94,44 @@ LVS.Population = (function () {
   function refit(R) {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
-    if (KINDS[f] && (KINDS[f].cast || R.loc) && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }
+    if (((KINDS[f] && KINDS[f].cast) || R.loc || away[R.form]) && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }   // (📉 nor out of one let go: letGoCast)
     if (R.root && !templateSoon(f, R.outfit)) { if (later.indexOf(R) < 0) later.push(R); return false; }      // (their clothes in this size first)
     if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
     R.form = f === R.kind ? null : f;
     if (R.root) rebody(R, true);
+    return true;
+  }
+  /* ---------------- 📉 a 3D character's body let go (js/06c-cast.js letGo, 📱 Memory saver) ----------------
+     The people in it change, when free and out of sight, to the body their line gives (as before it
+     came: wantForm); once nobody wears it, its model, rig and dressed copies leave memory and the
+     graphics card. They change into it again once 👥 Cast has room for it (wantCast, refit). */
+  var away = {};
+  function castForms(castId) { return Object.keys(KINDS).filter(function (f) { return KINDS[f].cast === castId; }); }
+  function castHeld(castId) { return castForms(castId).some(function (f) { return !!kinds[f]; }); }       // (made: not just asked for)
+  function castSeen(castId) { var F = castForms(castId); return F.length > 0 && everyone().some(function (R) { return F.indexOf(R.form) >= 0 && inSight(R); }); }
+  // → true once all of it has gone (else it is asked again: js/06c-cast.js trim)
+  function letGoCast(castId) {
+    var F = castForms(castId).filter(function (f) { return kinds[f] || castWait[f] || bySrc[srcOf(f)]; });
+    if (!F.length) return true;
+    if (F.some(function (f) { return !kinds[f]; })) return false;            // (still on its way)
+    F.forEach(function (f) { away[f] = true; });
+    var wearing = function (R) { return F.indexOf(R.form) >= 0; };
+    everyone().forEach(function (R) {
+      if (!wearing(R) || R.played) return;
+      if (!R.root) { R.form = null; return; }                                  // (no body yet: they get another)
+      if (!freeToRefit(R) || inSight(R)) return;
+      if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
+      rebody(R, false);
+      if (R.loc && !R.root) R.form = null;                                     // (someone of a real place: drawn again in their line's body)
+    });
+    if (everyone().some(wearing)) return false;
+    var roots = [], key = srcOf(F[0]);
+    Object.keys(templates).forEach(function (k) { if (k.indexOf(key + ":") === 0) { roots.push(templates[k].root); delete templates[k]; } });
+    Object.keys(halfMade).forEach(function (k) { if (k.indexOf(key + ":") === 0) delete halfMade[k]; });
+    F.forEach(function (f) { var K = kinds[f]; if (K && roots.indexOf(K.src) < 0) roots.push(K.rig.root, K.src); delete kinds[f]; delete castWait[f]; delete away[f]; });
+    delete bySrc[key];
+    roots.forEach(function (o) { LVS.Character.disposeObject(o); });
+    if (LVS.Look && LVS.Look.gcCrowd && !(LVS.Citizens && LVS.Citizens.isOpen && LVS.Citizens.isOpen())) try { LVS.Look.gcCrowd(); } catch (e) {}   // (their faces of their own too)
     return true;
   }
   /* once the bodies of js/06a-bodies.js have loaded (one at a time, after the
@@ -292,6 +325,12 @@ LVS.Population = (function () {
 
   /* 👪 a loaded 3D character's model (👥 Cast) for the people: a copy that shares its meshes,
      keeping its id (its Rig Studio settings, its own clips as mapped in 🎞) */
+  // 📉 a body of 👥 Cast you asked to see (👪 Citizens' preview): loaded even when no more may be (another one goes)
+  function askCast(k) {
+    var C = LVS.Cast, id = KINDS[k] && KINDS[k].cast;
+    if (!id || kinds[k] || !C || !C.loadDef || C.srcOf(id) || (C.canBring && C.canBring(id))) return Promise.resolve();
+    return Promise.resolve(C.loadDef(id)).then(function () {});
+  }
   function castSrc(castId) {
     var C = LVS.Cast, src0 = C && C.srcOf ? C.srcOf(castId) : null;
     if (!src0 && C && C.canBring && C.canBring(castId)) return C.bring(castId).then(function () { if (!C.srcOf(castId)) throw new Error("3D character " + castId + " isn't loaded"); return castSrc(castId); });   // 👪 one of the game's own, first (js/06c-cast.js)
@@ -1937,7 +1976,7 @@ LVS.Population = (function () {
     // a body of a kind in an outfit (toddlers, js/06q-ages.js), not in the scene; home spots in world space
     bodyRig: function (kind, oi, seed, skin) { return kinds[kind] ? bodyRig(kind, oi, seed, skin, false) : null; },
     // 👪 js/06y-citizens.js: a body of a group's list, loaded (a loaded 3D character's too); which one a resident wears
-    loadBody: function (k) { if (!KINDS[k] && !ensureKind(k)) return Promise.reject(new Error("no body " + k)); return loadKind(k); },
+    loadBody: function (k, asked) { if (!KINDS[k] && !ensureKind(k)) return Promise.reject(new Error("no body " + k)); return asked ? askCast(k).then(function () { return loadKind(k); }) : loadKind(k); },
     formOf: formOf, wantForm: wantForm, freeToRefit: freeToRefit, ensureTemplate: function (k, oi) { return kinds[k] ? template(k, oi) : null; }, templateSoon: function (k, oi) { return kinds[k] ? templateSoon(k, oi) : null; },
     homeW: function (fam, lx, lz) { var b = fam && fam.home && fam.home.building; return b ? W(b, lx, lz) : null; },
     homeYaw: function (fam, ly) { var b = fam && fam.home && fam.home.building; return b ? yawIn(b, ly) : ly; },
@@ -1947,5 +1986,6 @@ LVS.Population = (function () {
     // the base body someone wears (js/06a-bodies.js): "Alpha", or "default man"
     refit: refit,           // into the body for their age now, if free (js/06a-bodies.js)
     bodyName: function (R) { var f = R && (R.form || R.kind); var b = f && LVS.Bodies.get(f); return b ? b.name : f ? "default " + f : ""; },
-    approachPath: approachPath, clock: clock, addPerson: addPerson, removePerson: removePerson, addFamily: addFamily, movePerson: movePerson, rebody: rebody, freeHomes: freeHomes, visitSpot: visitSpot, gameNow: gameNow, _begin: begin, _release: release, _wanted: wanted, _streetPath: streetPath, _kinds: kinds, _templates: templates, OUTFITS: OUT };
+    approachPath: approachPath, clock: clock, addPerson: addPerson, removePerson: removePerson, addFamily: addFamily, movePerson: movePerson, rebody: rebody, freeHomes: freeHomes, visitSpot: visitSpot, gameNow: gameNow, _begin: begin, _release: release, _wanted: wanted, _streetPath: streetPath, _kinds: kinds, _templates: templates, OUTFITS: OUT,
+    castHeld: castHeld, castSeen: castSeen, letGoCast: letGoCast };     // 📉 (js/06c-cast.js)
 })();

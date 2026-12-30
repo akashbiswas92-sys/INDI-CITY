@@ -77,6 +77,8 @@ LVS.Women = (function () {
   }
   /* set the keys: w = {name: 0..1}; the person's resting face underneath */
   var NONE = {};
+  // 💪 the build keys are the 🪞 Look's alone (js/09c-look.js driveBuild sets them every frame): never a face's, a clip's or a mood's
+  var BUILD = { Fat: 1, Thin: 1, Muscle: 1 };
   function apply(root, w, noBase) {
     var K = keysOf(root);
     if (!K) return false;
@@ -85,6 +87,7 @@ LVS.Women = (function () {
       var m = K.list[i], d = m.morphTargetDictionary, inf = m.morphTargetInfluences, fr = (m.geometry.userData && m.geometry.userData.keyRest) || NONE;   // 👗 (js/05-character.js keyRest)
       var kb = m.userData.keyBare;          // 👗 its own clothes all off: Outfit_Fit at 0, whatever a clip has (js/05h-inventory.js fitKeys)
       for (var n in d) {
+        if (BUILD[n]) continue;
         var v = kb && kb[n] !== undefined ? kb[n] : (w[n] !== undefined ? w[n] : fr[n] || 0) + (base[n] || 0) + (rk[n] || 0);
         inf[d[n]] = v > 1 ? 1 : v < 0 ? 0 : v;
       }
@@ -293,5 +296,5 @@ LVS.Women = (function () {
     return out;
   }
 
-  return { label: label, rename: rename, showArea: showArea, keyed: keyed, keysOf: keysOf, names: names, apply: apply, resident: resident, fromChannels: fromChannels, faceFor: faceFor, baseOf: baseOf };
+  return { BUILD: BUILD, label: label, rename: rename, showArea: showArea, keyed: keyed, keysOf: keysOf, names: names, apply: apply, resident: resident, fromChannels: fromChannels, faceFor: faceFor, baseOf: baseOf };
 })();

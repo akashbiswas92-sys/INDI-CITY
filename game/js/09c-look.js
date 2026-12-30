@@ -232,6 +232,44 @@ LVS.Look = (function () {
     return "soft";
   }
 
+  /* ---------------- 💪 a body's own build keys: Fat, Thin, Muscle ----------------
+     Some bodies carry them (the N6 cast, a loaded model with them on its body), on the body and on
+     every piece it came with. There the build slider and Muscle set those keys: one build b, Fat =
+     b above 0, Thin = −b below it, Muscle on its own; the same on every mesh of the person, every
+     frame after the animation (driveBuild). Each mesh's keys are found by name (a part keeps only the
+     keys that move it). The whole-body fat and muscle push of the bake is off on the meshes with the
+     keys (the regional sliders still push); game-made clothes without them are pushed out as before. */
+  function hasBK(m) { var d = m && m.morphTargetDictionary; return !!(d && (d.Fat !== undefined || d.Thin !== undefined || d.Muscle !== undefined)); }
+  // the meshes with the keys, found again every 2 s or so (pieces put on or taken off)
+  function bkOf(rig, fresh) {
+    var K = rig._lkBK, now = performance.now();
+    if (K && !fresh && now < K.t) return K;
+    var list = [], on = false;
+    if (rig.root) rig.root.traverse(function (o) {
+      if (!hasBK(o) || !o.morphTargetInfluences || o.userData.mpart || o.userData.isWeightOverlay) return;
+      if (rig.skeleton && o.skeleton && o.skeleton.bones[0] !== rig.skeleton.bones[0]) return;
+      list.push({ m: o, d: null, f: -1, t: -1, u: -1 });
+      if (!o.userData.isCloth) on = true;          // (the body or a piece it came with: a garment from elsewhere alone doesn't count)
+    });
+    K = rig._lkBK = { on: on, list: on ? list : [], t: now + 1800 + Math.random() * 400 };
+    return K;
+  }
+  var DRV = [];          // the bodies with the keys (found in update, every 0.3 s)
+  function driveBuild() {
+    for (var r = 0; r < DRV.length; r++) {
+      var rig = DRV[r], K = rig._lkBK; if (!K || !K.on) continue;
+      var L = rig._lkLook, b = L ? clamp(+L.fat || 0, -1, 1) : 0, mu = L ? clamp(+L.muscle || 0, 0, 1) : 0, f = b > 0 ? b : 0, t = b < 0 ? -b : 0;
+      for (var j = 0; j < K.list.length; j++) {
+        var e = K.list[j], m = e.m, d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
+        if (!d || !inf) continue;
+        if (e.d !== d) { e.d = d; e.f = d.Fat === undefined ? -1 : d.Fat; e.t = d.Thin === undefined ? -1 : d.Thin; e.u = d.Muscle === undefined ? -1 : d.Muscle; }
+        if (e.f >= 0) inf[e.f] = f;
+        if (e.t >= 0) inf[e.t] = t;
+        if (e.u >= 0) inf[e.u] = mu;
+      }
+    }
+  }
+
   /* ---------------- where the face is ---------------- */
   var V3 = function (x, y, z) { return new THREE.Vector3(x || 0, y || 0, z || 0); };
   function jointsOf(rig) {
@@ -430,6 +468,15 @@ LVS.Look = (function () {
     ctx.shape = Math.abs(ctx.headS - 1) > 1e-4 || Math.abs(ctx.neckS - 1) > 1e-4;
     if (l2) { ctx.headC = [l2.cx, l2.chinY, l2.headZ]; ctx.chinY = l2.chinY; }
     ctx.push = !!(L.fat || L.muscle || L.belly || L.armsFat || L.legsFat || L.faceFat);
+    // 💪 a body with its own build keys: on the meshes with them the bake leaves the build out (kc); clothes
+    // without them never go in for a thin build (tc: the skin under them only goes in by its keys)
+    ctx.bk = bkOf(rig, true).on;
+    if (ctx.bk) {
+      var Lk = Object.assign({}, L, { fat: 0, muscle: 0 });
+      ctx.kc = Object.create(ctx); ctx.kc.L = Lk; ctx.kc.push = !!(Lk.belly || Lk.armsFat || Lk.legsFat || Lk.faceFat);
+      ctx.kNoop = neutralShape(Lk) && !(fx.sag > 0.01);
+      ctx.tc = Object.create(ctx); ctx.tc.L = Object.assign({}, L, { fat: Math.max(0, L.fat) }); ctx.tc.push = ctx.push;
+    }
     // the box where the face changes reach
     if (ctx.ops.length && l2) { var s = l2.s; ctx.fbox = [l2.cx - 0.13 * s, l2.chinY - 0.07 * s, l2.front - 0.16 * s, l2.cx + 0.13 * s, l2.eyeY + 0.12 * s, l2.front + 0.05 * s]; }
     ctx.sig = JSON.stringify([SHAPE_KEYS.map(function (k) { return L[k]; }), L.age, info.child, lm && lm.ok ? [lm.s, lm.cx, lm.nose, lm.eyeL, lm.mouth] : 0, opts && opts.noBones ? 1 : 0]);
@@ -511,6 +558,9 @@ LVS.Look = (function () {
     var g = src, P = g.attributes.position, N = g.attributes.normal, n = P.count, pa = P.array, na = N ? N.array : null;
     var si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, ps = P.itemSize, kind = partOf(m);
     if (P.isInterleavedBufferAttribute || (N && N.isInterleavedBufferAttribute)) return null;
+    // 💪 its own build keys make its build (cx: the look without it); nothing else to do: kept as it is
+    var keyed = ctx.bk && hasBK(m), cx = !ctx.bk ? ctx : keyed ? ctx.kc : m.userData.isCloth ? ctx.tc : ctx;
+    if (keyed && ctx.kNoop) return null;
     var bm = m.bindMatrix, ident = bm.equals(new THREE.Matrix4()), BM = bm.elements, BI = m.bindMatrixInverse.elements;
     var out = new Float32Array(n * 3), nout = na ? new Float32Array(n * 3) : null;
     var Ms = ctx.Ms, ops = ctx.ops, fb = ctx.fbox, nb = Ms ? Ms.length : 0;
@@ -537,10 +587,10 @@ LVS.Look = (function () {
       });
     }
     // (clothes baked with the body, as the city's people's are: never pushed out less than the skin under them anywhere)
-    var cloth = !!m.userData.isCloth, Lc = ctx.L, clothOut = cloth && !ctx.info.child ? Math.max(0, Lc.fat + Math.max(Lc.legsFat, Lc.belly, 0)) * 0.03 * ctx.scale + (Lc.fat > 0 ? 0.002 * ctx.scale : 0) : 0;
+    var cloth = !!m.userData.isCloth, Lc = cx.L, clothOut = cloth && !ctx.info.child ? Math.max(0, Lc.fat + Math.max(Lc.legsFat, Lc.belly, 0)) * 0.03 * ctx.scale + (Lc.fat > 0 ? 0.002 * ctx.scale : 0) : 0;
     var cw = { torso: 0, head: 0, clav: 0, ua: 0, fa: 0, th: 0, ca: 0 };
     if (cloth && ctx.info.child && Lc.fat > 0) clothOut = Lc.fat * 0.011 * ctx.scale + 0.002 * ctx.scale;
-    var shapeOn = ctx.shape, pushOn = ctx.push && kind !== "eye" && kind !== "cornea" && kind !== "teeth" && kind !== "tongue";
+    var shapeOn = ctx.shape, pushOn = cx.push && kind !== "eye" && kind !== "cornea" && kind !== "teeth" && kind !== "tongue";
     function G1(x, y, z, wh, grp, o) {          // face, then head and neck (no push)
       var fx2 = x, fy = y, fz = z;
       if (grp) { fx2 = grp.c[0] + grp.d[0] + grp.s * (x - grp.c[0]); fy = grp.c[1] + grp.d[1] + grp.s * (y - grp.c[1]); fz = grp.c[2] + grp.d[2] + grp.s * (z - grp.c[2]); }
@@ -562,7 +612,7 @@ LVS.Look = (function () {
         for (var a = 0; a < 3; a++) { var ex = a === 0 ? eps : 0, ey = a === 1 ? eps : 0, ez = a === 2 ? eps : 0; G1(x + ex, y + ey, z + ez, wh, grp, q2); for (var r = 0; r < 3; r++) Jg[r * 3 + a] = (q2[r] - q[r]) / eps; }
       } else { Jg[0] = Jg[4] = Jg[8] = 1; Jg[1] = Jg[2] = Jg[3] = Jg[5] = Jg[6] = Jg[7] = 0; }
       // the push along the made normal
-      if (pushOn) { var pd = pushAt(ctx, wts, x, y, z, nx, ny, nz); if (cloth && pd >= 0 && clothOut > 0) { cw.torso = 1; cw.th = 0; var a1 = pushAt(ctx, cw, x, y, z, nx, ny, nz); cw.torso = 0; cw.th = 1; var a2 = pushAt(ctx, cw, x, y, z, nx, ny, nz); pd = Math.max(pd * 1.2, a1 * 1.15, a2 * 1.15, clothOut); } q[0] += nx * pd; q[1] += ny * pd; q[2] += nz * pd; }
+      if (pushOn) { var pd = pushAt(cx, wts, x, y, z, nx, ny, nz); if (cloth && pd >= 0 && clothOut > 0) { cw.torso = 1; cw.th = 0; var a1 = pushAt(cx, cw, x, y, z, nx, ny, nz); cw.torso = 0; cw.th = 1; var a2 = pushAt(cx, cw, x, y, z, nx, ny, nz); pd = Math.max(pd * 1.2, a1 * 1.15, a2 * 1.15, clothOut); } q[0] += nx * pd; q[1] += ny * pd; q[2] += nz * pd; }
       // the bones' blend
       var ox = q[0], oy = q[1], oz = q[2];
       if (Ms) {
@@ -746,10 +796,36 @@ LVS.Look = (function () {
     // the face, the clothes, the hair and ➕ objects again, on the new shape
     if (hadFace && LVS.Face && rig._face === undefined) { try { LVS.Face.ensure(rig); } catch (e) { warn("face", e); } }
     if (!who.cloth && rig._outfit && who.joints && LVS.Wardrobe) { try { LVS.Wardrobe.dress(rig, who.joints, rig._outfit); } catch (e) { warn("dress", e); } }
+    if (!who.cloth) bkCloth(rig);
     var p = S() && S().player;
     if (p && p.rig === rig && LVS.HairStudio && LVS.HairStudio.apply) { try { LVS.HairStudio.apply(); } catch (e) { warn("hair", e); } }
     if (M && M.relook) M.relook(rig, "sync");
     return rig._lookR;
+  }
+  /* 💪 the clothes made on a body with build keys (the player's, a cast member's): made on its surface
+     without the keys' build, so pushed out here by the build alone (never in, for a thin build), as the
+     city's people's are. Again after the clothes change (update) */
+  function bkCloth(rig) {
+    var R = rig._lookR, ctx = R && R.ctx;
+    if (!ctx || !ctx.bk || R.crowd) return;
+    // (clothes taken off since: their first shape leaves the graphics card too)
+    R.meshes = R.meshes.filter(function (e) {
+      if (!e.bc || e.m.parent) return true;
+      var g = e.geo; (g.userData.lvsShared || []).forEach(function (k) { g.deleteAttribute(k); }); g.dispose();
+      return false;
+    });
+    var L = ctx.L, f = Math.max(0, L.fat || 0), mu = L.muscle || 0;
+    if (!(f > 0 || mu > 0)) return;
+    var bc = ctx.bc;
+    if (!bc) { bc = ctx.bc = Object.create(ctx); bc.bk = false; bc.Ms = null; bc.ops = []; bc.fbox = null; bc.shape = false; bc.push = true; bc.L = Object.assign(blank(), { fat: f, muscle: mu }); }
+    (rig._cloth || []).forEach(function (m) {
+      if (!m.parent || !m.isSkinnedMesh || m.userData.lookOrig || hasBK(m) || !m.geometry.attributes.skinIndex) return;
+      var g = m.geometry, ng = null;
+      try { ng = bakeGeo(bc, m, g); } catch (e) { warn("cloth " + m.name, e); }
+      if (!ng) return;
+      ng.userData.lvsShared = (g.userData.lvsShared || []).filter(function (k) { return ng.attributes[k] === g.attributes[k]; });
+      R.meshes.push({ m: m, geo: g, bc: true }); m.userData.lookOrig = { geo: g }; m.geometry = ng;
+    });
   }
   function marksKey(who) {
     var ud = who.src && who.src.userData || {}, f = ud.fileName || "";
@@ -1118,12 +1194,29 @@ LVS.Look = (function () {
   function modelIdOf(src) { try { return LVS.ModelInfo && src ? LVS.ModelInfo.body(src).id : null; } catch (e) { return null; } }
   function standH(rig) {
     if (rig._lkH0) return rig._lkH0;
-    var best = null, nb = -1;
-    rig.root.traverse(function (o) { if (o.isSkinnedMesh && !o.userData.isCloth && !o.userData.mpart && !o.userData.noFace) { var g = origGeo(o), n = g.attributes.position.count; if (n > nb) { nb = n; best = g; } } });
+    var best = null, nb = -1, skin = [];
+    rig.root.traverse(function (o) {
+      if (!o.isSkinnedMesh || o.userData.isCloth || o.userData.mpart || o.userData.noFace) return;
+      var g = origGeo(o), n = g.attributes.position.count;
+      if (matsOf(o).some(function (mt) { return /^skin/i.test(mt.name || ""); })) skin.push(o);
+      if (n > nb) { nb = n; best = g; }
+    });
     if (!best) return 1.7;
     if (!best.boundingBox) best.computeBoundingBox();
     var ws = V3(); rig.root.getWorldScale(ws);
     var h = (best.boundingBox.max.y - best.boundingBox.min.y) * (ws.y || 1);
+    // the skin itself, all its parts, where it stands now: a body that comes in its own clothes can have a garment
+    // for its biggest mesh, and its meshes points in units of their own (the N6 cast); kept when the two agree
+    if (skin.length) {
+      rig.root.updateMatrixWorld(true);
+      var lo = Infinity, hi = -Infinity, v = V3();
+      skin.forEach(function (o) {
+        var n = o.geometry.attributes.position.count, step = Math.max(1, Math.floor(n / 1500));
+        for (var i = 0; i < n; i += step) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); if (v.y < lo) lo = v.y; if (v.y > hi) hi = v.y; }
+      });
+      var hs = hi - lo;
+      if (hs > 0.5 && hs < 4 && Math.abs(hs / h - 1) > 0.25) h = hs;
+    }
     rig._lkH0 = h > 0.3 && h < 4 ? h : 1.7;
     return rig._lkH0;
   }
@@ -1375,27 +1468,35 @@ LVS.Look = (function () {
     try { crowdStep(open ? 3 : 5); } catch (e) { warn("crowd", e); JOBS.shift(); }
     if (open) studioTick();
     if (seenGen !== gen) { seenGen = gen; tick = 1; }      // (something saved: at once)
-    tick += dt || 0; if (tick < 0.3) return; tick = 0;
-    var p = s.player, w = whoPlayer();
+    tick += dt || 0; if (tick < 0.3) { driveBuild(); return; }
+    tick = 0;
+    var p = s.player, w = whoPlayer(), drv = [], stamp = {};
+    // 💪 the bodies with their own build keys (driveBuild, every frame)
+    var addD = function (rig) { if (!rig || !rig.root || !rig.root.parent || rig.isProcedural || rig._lkDS === stamp) return; rig._lkDS = stamp; if (bkOf(rig).on) drv.push(rig); };
     if (w && !(open && SD && SD.who.rig === w.rig)) {
       var L = lookFor(w);
       if (L || w.rig._lkSS || w.rig._lookC) { try { applyLook(w, L); } catch (e) { warn("player", e); } }
     }
+    if (p && p.rig) { addD(p.rig); if (p.rig._lkDS === stamp && w && w.rig === p.rig) bkCloth(p.rig); }
     (s.peds || []).forEach(function (q) {
       var cu = q.cust; if (!cu || !cu.rig || q.off || !cu.root || !cu.root.parent || cu.rig.isProcedural || (p && cu.rig === p.rig)) return;
+      addD(cu.rig);
       var id = modelIdOf(cu.customSrc); if (!id) return;
       var who = { rig: cu.rig, src: cu.customSrc, modelId: id, joints: cu.joints, kind: "cast", person: null, charId: null }, L = lookFor(who);
       if (L || cu.rig._lkSS || cu.rig._lookC) { try { applyLook(who, L); } catch (e) { warn("cast", e); } }
+      bkCloth(cu.rig);
     });
     var P = LVS.Population;
     if (P && P.ready && P.ready() && P.everyone) P.everyone().forEach(function (R) {
       var rig = R.rig; if (!rig || !R.root || !R.root.parent || R.played || rig.isProcedural || (p && rig === p.rig)) return;
+      addD(rig);
       if (rig._sharedGeo) { if (R._lkGen !== gen) { try { crowd(R, rig, formOfR(R)); } catch (e) { warn("crowd", e); } } return; }
       var src = (R.personal && R.personal.rig === rig && R.personal.customSrc) || (R.body && R.body.customSrc) || null;
       var who = { rig: rig, src: src, modelId: (src && modelIdOf(src)) || "body:" + formOfR(R), person: R, joints: R.personal && R.personal.rig === rig ? R.personal.joints : null, kind: "res", charId: "res:" + R.id };
       var L = lookFor(who);
       if (L || rig._lkSS || rig._lookC) { try { applyLook(who, L); } catch (e) { warn("resident", e); } }
     });
+    DRV = drv; driveBuild();
   }
 
   /* ---------------- 🪞 the studio ---------------- */
@@ -1714,6 +1815,8 @@ LVS.Look = (function () {
       crowdStep: function (ms) { crowdStep(ms || 1000); }, variants: function () { return Object.keys(VARIANTS); },
       stats: function () { return { baked: NBAKED, ms: TBAKE }; }, tab: function (t) { tab = t; render(); }, mark: function (x, y) { if (SD && SD.mark) tapMark(x, y); }, marking: function () { return SD && SD.mark ? SD.mark.step : -1; },
       gen: function () { return gen; },
+      // 💪 the build keys: is this body driven, its meshes with the keys, the bodies driven now
+      bk: function (rig) { var K = bkOf(rig, true); return { on: K.on, meshes: K.list.map(function (e) { return mname(e.m); }), driven: DRV.indexOf(rig) >= 0 }; }, bkCount: function () { return DRV.length; }, drive: driveBuild,
       // (lines only, for a picture: every skin material of a rig)
       lines: function (rig, v) { var n = 0; rig.root.traverse(function (o) { if (o.isMesh && o.material) matsOf(o).forEach(function (m) { var U = UNI.get(m); if (U && U.uLkFx) { U.uLkFx.value.y = v; U.uLkFx.value.w = 1; n++; } }); }); return n; }
     }

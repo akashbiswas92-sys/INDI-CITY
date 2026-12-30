@@ -482,6 +482,7 @@ LVS.Bharat = (function () {
   function unload(P) {
     if (!P) return; if (LVS.Emergency && LVS.Emergency.leave && P === cur) LVS.Emergency.leave(); P.dead = true; LVS.Interiors.reset(); if (LVS.Taj) LVS.Taj.leave(P); LVS.Daily.leave(); LVS.Objects.left(); if (LVS.Locals && P === cur) LVS.Locals.leave(); if (LVS.CityLife && P === cur) LVS.CityLife.leave(); if (P.fronts) LVS.Fronts.unload(P); P.cols.forEach(function (c) { LVS.Physics.remove(c); }); P.cols.length = 0; scene.remove(P.group);
     P.group.traverse(function (o) { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); P.own.forEach(function (m) { if (m && m.dispose) m.dispose(); });
+    P.group.clear();          // 📉 its meshes go from memory too, even while something still holds the place itself
     if (P.waterMat) P.waterMat.visible = false; P.map = P.kind = null;
   }
   function move(x, z, yaw) {
