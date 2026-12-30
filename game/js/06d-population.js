@@ -1688,7 +1688,7 @@ LVS.Population = (function () {
     if (LVS.Fight) { LVS.Fight.init(st, LVS.Population); if (!ready) LVS.Fight.update(dt); }
     if (!ready) return;
     if (!(frame % 90) && residents.length) { refitAt = (refitAt + 1) % residents.length; refit(residents[refitAt]); }   // aged into another body (js/06a-bodies.js)
-    if (!(frame % 5) && later.length) refit(later.shift());       // (out of the picture by now?)
+    var t1 = performance.now(); if (!(frame % 5) && later.length) refit(later.shift()); if (performance.now() - t1 > 15) st.heavyT = st.elapsed;       // (out of the picture by now?)
     var gdt = dt * clock.speed, h = hourNow();
     var p = st.player, inCar = !!p.inVehicle;
     var px = inCar ? p.inVehicle.mesh.position.x : p.x, pz = inCar ? p.inVehicle.mesh.position.z : p.z;
@@ -1698,7 +1698,8 @@ LVS.Population = (function () {
     if (!frustum) { frustum = new THREE.Frustum(); projM = new THREE.Matrix4(); sph = new THREE.Sphere(new THREE.Vector3(), 1.3); }
     projM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projM);
-    for (var q = 0; q < 2 && queue.length; q++) { try { if (!templateSoon(formOf(queue[0]), queue[0].outfit)) break; } catch (e) { /* embody says so */ } try { embody(queue.shift()); } catch (e) { if (window.console) console.warn("Population:", e.message); } }
+    // (one such piece of work a frame: whoever comes after sees st.heavyT, also js/06de-localsdraw.js and js/09c-look.js)
+    for (var q = 0; q < 2 && queue.length && st.heavyT !== st.elapsed; q++) { t1 = performance.now(); try { if (!templateSoon(formOf(queue[0]), queue[0].outfit)) { st.heavyT = st.elapsed; break; } } catch (e) { /* embody says so */ } try { embody(queue.shift()); } catch (e) { if (window.console) console.warn("Population:", e.message); }  if (performance.now() - t1 > 15) st.heavyT = st.elapsed; }
     thinkT += dt;
     var think = false;
     if (thinkT > 0.25) { thinkT = 0; think = true; }

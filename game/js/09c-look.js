@@ -1465,7 +1465,7 @@ LVS.Look = (function () {
   function formOfR(R) { var P = LVS.Population; return (P && P.formOf && P.formOf(R)) || R.form || R.kind; }
   function update(dt) {
     var s = S(); if (!s || !s.scene) return;
-    try { crowdStep(open ? 3 : 5); } catch (e) { warn("crowd", e); JOBS.shift(); }
+    if (open || s.heavyT !== s.elapsed) try { crowdStep(open ? 3 : 5); } catch (e) { warn("crowd", e); JOBS.shift(); }
     if (open) studioTick();
     if (seenGen !== gen) { seenGen = gen; tick = 1; }      // (something saved: at once)
     tick += dt || 0; if (tick < 0.3) { driveBuild(); return; }
