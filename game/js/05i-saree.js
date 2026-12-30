@@ -1234,12 +1234,15 @@ LVS.Saree = (function () {
 
   /* -------------------------------------------------------------- dress */
   // W: js/05b-wardrobe.js's own tools (shellPiece, topField, addCloth)
-  function dress(rig, body, j, mp, pc, hideArr, W) {
+  function dress(rig, body, j, mp, pc, hideArr, W) { var g = dressing(rig, body, j, mp, pc, hideArr, W), q; do q = g.next(); while (!q.done); return q.value; }
+  // the same a part at a time, for whoever is dressed in the middle of play (js/06d-population.js templateSoon)
+  function* dressing(rig, body, j, mp, pc, hideArr, W) {
     var A = analyse(body, j, mp), child = isChild(rig, body, j, mp), o = options(pc, child), S = A.S;
     rig._sareeChild = child;
     var made = [];
     // 1. the blouse
     blouse(rig, body, j, mp, o, pc, hideArr, W, made, S);
+    yield;
     // 2. the wrap and its pleats
     var legU = legUniforms(A), sheer = o.fabric === "chiffon";
     var WR = buildWrap(body, j, mp, A, o);
@@ -1253,10 +1256,12 @@ LVS.Saree = (function () {
         if ((rh === 2 && yh > A.ankY + 0.075 * S && yh < A.waistY) || (rh === 0 && yh < A.waistY - 0.025 * S)) hideArr[h] = 1;
       }
     }
+    yield;
     // 3. the pallu: down her back from her left shoulder, and across her front up to it
     var RB = buildRibbon(body, j, mp, A, o, WR);
     var mr = W.addCloth(rig, body, RB.geo, sareeMaterial(pieceUniforms(o, A, legU, "ribbon"), true, sheer));
     mr.userData.sareeRole = "ribbon"; made.push(mr);
+    yield;
     var BD = buildBand(body, j, mp, A, o, RB);
     var mbd = W.addCloth(rig, body, BD.geo, sareeMaterial(pieceUniforms(o, A, legU, "band"), false, sheer));
     mbd.userData.sareeRole = "band"; made.push(mbd);
@@ -1685,7 +1690,7 @@ LVS.Saree = (function () {
     if (tries < 600) setTimeout(function () { hookLater(tries + 1); }, 1000);
   })(0);
 
-  return { dress: dress, tint: tint, options: options, isSaree: isSaree, isChild: isChild, LISTS: LISTS, DEF: DEF,
+  return { dress: dress, dressing: dressing, tint: tint, options: options, isSaree: isSaree, isChild: isChild, LISTS: LISTS, DEF: DEF,
     STYLES: STYLES, STYLE_KEYS: STYLE_KEYS, tintBlouse: tintBlouse,
     posed: posed, instances: instances, step: step, force: force, _analyse: analyse, _opts: options };
 })();

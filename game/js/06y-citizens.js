@@ -382,7 +382,8 @@ LVS.Citizens = (function () {
   function castLoaded(c) { var C = LVS.Cast; return !!(C && C.srcOf && C.srcOf(c)); }
   function step() {
     var p = P(); if (!p || !todo.length) return;
-    for (var n = 0; n < 3 && todo.length; n++) {
+    for (var n = 0, t0 = performance.now(); n < 3 && todo.length && st.heavyT !== st.elapsed; n++) {
+      if (performance.now() - t0 > 15) { st.heavyT = st.elapsed; break; }       // (one heavy piece of work a frame: js/06d-population.js)
       var R = todo.shift(); if (!R || R.played || R.gone) continue;
       var f = R.form || R.kind;
       if (p.freeToRefit(R) && p.wantForm(R) !== f) { p.refit(R); continue; }        // into their new body (made in the queue: js/06d-population.js)

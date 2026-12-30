@@ -404,6 +404,7 @@ LVS.Population = (function () {
     var K = kinds[k];
     if (KINDS[k].ownClothes) { templates[key] = cloneRig(K.rig, false); templates[key].ankOffL = null; return templates[key]; }   // 👪 dressed as it came
     var t = cloneRig(K.rig, KINDS[k].ownBody ? "light" : true);
+    yield;
     yield* LVS.Wardrobe.dressing(t, K.joints, OUT[k][oi]);
     t.ankOffL = null;
     yield;
@@ -415,7 +416,8 @@ LVS.Population = (function () {
       g.setIndex(keep);
     }            // no leg-clearance pass for the crowd (cheaper; the base bodies don't need it)
     // the own bodies are dense: each garment keeps only the vertices it uses
-    if (KINDS[k].ownBody) t.root.traverse(function (o) { if (o.isSkinnedMesh && o.userData.isCloth && !o.userData.glbCloth) compact(o); });
+    var own = []; if (KINDS[k].ownBody) t.root.traverse(function (o) { if (o.isSkinnedMesh && o.userData.isCloth && !o.userData.glbCloth) own.push(o); });
+    for (var w = 0; w < own.length; w++) { yield; compact(own[w]); }
     yield;
     // and so does the body (what the clothes don't hide), its face apart (js/06d below: ownParts)
     if (KINDS[k].ownBody && t.body) yield* ownParts(k, t);
@@ -513,7 +515,7 @@ LVS.Population = (function () {
       if (!hg) {
         var tm = new THREE.Mesh(lightGeo(g));
         tm.geometry.setIndex(head);
-        compact(tm, true); trimKeys(tm); hg = tm.geometry;
+        trimKeys(tm); yield; compact(tm, true); hg = tm.geometry;          // (the keys that move nothing of it first: then they aren't copied either)
         hg.setAttribute("aHide", new THREE.BufferAttribute(new Float32Array(hg.attributes.position.count), 1));   // (nothing of the face is under the clothes)
         headGeos[hk] = hg;
       }
@@ -530,7 +532,7 @@ LVS.Population = (function () {
       g.setIndex(rest);
       yield;
     }
-    compact(body, true); trimKeys(body);
+    trimKeys(body); yield; compact(body, true);
   }
   /* a mesh keeps only the shape keys that move a point it still has */
   var TRIM_TOL = 1e-5;          // metres (the body as the game sizes it, 1.75 m tall)

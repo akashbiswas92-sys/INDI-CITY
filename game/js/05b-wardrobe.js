@@ -1355,8 +1355,8 @@ LVS.Wardrobe = (function () {
     var hide = { arr: geo.attributes.aHide.array };
     hide.arr.fill(0);
     if (D.parts) D.parts.forEach(function (e) { patchBodyMaterial(e.m); }); else patchBodyMaterial(body);
-    for (var L = outfit.pieces || [], i = 0; i < L.length; i++) { if (i) yield; piece(L[i], i); }
-    function piece(pc, pi) {
+    for (var L = outfit.pieces || [], i = 0; i < L.length; i++) { yield; yield* piece(L[i], i); }
+    function* piece(pc, pi) {
       var n0 = rig._cloth.length;
       var field = null;
       if (pc.kind === "top") field = topField(pc, j, mp);
@@ -1369,7 +1369,7 @@ LVS.Wardrobe = (function () {
       var free = hasXf(pc) || (pc.phys && pc.phys.sim);
       if (field) shellPiece(rig, body, j, mp, pc, field, (pc.kind === "shoes" && pc.style === "sandal") || free ? null : { arr: hide.arr });
       else if (pc.kind === "skirt") skirtPiece(rig, body, j, mp, pc);
-      else if (pc.kind === "saree" && LVS.Saree) LVS.Saree.dress(rig, body, j, mp, pc, hide.arr, INT);   // 🥻 its own cloth (js/05i-saree.js)
+      else if (pc.kind === "saree" && LVS.Saree) yield* LVS.Saree.dressing(rig, body, j, mp, pc, hide.arr, INT);   // 🥻 its own cloth (js/05i-saree.js)
       else if (pc.kind === "glb" && LVS.GlbCloth) { pc._pi = pi; LVS.GlbCloth.add(rig, body, j, mp, pc, hide.arr, function () { spreadHide(D); }); }   // a garment or shoes from a 3D file (js/05d-glbcloth.js)
       for (var c = n0; c < rig._cloth.length; c++) { rig._cloth[c].userData.piece = pi; rig._cloth[c].userData.item = pc._item; rig._cloth[c].userData.pieceKind = pc.kind; }
       if (pc.kind !== "glb" && pc.kind !== "saree") {
