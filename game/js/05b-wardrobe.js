@@ -718,19 +718,23 @@ LVS.Wardrobe = (function () {
     addCloth(rig, body, g, garmentMaterial(pc, j, mp));
   }
   /* her dupatta, over one shoulder: a pleated length of cloth lying on the kameez, down to the hips in front and behind */
-  function dupattaPiece(rig, body, j, mp, pc) {
+  function* dupattaPiece(rig, body, j, mp, pc) {
     var geo = body.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, D = drapeOf(geo, j, mp), hy = j.hips[1], out = pc.drape + 0.016, under = rig._cloth[0] && rig._cloth[0].geometry.attributes, sx = j.shL[0] - D.cx, X0 = D.cx + sx * 0.36, X1 = D.cx + sx * 0.84, M = 24, yb = hy + 0.02, yS = j.shL[1] - 0.05, NF = 22, NA = 12, P = [], SI = [], SW = [], C = [], I = [], near = [], i, k, m, get = function (a, i, k) { return a.getComponent ? a.getComponent(i, k) : a.array[i * 4 + k]; };
     for (i = 0; i < pos.count; i++) if (pos.getY(i) > yb - 0.04 && pos.getX(i) > X0 - 0.04 && pos.getX(i) < X1 + 0.05 && (mp.reg[i] === 0 || mp.reg[i] === 2 || mp.reg[i] === 1 && mp.along[i] < 0.07)) near.push(i);
+    // (by height, in slices of 2 cm: a dense body has thousands of points)
+    function slices(at) { var B = {}; near.forEach(function (i) { var b = Math.floor(at.getY(i) * 50); (B[b] = B[b] || []).push(i); }); return B; }
+    var worn = under && under.position.count === pos.count ? slices(under.position) : null, bare = slices(pos);
     function lie(x, y, back) { var a = back ? -1.2 : 1.2, it, R; for (it = 0; it < 6; it++) { R = drapeR(D, y, a, out, hy); a = (back ? -1 : 1) * Math.acos(Math.max(-0.95, Math.min(0.95, (x - D.cx) / R))); } return D.CZ[Math.max(0, Math.min(D.n - 1, Math.round((y - D.y0) / DY)))] + Math.sin(a) * R; }
     // (never inside the top as it was made)
-    function clear(x, y, z, back) { if (under && under.position.count === pos.count) for (var k = 0; k < near.length; k++) { var v = near[k]; if (under.aCut.getX(v) < 0.01 || Math.abs(under.position.getX(v) - x) > 0.018 || Math.abs(under.position.getY(v) - y) > 0.018) continue; var q = under.position.getZ(v); if (back ? pos.getZ(v) < D.CZ[D.n - 1] && q - 0.01 < z : pos.getZ(v) > D.CZ[D.n - 1] && q + 0.01 > z) z = back ? q - 0.01 : q + 0.01; } return z; }
+    function clear(x, y, z, back) { if (worn) for (var b0 = Math.floor(y * 50), b = b0 - 1; b <= b0 + 1; b++) for (var N = worn[b] || [], k = 0; k < N.length; k++) { var v = N[k]; if (under.aCut.getX(v) < 0.01 || Math.abs(under.position.getX(v) - x) > 0.018 || Math.abs(under.position.getY(v) - y) > 0.018) continue; var q = under.position.getZ(v); if (back ? pos.getZ(v) < D.CZ[D.n - 1] && q - 0.01 < z : pos.getZ(v) > D.CZ[D.n - 1] && q + 0.01 > z) z = back ? q - 0.01 : q + 0.01; } return z; }
     var rows = NF * 2 + NA + 1;
     for (m = 0; m <= M; m++) {
+      if (m % 6 === 0) yield;
       var u = m / M, x = X0 + (X1 - X0) * u, top = -9, zf = clear(x, yS, lie(x, yS, false), false), zb = clear(x, yS, lie(x, yS, true), true), pl = 0.005 * Math.sin(u * Math.PI * 9);
       near.forEach(function (i) { if (Math.abs(pos.getX(i) - x) < 0.014 && pos.getZ(i) > zb && pos.getZ(i) < zf) top = Math.max(top, pos.getY(i)); }); top = Math.max(top, yS + 0.03) + 0.03;
       for (k = 0; k < rows; k++) {
         var y, z, t, fan; if (k < NF) { t = k / NF; y = yb + (yS - yb) * t; z = clear(x, y, lie(x, y, false), false) + pl; fan = 1 - t; } else if (k <= NF + NA) { t = (k - NF) / NA * Math.PI; y = yS + (top - yS) * Math.pow(Math.sin(t), 0.75) + pl * Math.sin(t); z = (zf + zb) / 2 + Math.cos(t) * (zf - zb) / 2 + pl * Math.cos(t); fan = 0; } else { t = (k - NF - NA) / NF; y = yS + (yb - yS) * t; z = clear(x, y, lie(x, y, true), true) - pl; fan = t; }
-        var px = x + (u - 0.5) * 0.03 * fan, bi = near[0], bd = 9; for (i = 0; i < near.length; i++) { var v = near[i], d = Math.abs(pos.getY(v) - y); if (d > 0.05 || d > bd) continue; d = Math.hypot(d, pos.getX(v) - px, pos.getZ(v) - z); if (d < bd) { bd = d; bi = v; } }
+        var px = x + (u - 0.5) * 0.03 * fan, bi = near[0], bd = 9; for (var b0 = Math.floor(y * 50), b = b0 - 2; b <= b0 + 2; b++) for (var N = bare[b] || [], i1 = 0; i1 < N.length; i1++) { var v = N[i1], d = Math.abs(pos.getY(v) - y); if (d > 0.05 || d > bd) continue; d = Math.hypot(d, pos.getX(v) - px, pos.getZ(v) - z); if (d < bd) { bd = d; bi = v; } }
         var L = [0, 1, 2, 3].map(function (q) { return [get(si, bi, q), get(sw, bi, q)]; }); P.push(px, y, z); L.forEach(function (q) { SI.push(q[0]); SW.push(q[1]); }); C.push(Math.min(Math.min(u, 1 - u) * (X1 - X0), (k < rows / 2 ? k : rows - 1 - k) * (yS - yb) / NF) + 0.001);
       }
     }
@@ -1506,13 +1510,13 @@ LVS.Wardrobe = (function () {
       else if (pc.kind === "shoes") field = shoeField(pc, j, mp);
       else if (pc.kind === "bikiniTop") { pc.fit = pc.fit || 0.0035; field = bikiniTopField(pc, j, mp); }
       else if (pc.kind === "bikiniBottom") { pc.fit = pc.fit || 0.0035; field = bikiniBottomField(pc, j, mp); }
-      else if (pc.kind === "sash" && pc.drape) dupattaPiece(rig, body, j, mp, pc);      // (loose clothes: over the shoulder, on top of them)
+      else if (pc.kind === "sash" && pc.drape) yield* dupattaPiece(rig, body, j, mp, pc);      // (loose clothes: over the shoulder, on top of them)
       else if (pc.kind === "sash") { pc.fit = pc.fit || 0.016; field = sashField(pc, j, mp); }
       // skin under a piece is hidden (no poke-through) unless the Fashion Studio reshapes it or lets it swing
       var free = hasXf(pc) || (pc.phys && pc.phys.sim);
       if (field) shellPiece(rig, body, j, mp, pc, field, (pc.kind === "shoes" && pc.style === "sandal") || free ? null : { arr: hide.arr });
-      if (pc.kind === "top" && pc.drape && pc.tail) tailPiece(rig, body, j, mp, pc, hide.arr);
-      if (pc.kind === "top" && pc.collar) { var cb = Object.assign({}, pc, { band: true, fit: 0.021, tail: 0, collar: 0 }); shellPiece(rig, body, j, mp, cb, topField(cb, j, mp), null); }
+      if (pc.kind === "top" && pc.drape && pc.tail) { yield; tailPiece(rig, body, j, mp, pc, hide.arr); }
+      if (pc.kind === "top" && pc.collar) { yield; var cb = Object.assign({}, pc, { band: true, fit: 0.021, tail: 0, collar: 0 }); shellPiece(rig, body, j, mp, cb, topField(cb, j, mp), null); }
       if (field) { /* made above */ }
       else if (pc.kind === "skirt") skirtPiece(rig, body, j, mp, pc);
       else if (pc.kind === "saree" && LVS.Saree) yield* LVS.Saree.dressing(rig, body, j, mp, pc, hide.arr, INT);   // 🥻 its own cloth (js/05i-saree.js)
