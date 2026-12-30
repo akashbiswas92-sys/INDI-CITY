@@ -750,7 +750,7 @@ LVS.Fittings = (function () {
 
   var NAMES = {}; function name(n) { var b = B[n]; NAMES[n] = { w: b.w, d: b.d, h: b.h, wall: b.wall, solid: b.solid }; if (b.y !== undefined) NAMES[n].y = b.y; } Object.keys(B).forEach(name);
   // more pieces, from a file of their own: f(def, the small things used in many places)
-  function extend(f) { var old = Object.keys(B); f(def, { rng: rng, lab: lab, jar: jar, pot: pot, book: book, legs: legs, SPINES: SPINES }); Object.keys(B).forEach(function (n) { if (old.indexOf(n) < 0) { B[n].later = true; name(n); } }); }
+  function extend(f) { var old = Object.keys(B); f(def, { rng: rng, lab: lab, pic: pic, jar: jar, pot: pot, book: book, legs: legs, SPINES: SPINES }); Object.keys(B).forEach(function (n) { if (old.indexOf(n) < 0) { B[n].later = true; name(n); } }); }
   NAMES.shower.blocks = [{ odd: true, x0: -0.47, x1: -0.43, z0: 0.02, z1: 0.89, h: 2 }];      // the glass screen of its odd variants, for whoever sets out walls to bump into
   return { NAMES: NAMES, extend: extend, place: place, batch: batch, matrix: matrix, ready: ready, tris: function (n, v) { return piece(n, shapeOf(n, v | 0)).tris; }, _gallery: gallery, _scans: scans };
 })();
