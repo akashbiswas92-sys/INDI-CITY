@@ -1050,5 +1050,5 @@ LVS.Talk = (function () {
   // a speech bubble only (the line is spoken elsewhere, e.g. by an AI voice)
   function show(R, text, dur) { bubble(R, text, dur || Math.max(2, text.length * 0.065 + 1)); R.mouthUntil = now() + Math.max(1.4, text.length * 0.062 + 0.5); }
   return { init: init, update: update, face: face, shout: shout, hearVol: hearVol, show: show, heard: heard, call: call, open: open, close: close, cycleVoices: cycleVoices, voiceLabel: voiceLabel,
-    _measure: measure, _convo: function () { return convo; }, _lines: function () { return lines; }, _groups: function () { return groups; } };
+    _measure: measure, _family: familyTalk, _convo: function () { return convo; }, _lines: function () { return lines; }, _groups: function () { return groups; } };
 })();

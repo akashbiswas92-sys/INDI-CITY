@@ -113,6 +113,7 @@ import "../js/06x-scenes.js";          // 👥 actions for many people at once (
 import "../js/06z-skills.js";          // 🎯 skills residents learn by trying (throw, catch …), remembered by the whole city
 import "../js/06za-skillkit.js";       // 🦵 kicking, jumping, lifting & carrying: learned when a day needs it; skill packs (also inside models)
 import "../js/06zb-blood.js";          // 🩸 a hard knock draws blood (grown-ups only)
+import "../js/06zd-emsplace.js";       // 🚑 …its roads, footways and crew in the real places
 import "../js/06zc-emergency.js";      // 🚑 the 108 ambulance: crew, stretcher, casualty, ward
 import "../js/05e-fashionstudio.js";
 import "../js/05h-inventory.js";     // 🎒 each character's inventory: their clothes, shoes, hair, accessories (wear on / off)

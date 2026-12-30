@@ -7,7 +7,7 @@
    processor no more than forty numbers, and each kind is one draw.
    A step moves a body exactly as far as its feet do, so nobody slides.
      var C = LVS.StreetPeople.crowd(group);
-     C.begin(camera, draw); C.add(person, x, y, z, yaw, move, phase); C.end();
+     C.begin(camera, draw); C.add(person, x, y, z, yaw, move, phase, noShade, lie); C.end();      lie 0..1: down on their back, feet at x, z
    person: { kind, face, top, bottom, trim: [r, g, b], skin, size, wide,
              umbrella, tote, backpack, helmet }
    ========================================================================= */
@@ -74,9 +74,9 @@ LVS.StreetPeople = (function () {
       var g = new THREE.BufferGeometry(); Object.keys(g0.attributes).forEach(function (a) { g.setAttribute(a, g0.attributes[a]); }); g.setIndex(g0.index); g.boundingSphere = g0.boundingSphere; ATT.forEach(function (a) { g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); });
       var m = new THREE.InstancedMesh(g, mats.body, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.castShadow = q === 0; m.receiveShadow = true; m.customDepthMaterial = mats.depth; m.userData.noEdit = true; m.userData.sharedGeo = true; m.userData.cap = cap; group.add(m); m.updateMatrixWorld(true); M[id] = m; return m;
     }
-    function put(id, g0, q, x, y, z, yaw, s, pose, p, at, wide) {
+    function put(id, g0, q, x, y, z, yaw, s, pose, p, at, wide, lie) {
       var m = M[id] || mesh(id, g0, 12, q), i, a; if (m.count >= m.userData.cap) { var o = m; m = mesh(id, g0, o.userData.cap * 2, q); m.instanceMatrix.array.set(o.instanceMatrix.array); ATT.forEach(function (k) { m.geometry.attributes[k].array.set(o.geometry.attributes[k].array); }); m.count = o.count; drop(o); }
-      i = m.count++; var f = s * (wide || 1), c = Math.cos(yaw) * f, n = Math.sin(yaw) * f; a = m.instanceMatrix.array; i *= 16; a[i] = c; a[i + 1] = 0; a[i + 2] = -n; a[i + 3] = 0; a[i + 4] = 0; a[i + 5] = s; a[i + 6] = 0; a[i + 7] = 0; a[i + 8] = n; a[i + 9] = 0; a[i + 10] = c; a[i + 11] = 0; a[i + 12] = x; a[i + 13] = y; a[i + 14] = z; a[i + 15] = 1; i /= 4;
+      i = m.count++; var f = s * (wide || 1), c = Math.cos(yaw) * f, n = Math.sin(yaw) * f; a = m.instanceMatrix.array; i *= 16; a[i] = c; a[i + 1] = 0; a[i + 2] = -n; a[i + 3] = 0; a[i + 4] = 0; a[i + 5] = s; a[i + 6] = 0; a[i + 7] = 0; a[i + 8] = n; a[i + 9] = 0; a[i + 10] = c; a[i + 11] = 0; a[i + 12] = x; a[i + 13] = y; a[i + 14] = z; a[i + 15] = 1; if (lie) { var u = Math.sin(lie * Math.PI / 2), v = Math.cos(lie * Math.PI / 2); a[i + 4] = -Math.sin(yaw) * u * s; a[i + 5] = v * s; a[i + 6] = -Math.cos(yaw) * u * s; a[i + 8] = n * v; a[i + 9] = u * f; a[i + 10] = c * v; } i /= 4;
       var A = m.geometry.attributes; w(A.iPose.array, i, pose, pose[3]); w(A.iTop.array, i, p.top, p.skin); w(A.iBot.array, i, p.bottom, p.face || 0); w(A.iTrim.array, i, p.trim || p.bottom, 0); w(A.iAt.array, i, at, at[3]);
     }
     function w(a, i, v, l) { a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; a[i + 3] = l; }
@@ -84,13 +84,13 @@ LVS.StreetPeople = (function () {
     var bagIn = [0.10, 0.02, 0.02, 0.01], pc = { top: null, bottom: null, trim: null, skin: 0 };
     return {
       begin: function (cam, draw) { var e = cam.matrixWorld.elements; group.updateWorldMatrix(true, false); var gm = group.matrixWorld.elements; cx = e[12] - gm[12]; cy = e[13]; cz = e[14] - gm[14]; var l = Math.hypot(e[8], e[10]) || 1; fx = -e[8] / l; fz = -e[10] / l; if (Math.abs(e[9]) > 0.8) fx = fz = 0; D = 0.75 + 0.35 * (draw || 1); drawn = 0; n = 0; Object.keys(M).forEach(function (k) { M[k].count = 0; }); },
-      add: function (p, x, y, z, yaw, move, phase, noShade) {
+      add: function (p, x, y, z, yaw, move, phase, noShade, lie) {
         var K = data && data.kinds[p.kind]; if (!K) return false; var dx = x - cx, dz = z - cz, dy = y + 1 - cy, d = Math.sqrt(dx * dx + dz * dz + dy * dy * 0.6); if (d > far) return false; if ((fx || fz) && dx * fx + dz * fz < -2 && d > 3 && !(d < 20 && D > 1)) return false;
         var v = K.moves[move] || K.moves.idle, f = (phase - Math.floor(phase)) * v[1], a = Math.floor(f) % v[1], q = d < NEAR * D ? 0 : d < MID * D ? 1 : 2, s = p.size || 1; tmp[0] = K.row + v[0] + a; tmp[1] = K.row + v[0] + (a + 1) % v[1]; tmp[2] = f - Math.floor(f); tmp[3] = 0;
-        put(p.kind + q, K.lod[q], q, x, y, z, yaw, s, tmp, p, none, p.wide); drawn++;
+        put(p.kind + q, K.lod[q], q, x, y, z, yaw, s, tmp, p, none, p.wide, lie); drawn++;
         if (d < 60 * D) { if (p.umbrella) thing("umbrella", p.umbrella, 1); if (p.tote) thing("tote", p.tote, 1); if (p.backpack) thing("backpack", p.backpack, 2); } if (p.helmet && d < 80 * D) thing("helmet", p.helmet, 2);
         if (!noShade && d < 45 && n < 160) { var j = n++ * 16, A = dark.instanceMatrix.array; for (var i = 0; i < 16; i++) A[j + i] = 0; A[j] = 0.85; A[j + 5] = 1; A[j + 10] = 0.85; A[j + 12] = x; A[j + 13] = y + 0.02; A[j + 14] = z; A[j + 15] = 1; } return true;
-        function thing(nm, col, how) { var T = data.props[nm], at = K.at[T.at]; tmp2[0] = at[0]; tmp2[1] = at[1]; tmp2[2] = at[2]; tmp2[3] = how; pc.top = col; pc.bottom = col; pc.trim = p.trim || bagIn; put(nm + (q ? 1 : 0), T.lod[q ? 1 : 0], q, x, y, z, yaw, s, tmp, pc, tmp2, how === 1 ? 1 : p.wide); }
+        function thing(nm, col, how) { var T = data.props[nm], at = K.at[T.at]; tmp2[0] = at[0]; tmp2[1] = at[1]; tmp2[2] = at[2]; tmp2[3] = how; pc.top = col; pc.bottom = col; pc.trim = p.trim || bagIn; put(nm + (q ? 1 : 0), T.lod[q ? 1 : 0], q, x, y, z, yaw, s, tmp, pc, tmp2, how === 1 ? 1 : p.wide, lie); }
       },
       end: function () { dark.count = n; dark.visible = n > 0; up(dark.instanceMatrix, n * 16); Object.keys(M).forEach(function (k) { var m = M[k]; m.visible = m.count > 0; if (!m.count) return; up(m.instanceMatrix, m.count * 16); ATT.forEach(function (a) { up(m.geometry.attributes[a], m.count * 4); }); }); WET.value = LVS.Climate && LVS.Climate.wet ? LVS.Climate.wet() : 0; },
       stats: function () { var t = 0, c = 0; Object.keys(M).forEach(function (k) { var m = M[k]; if (m.count) { c++; t += m.count * m.geometry.index.count / 3; } }); return { calls: c + 1, tris: t, drawn: drawn }; },

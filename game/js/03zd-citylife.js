@@ -12,6 +12,8 @@
      umbrella up when it rains. (js/03ze, js/03zf draw them all.)
    - Everybody comes and goes out of sight. A parked car, scooter or taxi is
      yours to take, by the usual button.
+   - A 108 ambulance on call (A.ems, js/06zd-emsplace.js): cars ahead of it pull to the kerb or hurry on, nobody drives into
+     its junction, nothing new comes into its way. Your car can knock a grown-up passer-by down (A.down), never a child.
    ========================================================================= */
 "use strict";
 window.LVS = window.LVS || {};
@@ -237,7 +239,7 @@ LVS.CityLife = (function () {
   function* lay(a) { var P = a.P; yield* footing(P); a.G = yield* lanes(P); a.parked = yield* park(P, a.G); a.W = yield* walks(P, a.G); a.ready = true; }
   /* the streets of a place come alive; resolves when they have (or after a while: nobody waits long for traffic) */
   function arrive(P) {
-    if (!st || off) return Promise.resolve(false); if (A) leave(); var a = A = { P: P, ready: false, movers: [], walkers: [], parked: [], t: 0, job: null, R: rng(90 + P.key.length * 7919), near: [], here: [], first: true };
+    if (!st || off) return Promise.resolve(false); if (A) leave(); var a = A = { P: P, ready: false, movers: [], walkers: [], down: [], ems: null, parked: [], t: 0, job: null, R: rng(90 + P.key.length * 7919), near: [], here: [], first: true };
     a.group = new THREE.Group(); a.group.name = "citylife"; a.group.userData.noEdit = true; P.group.add(a.group);
     var go = warm().then(function () { if (P.dead || A !== a) return false; LVS.StreetCars.lettering(P.key); a.cars = LVS.StreetCars.fleet(a.group); a.crowd = LVS.StreetPeople.crowd(a.group); a.cars.far(RANGE); a.crowd.far(100); a.job = lay(a);
       return new Promise(function (ok) { (function more() { if (P.dead || A !== a) return ok(false); if (!a.job) return ok(a.ready); var t = performance.now(), r = slice(a.job, a.shown ? 6 : 40); a.work = (a.work || 0) + performance.now() - t; if (r.done) { a.job = null; return ok(true); } setTimeout(more, 0); })(); }); }).catch(function (e) { if (window.console) console.warn("CityLife:", e.message); return false; });
@@ -246,7 +248,7 @@ LVS.CityLife = (function () {
   }
   function leave() {
     var a = A, p = st && st.player; if (!a) return; A = null; var mine = p && p.inVehicle && p.inVehicle.city ? p.inVehicle : null;
-    a.near.forEach(function (c) { if (c.car && c.car !== mine) unlist(c); }); a.movers = []; a.walkers = []; a.P.built = null; if (a.cars) a.cars.dispose(); if (a.crowd) a.crowd.dispose(); if (a.group.parent) a.group.parent.remove(a.group);
+    a.near.forEach(function (c) { if (c.car && c.car !== mine) unlist(c); }); a.movers = []; a.walkers = []; a.down = []; a.ems = null; a.P.built = null; if (a.cars) a.cars.dispose(); if (a.crowd) a.crowd.dispose(); if (a.group.parent) a.group.parent.remove(a.group);
     if (strays) strays.list = strays.list.filter(function (c) { if (c.car === mine) return true; unlist(c); return false; });
   }
 
@@ -286,12 +288,13 @@ LVS.CityLife = (function () {
   // the stretches within reach of you, looked up now and then
   function around(a, L, r, k) { var c = a[k], p = LVS.Bharat.eye(), x = p.x - a.P.ox, z = p.z - a.P.oz; if (c && a.t - c.t < 1.5 && hyp(c.x - x, c.z - z) < 12) return c.L; c = a[k] = { t: a.t, x: x, z: z, L: L.filter(function (g) { for (var i = 0; i < g.n; i += 3) if (hyp(g.X[i] - x, g.Z[i] - z) < r) return true; return hyp(g.X[g.n - 1] - x, g.Z[g.n - 1] - z) < r; }) }; return c.L; }
   function spawn(a, first) {
+    var E = a.ems;
     var p = LVS.Bharat.eye(), px = p.x - a.P.ox, pz = p.z - a.P.oz, D = around(a, a.G.drive, 118, "nd"), t, g, s, k = choose(a), near = 0, i; for (i = 0; i < a.movers.length; i++) if (hyp(a.movers[i].x - px, a.movers[i].z - pz) < 62) near++; var want = near < a.quota && a.R() < 0.6, H = want ? around(a, a.G.drive, 58, "nh") : D; if (H.length) D = H;
     var K = LVS.StreetCars.kind(k), big = K.len > 5.6; if (!D.length) return false;
     for (t = 0; t < 22; t++) {      // most of them where you are: on your own road and round the next corner
       if (t === 12 && (big || !TWOW[k])) { k = MIX[a.P.key][1][0]; if (a.P.key === "mumbai" || !fits(k, { e: { r: { w: 0 } } })) k = a.R() < 0.5 ? "bike" : "scooter"; K = LVS.StreetCars.kind(k); big = false; }
-      g = D[a.R() * D.length | 0]; if (a.R() * 5 > g.w * Math.min(1.6, g.len / 30) * (want ? 2 : 1) || big && !g.wide || !fits(k, g) || k === "cart" && g.v > 5) continue; s = 3 + a.R() * (g.len - 6); at(g, s, O); var d = hyp(O.x - px, O.z - pz); if (d > (want ? 66 : 125) || d < (first ? 14 : 24) || Math.abs(O.x) > 394 || Math.abs(O.z) > 394) continue; if (!first && (d < 112 && seen(a, O.x, O.z) || d < 40 && !hid(a, px, pz, O.x, O.z))) continue;
-      if (a.movers.some(function (m) { return hyp(m.x - O.x, m.z - O.z) < 7 + (K.len + m.K.len) / 2; })) continue; if (big && !roomy(g)) continue;
+      g = D[a.R() * D.length | 0]; if (E && E.at.has(g)) continue; if (a.R() * 5 > g.w * Math.min(1.6, g.len / 30) * (want ? 2 : 1) || big && !g.wide || !fits(k, g) || k === "cart" && g.v > 5) continue; s = 3 + a.R() * (g.len - 6); at(g, s, O); var d = hyp(O.x - px, O.z - pz); if (d > (want ? 66 : 125) || d < (first ? 14 : 24) || Math.abs(O.x) > 394 || Math.abs(O.z) > 394) continue; if (!first && (d < 112 && seen(a, O.x, O.z) || d < 40 && !hid(a, px, pz, O.x, O.z))) continue;
+      if (a.movers.some(function (m) { return hyp(m.x - O.x, m.z - O.z) < 7 + (K.len + m.K.len) / 2; }) || E && hyp(E.x - O.x, E.z - O.z) < 16) continue; if (big && !roomy(g)) continue;
       var R = a.R, two = TWOW[k], m = { k: k, K: K, g: g, s: s, v: Math.min(g.v * 0.6, 4), a: 0, x: O.x, z: O.z, y: 0, yaw: Math.atan2(O.dx, O.dz), next: null, held: null, still: 0, stay: 0, lat: two ? side2(g, R) : 0, wb: WB[k] || K.axles[0] - K.axles[1], pace: 0.85 + R() * 0.3, look: { tint: two ? TWO[R() * TWO.length | 0] : k === "taxi" || k === "auto" || k === "bus" || k === "school" ? null : k === "truck" ? [0.55, 0.55, 0.52] : PAINT[R() * PAINT.length | 0], plate: k === "taxi" || k === "auto" || k === "bus" || k === "truck" || k === "school" ? 12 + (R() * 12 | 0) : R() * 12 | 0, driver: true, grime: R() * 8 | 0, spin: R() * 6, steer: 0 }, who: null, ph: R() };
       if (two) { m.who = LVS.StreetPeople.person(R, a.P.key, { rider: true, male: R() < 0.85 }); if (R() < 0.28) { m.back = LVS.StreetPeople.person(R, a.P.key, { rider: true, female: R() < 0.7 }); m.back.helmet = null; } } if (k === "cart") { m.who = LVS.StreetPeople.person(R, a.P.key, { male: true, adult: true, rider: true }); m.who.helmet = null; if (R() < 0.5) m.k = "cart2"; }
       m.rx = m.x - Math.sin(m.yaw) * m.wb; m.rz = m.z - Math.cos(m.yaw) * m.wb; plan(a, m); pose(a, m, 0); if (squeezed(a, m)) continue; a.movers.push(m); return true;
@@ -307,7 +310,7 @@ LVS.CityLife = (function () {
   function squeezed(a, m) { foot(m, F1, 0.3); return a.movers.some(function (q) { return q !== m && hyp(q.x - m.x, q.z - m.z) < 14 && overlap(F1, foot(q, F2)); }) || TWOW[m.k] !== 1 && a.parked.some(function (q) { if (hyp(q.x - m.x, q.z - m.z) > 9) return false; F3.K = LVS.StreetCars.kind(q.k); F3.x = q.x; F3.z = q.z; F3.yaw = q.yaw; return overlap(foot(m, F1), foot(F3, F2)); }); }
   // whoever stands across the way it is about to go, on whatever lane
   function across(a, m, reachM) {
-    var n = 0, i, q, best = 99, B = m.K.box, ax = m.K.axles[0]; for (i = 0; i < a.movers.length; i++) { q = a.movers[i]; if (q === m) continue; var d = hyp(q.x - m.x, q.z - m.z); if (d > reachM + (m.K.len + q.K.len) * 0.62 + 1) continue; if (q.g === m.g && Math.abs(q.lat - m.lat) < 0.6) continue; NB[n++] = q; } if (!n) return best;
+    var n = 0, i, q, best = 99, B = m.K.box, ax = m.K.axles[0]; for (i = 0; i < a.movers.length; i++) { q = a.movers[i]; if (q === m) continue; var d = hyp(q.x - m.x, q.z - m.z); if (d > reachM + (m.K.len + q.K.len) * 0.62 + 1) continue; if (q.g === m.g && Math.abs(q.lat - m.lat) < 0.6) continue; NB[n++] = q; } if (a.ems && hyp(a.ems.x - m.x, a.ems.z - m.z) < reachM + 14) NB[n++] = a.ems; if (!n) return best;
     for (var ds = 0.35; ds < reachM && best === 99; ds += 0.8) {
       var g = m.g, s = m.s + ds, hop = 0; while (g && s > g.len && hop++ < 3) { s -= g.len; g = g.turn ? g.next[0] : g === m.g ? m.next : null; } if (!g) break; at(g, s, O2); F1.s = O2.dx; F1.c = O2.dz; F1.x = O2.x + O2.dz * m.lat - O2.dx * ax; F1.z = O2.z - O2.dx * m.lat - O2.dz * ax; F1.a = ax - 0.6; F1.b = B[5] + 0.2; F1.w = m.K.wid / 2 + 0.08;
       for (i = 0; i < n; i++) { q = NB[i]; if (overlap(F1, foot(q, F2))) { if (q.lost === m && q.n0 > m.n0 && ds > 0.5) continue; best = Math.max(0.05, ds - 0.35); m.lost = m.by = q; m.why = q.v < 0.3 && q.why && q.why !== "junction" ? q.why : "queue"; m.gapV = 0; break; } }
@@ -324,8 +327,9 @@ LVS.CityLife = (function () {
   function ring(m) { var q = m.by, low = m.n0, k; for (k = 0; k < 10 && q && q.still > 2; k++) { if (q === m) return low === m.n0; low = Math.min(low, q.n0); q = q.by; } return false; }
   // may it go into the junction ahead?
   function mayGo(a, m, dist) {
-    var g = m.g, t = m.next, n = t.node; if (m.held === n && m.way === t) return true;
-    if (g.axis >= 0 && a.P.phase >= 0) { var on = [[2, 0], [1, 0], [0, 2], [0, 1]][a.P.phase][g.axis]; if (on === 0 || on === 1 && dist > m.v * m.v / 5) { m.why = "red"; return false; } }
+    var g = m.g, t = m.next, n = t.node, E = a.ems; if (m.held === n && m.way === t) return true;
+    if (E && E.siren && E.nodes.has(n) && !(E.at.has(g) && E.at.get(g) + m.s > E.S - 4)) { var en = E.nodes.get(n) - E.S; if (en > -8 && en < 12 + E.v * 3.5) { m.why = "siren"; m.by = null; return false; } }      // (an ambulance is coming through here)
+    if (g.axis >= 0 && a.P.phase >= 0 && !m.urged) { var on = [[2, 0], [1, 0], [0, 2], [0, 1]][a.P.phase][g.axis]; if (on === 0 || on === 1 && dist > m.v * m.v / 5) { m.why = "red"; return false; } }
     if (!n.many) { m.held = null; return true; } var h = t.next[0], last = null, i, r = m.K.len + 1.6, jam = m.still > 5 && ring(m), patient = !jam && m.still < 14;
     for (i = 0; i < h.on.length; i++) if (!last || h.on[i].s < last.s) last = h.on[i]; if (last && patient && h.len > r + 2 && last.s - last.K.len < r && last.v < 2) { m.why = "full"; m.by = last; return false; }
     for (i = n.on.length - 1; i >= 0; i--) { var q = n.on[i]; if (q !== m && q.way && clash(t, m, q.way, q)) { if ((m.still > 7 || jam) && !q.g.turn && q.v < 0.2 && q.g.b === n.k) { free(q); q.still = 0; continue; } m.why = "junction"; m.by = q; return false; } }
@@ -344,21 +348,40 @@ LVS.CityLife = (function () {
     var p = st.player, pv = p.inVehicle, x = p.x - a.P.ox, z = p.z - a.P.oz; if (pv && pv.mesh) { var f = pv._fp, L = f ? f.hz : 2; x = pv.mesh.position.x - a.P.ox; z = pv.mesh.position.z - a.P.oz; test(x, z, 0.9); test(x + Math.sin(pv.yaw) * L * 0.7, z + Math.cos(pv.yaw) * L * 0.7, 0.9); test(x - Math.sin(pv.yaw) * L * 0.7, z - Math.cos(pv.yaw) * L * 0.7, 0.9); } else if (Math.abs(p.y - m.y) < 2.5) test(x, z, 0.35);
     if (best < 99) m.why = "you"; if (strays) strays.list.forEach(function (q) { if (q.car && !q.car.isPlayer) test(q.car.mesh.position.x - a.P.ox, q.car.mesh.position.z - a.P.oz, 1.3); }); for (i = 0; i < a.cross.length; i++) { var w = a.cross[i], b0 = best; test(w.x, w.z, 0.4); if (best < b0) m.why = "person"; } return best;
   }
+  // would it lie against the ambulance, e metres farther to its left?
+  function touching(E, m, e) { if (hyp(E.x - m.x, E.z - m.z) > 9) return false; foot(m, F1); F1.x += F1.c * e; F1.z -= F1.s * e; foot(E, F2, 0.05); F2.a += 4; return overlap(F1, F2); }
+  // do the two of them cover the same ground?
+  function bump(E, m) { foot(E, F2, 0.02); F2.a = -E.tail; return overlap(foot(m, F1), F2); }
   function pose(a, m, dt) {
     var g = m.g; at(g, m.s, O); var x = O.x + O.dz * m.lat, z = O.z - O.dx * m.lat, i = Math.min(g.n - 2, find(g, m.s)), t = (m.s - g.S[i]) / (g.S[i + 1] - g.S[i] || 1), y = g.y[i] + (g.y[i + 1] - g.y[i]) * clamp(t, 0, 1);
     // the front axle is on the line, the rear one is drawn along behind it: that is how a vehicle turns
     var dx = x - m.rx, dz = z - m.rz, l = hyp(dx, dz) || 1; m.rx = x - dx / l * m.wb; m.rz = z - dz / l * m.wb; m.fx = x; m.fz = z; var yaw = Math.atan2(dx, dz), F = m.K.axles[0] * (m.wb / (m.K.axles[0] - m.K.axles[1] || 1)); m.yaw = yaw; m.x = x - Math.sin(yaw) * F; m.z = z - Math.cos(yaw) * F;
     var want = Math.atan2(O.dx, O.dz) - yaw; want = clamp(Math.atan2(Math.sin(want), Math.cos(want)), -0.6, 0.6); m.look.steer += (want - m.look.steer) * Math.min(1, dt * 7); var ry = high(a.P, m.rx, m.rz); m.look.pitch = clamp(Math.atan2(ry - y, m.wb), -0.2, 0.2) - clamp(m.a * 0.006, -0.02, 0.02); m.y = y + (ry - y) * F / m.wb; m.look.spin = (m.look.spin + m.v * dt / m.K.R) % 6283.185; m.nose = m.K.box[5]; m.tail = -m.K.box[2];
-    if (m.latTo !== undefined) m.lat += clamp(m.latTo - m.lat, -dt * 0.5, dt * 0.5);
+    if (m.latTo !== undefined && m.latTo !== m.lat && !(a.ems && touching(a.ems, m, m.latTo > m.lat ? 0.35 : -0.35))) m.lat += clamp(m.latTo - m.lat, -dt * 0.5, dt * 0.5);
     if (TWOW[m.k]) { var lean = clamp(-m.v * m.v * Math.tan(m.look.steer) / 10, -0.35, 0.35); m.look.roll = (m.look.roll || 0) + (lean - (m.look.roll || 0)) * Math.min(1, dt * 5); }
+  }
+  /* a siren behind: to the kerb where there is room for it to come by, else on, and quickly, and out of its way at the next
+     corner. → how far behind the ambulance is, or -1 */
+  function urged(a, m) {
+    var E = a.ems, o = E && E.at.has(m.g) ? E.at.get(m.g) + m.s - E.S : -99; if (m.urged && E.siren && o > -9 && o < 0) return 0;      // (its tail is still beside them)
+    if (o < 0 || o > 48 || !E.siren) { if (m.urged) { m.urged = false; m.latTo = TWOW[m.k] && !m.g.turn ? side2(m.g, a.R) : 0; } return -1; }
+    m.urged = true; if (!m.g.turn && m.next && E.at.has(m.next) && m.g.len - m.s > 3 && m.turned !== m.g) { m.turned = m.g; var L = m.g.next.filter(function (t) { return !E.at.has(t) && fits(m.k, t.next[0]) && (m.K.len < 5.6 || !t.tight && t.next[0].wide); }); if (L.length && m.held !== m.next.node) m.next = L[a.R() * L.length | 0]; }
+    if ((m.kerbT = (m.kerbT || 0) - (a.dt || 0)) < 0) { m.kerbT = 0.4; m.kerb = kerbside(a, m); } m.latTo = m.lat0 = m.kerb; return o;
+  }
+  // how far to the left there is road, with nobody parked on it
+  function kerbside(a, m) {
+    if (m.g.turn) return 0; var g = m.g, t, i, d, ok; for (t = 1.3; t > 0.5; t -= 0.2) {
+      ok = true; for (d = 0; d < 7 && ok; d += 1.5) { at(g, Math.min(g.len, m.s + d), O2); var w = t + m.K.wid / 2 + 0.1; if (kind(a.P, O2.x + O2.dz * w, O2.z - O2.dx * w) !== 1) ok = false; F1.s = O2.dx; F1.c = O2.dz; F1.x = O2.x + O2.dz * t; F1.z = O2.z - O2.dx * t; F1.a = m.K.box[2]; F1.b = m.K.box[5]; F1.w = m.K.wid / 2 + 0.12; for (i = 0; i < a.parked.length && ok; i++) { var q = a.parked[i]; if (hyp(q.x - F1.x, q.z - F1.z) > 8) continue; F3.K = LVS.StreetCars.kind(q.k); F3.x = q.x; F3.z = q.z; F3.yaw = q.yaw; if (overlap(F1, foot(F3, F2))) ok = false; } }
+      if (ok) return t; } return 0;
   }
   var cnt = 0;
   function drive(a, dt) {
     var M = a.movers, i, m, p = LVS.Bharat.eye(), px = p.x - a.P.ox, pz = p.z - a.P.oz, S = a.G.segs, dark = night(); for (i = 0; i < S.length; i++) if (S[i].on.length) S[i].on.length = 0; for (i = 0; i < M.length; i++) { if (M[i].n0 === undefined) M[i].n0 = cnt++; M[i].g.on.push(M[i]); }
     for (i = M.length - 1; i >= 0; i--) {
-      m = M[i]; var g = m.g, d = hyp(m.x - px, m.z - pz); if (d > 168 || m.over || d > 122 && !seen(a, m.x, m.z) || m.still > (m.why === "red" ? 40 : 14) && d > 22 && !seen(a, m.x, m.z) || m.still > 70 && d > 40) { gone(a, m); M.splice(i, 1); continue; }
+      m = M[i]; var g = m.g, d = hyp(m.x - px, m.z - pz), sir = a.ems ? urged(a, m) : m.urged ? (m.urged = false, m.latTo = TWOW[m.k] && !g.turn ? side2(g, a.R) : 0, -1) : -1; if (sir > 0 && d > 22 && !seen(a, m.x, m.z) || d > 168 || m.over || d > 122 && !seen(a, m.x, m.z) || m.still > (m.why === "red" ? 40 : 14) && d > 22 && !seen(a, m.x, m.z) || m.still > 70 && d > 40) { gone(a, m); M.splice(i, 1); continue; }
       var top = g.v * m.pace; if (m.k === "bus" || m.k === "school" || m.k === "truck") top *= 0.82; if (m.k === "cart" || m.k === "cart2") top = 1.05; if (m.v > 0.3) m.by = null; if (LVS.Climate && LVS.Climate.wet() > 0.4) top *= 0.85;
-      var left = g.len - m.s, acc = 1.7, brk = 2.4, gap = ahead(a, m), gv = m.gapV, want = top, B = blocked(a, m, 5 + m.v * m.v / 4.5); if (B < gap) { gap = B; gv = 0; } var why = m.why, X = across(a, m, 2.2 + m.v * 0.6 + m.v * m.v / 5); if (X < gap) { gap = X; gv = 0; } else { m.why = why; m.gapV = gv; }
+      if (sir === 0) top = 0.05; if (sir > 0) { var by = m.lat > 0.6 && a.ems.still < 2.5; top = by && sir < 26 ? 0.4 : Math.min(top * 1.7, 11); if (by && sir < 16) top = 0.05; }      // (it cannot come by all the same: on, then, to where it can)
+      var left = g.len - m.s, acc = sir > 0 ? 2.6 : 1.7, brk = 2.4, gap = ahead(a, m), gv = m.gapV, want = top, B = blocked(a, m, 5 + m.v * m.v / 4.5); if (B < gap) { gap = B; gv = 0; } var why = m.why, X = across(a, m, 2.2 + m.v * 0.6 + m.v * m.v / 5); if (X < gap) { gap = X; gv = 0; } else { m.why = why; m.gapV = gv; }
       if (!g.turn && m.next) { var tv = Math.min(top, m.next.v), can = Math.sqrt(tv * tv + 2 * 1.7 * Math.max(0, left)); want = Math.min(want, can); var stop = left - (m.nose - m.K.axles[0]) - 0.4; m.line = false; if (left < 4 + m.v * m.v / 3.2 && m.held !== m.next.node && !(left < 0.8 && m.v > 1.5) && !mayGo(a, m, stop) && stop < gap) { gap = Math.max(0.02, stop); gv = 0; m.line = true; } } else if (g.turn) want = Math.min(want, Math.max(g.v * Math.min(1, m.pace), 2.2));
       if (m.k === "bus" && g.stop !== undefined && m.done !== g && m.s < g.stop) { var bs = g.stop - m.s + 1.7; if (bs < gap) { gap = bs; gv = 0; if (m.v < 0.12 && bs < 4.5) { m.why = "stop"; m.stay += dt; if (m.stay > 7) { m.stay = 0; m.done = g; } } } }      // a bus lets its people off
       // the driver: closes up to what is in front, keeps a second and a half behind it
@@ -366,8 +389,11 @@ LVS.CityLife = (function () {
       m.still = m.v < 0.15 ? m.still + dt : Math.max(0, m.still - dt * 4); m.look.brake = m.a < -0.7 || m.v < 0.1; m.look.lights = dark; var turn = g.turn ? g.side : m.next && left < 25 ? m.next.side : 0, bl = (st.elapsed * 1.5 + (m.n0 % 7) / 7) % 1 < 0.5; m.look.left = turn > 0 && bl; m.look.right = turn < 0 && bl;
       if (m.why === "you" && m.still > 3.5 && (m.honk = (m.honk || 0) - dt) < 0 && d < 30) { m.honk = 4 + a.R() * 5; if (LVS.Audio && LVS.Audio.horn) LVS.Audio.horn(); }
       if (m.car) m.car.enterable = m.v < 0.2 && /taxi|hatch|sedan|suv|auto/.test(m.k);
-      m.s += m.v * dt; while (m.s >= m.g.len) { m.s -= m.g.len; if (m.g.turn) { m.g = m.g.next[0]; if (TWOW[m.k]) m.latTo = side2(m.g, a.R); plan(a, m); } else if (m.next) { if (m.next.node.many && m.held !== m.next.node) { free(m); m.next.node.on.push(m); m.held = m.next.node; m.way = m.next; } m.g = m.next; } else { m.over = true; m.s = m.g.len; break; } }
-      if (m.held && !m.g.turn && m.held.k === m.g.a && m.s > m.tail + 1.2 + m.K.axles[0]) free(m); pose(a, m, dt); if (m.car) { m.car.mesh.position.set(m.x + a.P.ox, m.y, m.z + a.P.oz); m.car.yaw = m.car.mesh.rotation.y = m.yaw; m.car.speed = m.v; }
+      var E = a.ems, by = E ? hyp(E.x - m.x, E.z - m.z) : 99, on = by < 10 && bump(E, m), s1 = m.s, l1 = m.lat, x1 = m.rx, z1 = m.rz;
+      m.s += m.v * dt; while (m.s >= m.g.len) { m.s -= m.g.len; if (m.g.turn) { m.g = m.g.next[0]; if (TWOW[m.k] && !m.urged) m.latTo = side2(m.g, a.R); plan(a, m); } else if (m.next) { if (m.next.node.many && m.held !== m.next.node) { free(m); m.next.node.on.push(m); m.held = m.next.node; m.way = m.next; } m.g = m.next; } else { m.over = true; m.s = m.g.len; break; } }
+      if (m.held && !m.g.turn && m.held.k === m.g.a && m.s > m.tail + 1.2 + m.K.axles[0]) free(m); pose(a, m, dt);
+      if (by < 10 && m.g === g && bump(E, m) && (!on || hyp(E.x - m.x, E.z - m.z) < by - 1e-4)) { m.s = s1; m.lat = l1; m.rx = x1; m.rz = z1; m.v = 0; m.why = "queue"; m.by = E; pose(a, m, 0); }      // (never into the ambulance, wherever on the road it is)
+      if (m.car) { m.car.mesh.position.set(m.x + a.P.ox, m.y, m.z + a.P.oz); m.car.yaw = m.car.mesh.rotation.y = m.yaw; m.car.speed = m.v; }
     }
   }
 
@@ -384,15 +410,54 @@ LVS.CityLife = (function () {
     var e = w.dir > 0 ? 1 : 0, L = w.g.ends[e], t; if (!L.length) { w.dir = -w.dir; w.off = -w.off; return; } var r = a.R(); t = L[Math.min(L.length - 1, r * r * L.length | 0)]; if (t.cross && L.length > 1 && a.R() < 0.45) t = L.filter(function (q) { return !q.cross; })[0] || t; w.go = { g: t.g, dir: t.e ? -1 : 1, s: t.e ? t.g.len : 0, x: t.g.X[t.e ? t.g.n - 1 : 0], z: t.g.Z[t.e ? t.g.n - 1 : 0], cross: t.cross, wait: t.cross, t: 0 };
   }
   function safe(a, w) {                 // look right, look left
-    var t = w.go, dx = t.x - w.x, dz = t.z - w.z, l = hyp(dx, dz) || 1, need = l / 1.4 + 1; for (var i = 0; i < a.movers.length; i++) { var m = a.movers[i], mx = m.x - w.x, mz = m.z - w.z, d = hyp(mx, mz); if (d > 45) continue; var s = Math.sin(m.yaw), c = Math.cos(m.yaw), k; if (m.v < 0.4) { for (k = 0.5; k < l; k += 0.7) { var x = w.x + dx * k / l - m.x, z = w.z + dz * k / l - m.z, f = x * s + z * c, q = Math.abs(x * c - z * s); if (f > -m.tail - 0.7 && f < m.nose + 0.7 && q < m.K.wid / 2 + 0.5) return false; } continue; } for (k = 0.5; k < l; k += 1) { x = w.x + dx * k / l - m.x; z = w.z + dz * k / l - m.z; f = x * s + z * c; q = Math.abs(x * c - z * s); if (f > -m.tail - 1 && f < m.nose + Math.max(5, m.v * need) && q < m.K.wid / 2 + 1) return false; } } return true;
+    var t = w.go, dx = t.x - w.x, dz = t.z - w.z, l = hyp(dx, dz) || 1, need = l / 1.4 + 1; for (var i = 0; i <= a.movers.length; i++) { var m = a.movers[i] || a.ems; if (!m) break; var mx = m.x - w.x, mz = m.z - w.z, d = hyp(mx, mz); if (d > 45) continue; var s = Math.sin(m.yaw), c = Math.cos(m.yaw), k; if (m.v < 0.4) { for (k = 0.5; k < l; k += 0.7) { var x = w.x + dx * k / l - m.x, z = w.z + dz * k / l - m.z, f = x * s + z * c, q = Math.abs(x * c - z * s); if (f > -m.tail - 0.7 && f < m.nose + 0.7 && q < m.K.wid / 2 + 0.5) return false; } continue; } for (k = 0.5; k < l; k += 1) { x = w.x + dx * k / l - m.x; z = w.z + dz * k / l - m.z; f = x * s + z * c; q = Math.abs(x * c - z * s); if (f > -m.tail - 1 && f < m.nose + Math.max(5, m.v * need) && q < m.K.wid / 2 + 1) return false; } } return true;
   }
   // the residents of the place who are out of doors (js/06dd-locals.js; world coordinates)
   var NONE = [];
-  function locals() { return LVS.Locals ? LVS.Locals.outdoor() : NONE; }
+  function locals() { var L = LVS.Locals ? LVS.Locals.outdoor() : NONE, E = LVS.Emergency && LVS.Emergency.folk ? LVS.Emergency.folk() : NONE; return E.length ? L.concat(E) : L; }      // (and whoever lies hurt, and the ambulance's crew)
+  /* your car among those on foot. At speed a grown-up is knocked down and hurt (js/06zc-emergency.js); a child never is, nor
+     anybody at a crawl: they are put aside (js/00c-children.js) */
+  function struck(a) {
+    var c = st.player.inVehicle, cf = LVS.Collide && LVS.Collide.cfg && LVS.Collide.cfg(), sp = c ? Math.abs(c.speed || 0) : 0, i; if (!c || !c.mesh || sp < 0.4 || cf && !cf.vehicle.solid || !LVS.Vehicles.boxHit) return; var hard = sp > 6 && (!cf || cf.vehicle.strength > 0), p = c.mesh.position;
+    for (i = a.walkers.length - 1; i >= 0; i--) one(a.walkers[i], a.walkers, null); for (i = a.here.length - 1; i >= 0; i--) if (a.here[i].move !== "sit") one(a.here[i], a.here, a.here[i]);
+    function one(w, L, spot) {
+      if (Math.abs(w.x + a.P.ox - p.x) > 8 || Math.abs(w.z + a.P.oz - p.z) > 8 || Math.abs((w.y || 0) - p.y) > 1.7) return; var h = LVS.Vehicles.boxHit(c, w.x + a.P.ox, w.z + a.P.oz, 0.27); if (!h) return; var who = { role: /boy|girl/.test(w.who.kind) ? "kid" : "adult" }, fx = Math.sin(c.yaw || 0), fz = Math.cos(c.yaw || 0);
+      if (hard && LVS.Children.carHurts(who) && LVS.Children.mayBeHit(who)) { L.splice(L.indexOf(w), 1); if (spot) spot.held = true; else w.g.on--; down(a, w, spot, fx, fz, sp); c.speed *= 0.93; return; }
+      var s = h.nx * fz - h.nz * fx >= 0 ? 1 : -1, t, e; for (t = 0; t < 2; t++, s = -s) { e = h.pen + 0.05 + (t ? c._fp ? c._fp.hx * 2 : 1.8 : 0); var ah = h.nx * fx + h.nz * fz > 0.35 || t, nx = ah ? fz * s : h.nx, nz = ah ? -fx * s : h.nz, x = w.x + nx * e, z = w.z + nz * e; if (!hits(a.P, x, z, 0.26).hit && !shut(a.P, x, z) && dry(a.P, x, z)) { w.x = x; w.z = z; return; } }
+    }
+  }
+  /* somebody of the street lying there: { crowd, who, x, z (world), yaw, y, lie 0..1, hide } js/06zc-emergency.js moves them
+     while it holds them (care); .up: they get to their feet and go on */
+  function down(a, w, spot, fx, fz, sp) {
+    var v = Math.min(1.2, sp * 0.05), x = w.x + fx * v, z = w.z + fz * v, V, k = Math.min(1, (sp - 5) / 11); if (hits(a.P, x, z, 0.26).hit || shut(a.P, x, z) || !dry(a.P, x, z)) { x = w.x; z = w.z; }
+    V = { crowd: true, role: "adult", who: w.who, walker: spot ? null : w, spot: spot, x: x + a.P.ox, z: z + a.P.oz, yaw: w.yaw, y: w.y, lie: 0, t: 0, ctl: {}, care: false, up: false, hide: false }; w.who.umbrella = null; a.down.push(V); st.wanted = Math.min(3, (st.wanted || 0) + 1); st.wantedTimer = 0;
+    if (LVS.Audio && LVS.Audio.thud) LVS.Audio.thud(); if (LVS.Blood) { LVS.Blood.hurt(V, V.x, V.z, fx, fz, k); LVS.Blood.pool(V, k); } if (LVS.Emergency) V.care = LVS.Emergency.hurt(V); return V;
+  }
+  function lying(a, dt) {
+    for (var i = a.down.length - 1; i >= 0; i--) {
+      var V = a.down[i]; V.t += dt; if (!V.care && V.t > 9) V.up = true; if (V.held) continue; V.lie = clamp(V.lie + (V.up ? -dt * 1.4 : dt * 2.8), 0, 1);
+      var g = LVS.Physics.groundY, s = Math.sin(V.yaw), c = Math.cos(V.yaw), y = g(V.x, V.z), h = Math.max(y, g(V.x - s * 0.85, V.z - c * 0.85), g(V.x - s * 1.6, V.z - c * 1.6)); V.y = y + (h - y + 0.12) * V.lie; if (!V.up || V.lie > 0) continue;
+      a.down.splice(i, 1); var w = V.walker || V.spot; w.x = V.x - a.P.ox; w.z = V.z - a.P.oz; w.yaw = V.yaw; if (V.spot) { w.held = false; a.here.push(w); } else { w.y = y; w.still = 0; w.go = null; w.g.on++; a.walkers.push(w); }
+    }
+  }
+  // a passer-by who comes over to somebody lying at world x, z → { done } or null (nobody near with a free way to them)
+  function aid(x, z) {
+    var a = A, best = null, b = 26; if (!a || !a.ready) return null; x -= a.P.ox; z -= a.P.oz; a.walkers.forEach(function (w) { var d = hyp(w.x - x, w.z - z), i, n = Math.ceil(d / 0.5); if (d > b || d < 0.8 || /boy|girl/.test(w.who.kind) || w.aid || w.go && w.go.cross) return; for (i = 1; i < n; i++) { var u = w.x + (x - w.x) * i / n, v = w.z + (z - w.z) * i / n; if (hits(a.P, u, v, 0.27).hit || shut(a.P, u, v) || !dry(a.P, u, v) || Math.abs(high(a.P, u, v) - high(a.P, x, z)) > 1.2) return; } b = d; best = w; });
+    if (!best) return null; best.go = null; return best.aid = { x: x, z: z, t: 0, w: best, done: false };
+  }
+  function aiding(a, w, dt) {
+    var q = w.aid, dx = q.x - w.x, dz = q.z - w.z, d = hyp(dx, dz) || 1, yaw = Math.atan2(dx, dz), e = Math.atan2(Math.sin(yaw - w.yaw), Math.cos(yaw - w.yaw)), v = d > 0.75 ? Math.abs(e) > 0.8 ? 0.3 : 1.7 : 0; w.yaw += clamp(e, -dt * 5, dt * 5); w.v += clamp(v - w.v, -dt * 5, dt * 3); if (v === 0) w.v = 0; w.x += dx / d * w.v * dt; w.z += dz / d * w.v * dt; w.y += (high(a.P, w.x, w.z) - w.y) * Math.min(1, dt * 12); w.still = 0;
+    w.move = w.v < 0.12 ? "idle" : "walk"; w.ph += w.v < 0.12 ? dt * 0.35 : w.v * dt / (LVS.StreetPeople.stride(w.who.kind, "walk") * (w.who.size || 1)); q.t += dt; if (!v && (q.at = (q.at || 0) + dt) > 3 || q.t > 40) { q.done = true; if (!q.at || q.at > 6) w.aid = null; }
+  }
+  // (for the tests)
+  function knock(w, fx, fz, sp) { var a = A, i = a.walkers.indexOf(w); if (i < 0) return null; a.walkers.splice(i, 1); w.g.on--; return down(a, w, null, fx, fz, sp); }
+  // gone, with the ambulance
+  function taken(V) { var i = A ? A.down.indexOf(V) : -1; if (i >= 0) A.down.splice(i, 1); }
   function walk(a, dt) {
     var L = a.walkers, N = locals(), i, j, w, p = st.player, eye = LVS.Bharat.eye(), qx = p.x - a.P.ox, qz = p.z - a.P.oz, px = eye.x - a.P.ox, pz = eye.z - a.P.oz, wet = rain(), cp = st.camera.position, cx = cp.x - a.P.ox, cz = cp.z - a.P.oz; a.cross.length = 0; for (i = 0; i < N.length; i++) if (N[i].crossing) a.cross.push({ x: N[i].x - a.P.ox, z: N[i].z - a.P.oz });
     for (i = L.length - 1; i >= 0; i--) {
       w = L[i]; var d = hyp(w.x - px, w.z - pz), tx, tz; if (d > 102 || d > 72 && !seen(a, w.x, w.z) || w.still > 12 && !seen(a, w.x, w.z) && d > 14) { w.g.on--; L.splice(i, 1); continue; }
+      if (w.aid) { aiding(a, w, dt); continue; }
       if (w.go) { tx = w.go.x; tz = w.go.z; w.go.t += dt; if (w.go.cross && !w.go.wait) a.cross.push(w); if (hyp(tx - w.x, tz - w.z) < 0.45) { w.g.on--; w.g = w.go.g; w.g.on++; w.dir = w.go.dir; w.s = w.go.s; w.go = null; } else if (w.go.wait) { if ((w.wait -= dt) < 0) { w.wait = 0.35 + a.R() * 0.3; if (safe(a, w)) w.go.wait = false; else if (w.go.t > 14 && a.R() < 0.2) { w.go = null; w.dir = -w.dir; } } } }
       if (!w.go) { at(w.g, w.s + w.dir * 1.3, O); tx = O.x + O.dz * w.off * w.dir; tz = O.z - O.dx * w.off * w.dir; if (w.dir > 0 ? w.s > w.g.len - 0.5 : w.s < 0.5) { onward(a, w); if (w.go) { tx = w.go.x; tz = w.go.z; } } }
       // whom to step round
@@ -430,6 +495,7 @@ LVS.CityLife = (function () {
     }
     if (strays) strays.list.forEach(function (c) { var v = c.car; if (!v.isPlayer || !TWOW[c.k]) return; var g = v.mesh.position, s = Math.sin(v.yaw), k = Math.cos(v.yaw), b = c.k === "bike", z = b ? -0.26 : -0.24, l = -Math.sin(c.look.roll || 0) * 0.8; C.add(YOU, g.x - a.P.ox + s * z + k * l, g.y + (b ? 0.8 : 0.745), g.z - a.P.oz + k * z - s * l, v.yaw, b ? "ride" : "scoot", 0, true); });      // you, in the saddle
     for (i = 0; i < a.walkers.length; i++) { m = a.walkers[i]; C.add(m.who, m.x, m.y, m.z, m.yaw, m.move || "idle", m.ph); }
+    for (i = 0; i < a.down.length; i++) { m = a.down[i]; if (!m.hide) C.add(m.who, m.x - a.P.ox, m.y, m.z - a.P.oz, m.yaw, "idle", 0.1, m.lie > 0.4, m.lie); }
     for (i = 0; i < a.here.length; i++) { m = a.here[i]; C.add(m.who, m.x, m.y, m.z, m.yaw, m.who.umbrella ? "brolly" : m.move, m.who.umbrella ? 0.1 : m.ph + wtime * (m.move === "talk" ? 0.3 : 0.36), m.move === "sit"); }
     if (LVS.Locals) LVS.Locals.draw(C, a.P.ox, a.P.oz);      // the residents far off, in the same crowd
     if (LVS.Classes) LVS.Classes.draw(C, a.P.ox, a.P.oz);      // and the children in class (js/03zk-classes.js)
@@ -443,11 +509,13 @@ LVS.CityLife = (function () {
       var a = A, n = many(), i; dt = Math.min(dt, 0.1); a.dt = dt; a.t += dt; a.fr = (a.fr || 0) + 1; a.cross = a.cross || []; a.quota = n.near; a.crowded = n.crowd;
       if (a.first) { a.first = false; a.fresh = true; a.pick = 0; standing(a, n.stand); for (i = 0; i < n.cars * 3 && a.movers.length < n.cars; i++) spawn(a, true); for (i = 0; i < n.folk * 3 && a.walkers.length < n.folk; i++) walker(a, true); }
       if (a.fr % 4 === 0 && a.movers.length < n.cars) spawn(a); if (a.fr % 3 === 0 && a.walkers.length < n.folk) walker(a);
-      standing(a, n.stand); walk(a, dt); drive(a, dt); reach(a, dt); draw(a);
+      standing(a, n.stand); struck(a); walk(a, dt); lying(a, dt); drive(a, dt); reach(a, dt); draw(a);
     } mine(dt); spent = spent * 0.95 + (performance.now() - t0) * 0.05;
   }
   // may somebody cross from here to there now? (world coordinates)
   function mayCross(x0, z0, x1, z1) { var a = A; return !a || !a.ready || safe(a, { x: x0 - a.P.ox, z: z0 - a.P.oz, go: { x: x1 - a.P.ox, z: z1 - a.P.oz } }); }
   function init(s) { st = s; }
-  return { init: init, warm: warm, arrive: arrive, leave: leave, update: update, many: many, mayCross: mayCross, on: function (v) { off = !v; if (off) leave(); }, _: function () { return A; }, _strays: function () { return strays; }, cost: function () { return spent; } };
+  // for the ambulance (js/06zd-emsplace.js)
+  var KIT = { bump: bump, line: line, at: at, hits: hits, built: built, dry: dry, high: high, kind: kind, seen: seen, foot: foot, overlap: overlap };
+  return { kit: KIT, aid: aid, taken: taken, _knock: knock, init: init, warm: warm, arrive: arrive, leave: leave, update: update, many: many, mayCross: mayCross, on: function (v) { off = !v; if (off) leave(); }, _: function () { return A; }, _strays: function () { return strays; }, cost: function () { return spent; } };
 })();
