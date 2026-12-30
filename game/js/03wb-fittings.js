@@ -667,7 +667,7 @@ LVS.Fittings = (function () {
   }
   // neighbours together, so what's out of sight isn't drawn: at most `most` heaps of about 45 000 triangles
   function heaps(E, most) { var H = [E]; function w(h) { return h.reduce(function (a, e) { return a + e[0].tris; }, 0); } while (H.length < most) { H.sort(function (a, b) { return w(b) - w(a); }); var h = H[0]; if (w(h) < 45000 || h.length < 2) break; var ex = [1e9, -1e9, 1e9, -1e9]; h.forEach(function (e) { var m = e[1].elements; ex[0] = min(ex[0], m[12]); ex[1] = max(ex[1], m[12]); ex[2] = min(ex[2], m[14]); ex[3] = max(ex[3], m[14]); }); var a = ex[1] - ex[0] > ex[3] - ex[2] ? 12 : 14; h.sort(function (p, q) { return p[1].elements[a] - q[1].elements[a]; }); var t = w(h) / 2, c = 0, i = 0; while (i < h.length - 1 && c < t) c += h[i++][0].tris; H.splice(0, 1, h.slice(0, i), h.slice(i)); } return H; }
-  /* entries [{ name, variant, m: Matrix4 }] in the group's own space → Group. o.later: fill it in small steps, a heap at a time */
+  /* entries [{ name, variant, m: Matrix4 }] in the group's own space → Group. o.later: fill it in small steps, a heap at a time ("next": the first of them only after this frame) */
   function batch(list, o) {
     o = o || {}; var G = new THREE.Group(), own = [], dead = false, M = paint(), E = [], fans = [], jobs = []; G.name = "fittings"; if (!list.length) { G.userData.dispose = function () { }; return G; } start();
     list.forEach(function (q) { jobs.push(function () { var v = (q.variant | 0) % 720; if (v < 0) v += 720; var e = [piece(q.name, shapeOf(q.name, q.shape === undefined ? v : q.shape)), q.m, v]; E.push(e); if (e[0].R.length) fans.push(e); }); });
@@ -678,7 +678,7 @@ LVS.Fittings = (function () {
       im.onBeforeRender = function () { T0.value = (performance.now() / 1000 * 9) % (TAU * 1000); }; G.add(im); G.userData.fans = im;
     }
     jobs.push(function () { G.userData.tris = E.reduce(function (a, e) { return a + e[0].tris; }, 0); if (E.length) heaps(E, fans.length ? 5 : 6).forEach(function (h) { jobs.push(function () { mesh(merge(h, "I"), M.solid); }, function () { mesh(merge(h, "J"), M.clear); }); }); jobs.push(blades); });
-    if (o.later) (function next() { var t = performance.now(); while (!dead && jobs.length && performance.now() - t < 5) jobs.shift()(); if (!dead && jobs.length) setTimeout(next, 16); else if (!dead && o.done) o.done(G); })(); else while (jobs.length) jobs.shift()();
+    if (o.later) (function next(wait) { if (wait) { setTimeout(next, 16); return; } var t = performance.now(); while (!dead && jobs.length && performance.now() - t < 5) jobs.shift()(); if (!dead && jobs.length) setTimeout(next, 16); else if (!dead && o.done) o.done(G); })(o.later === "next"); else while (jobs.length) jobs.shift()();
     G.userData.dispose = function () { dead = true; own.forEach(function (g) { g.dispose(); }); if (G.userData.fans) G.userData.fans.dispose(); own = []; if (G.parent) G.parent.remove(G); }; return G;
   }
   function matrix(x, y, z, ry, sx, s) { return new THREE.Matrix4().makeRotationY(ry || 0).scale(new THREE.Vector3((sx || 1) * (s || 1), s || 1, s || 1)).setPosition(x, y, z); }

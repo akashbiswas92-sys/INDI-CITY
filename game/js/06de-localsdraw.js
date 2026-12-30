@@ -97,13 +97,16 @@ LVS.LocalsDraw = (function () {
     }
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) continue; var body = lit(R), was = R.lod; if (!R.hidden && R._hid) { R.freshT = now; was = "ghost"; } R._hid = R.hidden;
-      if (R.hidden) R.lod = "ghost"; else if (body) { if (was !== "body" && change(R, now)) R.lod = "body"; } else R.lod = with1(R, V) && R._d < SELF && !(was === "stand" && (R.sees || now - R.seenT < 1)) ? "ghost" : was === "stand" || change(R, now) || was === "body" ? R.lie ? "ghost" : "stand" : "ghost";
+      if (R.hidden) R.lod = "ghost"; else if (body) { if (was !== "body" && change(R, now)) R.lod = "body"; } else if (pupil(R)) R.lod = was !== "ghost" || change(R, now) ? "stand" : "ghost"; else R.lod = with1(R, V) && R._d < SELF && !(was === "stand" && (R.sees || now - R.seenT < 1)) ? "ghost" : was === "stand" || change(R, now) || was === "body" ? R.lie || R.pose === "eatfloor" || R.pose === "eatside" ? "ghost" : "stand" : "ghost";
       R.vis = false; if (R.lod === "body") { n++; B.push(R); } else { if (R.root) R.root.visible = false; if (R.faceParts) R.faceParts.g.visible = false; R.y = R.floorY; }
       if (R.lod === "stand" && R.v > 0) R.step = (R.step || 0) + R.v * dt / LVS.StreetPeople.stride(kind(R).kind, "walk");
     }
     B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye, big = 0; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4 && !(tris(R) > 100000 && big++ >= 2); R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; R.vis = vis; sandals(R); try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
   }
-  function self(R) { return R._d < SELF || R._d > OFF; }
+  /* 🏫 children sitting in class: more of them than there are bodies. Those without one sit there as figures of the crowd, like the
+     rest of the class (js/03zk-classes.js), however near you are; into a body of their own they change unseen, or when you come right up to them */
+  function pupil(R) { return R.act === "school" && R.state === "stay" && !!R.seatH && !(R.v > 0.1); }
+  function self(R) { if (pupil(R)) return R._d < 1.6 || R._d > OFF; return R._d < SELF || R._d > OFF; }
   function may(R) { return R.lod !== "stand" || LVS.Locals.watched() === R || R.lie > 0 || self(R) || !R.sees; }
   // may they be drawn another way just now?
   function change(R, now) { return LVS.Locals.watched() === R || R._d >= FAR || R.lie > 0 || !R.sees && now - R.seenT > 0.3 && !LVS.Locals._sight(R) || now - (R.freshT || -9) < 0.8 && R.lod !== "stand" || lit(R) && self(R) || R.lod === "ghost" && (R._d > 30 || R.talk || LVS.Locals.watched() === R); }

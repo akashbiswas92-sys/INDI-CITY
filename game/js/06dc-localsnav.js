@@ -130,13 +130,14 @@ LVS.LocalsNav = (function () {
     bed_double: { lie: 0.58, h: 0.2, u: [-0.39, 0.39] }, bed_single: { lie: 0.58, h: 0.2, u: [0] }, bunk: { lie: 0.51, h: 0.18, u: [0] }, cot_charpai: { lie: 0.44, h: 0.12, u: [0], turn: true }      // (its bolster is at the foot end, away from the wall)
   }, SEAT = {
     sofa3: { n: 3, w: 2.02, v: 0.5, seat: 0.44 }, sofa2: { n: 2, w: 1.46, v: 0.5, seat: 0.44 }, armchair: { n: 1, w: 0.84, v: 0.46, seat: 0.44 }
-  }, HOB = 0.86;
+  }, HOB = 0.86, FLOOR = 0.07;
   function storey(rec, k) {
     var Q = rec && rec.fd && rec.fd[k]; if (!Q || !Q.ready || !Q.P || !Q.P.rooms || !Q.P.rooms.length || !Q.P.grid || !rec.walls) return null; if (Q.nav && Q.nav.P === Q.P) return Q.nav;
     var P = Q.P, G = P.grid, c = Math.cos(G.th), s = Math.sin(G.th), leaves = P.items.filter(function (it) { return it.door; }).map(function (it) { var g = it.name === "door_right" ? 0.45 : -0.45, a = at(it, g, 0.08), b = at(it, g, 0.92); return [a.x, a.z, b.x, b.z]; }), S = Grid(rec, k, leaves), memo = {};
     function lab(x, z) { x -= G.x0; z -= G.z0; var i = Math.floor((x * c + z * s - G.u0) * 4), j = Math.floor((z * c - x * s - G.v0) * 4); return i < 0 || j < 0 || i >= G.nx || j >= G.ny ? -1 : G.lab[j * G.nx + i]; }
     S.P = P; S.flats = P.flats; S.roomAt = function (p) { var r = lab(p.x, p.z); return r < 0 ? null : P.rooms[r] || null; }; S.flatAt = function (p) { var r = S.roomAt(p); return r && r.flat || 0; };
     S.spots = function (flat) { if (!S.done) return null; return memo[flat] || (memo[flat] = spots(P, S, flat, lab)); };
+    S.meal = function (flat, n) { if (!S.done) return null; var id = flat + "f" + n; return id in memo ? memo[id] : (memo[id] = sitting(P, S, flat, n, lab, leaves.concat(P.items.filter(function (it) { return it.name === "curtain_window"; }).map(function (it) { var a = at(it, -0.6, 0.1), b = at(it, 0.6, 0.1); return [a.x, a.z, b.x, b.z]; })))); };
     S.door = function (flat) { var d = P.doors.filter(function (q) { return q.type === "main" && q.flat === flat; })[0]; return d ? sides(d, function (p) { return S.flatAt(p) === flat; }) : null; };      // its front door: { x, z, inn, out }
     return (Q.nav = S);
   }
@@ -146,14 +147,14 @@ LVS.LocalsNav = (function () {
   function spots(P, S, flat, lab) {
     var out = { bed: [], sofa: [], eat: [], cook: [], desk: [], wash: [], idle: [] }, rooms = {}, main = null; P.rooms.forEach(function (r) { if (r.flat === flat) { rooms[r.id] = r; if (!main && r.type === "hall") main = r; } }); if (!main) main = P.rooms.filter(function (r) { return r.flat === flat; }).sort(function (a, b) { return b.area - a.area; })[0];
     function add(L, p, yaw, o, key) {             // only what can be got to; from: where one stands before and after
-      var r = P.rooms[o.room], c = o.c || p, f = S.near(c, o.m || 1.7, r ? function (x, z) { return lab(x, z) === r.id; } : null) || S.near(c, 1.2); if (!f) return null; var q = { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), key: key, kind: o.kind, room: o.room, from: f }; ["lie", "seat", "head", "two", "child", "item", "inn", "door"].forEach(function (n) { if (o[n] !== undefined) q[n] = o[n]; }); L.push(q); return q;
+      var r = P.rooms[o.room], c = o.c || p, f = S.near(c, o.m || 1.7, r ? function (x, z) { return lab(x, z) === r.id; } : null) || S.near(c, 1.2); if (!f) return null; var q = { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), key: key, kind: o.kind, room: o.room, from: f }; ["lie", "seat", "head", "two", "child", "item", "inn", "door", "food", "top"].forEach(function (n) { if (o[n] !== undefined) q[n] = o[n]; }); L.push(q); return q;
     }
     P.items.forEach(function (it, i) {
       if (it.flat !== flat || it.hide || !rooms[it.room]) return; var m = it.s || 1, up = it.dy || 0, B = BED[it.name], A = SEAT[it.name], e, j;
       if (B) B.u.forEach(function (u, n) { var h = at(it, u, B.turn ? it.hd / m - B.h : B.h), p = at(it, u, B.turn ? it.hd / m - B.h - HEAD / m : B.h + HEAD / m); add(out.bed, p, it.ry + (B.turn ? Math.PI : 0), { room: it.room, kind: it.name, lie: B.lie * m + up, head: h, c: at(it, u, B.turn ? 0.1 : it.hd / m + 0.1), two: B.u.length > 1, item: i }, i + ":" + n); });
       else if (A) for (j = 0; j < A.n; j++) add(out.sofa, at(it, (j - (A.n - 1) / 2) * (A.w - 0.34) / A.n, A.v), it.ry, { room: it.room, kind: it.name, seat: A.seat * m + up, item: i }, i + ":" + j);
-      else if (/^dining[46]$/.test(it.name) && !P.items.some(function (q) { return q.name === "dining_chair" && !q.hide && q.room === it.room && Math.hypot(q.cx - it.cx, q.cz - it.cz) < 1.8; })) { var W = it.name === "dining6" ? 1.68 : 1.18, nn = it.name === "dining6" ? 3 : 2; for (e = -1; e < 2; e += 2) for (j = 0; j < nn; j++) add(out.eat, at(it, (j + 0.5 - nn / 2) * (W - 0.1) / nn, e * 0.53), it.ry + (e > 0 ? Math.PI : 0), { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":" + (e > 0 ? j : nn + j)); }
-      else if (it.name === "dining_chair") add(out.eat, at(it, 0, 0), it.ry, { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i }, i + ":0");
+      else if (/^dining[46]$/.test(it.name) && !P.items.some(function (q) { return q.name === "dining_chair" && !q.hide && q.room === it.room && Math.hypot(q.cx - it.cx, q.cz - it.cz) < 1.8; })) { var W = it.name === "dining6" ? 1.68 : 1.18, nn = it.name === "dining6" ? 3 : 2; for (e = -1; e < 2; e += 2) for (j = 0; j < nn; j++) add(out.eat, at(it, (j + 0.5 - nn / 2) * (W - 0.1) / nn, e * 0.53), it.ry + (e > 0 ? Math.PI : 0), { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i, food: "table", top: 0.767 * m + up }, i + ":" + (e > 0 ? j : nn + j)); }
+      else if (it.name === "dining_chair") add(out.eat, at(it, 0, 0), it.ry, { room: it.room, kind: it.name, seat: 0.47 * m + up, item: i, food: "lap" }, i + ":0");
       else if (it.name === "office_chair") add(out.desk, at(it, 0, 0), it.ry, { room: it.room, kind: it.name, seat: 0.5 * m + up, item: i }, i + ":0");
       else if (it.name === "kitchen_hob" || it.name === "kitchen_sink") { var hv = [HOB, 0.78, 0.7].filter(function (v) { var q = at(it, 0, v / m); return lab(q.x, q.z) === it.room; })[0], ck = hv && add(out.cook, at(it, 0, hv / m), it.ry + Math.PI, { room: it.room, kind: it.name, item: i }, i + ":0"); if (ck && S.free(ck.x, ck.z)) ck.from = { x: ck.x, z: ck.z }; }
     });
@@ -166,6 +167,27 @@ LVS.LocalsNav = (function () {
       var DR = P.doors.filter(function (d) { return d.flat === flat; }); C.forEach(function (q) { q.w = Math.min(q.d, 0.75) - (DR.some(function (d) { return Math.hypot(d.x - q.x, d.z - q.z) < 0.9; }) ? 0.5 : 0); });      // (not in a doorway)
       while (L.length < 6 && C.length) { C.sort(function (a, b) { return b.w - a.w; }); var q = C[0]; if (L.length && q.w < 0.3) break; L.push({ x: q.x, z: q.z, yaw: Math.hypot(cx - q.x, cz - q.z) > 0.4 ? Math.atan2(cx - q.x, cz - q.z) : 0, key: "i" + L.length, kind: "idle", room: main.id, from: { x: q.x, z: q.z } }); C = C.filter(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) >= 0.8; }); }
     }
+  }
+  /* a meal on the floor for n people: a mat in the living room (else a bedroom) with room for all of them, in two rows facing
+     each other or in one, off the furniture, the doorways and the open doors. → spots, each with .mat { x, z, yaw, w, d, v: where
+     the pots stand }, or null */
+  function sitting(P, S, flat, n, lab, leaves) {
+    var R = P.rooms.filter(function (r) { return r.flat === flat && /^(hall|bed|master)/.test(r.type); }).sort(function (a, b) { return (b.type === "hall") - (a.type === "hall") || b.area - a.area; }), D = P.doors.filter(function (d) { return d.flat === flat; }), best = null, SIDE = 0.7;
+    var ways = []; if (n > 2) ways.push([Math.ceil(n / 2), 2]); ways.push([n, 1]); if (n === 2) ways.push([1, 2]);
+    R.some(function (r) {
+      var F = P.faces.filter(function (f) { return f.room === r.id; }), x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; F.forEach(function (f) { [f.a, f.b].forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }); });
+      ways.some(function (W) {
+        var w = W[0] * SIDE + 0.1, d = W[1] > 1 ? 2.4 : 1.45; for (var t = 0; t < (W[1] > 1 ? 2 : 4); t++) { var a = P.grid.th + t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); for (var z = z0; z < z1; z += 0.2) for (var x = x0; x < x1; x += 0.2) { var k = fit(x, z, c, s, w, d, r, W); if (k > 0 && (!best || k > best.k + 0.01)) best = { k: k, x: x, z: z, yaw: a, c: c, s: s, w: w, d: d, W: W, r: r }; } } return !!best;
+      }); return !!best;
+    });
+    function fit(x, z, c, s, w, d, r, W) {           // how much room there is round it; 0: none
+      var least = 1, i, j, e, nu = Math.ceil(w / 0.22), nv = Math.ceil(d / 0.22); if (lab(x, z) !== r.id || S.room(x, z) < 0.1) return 0;
+      for (e = 0; e < W[1]; e++) for (i = 0; i < W[0]; i++) { var a = (i + 0.5 - W[0] / 2) * SIDE, b = W[1] > 1 ? e ? 0.9 : -0.9 : -0.4, h = b + (e ? -0.6 : 0.6); if (S.room(x + a * c + b * s, z - a * s + b * c) < 0.24 || S.room(x + a * c + h * s, z - a * s + h * c) < 0.1) return 0; }
+      for (i = 0; i <= nu; i++) for (j = 0; j <= nv; j++) { var u = (i / nu - 0.5) * w, v = (j / nv - 0.5) * d, X = x + u * c + v * s, Z = z - u * s + v * c; if (lab(X, Z) !== r.id) return 0; var m = S.room(X, Z); if (m < 0.04) return 0; if (m < least) least = m; if (D.some(function (q) { return Math.hypot(q.x - X, q.z - Z) < 0.6; }) || leaves.some(function (q) { return segD(q[0], q[1], q[2], q[3], X, Z) < 0.12; })) return 0; } return least;
+    }
+    if (!best) return null; var L = [], M = { x: best.x, z: best.z, yaw: best.yaw, w: best.w, d: best.d, v: best.W[1] > 1 ? 0 : 0.5 }, u, v, e, i;
+    for (i = 0; i < n; i++) { e = best.W[1] > 1 && i % 2 ? 1 : -1; var row = best.W[1] > 1 ? i % 2 ? Math.floor(n / 2) : Math.ceil(n / 2) : n, j = best.W[1] > 1 ? i >> 1 : i; u = (j + 0.5 - row / 2) * SIDE; v = best.W[1] > 1 ? e * 0.9 : -0.4; var X = best.x + u * best.c + v * best.s, Z = best.z - u * best.s + v * best.c, f = S.near({ x: X - Math.sin(best.yaw) * -e * 0.3, z: Z - Math.cos(best.yaw) * -e * 0.3 }, 1.4, function (x, z) { return lab(x, z) === best.r.id; }) || S.near({ x: X, z: Z }, 1.4); if (!f) return null; L.push({ x: X, z: Z, yaw: Math.atan2(Math.sin(best.yaw + (e > 0 ? Math.PI : 0)), Math.cos(best.yaw + (e > 0 ? Math.PI : 0))), key: "meal:" + i, kind: "floor", room: best.r.id, seat: FLOOR, from: f, food: "floor", mat: M }); }
+    return L;
   }
   // the same spot for somebody of another height (metres): the head stays on the pillow
   function lay(q, tall) { if (!q.head) return { x: q.x, z: q.z }; return { x: q.head.x + Math.sin(q.yaw) * tall, z: q.head.z + Math.cos(q.yaw) * tall }; }

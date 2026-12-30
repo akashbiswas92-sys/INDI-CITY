@@ -432,6 +432,7 @@ LVS.CityLife = (function () {
     for (i = 0; i < a.walkers.length; i++) { m = a.walkers[i]; C.add(m.who, m.x, m.y, m.z, m.yaw, m.move || "idle", m.ph); }
     for (i = 0; i < a.here.length; i++) { m = a.here[i]; C.add(m.who, m.x, m.y, m.z, m.yaw, m.who.umbrella ? "brolly" : m.move, m.who.umbrella ? 0.1 : m.ph + wtime * (m.move === "talk" ? 0.3 : 0.36), m.move === "sit"); }
     if (LVS.Locals) LVS.Locals.draw(C, a.P.ox, a.P.oz);      // the residents far off, in the same crowd
+    if (LVS.Classes) LVS.Classes.draw(C, a.P.ox, a.P.oz);      // and the children in class (js/03zk-classes.js)
     F.end(); C.end();
   }
   /* how many: more on a stronger machine, fewer at night and in a storm */
