@@ -440,15 +440,18 @@ LVS.Locals = (function () {
   function spotOf(R, g, w) {
     if (w === "me") return { x: R.x, z: R.z }; if (w === "end") return g.t === "in" ? R.T.spot : { x: R.T.x, z: R.T.z }; if (w === "door") return doorIn(g.rec); if (w === "down") return mouth(g.rec, g.k, true); if (w === "up") return mouth(g.rec, g.k, false); return w;
   }
+  // who goes with somebody goes the way they go: from where that one set out (the shortest way from a few metres off may be round the other side of the block)
+  function sideBySide(R, g) { var G = R.group, f = G && G.lead !== R && g.a === "me" && G.from; return f && hyp(f.x - R.x, f.z - R.z) < 25 ? f : null; }
   // find a leg's points. → "ok", "wait" (soon), "shut" (nobody can look in), "none" (there is no way)
   function chart(R, g) {
-    var p = null, a, b, c, P = cur, o = P ? { ox: P.ox, oz: P.oz } : null;
+    var p = null, a, b, c, e, P = cur, o = P ? { ox: P.ox, oz: P.oz } : null;
     if (g.t === "in") {
       c = floorOf(g.rec, g.k); if (c.s !== "ok") return c.s; if (g.b === "end" && !fix(R, R.T, c)) return "none"; a = [spotOf(R, g, g.a)]; b = g.b === "end" ? R.T.spot.pts : [spotOf(R, g, g.b)]; if (g.a === "me" && R.exit && hyp(R.exit[R.exit.length - 1].x - R.x, R.exit[R.exit.length - 1].z - R.z) < 0.6) a = a.concat(R.exit.slice(0, -1).reverse()); var na = c.S.near(a[a.length - 1]), nb = c.S.near(b[0]); if (!na || !nb) return "none"; p = c.S.path(na, nb); if (!p) return "none"; p = a.concat(p, b); if (g.b === "door") p.push({ x: g.rec.doors[0].x, z: g.rec.doors[0].z }); if (g.a === "door") p.unshift({ x: g.rec.doors[0].x, z: g.rec.doors[0].z }); g.c = c;
     } else if (g.t === "up") { if (!open(g.rec)) return "shut"; p = nav().stairs(g.rec, g.k, g.k1); if (!p) return "none"; }
     else if (g.t === "free") { a = { x: R.x, z: R.z }; b = { x: R.T.x, z: R.T.z }; p = [a, b]; }
     else {
-      if (V.asked === V.frame) return "wait"; V.asked = V.frame; a = g.a === "me" ? { x: R.x - o.ox, z: R.z - o.oz } : { rec: g.a.id }; b = g.b === "end" ? { x: R.T.x - o.ox, z: R.T.z - o.oz } : { rec: g.b.id }; c = nav().route(a, b); if (!c || !c.pts || !c.pts.length) return "none"; p = c.pts.map(function (q) { return { x: q.x + o.ox, z: q.z + o.oz, cross: !!q.cross }; });
+      if (V.asked === V.frame) return "wait"; V.asked = V.frame; a = g.a === "me" ? { x: R.x - o.ox, z: R.z - o.oz } : { rec: g.a.id }; b = g.b === "end" ? { x: R.T.x - o.ox, z: R.T.z - o.oz } : { rec: g.b.id }; e = sideBySide(R, g); if (e) a = { x: e.x - o.ox, z: e.z - o.oz }; c = nav().route(a, b); if (!c || !c.pts || !c.pts.length) return "none"; p = c.pts.map(function (q) { return { x: q.x + o.ox, z: q.z + o.oz, cross: !!q.cross }; });
+      if (e) { for (a = 0, b = 1; b < p.length && !p[b].cross && b < 6; b++) if (hyp(p[b].x - R.x, p[b].z - R.z) < hyp(p[a].x - R.x, p[a].z - R.z)) a = b; p = p.slice(a); }      // (and joins it where it is nearest, on this side of the road)
       p.unshift(g.a === "me" ? { x: R.x, z: R.z } : { x: g.a.doors[0].x, z: g.a.doors[0].z }, g.a === "me" ? { x: R.x, z: R.z } : doorOut(g.a)); if (g.b === "end") p.push({ x: R.T.x, z: R.T.z }); else p.push(doorOut(g.b), { x: g.b.doors[0].x, z: g.b.doors[0].z });
     }
     var S = [0], Q = [p[0]], i; for (i = 1; i < p.length; i++) { var l = hyp(p[i].x - Q[Q.length - 1].x, p[i].z - Q[Q.length - 1].z); if (l < 0.03) { if (p[i].cross) Q[Q.length - 1].cross = true; continue; } S.push(S[S.length - 1] + l); Q.push(p[i]); } if (Q.length < 2) { Q.push({ x: Q[0].x + 0.001, z: Q[0].z }); S.push(0.001); }
@@ -638,7 +641,7 @@ LVS.Locals = (function () {
     if (!L || L.length < 2) { R.party = null; begin(R, n.act, false, n.due); return true; } lead = L[0]; var w = L.reduce(function (v, M) { return Math.min(v, pace(M, M === R ? n.act : M._next || M.act)); }, 9); if (kindOf(lead, home ? lead.act : lead === R ? n.act : lead._next) === "school") w = Math.max(w, 1.25);
     L.forEach(function (M, i) {
       var a = M === R ? n.act : home ? wanted(M, atSchool(M) ? (h + 0.12) % 24 : h) : M._next; if (home && !HOMEACT[a]) { a = a === "work" ? a : "idle"; if (a === "idle") M.stayTo = Pop.gameNow() + 20; } M.balk = 0; M.party = home ? null : L; var q = kindOf(M, a); begin(M, a, false, n.due, i && !home && lead.T.out && (q === "sea" || q === "play") ? lead.T : undefined); if (!M.trip2) return;
-      M.trip2.wait = i * 1.2; M.group = { lead: lead, n: i, side: i % 2 ? 0.68 : 0, back: i % 2 ? 0.25 + Math.floor(i / 2) * 1.05 : Math.floor(i / 2) * 1.05, pace: w, all: L };
+      M.trip2.wait = i * 1.2; M.group = { lead: lead, from: { x: lead.x, z: lead.z }, n: i, side: i % 2 ? 0.68 : 0, back: i % 2 ? 0.25 + Math.floor(i / 2) * 1.05 : Math.floor(i / 2) * 1.05, pace: w, all: L };
     });
     return true;
   }
@@ -671,7 +674,9 @@ LVS.Locals = (function () {
   function update(dt) {
     if (!st) return; var t0 = performance.now(), h = Pop.hourNow(), now = Pop.gameNow(), i, R, L, p = st.player, jump = was !== null && Math.abs(now - was) > 20 + dt * Pop.clock.speed * 2; was = now;
     if (!cur || !V) {                                     // only their clock, one person a frame
-      R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); } if (R && !R.played && R.root && R.root.parent) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; } if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
+      R = folks.length ? folks[turn = (turn + 1) % folks.length] : null; if (R && !R.played && !R.talk && !R.ctl && !R.gest) { var w = wanted(R, h); if (w !== R.act || !R.T) begin(R, w, true); }
+      for (i = 0; i < folks.length; i++) if ((R = folks[i]).root && R.root.parent && !R.played) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; }      // (a body you were in and left there: at once, however many people the places have)
+      if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
     }
     L = V.L.people; V.dt = dt; if (!V.L.net && st.elapsed - (V.L.netT || 0) > 20) ways(V.L); frameV(); if (jump) L.forEach(function (R) { if (!R.played && !R.talk && !R.ctl && !R.gest) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); if (jump) V.t0 = st.elapsed; dig();
     for (i = 0; i < L.length; i++) if (L[i].played) mirror(L[i], p); V.shown = L.filter(function (R) { return !R.hidden && !R.played; });
