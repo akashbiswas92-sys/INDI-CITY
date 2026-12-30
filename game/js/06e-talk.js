@@ -406,7 +406,7 @@ LVS.Talk = (function () {
     tv: "watch some TV", study: "do my homework", idle: "relax at home", school: "go to school", park: "go to the park", play: "go and play in the park",
     errand: "go shopping", visit: "visit friends", work: "go to work" };
   var NEXT_LOC = { play: "go out and play", errand: "go to the market" };
-  function nextTxt(R, a) { return R.loc && a === "park" ? "take a walk " + R.loc.walk : R.loc && NEXT_LOC[a] || NEXT_TXT[a]; }
+  function nextTxt(R, a) { return R.loc && (a === "park" ? "take a walk " + R.loc.walk : NEXT_LOC[a]) || NEXT_TXT[a]; }
   function nextAct(R) {
     var h = hour(), a = P._wanted(R, h);
     for (var s = 1; s < 200; s++) {

@@ -55,11 +55,18 @@ LVS.CityLife = (function () {
   function high(P, x, z) { var y = LVS.Bharat.ground(clamp(x, -399, 399) + P.ox, clamp(z, -399, 399) + P.oz); return y === null || y === undefined ? 2.3 : y; }
 
   /* ---------------- the lanes ---------------- */
+  // the narrow lanes round a school in an old quarter (`wait` in js/06db-localsdata.js: where grown-ups stand at its door) are for walking: cars that meet there
+  // can neither pass each other nor get by the children. No traffic within 60 m on lanes under 4.6 m
+  function atSchool(key, a) {
+    var D = LVS.LocalsData && LVS.LocalsData[key], s = D && D.places.school, w = s && s.wait; if (!w) return false;
+    for (var i = 2, k; i < a.length; i += 2) { var x = a[i - 2] / 10, z = a[i - 1] / 10, dx = a[i] / 10 - x, dz = a[i + 1] / 10 - z; for (k = 0; k < w.length; k++) { var t = Math.max(0, Math.min(1, ((w[k][0] - x) * dx + (w[k][1] - z) * dz) / (dx * dx + dz * dz || 1))); if (hyp(x + dx * t - w[k][0], z + dz * t - w[k][1]) < 60) return true; } }
+    return false;
+  }
   /* roads cut at their meeting points, each piece with a lane or two; done a few milliseconds at a time */
   function* lanes(P) {
     var R = P.data.roads, N = {}, key = function (x, z) { return x + "," + z; }, use = [], i, j, k, G = { segs: [], nodes: {}, roads: [] }, city = P.key;
     R.forEach(function (r, id) {
-      var w = r[1] / 10, c = r[2]; if (c === "pedestrian" || c === "unknown" || c === "living_street" || c === "service" && city !== "x") return; if (w < 3.5) return; var p = []; for (var q = 0; q < r[0].length; q += 2) p.push([r[0][q], r[0][q + 1]]);
+      var w = r[1] / 10, c = r[2]; if (c === "pedestrian" || c === "unknown" || c === "living_street" || c === "service" && city !== "x") return; if (w < 3.5 || w < 4.6 && atSchool(P.key, r[0])) return; var p = []; for (var q = 0; q < r[0].length; q += 2) p.push([r[0][q], r[0][q + 1]]);
       use.push({ id: id, p: p, w: w, c: c, name: r[3] || "" }); p.forEach(function (v) { var K = key(v[0], v[1]); (N[K] = N[K] || { x: v[0] / 10, z: v[1] / 10, n: 0, w: 0, ends: 0 }).n++; N[K].w = Math.max(N[K].w, w); }); N[key(p[0][0], p[0][1])].ends++; N[key(p[p.length - 1][0], p[p.length - 1][1])].ends++;
     });
     yield;

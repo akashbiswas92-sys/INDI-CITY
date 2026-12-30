@@ -91,7 +91,7 @@ LVS.Collide = (function () {
       var cp = c.mesh.position, cr = (c.radius || 1.5), sp = Math.abs(c.speed || 0);
       if (Math.abs(cp.x - st.player.x) > R0 + 6 || Math.abs(cp.z - st.player.z) > R0 + 6) return;
       L.forEach(function (o) {
-        var nx, nz, rr, d; if (!LVS.Where.level(o.who, cp)) return;
+        var nx, nz, rr, d; if (!LVS.Where.level(o.who, cp) || sp < 0.3 && o.who.loc && o.who.push > 0) return;      // (a resident of a real place squeezing past one that stands: js/06dd-locals.js skirt)
         if (VB) {
           var bh = VB(c, o.x, o.z, o.r); if (!bh) return;
           nx = bh.nx; nz = bh.nz; d = 0; rr = bh.pen;

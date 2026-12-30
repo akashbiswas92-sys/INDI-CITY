@@ -635,7 +635,7 @@ LVS.Cast = (function () {
     P.release(R);
     R.undressed = false;                                  // (their own body stays as it is; a shared one is dressed)
     R.played = true; R.state = "stay"; R.path = []; R.talk = null; R.goalAct = null; R.goalDone = false;
-    if (at) { p.x = R.x = at.x; p.z = R.z = at.z; p.y = R.y = R.floorY = at.y; p.lv = 0; p.yaw = at.yaw === undefined ? R.yaw : at.yaw; R.hidden = false; st.camYaw = p.yaw + Math.PI; }
+    if (at) { p.swim = null; p.x = R.x = at.x; p.z = R.z = at.z; p.y = R.y = R.floorY = at.y; p.lv = 0; p.yaw = at.yaw === undefined ? R.yaw : at.yaw; R.hidden = false; st.camYaw = p.yaw + Math.PI; }
     else { p.x = R.x; p.z = R.z; p.y = LVS.Physics.groundY(p.x, p.z); p.yaw = R.yaw; }
     p.vy = 0; p.onGround = true;
     if (R.body) {

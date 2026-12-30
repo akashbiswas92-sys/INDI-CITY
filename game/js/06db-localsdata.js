@@ -23,8 +23,10 @@
              wait   (a school in a narrow lane) [[x, z], ...]: where the grown-ups wait, out of the way; else beside its door
              post   [x, z] near a stall's place (the nearest of P.posts is taken)
              at     [x, z, yaw] a spot in the open
+             wait   (a school in a narrow lane) [[x, z], ...]: where the grown-ups wait, out of the way; else beside its door
              A school has no counters or desks to stand at: post n is then its n-th blackboard on the ground floor
-   spots   key: { kind: "sea" | "market" | "park", label, at: [[x, z, yaw], ...] }   places to spend an hour
+   spots   key: { kind: "sea" | "market" | "park", label, at: [[x, z, yaw, low], ...] }   places to spend an hour
+             low    only where one sits on the edge of a step: how far below it the feet are (0.4 on the ghats)
    families, each:
      n "04"  surname  skin (0.62 to 1)  home (a key of homes)  k (storey, 1 or higher)  bhk (the flat they'd like)
      off     minutes the whole family is early (-) or late (+): -25 to 25
@@ -302,6 +304,124 @@ LVS.LocalsData = {
         { c: "b", first: "Reena", kind: "woman", role: "adult", age: 40, seed: 81502, outfit: "Salwar kameez", off: 3 },
         { c: "c", first: "Mitali", kind: "girl", role: "kid", age: 11, seed: 81503, outfit: "Frock", off: 1 },
         { c: "d", first: "Nikhil", kind: "boy", role: "kid", age: 8, seed: 81504, outfit: "T-shirt & shorts", off: 0 }
+      ] }
+    ]
+  },
+  varanasi: {
+    tag: "var", title: "Dashashwamedh Ghat", ways: "assets/bharat/varanasi.ways.json", reach: 230,
+    about: "an old quarter of Varanasi above the river steps", front: "the river steps", walk: "by the river", speak: "Hindi/Bhojpuri",
+    // five houses on the lanes behind the ghat, round the school (fitted out in a big house by tools/bharat/build.py, OURS: the map has none near)
+    homes: {
+      tul: { rec: "varanasi:b-1537_20547", label: "Tulsi House" },
+      pip: { rec: "varanasi:b-2330_27178", label: "Peepal House" },
+      hav: { rec: "varanasi:b3241_18624", label: "Purani Haveli" },
+      kad: { rec: "varanasi:b-339_25755", label: "Kadamb House" },
+      bel: { rec: "varanasi:b133_24660", label: "Belpatra House" }
+    },
+    places: {
+      school: { kind: "school", label: "the school in the lane", rec: "varanasi:b-2727_22616", wait: [[-23.1, 227.2], [-23.2, 225.6], [-22.7, 223.8], [-23.6, 228.7], [-21.8, 226.4], [-21.7, 224.7], [-22, 228], [-22.6, 229.7]] },
+      looms: { kind: "shop", label: "the silk weaving shop", rec: "varanasi:b3928_18875" },
+      eatery: { kind: "cafe", label: "the kachori shop", rec: "varanasi:b-4507_25420" },
+      chemist: { kind: "chemist", label: "the chemist", rec: "varanasi:b1444_24576" },
+      guests: { kind: "hotel", label: "the lane guest house", rec: "varanasi:b1665_22163" },
+      // where the lane comes out above the river, by the place where the trains bring visitors
+      lamps: { kind: "shop", label: "the lamp shop by the steps", rec: "varanasi:b3970_23849" },
+      boatdesk: { kind: "office", label: "the boatmen's office", rec: "varanasi:b5032_21294" },
+      flowers: { kind: "cart", label: "the flower stall above the steps", post: [58.3, 226.4] },
+      chai: { kind: "cart", label: "the tea stall above the steps", post: [49.4, 241.5] },
+      mooring: { kind: "harbour", label: "the boats", at: [95.54, 232.22, 1.18] },
+      landing: { kind: "harbour", label: "the landing", at: [87.43, 246.92, 1.04] },
+      photos: { kind: "harbour", label: "the top of the steps", at: [61.44, 229.96, -2.1] },
+      stairs: { kind: "sweep", label: "the steps", at: [75.71, 228.11, 1.06] }
+    },
+    spots: {
+      // sitting on the edges of the steps, looking over the river: the fourth number (see above)
+      steps: { kind: "sea", label: "the river steps", at: [[63.86, 241.08, 0.92, 0.4], [62.99, 242.57, 1.04, 0.4], [65.63, 243.61, 0.92, 0.4], [62.34, 243.7, 1.16, 0.4], [61.47, 245.19, 0.98, 0.4], [64.11, 246.22, 1.16, 0.4], [60.82, 246.31, 1.1, 0.4], [66.53, 247.63, 1.04, 0.4], [63.24, 247.72, 0.98, 0.4], [59.95, 247.81, 0.92, 0.4], [65.88, 248.75, 1.16, 0.4], [62.59, 248.84, 1.1, 0.4], [59.3, 248.93, 1.04, 0.4], [65.01, 250.25, 0.98, 0.4], [61.72, 250.34, 0.92, 0.4], [64.36, 251.37, 1.1, 0.4]] },
+      ghat: { kind: "sea", label: "the river steps", at: [[54.65, 254.14, 1.04, 0.4], [53.89, 255.45, 1.04, 0.4], [53.13, 256.76, 1.04, 0.4], [52.37, 258.07, 1.04, 0.4], [51.61, 259.38, 1.05, 0.4], [56.2, 257.04, 1.04, 0.4], [55.44, 258.35, 1.04, 0.4], [54.68, 259.66, 1.05, 0.4], [53.93, 260.96, 1.05, 0.4], [53.17, 262.27, 1.05, 0.4], [51.97, 255.98, 1.04, 0.4], [51.21, 257.29, 1.04, 0.4], [50.44, 258.6, 1.04, 0.4], [49.68, 259.92, 1.05, 0.4]] },
+      square: { kind: "park", label: "the little square", at: [[9, 209, 0], [8.34, 210.25, 2.66], [8.63, 207.62, 0.26], [10.22, 209.78, -2.14], [7.45, 208.74, 1.4], [10.33, 208.14, -1], [9.7, 211.13, -2.82], [6.81, 210.25, 2.09], [9.77, 206.59, -0.31], [7.06, 207.24, 0.83]] },
+      bend: { kind: "park", label: "the bend of the lane", at: [[-36.5, 271, 0], [-37.89, 270.76, 1.4], [-35.3, 270.23, -1], [-36.86, 272.39, 2.89], [-36.72, 269.48, 0.15], [-35.3, 271.98, -2.25], [-38.47, 272.13, 2.09], [-35.5, 268.78, -0.42], [-35.73, 273.31, -2.82], [-38.15, 269.12, 0.72]] },
+      yard: { kind: "park", label: "the yard behind the lane", at: [[23.5, 250, 0], [23.06, 248.34, 0.26], [24.96, 250.93, -2.14], [21.78, 250.3, 1.74], [25.09, 248.97, -1], [23.02, 251.85, 2.89], [21.14, 248.68, 1.06], [24.42, 247.1, -0.31], [24.78, 252.77, -2.71], [26.65, 249.98, -1.57], [21.19, 252.15, 2.32], [22.24, 246.84, 0.38]] },
+      carts: { kind: "market", label: "the fruit and vegetable carts", at: [[10.2, 252.5, 0], [9.75, 253.67, 2.77], [9.14, 251.74, 0.95], [11.13, 253.45, -2.37], [11.44, 250.87, -0.65], [10.66, 254.66, -2.93], [-1, 244.2, 0], [-0.12, 245.1, -2.37], [-2.26, 244.13, 1.52], [-0.02, 243.4, -0.88], [-1.34, 242.91, 0.26]] }
+    },
+    families: [
+      { n: "01", surname: "Tripathi", skin: 0.8, home: "tul", k: 1, bhk: 2, off: -25, sea: "steps", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Kamlesh", kind: "man", role: "adult", age: 45, seed: 90101, outfit: "Half sleeves", off: -3, job: { at: "chai", what: "making tea", from: 6.5, to: 15.5, post: 0 } },
+        { c: "b", first: "Sudha", kind: "woman", role: "adult", age: 41, seed: 90102, outfit: "Cotton saree", off: 4 },
+        { c: "c", first: "Ishita", kind: "girl", role: "kid", age: 12, seed: 90103, outfit: "Frock", off: 1 },
+        { c: "d", first: "Kartikey", kind: "boy", role: "kid", age: 8, seed: 90104, outfit: "T-shirt & shorts", off: 0 }
+      ] },
+      { n: "02", surname: "Siddiqui", skin: 0.84, home: "tul", k: 2, bhk: 2, off: -10, sea: "steps", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Mushtaq", kind: "man", role: "adult", age: 42, seed: 90201, outfit: "Shirt & trousers", off: 3, job: { at: "guests", what: "at the guest house's desk", from: 8, to: 17, post: 0 } },
+        { c: "b", first: "Nasreen", kind: "woman", role: "adult", age: 38, seed: 90202, outfit: "Salwar kameez", off: -4, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 0 } },
+        { c: "c", first: "Inaya", kind: "girl", role: "kid", age: 9, seed: 90203, outfit: "Frock", off: 0 },
+        { c: "d", first: "Rehan", kind: "boy", role: "kid", age: 6, seed: 90204, outfit: "T-shirt & shorts", off: 1 }
+      ] },
+      { n: "03", surname: "Banerjee", skin: 0.9, home: "tul", k: 3, bhk: 2, off: 9, sea: "steps", market: "carts", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Tapan", kind: "man", role: "elder", age: 70, seed: 90301, outfit: "Kurta pyjama", off: -5, sea: "square" },
+        { c: "b", first: "Mitali", kind: "woman", role: "elder", age: 66, seed: 90302, outfit: "Saree", off: 3, sea: "square" },
+        { c: "c", first: "Debashish", kind: "man", role: "adult", age: 37, seed: 90303, outfit: "Shirt & trousers", off: 6, job: { at: "boatdesk", what: "booking boat rides", from: 9.5, to: 18.5, post: 0 } }
+      ] },
+      { n: "04", surname: "Maurya", skin: 0.68, home: "pip", k: 1, bhk: 2, off: -18, sea: "ghat", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Ramdhani", kind: "man", role: "adult", age: 40, seed: 90401, outfit: "Half sleeves", off: -2, job: { at: "mooring", what: "rowing visitors along the ghats", from: 6, to: 15, post: 0 } },
+        { c: "b", first: "Sheela", kind: "woman", role: "adult", age: 36, seed: 90402, outfit: "Cotton saree", off: 5, job: { at: "flowers", what: "selling flowers and lamps", from: 8.5, to: 14.5, post: 0 } },
+        { c: "c", first: "Rampyari", kind: "woman", role: "elder", age: 67, seed: 90403, outfit: "Cotton saree", off: -6, sea: "bend" },
+        { c: "d", first: "Ayushi", kind: "girl", role: "kid", age: 7, seed: 90404, outfit: "Frock", off: 0 }
+      ] },
+      { n: "05", surname: "Rastogi", skin: 0.94, home: "pip", k: 2, bhk: 2, off: 10, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Mukund", kind: "man", role: "adult", age: 50, seed: 90501, outfit: "Shirt & trousers", off: 4, job: { at: "looms", what: "selling silk", from: 10, to: 20, post: 2 } },
+        { c: "b", first: "Kusum", kind: "woman", role: "adult", age: 46, seed: 90502, outfit: "Saree", off: -3 },
+        { c: "c", first: "Shreyansh", kind: "boy", role: "kid", age: 13, seed: 90503, outfit: "T-shirt & shorts", off: 2 },
+        { c: "d", first: "Anvi", kind: "girl", role: "kid", age: 9, seed: 90504, outfit: "Frock", off: 0 }
+      ] },
+      { n: "06", surname: "Jaiswal", skin: 0.72, home: "pip", k: 3, bhk: 2, off: -12, sea: "ghat", market: "carts", out: 1, who: [
+        { c: "a", first: "Savitri", kind: "woman", role: "elder", age: 63, seed: 90601, outfit: "Cotton saree", off: -4, sea: "bend" },
+        { c: "b", first: "Dinesh", kind: "man", role: "adult", age: 31, seed: 90602, outfit: "T-shirt & jeans", off: 5, job: { at: "landing", what: "rowing visitors out for the evening lamps", from: 12, to: 20.5, post: 0 } },
+        { c: "c", first: "Pramod", kind: "man", role: "adult", age: 27, seed: 90603, outfit: "T-shirt & jeans", off: -2, job: { at: "photos", what: "taking visitors' photographs", from: 9.5, to: 18.5, post: 0 } }
+      ] },
+      { n: "07", surname: "Rizvi", skin: 0.87, home: "pip", k: 4, bhk: 2, off: 5, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Asghar", kind: "man", role: "adult", age: 47, seed: 90701, outfit: "Kurta pyjama", off: -6, job: { at: "looms", what: "weaving silk", from: 9, to: 18, post: 0 } },
+        { c: "b", first: "Kaneez", kind: "woman", role: "adult", age: 43, seed: 90702, outfit: "Salwar kameez", off: 2 },
+        { c: "c", first: "Mahira", kind: "girl", role: "kid", age: 11, seed: 90703, outfit: "Frock", off: 1 }
+      ] },
+      { n: "08", surname: "Mishra", skin: 0.82, home: "hav", k: 1, bhk: 3, off: -9, sea: "steps", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Girish", kind: "man", role: "adult", age: 49, seed: 90801, outfit: "Shirt & trousers", off: 2, job: { at: "boatdesk", what: "keeping the boats' accounts", from: 10, to: 18.5, post: 1 } },
+        { c: "b", first: "Vimla", kind: "woman", role: "adult", age: 45, seed: 90802, outfit: "Cotton saree", off: -5, job: { at: "lamps", what: "minding the lamp shop", from: 9, to: 17.5, post: 0 } },
+        { c: "c", first: "Raghunath", kind: "man", role: "elder", age: 74, seed: 90803, outfit: "Kurta pyjama", off: -7, sea: "square" },
+        { c: "d", first: "Ritwik", kind: "boy", role: "kid", age: 14, seed: 90804, outfit: "T-shirt & shorts", off: 3 },
+        { c: "e", first: "Aaradhya", kind: "girl", role: "kid", age: 10, seed: 90805, outfit: "Frock", off: 0 }
+      ] },
+      { n: "09", surname: "Srivastava", skin: 0.88, home: "hav", k: 2, bhk: 3, off: -4, sea: "steps", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Alok", kind: "man", role: "adult", age: 39, seed: 90901, outfit: "Half sleeves", off: 4, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 1 } },
+        { c: "b", first: "Shalini", kind: "woman", role: "adult", age: 36, seed: 90902, outfit: "Kurti & jeans", off: -2, job: { at: "guests", what: "welcoming guests", from: 9, to: 17, post: 1 } },
+        { c: "c", first: "Kaushalya", kind: "woman", role: "elder", age: 70, seed: 90903, outfit: "Cotton saree", off: -6, sea: "square" },
+        { c: "d", first: "Advait", kind: "boy", role: "kid", age: 8, seed: 90904, outfit: "T-shirt & shorts", off: 0 },
+        { c: "e", first: "Tanishka", kind: "girl", role: "kid", age: 6, seed: 90905, outfit: "Frock", off: 1 }
+      ] },
+      { n: "10", surname: "Kesharwani", skin: 0.76, home: "hav", k: 3, bhk: 3, off: 17, sea: "steps", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Omprakash", kind: "man", role: "adult", age: 48, seed: 91001, outfit: "Half sleeves", off: 5, job: { at: "eatery", what: "running the kachori shop", from: 11, to: 21.5, post: 0 }, late: true },
+        { c: "b", first: "Urmila", kind: "woman", role: "adult", age: 44, seed: 91002, outfit: "Saree", off: -4 },
+        { c: "c", first: "Vedant", kind: "boy", role: "kid", age: 12, seed: 91003, outfit: "T-shirt & shorts", off: 2 },
+        { c: "d", first: "Shreya", kind: "girl", role: "kid", age: 9, seed: 91004, outfit: "Frock", off: 0 }
+      ] },
+      { n: "11", surname: "Ghosh", skin: 0.85, home: "kad", k: 1, bhk: 2, off: 3, sea: "ghat", market: "carts", play: "yard", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Subrata", kind: "man", role: "adult", age: 43, seed: 91101, outfit: "Shirt & trousers", off: -3, job: { at: "chemist", what: "at the chemist's counter", from: 9, to: 19, post: 0 } },
+        { c: "b", first: "Paromita", kind: "woman", role: "adult", age: 39, seed: 91102, outfit: "Kurti & jeans", off: 6, job: { at: "looms", what: "showing sarees", from: 10.5, to: 18.5, post: 3 } },
+        { c: "c", first: "Arnav", kind: "boy", role: "kid", age: 11, seed: 91103, outfit: "T-shirt & shorts", off: 1 }
+      ] },
+      { n: "12", surname: "Chaurasia", skin: 0.7, home: "kad", k: 2, bhk: 2, off: 25, sea: "ghat", market: "carts", play: "yard", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Shivnath", kind: "man", role: "adult", age: 38, seed: 91201, outfit: "Vest & lungi", off: -5, job: { at: "eatery", what: "cooking", from: 11, to: 20.5, post: 1 } },
+        { c: "b", first: "Lalti", kind: "woman", role: "adult", age: 34, seed: 91202, outfit: "Cotton saree", off: 3, job: { at: "flowers", what: "selling flowers and lamps", from: 14.5, to: 21, post: 0 } },
+        { c: "c", first: "Dulari", kind: "woman", role: "elder", age: 68, seed: 91203, outfit: "Cotton saree", off: -8, sea: "square" },
+        { c: "d", first: "Devansh", kind: "boy", role: "kid", age: 7, seed: 91204, outfit: "T-shirt & shorts", off: 0 }
+      ] },
+      { n: "13", surname: "Verma", skin: 0.74, home: "bel", k: 1, bhk: 2, off: -15, sea: "ghat", market: "carts", out: 1, pair: ["a", "b"], who: [
+        { c: "a", first: "Nandlal", kind: "man", role: "adult", age: 55, seed: 91301, outfit: "Half sleeves", off: -4, job: { at: "stairs", what: "sweeping the steps", from: 6, to: 14, post: 0 } },
+        { c: "b", first: "Shakuntala", kind: "woman", role: "adult", age: 51, seed: 91302, outfit: "Cotton saree", off: 3 },
+        { c: "c", first: "Sanjeev", kind: "man", role: "adult", age: 24, seed: 91303, outfit: "T-shirt & jeans", off: 7, job: { at: "looms", what: "weaving silk", from: 10, to: 19, post: 1 } }
+      ] },
+      { n: "14", surname: "Upadhyay", skin: 0.92, home: "bel", k: 2, bhk: 2, off: 11, sea: "ghat", market: "carts", out: 0, pair: ["a", "b"], who: [
+        { c: "a", first: "Vasudev", kind: "man", role: "elder", age: 72, seed: 91401, outfit: "Kurta pyjama", off: -3, sea: "square" },
+        { c: "b", first: "Girija", kind: "woman", role: "elder", age: 68, seed: 91402, outfit: "Saree", off: 5, sea: "square" }
       ] }
     ]
   }
