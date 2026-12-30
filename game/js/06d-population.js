@@ -404,7 +404,7 @@ LVS.Population = (function () {
     var K = kinds[k];
     if (KINDS[k].ownClothes) { templates[key] = cloneRig(K.rig, false); templates[key].ankOffL = null; return templates[key]; }   // 👪 dressed as it came
     var t = cloneRig(K.rig, KINDS[k].ownBody ? "light" : true);
-    LVS.Wardrobe.dress(t, K.joints, OUT[k][oi]);
+    yield* LVS.Wardrobe.dressing(t, K.joints, OUT[k][oi]);
     t.ankOffL = null;
     yield;
     // skin under the clothes is never seen: drop those triangles from this outfit's body
@@ -1688,7 +1688,7 @@ LVS.Population = (function () {
     if (LVS.Fight) { LVS.Fight.init(st, LVS.Population); if (!ready) LVS.Fight.update(dt); }
     if (!ready) return;
     if (!(frame % 90) && residents.length) { refitAt = (refitAt + 1) % residents.length; refit(residents[refitAt]); }   // aged into another body (js/06a-bodies.js)
-    if (!(frame % 15) && later.length) refit(later.shift());       // (out of the picture by now?)
+    if (!(frame % 5) && later.length) refit(later.shift());       // (out of the picture by now?)
     var gdt = dt * clock.speed, h = hourNow();
     var p = st.player, inCar = !!p.inVehicle;
     var px = inCar ? p.inVehicle.mesh.position.x : p.x, pz = inCar ? p.inVehicle.mesh.position.z : p.z;

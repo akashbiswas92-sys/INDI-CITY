@@ -1338,7 +1338,9 @@ LVS.Wardrobe = (function () {
     });
   }
 
-  function dress(rig, j, outfit) {
+  function dress(rig, j, outfit) { var g = dressing(rig, j, outfit); while (!g.next().done); }
+  // the same a piece at a time (a saree on a dense body takes a sixth of a second): for clothes made in the middle of play
+  function* dressing(rig, j, outfit) {
     var body0 = bodyOf(rig);
     if (!body0 || !outfit) return;
     if (LVS.Look && LVS.Look.joints) j = LVS.Look.joints(rig, j);   // 🪞 a body reshaped in the Look Studio: its joints where they are now (js/09c-look.js)
@@ -1353,7 +1355,8 @@ LVS.Wardrobe = (function () {
     var hide = { arr: geo.attributes.aHide.array };
     hide.arr.fill(0);
     if (D.parts) D.parts.forEach(function (e) { patchBodyMaterial(e.m); }); else patchBodyMaterial(body);
-    (outfit.pieces || []).forEach(function (pc, pi) {
+    for (var L = outfit.pieces || [], i = 0; i < L.length; i++) { if (i) yield; piece(L[i], i); }
+    function piece(pc, pi) {
       var n0 = rig._cloth.length;
       var field = null;
       if (pc.kind === "top") field = topField(pc, j, mp);
@@ -1375,7 +1378,8 @@ LVS.Wardrobe = (function () {
         if (pc.phys && pc.phys.sim && pc.kind !== "shoes" && LVS.GlbCloth && LVS.GlbCloth.simulate)
           made.forEach(function (m) { if (m.isSkinnedMesh) LVS.GlbCloth.simulate(rig, body, m, pc); });
       }
-    });
+    }
+    if (L.length) yield;
     geo.attributes.aHide.needsUpdate = true;
     spreadHide(D);
     coverAnatomy(rig, outfit);
@@ -1384,5 +1388,5 @@ LVS.Wardrobe = (function () {
 
   var INT = { shellPiece: shellPiece, topField: topField, addCloth: addCloth };    // for js/05i-saree.js
 
-  return { OUTFITS: OUTFITS, dress: dress, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
+  return { OUTFITS: OUTFITS, dress: dress, dressing: dressing, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
 })();
