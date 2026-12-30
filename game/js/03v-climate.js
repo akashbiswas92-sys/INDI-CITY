@@ -110,7 +110,8 @@ LVS.Climate = (function () {
     if (au.dead) return; var v = document.hidden || st.appMode !== "game" || !set.on ? 0 : now.r * (indoors() ? 0.025 : 0.07); au.g.gain.setTargetAtTime(v, au.c.currentTime, 0.4); var ws = wind().s; au.wg.gain.setTargetAtTime(document.hidden || st.appMode !== "game" || !set.on ? 0 : Math.max(0, Math.min(0.14, (ws - 2) * 0.013)) * (indoors() ? 0.3 : 1), au.c.currentTime, 0.6); au.wf.frequency.setTargetAtTime(220 + ws * 30, au.c.currentTime, 0.8);      // the wind moans higher as it rises
   }
   function thunder(delay) { if (!au || au.dead) return; try { var c = au.c, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + delay; s.buffer = au.b; s.loop = true; f.type = "lowpass"; f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(50, t + 3); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 3.4); s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + 3.6); } catch (e) {} }
-  function indoors() { return !!((LVS.Interiors && LVS.Interiors.where()) || (LVS.City && LVS.City.indoor && LVS.City.indoor()) || (LVS.Civic && LVS.Civic.indoor && LVS.Civic.indoor()) || (LVS.Blocks && LVS.Blocks.indoor && LVS.Blocks.indoor())); }
+  // (🎬 a studio's stage counts as indoors: no rain or blown dust on it, js/01d-studioplace.js)
+  function indoors() { return !!((LVS.StudioPlace && LVS.StudioPlace.active()) || (LVS.Interiors && LVS.Interiors.where()) || (LVS.City && LVS.City.indoor && LVS.City.indoor()) || (LVS.Civic && LVS.Civic.indoor && LVS.Civic.indoor()) || (LVS.Blocks && LVS.Blocks.indoor && LVS.Blocks.indoor())); }
 
   /* ---------------- light: after daylight() has set the hour's ---------------- */
   function light(f, sun, sc, ren) {

@@ -386,8 +386,10 @@ LVS.SoftBody = (function () {
   function startPaint(g) {
     var w = playerWho(), p = st.player; if (!w || w.kid || !p.rig || !p.rig.skeleton) return;
     var b = bodyFor(p.rig); if (!b) return;
-    paint = { g: g, body: b.body, M: b.M, idx: {}, list: [], scr: null, dots: null, brush: paint ? paint.brush : 22, cam: st.camMode };
-    if (st.camMode !== 2 && st.camMode !== 4) st.camMode = 2;            // face them
+    var onStage = !!(stage && stage.on());
+    paint = { g: g, body: b.body, M: b.M, idx: {}, list: [], scr: null, dots: null, brush: paint ? paint.brush : 22, cam: onStage ? undefined : st.camMode };
+    if (onStage) stage.front();                                           // 🎬 on the stage: the view from the front
+    else if (st.camMode !== 2 && st.camMode !== 4) st.camMode = 2;        // face them
     if (LVS.Controls && LVS.Controls.syncCam) try { LVS.Controls.syncCam(); } catch (e) {}
     render();
   }
@@ -568,8 +570,17 @@ LVS.SoftBody = (function () {
     if (e.type === "change") render();
     else { var b = t.parentNode.querySelector("b"); if (b) b.textContent = (+t.value).toFixed(+t.step < 0.01 ? 3 : 2) + (k === "amt" ? "×" : ""); }
   }
+  /* 🎬 in the city it opens on a stage of its own: nobody sees you, and you see only yourself
+     (js/01d-studioplace.js); 🧍 / 🚶 / 🏃 there moves you on the spot, so the soft parts move */
+  var stage = null;
   function toggle(on) {
+    var was = open;
     open = on === undefined ? !open : !!on;
+    if (open && !was && st.appMode === "game" && LVS.StudioPlace && LVS.StudioPlace.stage) {
+      stage = stage || LVS.StudioPlace.stage("soft", { panel: function () { return panel; }, keep: ["soft-studio"], pace: true,
+        show: function () { return paint && paint.dots ? [paint.dots] : []; } });
+      if (!stage.open()) { open = false; return; }                         // (or not now: in a car, the sea, a fight…)
+    }
     if (open && !panel) {
       panel = document.createElement("div"); panel.id = "soft-studio";
       panel.addEventListener("click", onClick); panel.addEventListener("input", onInput); panel.addEventListener("change", onInput);
@@ -578,6 +589,7 @@ LVS.SoftBody = (function () {
     }
     if (panel) { panel.style.cssText = css(); panel.style.display = open ? "block" : "none"; }
     if (!open && paint) endPaint(false);
+    if (!open && stage) stage.close();                                   // back on your spot in the city
     if (open) render();
   }
   function init(state) { st = state; }

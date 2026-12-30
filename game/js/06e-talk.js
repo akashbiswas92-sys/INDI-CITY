@@ -624,7 +624,7 @@ LVS.Talk = (function () {
     var vis = lines.filter(function (l) { return l.R.root && l.R.root.visible && (!convo || l.R !== convo.R); })
       .map(function (l) { return { l: l, d: Math.hypot(l.R.x - p.x, l.R.z - p.z) }; })
       .sort(function (a, b) { return a.d - b.d; });
-    var W = window.innerWidth, H = window.innerHeight;
+    var W = window.innerWidth, H = window.innerHeight, placed = [];
     for (var i = 0; i < bubbleEls.length; i++) {
       var el = bubbleEls[i], v = vis[i];
       if (!v) { el.style.display = "none"; continue; }
@@ -632,9 +632,19 @@ LVS.Talk = (function () {
       V.set(R.x, R.y + (R.lie ? 0.5 : headH(R) + 0.32), R.z).project(st.camera);
       if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { el.style.display = "none"; continue; }
       el.style.display = "block";
-      el.style.left = ((V.x + 1) / 2 * W) + "px"; el.style.top = ((1 - V.y) / 2 * H - 4) + "px";
-      el.style.opacity = v.d > 18 ? 0.75 : 1;
       if (el._text !== v.l.text) { el._text = v.l.text; el.querySelector(".n").textContent = R.first; el.querySelector(".t").textContent = v.l.text; }
+      // 💬 two speakers close together: the further one's bubble goes up over the nearer one's, never on top of it
+      var x = (V.x + 1) / 2 * W, y = (1 - V.y) / 2 * H - 4, w = el.offsetWidth || 120, h = el.offsetHeight || 36;
+      for (var n = 0; n < 8; n++) {
+        var over = null;
+        for (var q = 0; q < placed.length; q++) { var o = placed[q]; if (Math.abs(x - o.x) < (w + o.w) / 2 + 4 && y - h < o.y + 4 && o.y - o.h < y + 4) { over = o; break; } }
+        if (!over) break;
+        y = over.y - over.h - 8;                              // (the bubble's tail fits in the gap)
+      }
+      if (y - h < 2) { y = h + 2; x = Math.min(W - w / 2 - 2, x + (placed.length % 2 ? -1 : 1) * w * 0.6); }     // at the top of the screen: beside it instead
+      placed.push({ x: x, y: y, w: w, h: h });
+      el.style.left = x + "px"; el.style.top = y + "px";
+      el.style.opacity = v.d > 18 ? 0.75 : 1;
     }
   }
 

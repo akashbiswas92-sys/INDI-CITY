@@ -40,6 +40,7 @@ LVS.Controls = (function () {
       $("btn-touch-toggle").textContent = "📱 Touch: " + (st.touchEnabled ? "ON" : "OFF");
       LVS.State.setMode("game");
     });
+    if ($("btn-touch-toggle")) $("btn-touch-toggle").textContent = "📱 Touch: " + (st.touchEnabled ? "ON" : "OFF");      // (off on a computer with a mouse: js/01-state.js)
 
     var base = $("joy-base"), knob = $("joy-knob"), jId = null;
     if (base) {
@@ -113,8 +114,8 @@ LVS.Controls = (function () {
         if (!fingers[e.pointerId]) return;
         if (orb === e.pointerId && moved < 10 && performance.now() - tt0 < 450 && e.type === "pointerup" && document.pointerLockElement !== cv) {
           var hit = LVS.Face ? LVS.Face.tap(e.clientX, e.clientY) : false;
-          // 🖱 on a computer, a click on the city (not on a person) hands the mouse to the camera
-          if (!hit && e.pointerType === "mouse" && st.appMode === "game" && !(LVS.Editor && LVS.Editor.on && LVS.Editor.on()) && cv.requestPointerLock) { try { var pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (er) { /* not allowed here */ } }
+          // 🖱 on a computer, a click on the city (not on a person, not on a studio stage) hands the mouse to the camera
+          if (!hit && e.pointerType === "mouse" && st.appMode === "game" && !st.away && !(LVS.Editor && LVS.Editor.on && LVS.Editor.on()) && cv.requestPointerLock) { try { var pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (er) { /* not allowed here */ } }
         }
         delete fingers[e.pointerId];
         if (orb === e.pointerId) orb = false;

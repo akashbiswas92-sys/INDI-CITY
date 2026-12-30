@@ -394,8 +394,17 @@ LVS.FaceStudio = (function () {
   function stopPick() { pick = null; LVS.Face.setPicker(null); }
   function toast(t) { if (window.showToast) window.showToast(t, 1500); }
 
+  /* 🎬 in the city it opens on a stage of its own, the camera on your face: nobody sees you, and you
+     see only yourself (js/01d-studioplace.js) */
+  var stage = null;
   function toggle(on) {
+    var was = open;
     open = on === undefined ? !open : on;
+    if (open && !was && st().appMode === "game" && LVS.StudioPlace && LVS.StudioPlace.stage) {
+      stage = stage || LVS.StudioPlace.stage("face", { panel: function () { return panel; }, keep: ["face-studio"],
+        cam: function (cam, pos, tgt, dt) { return LVS.Face.camera(cam, pos, tgt, dt); } });
+      if (!stage.open()) { open = false; return; }                         // (or not now: in a car, the sea, a fight…)
+    }
     if (open) {
       var F = face();
       T = clone(F && F.tune); saved = clone(T); P = blankPreview();
@@ -410,6 +419,7 @@ LVS.FaceStudio = (function () {
       if (panel) panel.style.display = "none";
       LVS.Face.preview(null);
       LVS.Face.closeUpMe(false);
+      if (stage) stage.close();                                          // back on your spot in the city
     }
     if (btn) btn.style.background = open ? "rgba(224,69,123,0.9)" : "rgba(27,30,39,0.85)";
   }

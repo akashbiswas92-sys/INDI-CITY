@@ -244,7 +244,7 @@ LVS.Main = (function () {
     { id: "mocap", label: "🎬 MoCap", note: "moves from a video",
       go: function () { closeSideStudios(); openMoCap("game"); } },
     { id: "fashion", label: "👠 Fashion Studio", note: "clothes, nails, makeup", need: "rig",
-      go: function () { if (LVS.FaceStudio && LVS.FaceStudio.isOpen()) LVS.FaceStudio.toggle(false); if (LVS.Look && LVS.Look.isOpen()) LVS.Look.toggle(false); LVS.FashionStudio.toggle(); },
+      go: function () { var on = LVS.FashionStudio.isOpen(); closeSideStudios(); if (!on) LVS.FashionStudio.toggle(true); },      // (one studio at a time: js/01d-studioplace.js)
       on: function () { return LVS.FashionStudio && LVS.FashionStudio.isOpen(); } },
     { id: "world", label: "🏗 World Studio", note: "build: trees, houses, towers, your own models",
       go: function () { var on = LVS.WorldStudio.isOpen(); closeSideStudios(); if (!on) LVS.WorldStudio.toggle(true); },
@@ -253,7 +253,7 @@ LVS.Main = (function () {
       go: function () { var on = LVS.Collide.isOpen(); closeSideStudios(); if (!on) LVS.Collide.toggle(true); },
       on: function () { return LVS.Collide && LVS.Collide.isOpen(); } },
     { id: "face", label: "🎭 Face Studio", note: "eyes, mouth, expressions", need: "rig",
-      go: function () { if (LVS.FashionStudio && LVS.FashionStudio.isOpen()) LVS.FashionStudio.toggle(false); if (LVS.Look && LVS.Look.isOpen()) LVS.Look.toggle(false); LVS.FaceStudio.toggle(); },
+      go: function () { var on = LVS.FaceStudio.isOpen(); closeSideStudios(); if (!on) LVS.FaceStudio.toggle(true); },
       on: function () { return LVS.FaceStudio && LVS.FaceStudio.isOpen(); } },
     { id: "look", label: "🪞 Look Studio", note: "face & body shape, age, skin, hair & eye colour", need: "rig",
       go: function () { var on = LVS.Look.isOpen(); closeSideStudios(); if (!on) LVS.Look.toggle(true); },
@@ -785,6 +785,7 @@ LVS.Main = (function () {
     if (st.emoteTimer > 0) st.emoteTimer -= dt;
     p.airT = p.onGround ? 0 : (p.airT || 0) + dt;      // a model's own jump clip plays from take-off
 
+    if (st.away && st.away.pace) firm = st.away.pace;        // 🎬 🚶 / 🏃 on the spot, on a studio stage (js/01d-studioplace.js)
     var mode = !p.onGround ? "jump" : (st.emoteTimer > 0 ? "emote" : (firm > 6 ? "sprint" : (firm > 0.3 ? "walk" : "idle")));
     if (p.root) {
       p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw;
@@ -848,7 +849,7 @@ LVS.Main = (function () {
     if (st.focus) { tx = st.focus.x; tz = st.focus.z; ty = st.focus.y + 1.45; }   // 👁 watching a resident (js/06c-cast.js)
     var M = st.camMode || 0, zoom = st.camZoom || 1, tilt = st.camTilt || 0, PH = LVS.Physics;
     var dist = (M === 1 ? 8.5 : (p.inVehicle ? 7.2 : 4.6)) * zoom;
-    var ang = M === 2 ? p.yaw : (st.camYaw + Math.PI);
+    var ang = M === 2 ? p.yaw + Math.PI : (st.camYaw + Math.PI);     // 📷 Front: from in front of you, looking at your face
     var up = M === 1 ? 2.4 : 1.3;
     var indoor = !!(((LVS.City && LVS.City.indoor()) || (LVS.Civic && LVS.Civic.indoor()) || (LVS.Blocks && LVS.Blocks.indoor())) && (!p.inVehicle || st.focus));
     if (M === 4 && !st.focus && p.inVehicle && LVS.FleetDrive && LVS.FleetDrive.eye(st)) return;      // 📷 from the driver's seat
@@ -895,6 +896,12 @@ LVS.Main = (function () {
     // 🤿 diving (js/03o-swim.js): the camera follows you down under the surface
     var dv = !st.focus && p.swim && (p.swim.diveY || 0) < -0.4;
     if (dv) { ty = p.y + 0.5; vu = Math.min(vu, 0.8); hd = Math.min(hd, 3.6 * zoom); }
+    // 🌳 outdoors it keeps out of tree crowns and solid things: it comes in towards you as far as it must, and eases back out
+    var clr = 1;
+    if (!indoor && !dv && !topT && st.camIndoor < 0.5 && !(tr0 && tr0.kind === "tun") && !(LVS.Bharat && LVS.Bharat.current())) clr = camClear(st, tx, ty, tz, tx - Math.sin(ang) * hd, ty + vu, tz - Math.cos(ang) * hd);
+    var cnow = performance.now(), ck = st._camK === undefined ? 1 : st._camK, cdt0 = Math.min(0.1, (cnow - (st._camKT || cnow)) / 1000); st._camKT = cnow;
+    st._camK = ck = clr < ck ? clr : ck + (clr - ck) * Math.min(1, cdt0 * 2.5);
+    if (ck < 0.999) { hd *= ck; vu *= ck; }
     if (inS) { tx += inS[0]; tz += inS[1]; }
     st.camera.position.set(tx - Math.sin(ang) * hd, ty + vu, tz - Math.cos(ang) * hd);
     if (!indoor && LVS.Bayfront && LVS.Bayfront.roofAt) st.camera.position.y = Math.min(st.camera.position.y, LVS.Bayfront.roofAt(st.camera.position.x, st.camera.position.z));    // (under the bus shelter's roof, not through it)
@@ -911,6 +918,32 @@ LVS.Main = (function () {
     if (LVS.Face && LVS.Face.camera(st.camera, st.camera.position.clone(), new THREE.Vector3(tx, ty, tz), cdt)) return;
     if (indoor && !topT && M !== 1 && !st.focus) { var ah = 1.7 * Math.max(0, 1 - hd / 2.6) + 0.3; tx += Math.sin(ang) * ah; tz += Math.cos(ang) * ah; ty -= 0.25; }       // (close behind you in a small room: it looks ahead, not down on your hair)
     st.camera.lookAt(tx, ty, tz);
+  }
+
+  /* 🌳 how far along the line from you (tx, ty, tz) to the camera (cx, cy, cz) it can stand outdoors (0.15 .. 1):
+     not inside a tree's crown (about 2.7 to 7.9 m up and 3.4 m round its trunk), a building, a wall or a trunk.
+     Low street things (benches, stalls, lamps) don't count above 1.6 m, nor walls above their height. */
+  var _crown = [];
+  function camClear(st, tx, ty, tz, cx, cy, cz) {
+    var PH = LVS.Physics, lv = st.player.lv || 0, dx = cx - tx, dy = cy - ty, dz = cz - tz, len = Math.hypot(dx, dz), mx = (tx + cx) / 2, mz = (tz + cz) / 2, R = len / 2 + 4;
+    _crown.length = 0;
+    if (PH.treesNear) PH.treesNear(mx, mz, R).forEach(function (c) { _crown.push(c.x, c.z); });
+    var CP = LVS.City && LVS.City._props ? LVS.City._props().tree : null;          // the district's street trees (js/03b-city.js)
+    if (CP && CP.place) for (var q = 0; q < CP.place.length; q++) { var pl = CP.place[q]; if (!pl.del && Math.abs(pl.x - mx) < R && Math.abs(pl.z - mz) < R) _crown.push(pl.x, pl.z); }
+    var n = 16;
+    for (var i = 1; i <= n; i++) {
+      var f = i / n, sx = tx + dx * f, sy = ty + dy * f, sz = tz + dz * f, gy = PH.groundY(sx, sz, lv, sy), up = sy - gy, hit = false;
+      var bs = PH.boxesNear(sx, sz, 0.2, lv);
+      for (var b = 0; b < bs.length && !hit; b++) { var B = bs[b].b; if (!(B.h && up > B.h) && !(B.furn && up > 1.6)) hit = true; }
+      var c = !hit && PH.circleNear ? PH.circleNear(sx, sz, 0.8) : null;
+      if (c && !PH.isOff(c.cat) && Math.hypot(sx - c.x, sz - c.z) < c.r + 0.2 && !(c.h && up > c.h) && (c.cat === "tree" || up < 1.6)) hit = true;
+      for (var k = 0; k < _crown.length && !hit; k += 2) {
+        var hx = sx - _crown[k], hz = sz - _crown[k + 1], h2 = (hx * hx + hz * hz) / 11.56, v = (up - 5.3) / 2.6;
+        if (h2 + v * v < 1) hit = true;
+      }
+      if (hit) return Math.max(0.15, (i - 1) / n);
+    }
+    return 1;
   }
 
   function renderToStage(renderer, stageEl, scene, cam) {

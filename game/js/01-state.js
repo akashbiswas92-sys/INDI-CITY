@@ -2,9 +2,20 @@ LVS.State = (function () {
   function $(id) { return document.getElementById(id); }
   function on(id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); return el; }
 
+  // 📱 the touch pad shows on phones, tablets and the Android app (window.IndiApp); a computer with a mouse starts without it
+  function touchFirst() {
+    try {
+      if (window.IndiApp || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "")) return true;
+      var mm = window.matchMedia;
+      if (mm && mm("(pointer: coarse)").matches) return true;
+      if (mm && mm("(any-pointer: fine)").matches) return false;      // (a touch screen on a computer: its mouse comes first)
+      return ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+    } catch (e) { return false; }
+  }
+
   var state = {
     appMode: "title",
-    touchEnabled: ("ontouchstart" in window) || (navigator.maxTouchPoints > 0),
+    touchEnabled: touchFirst(),
     renderer: null, scene: null, camera: null,
     elapsed: 0, cash: 1250, wanted: 0, wantedTimer: 0,
     camMode: 0, camYaw: 0, camPitch: 0.24,

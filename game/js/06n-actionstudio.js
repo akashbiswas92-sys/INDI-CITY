@@ -414,7 +414,7 @@ LVS.ActionStudio = (function () {
   /* ---------------- highlight a part on the person nearest you ---------------- */
   var hl = null;
   function highlight(part) {
-    var R = nearestPerson(6), who = R;
+    var R = st.away ? null : nearestPerson(6), who = R;          // (🎬 on the stage: on you)
     var rig = R ? R.rig : st.player.rig; if (!rig) return;
     if (!hl) { var m = new THREE.Mesh(new THREE.SphereGeometry(part === "whole" ? 0.3 : 0.11, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.55, depthTest: false })); m.renderOrder = 20; st.scene.add(m); hl = { m: m }; }
     hl.m.geometry.dispose(); hl.m.geometry = new THREE.SphereGeometry(part === "whole" ? 0.3 : 0.11, 20, 14);
@@ -561,8 +561,23 @@ LVS.ActionStudio = (function () {
     if (t.type === "range") { var b = t.parentNode.querySelector("b"); if (b) b.textContent = (+v).toFixed(+t.step < 0.1 ? 2 : 1); if (e.type === "change" && f === "t") render(); }
     else if (e.type === "change" && f !== "name") render();
   }
+  /* 🎬 in the city it opens on a stage of its own: nobody sees you, and you see only yourself and
+     the objects in front of you (js/01d-studioplace.js). ▶ Do it and 🎯 Try it for real close it
+     first, and play in the city, with the people there */
+  var stage = null;
+  function onStage() {
+    var p = st.player, L = [];
+    objs.forEach(function (o) { if (o.mesh && o.mesh.parent === st.scene && Math.hypot(o.mesh.position.x - p.x, o.mesh.position.z - p.z) < 6) L.push(o.mesh); });
+    if (hl && hl.m) L.push(hl.m);
+    return L;
+  }
   function toggle(on) {
+    var was = open;
     open = on === undefined ? !open : !!on;
+    if (open && !was && st.appMode === "game" && LVS.StudioPlace && LVS.StudioPlace.stage) {
+      stage = stage || LVS.StudioPlace.stage("actions", { panel: function () { return panel; }, keep: ["action-studio", "btn-letgo"], pace: true, show: onStage });
+      if (!stage.open()) { open = false; return; }                         // (or not now: in a car, the sea, a fight…)
+    }
     if (open && !panel) {
       panel = document.createElement("div"); panel.id = "action-studio";
       panel.addEventListener("click", onClick); panel.addEventListener("input", onInput); panel.addEventListener("change", onInput);
@@ -570,7 +585,7 @@ LVS.ActionStudio = (function () {
       document.body.appendChild(panel);
     }
     if (panel) { panel.style.cssText = css(); panel.style.display = open ? "block" : "none"; }
-    if (open) { defineReactions(); render(); } else { if (cur) commit(); preview = null; if (onChange) onChange(); }
+    if (open) { defineReactions(); render(); } else { if (cur) commit(); preview = null; if (onChange) onChange(); if (stage) stage.close(); }
   }
   function builtins() { return (LVS.Gestures && LVS.Gestures.names ? LVS.Gestures.names() : []).filter(function (n) { return !/^(r_|act_)/.test(n) && n !== "kiss"; }).map(function (n) { return [n, n.replace(/_/g, " ")]; }); }
   /* 🎞 the animations a loaded model came with (Mixamo, Meshy …) as actions too: the clip

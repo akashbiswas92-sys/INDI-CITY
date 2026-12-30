@@ -2390,6 +2390,13 @@ character), 🎬 MoCap, 👠 Fashion Studio, 🎭 Face Studio and 🪞 Look Stud
 buttons (Studios, Outfit, Edit, Cast, Minds, Face) show only while
 playing, never on the title screen or inside the Rig and MoCap studios.
 
+📝 Note (the owner's decision, Dec 2026): 🦴 Re-Rig, 🧍 Rest Pose and 🎬 MoCap
+show the character's own model as it was loaded. For a bare base body that
+means bare, with no underwear added: that is how it should stay (weight
+painting and rigging need the body itself). A play-test flagged it; it is
+left as it is on purpose. These studios are for grown-up bodies; the child
+rules (`js/00c-children.js`) still apply as everywhere.
+
 - Outfit / Edit / Minds float only on the game screen; they no longer cover
   the studios' zoom bar.
 - Camera (both studios): drag to turn left/right and tilt up/down; **Top**

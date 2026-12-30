@@ -483,8 +483,17 @@ LVS.HairStudio = (function () {
       });
     }).catch(function (e) { toast("Couldn't keep the file: " + (e && e.message ? e.message : e)); });
   }
+  /* 🎬 in the city it opens on a stage of its own: nobody sees you, and you see only yourself
+     (js/01d-studioplace.js); 🧍 / 🚶 / 🏃 there moves you on the spot, so the hair swings */
+  var stage = null;
   function toggle(on) {
+    var was = open;
     open = on === undefined ? !open : !!on;
+    if (open && !was && st.appMode === "game" && LVS.StudioPlace && LVS.StudioPlace.stage) {
+      stage = stage || LVS.StudioPlace.stage("hair", { panel: function () { return panel; }, keep: ["hair-studio"], pace: true,
+        frame: function () { return { y: 1.42, d: 1.2, h: 0.75 }; } });   // (the head and shoulders, near)
+      if (!stage.open()) { open = false; return; }                         // (or not now: in a car, the sea, a fight…)
+    }
     if (open && !panel) {
       panel = document.createElement("div"); panel.id = "hair-studio";
       panel.addEventListener("click", onClick); panel.addEventListener("input", onInput); panel.addEventListener("change", onInput);
@@ -492,6 +501,7 @@ LVS.HairStudio = (function () {
       document.body.appendChild(panel);
     }
     if (panel) { panel.style.cssText = css(); panel.style.display = open ? "block" : "none"; }
+    if (!open && stage) stage.close();                                   // back on your spot in the city
     if (open) render();
   }
   // a new body (another character, a costume change): its hair settings come back

@@ -2099,7 +2099,7 @@ LVS.Face = (function () {
     if (picker) { picker(x, y); return true; }
     if (fc.hold && fc.on) return true;          // the Face Studio keeps its view
     var st = LVS.State.state;
-    if (st.appMode !== "game" || (LVS.Talk && LVS.Talk._convo && LVS.Talk._convo())) return false;   // not during a conversation close-up
+    if (st.appMode !== "game" || st.away || (LVS.Talk && LVS.Talk._convo && LVS.Talk._convo())) return false;   // not during a conversation close-up, nor on a studio stage
     if (fc.on) { closeUp(false); return true; }
     var cam = st.camera, cv = st.renderer && st.renderer.domElement;
     if (!cam || !cv) return false;

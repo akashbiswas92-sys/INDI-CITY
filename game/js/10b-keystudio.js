@@ -27,7 +27,7 @@
    🛡 A child is never a Receiver and never gets keys of their own: only a
    harmless reaction (look, hands to face, step back, flinch, run away),
    and never any part in a romantic scene.
-   Where: 🏙 City — pose them where you are, in the live city; ＋ Add people
+   Where (🎬 Studio at first): 🏙 City — pose them where you are, in the live city; ＋ Add people
    lists the people near you and every 3D character of the 👥 Cast (the ones
    you loaded, Naina, Zara …), wherever they are: picking one who isn't here
    brings them in beside you. 🎬 Studio — the same, on a studio backdrop (as
@@ -148,7 +148,7 @@ LVS.KeyStudio = (function () {
   function rest() { var o = {}; CHS.forEach(function (k) { o[k] = REST[k] || 0; }); return o; }
   // the timeline (keys / cur: the Doer's, you; S.cast: the others in the scene, each with keys / cur of their own)
   var S = { keys: [], dur: 2, t: 0, play: false, loop: true, cur: rest(), editId: null, name: "", openG: { "💪 Right arm": true, "📍 Place": true },
-    cast: [], sel: -1, markers: [], events: [], crowd: { on: false, r: 8, m: "" }, romantic: false, npc: true, auto: false, adding: false, tap: false, drag: false, where: "city" };
+    cast: [], sel: -1, markers: [], events: [], crowd: { on: false, r: 8, m: "" }, romantic: false, npc: true, auto: false, adding: false, tap: false, drag: false, where: "studio" };     // 🎬 on the stage at first: the city doesn't see you pose
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(t, ms) { if (window.showToast) window.showToast(t, ms || 1800); }
@@ -349,7 +349,9 @@ LVS.KeyStudio = (function () {
     // ✋ while someone is being dragged the camera holds still (the floor stays under the finger)
     if (dragId !== null && dragCam) { cx = dragCam.cx; cz = dragCam.cz; spread = dragCam.spread; }
     lastCam = { cx: cx, cz: cz, spread: spread };
-    var y0 = backdrop ? backdrop.position.y : (p.y || 0), dist = (3.4 + spread * 1.6) / nav.zoom;
+    // (everyone across a narrow screen too: a phone held upright)
+    var fitW = (spread + 0.9) / (Math.tan((cam.fov || 60) * Math.PI / 360) * Math.min(1, cam.aspect || 1));
+    var y0 = backdrop ? backdrop.position.y : (p.y || 0), dist = Math.min(15, Math.max(3.4 + spread * 1.6, fitW) / nav.zoom);
     LVS.StudioNav.aim(cam, nav, y0 + 0.95, dist);
     if (window.innerWidth < 700 && panel) { var up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), lift = Math.min(0.45, panel.offsetHeight / Math.max(1, innerHeight)); cam.position.addScaledVector(up, -lift * Math.tan(cam.fov * Math.PI / 360) * dist); }
     else if (panel) {                                                   // the panel on the right: the stage in the space left of it
@@ -357,6 +359,8 @@ LVS.KeyStudio = (function () {
       cam.position.addScaledVector(rt, frac * Math.tan(cam.fov * Math.PI / 360) * dist * (cam.aspect || 1));
     }
     cam.position.x += cx; cam.position.z += cz;
+    // (and inside the stage's sky: pulled in toward the middle of everyone)
+    if (backdrop) { var bp = backdrop.position, ty0 = y0 + 0.95; for (var it = 0; it < 12 && cam.position.distanceTo(bp) > 14.5; it++) { cam.position.x = cx + (cam.position.x - cx) * 0.9; cam.position.y = ty0 + (cam.position.y - ty0) * 0.9; cam.position.z = cz + (cam.position.z - cz) * 0.9; } }
     cam.updateMatrixWorld(true);
     return true;
   }
@@ -482,7 +486,7 @@ LVS.KeyStudio = (function () {
     S.markers = (sc.markers || []).map(function (q) { return { id: q.id, name: q.name, t: +q.t }; });
     S.crowd = Object.assign({ on: false, r: 8, m: "" }, sc.crowd || {});
     S.romantic = !!sc.romantic; S.npc = sc.npc !== false; S.auto = !!sc.auto;
-    if (sc.where) setWhere(sc.where);
+    if (sc.where === "studio") setWhere("studio");                         // (a scene saved in 🏙 City opens where you are now: on the stage at first)
     S.cast = (sc.cast || []).map(function (c) {
       var keys = JSON.parse(JSON.stringify(c.keys || []));
       return { id: c.rid || "", ref: null, name: c.label || "Someone", role: c.role === "receiver" ? "receiver" : "onlooker", face: c.face || "to", keys: keys, react: JSON.parse(JSON.stringify(c.react || [])),

@@ -65,8 +65,8 @@ LVS.Wardrobe = (function () {
 
     /* Zia's own wardrobe (who: "zia"): young, bright, casual */
     { name: "Campus", who: "zia", pieces: [
-      { kind: "top", style: "tee", neck: "crew", sleeve: 0.22, hem: 0.7, fit: 0.008, color: 0xc9b6e4, color2: 0xffffff, fabric: "rib", print: 1 },
-      { kind: "bottom", style: "joggers", waist: 0.7, leg: 0.96, fit: 0.02, cuff: true, color: 0x8fa58a, fabric: "fleece" },
+      { kind: "top", style: "tee", neck: "crew", sleeve: 0.22, hem: 0.7, fit: 0.008, color: 0xc9b6e4, color2: 0xffffff, fabric: "rib", print: 1, backDrop: 0.11 },     // (cropped at the front only: longer over her back)
+      { kind: "bottom", style: "joggers", waist: 0.7, leg: 0.96, fit: 0.02, cuff: true, color: 0x8fa58a, fabric: "fleece", backRise: 0.1 },
       { kind: "shoes", style: "sneaker", color: 0xffffff, color2: 0xd9d4ec, chunky: true }] },
     { name: "Sunny skirt", who: "zia", pieces: [
       { kind: "top", style: "plain", neck: "scoop", sleeve: -1, hem: 0.62, straps: 0.42, fit: 0.007, color: 0xf6d24a, fabric: "rib" },
@@ -455,12 +455,15 @@ LVS.Wardrobe = (function () {
     var yLo = Infinity, yHi = -Infinity;
     for (var c2 = 0; c2 < n; c2++) { var yc = pos.getY(c2); if (yc < yLo) yLo = yc; if (yc > yHi) yHi = yc; }
     if (yHi > yLo) crotchY = Math.min(yLo + 0.47 * (yHi - yLo), Math.max(yLo + 0.445 * (yHi - yLo), crotchY));
+    var wzB = 1e9, wzF = -1e9;            // her waist's back and front (z, near the middle)
     for (var r = 0; r < n; r++) {
       if (reg[r] === 1 || reg[r] === 4 || reg[r] === 3) continue;
       var yy = pos.getY(r), xx = Math.abs(pos.getX(r));
       if (Math.abs(yy - (j.hips[1] - 0.03)) < 0.02 && xx > hipHalf) hipHalf = xx;
       if (Math.abs(yy - (j.hips[1] + 0.12)) < 0.02 && xx > waistHalf && reg[r] === 0) waistHalf = xx;
+      if (Math.abs(yy - (j.hips[1] + 0.12)) < 0.03 && Math.abs(pos.getX(r) - j.hips[0]) < 0.04 && reg[r] === 0) { var zz = pos.getZ(r); if (zz < wzB) wzB = zz; if (zz > wzF) wzF = zz; }
     }
+    if (!(wzF - wzB > 0.08)) { wzB = j.hips[2] - 0.11; wzF = j.hips[2] + 0.09; }
     if (!apex[1]) apex[1] = [0.09, j.hips[1] + 0.42, j.hips[2] + 0.12];
     if (!apex["-1"]) apex["-1"] = [-0.09, j.hips[1] + 0.42, j.hips[2] + 0.12];
     // a body is symmetric: one bust point mirrored, 7.5-12 cm off the middle (on a small bust the
@@ -469,7 +472,7 @@ LVS.Wardrobe = (function () {
     var apY = (apex[1][1] + apex["-1"][1]) / 2, apZ = (apex[1][2] + apex["-1"][2]) / 2;
     apex[1] = [apX, apY, apZ]; apex["-1"] = [-apX, apY, apZ];
     var mp = { n: n, reg: reg, along: along, side: side, armLen: armLen, legLen: legLen, minY: minY,
-      apexL: apex[1], apexR: apex["-1"], crotchY: crotchY, hipHalf: hipHalf, waistHalf: waistHalf };
+      apexL: apex[1], apexR: apex["-1"], crotchY: crotchY, hipHalf: hipHalf, waistHalf: waistHalf, waistZ: [wzB, wzF] };
     g.userData = g.userData || {};
     Object.defineProperty(g.userData, "_lvsMap", { value: mp, enumerable: false, configurable: true, writable: true });
     return mp;
@@ -489,6 +492,7 @@ LVS.Wardrobe = (function () {
     var depth = { crew: 0.0, v: pc.vDepth || 0.14, scoop: 0.11, square: 0.13, boat: 0.035, sweetheart: pc.vDepth || 0.13 }[pc.neck || "crew"];
     var backCut = pc.back === "deep" || pc.back === "backless" ? pc.back : null;   // 🥻 a saree blouse's back (grown-ups only: js/05i-saree.js)
     var strapHalf = pc.straps !== undefined ? pc.straps : null; // fraction of the shoulder width
+    var drop = pc.backDrop || 0, bz = backZ(mp);              // 👕 a hem that dips over the back and sides (m), over the trousers' waist
     return function (i, x, y, z) {
       var reg = mp.reg[i];
       if (reg === 3 || reg === 4 || reg === 5) return -1;
@@ -498,7 +502,7 @@ LVS.Wardrobe = (function () {
         if (pc.sleeve < 0) return -1;
         return Math.min(pc.sleeve * mp.armLen - mp.along[i], y - hemY + 0.5);
       }
-      var d = y - hemY;
+      var d = y - hemY + (drop ? drop * smooth01(bz[0], bz[1], z) : 0);
       // neckline: a base ring round the neck, lowered at the front
       var u = Math.abs(x) / 0.11;
       var front = smooth01(-0.02, 0.05, z - neckZ);
@@ -535,14 +539,18 @@ LVS.Wardrobe = (function () {
     };
   }
 
+  /* where a piece cut higher or lower over the back changes (bind space: she faces +z): from nothing
+     at the front to all of it at her sides and back, [z where it starts, z where it is whole] */
+  function backZ(mp) { var w = mp.waistZ || [-0.11, 0.09], b = w[0], f = w[1]; return [b + 0.92 * (f - b), b + 0.62 * (f - b)]; }
   function bottomField(pc, j, mp) {
     var hipsY = j.hips[1];
     var waistY = hipsY + 0.02 + 0.13 * pc.waist;  // 0 = low rise .. 1 = high rise
+    var rise = pc.backRise || 0, bz = backZ(mp);    // 👖 the back rise (m): the waist higher over the back, as trousers are cut
     return function (i, x, y, z) {
       var reg = mp.reg[i];
       if (reg === 1 || reg === 3 || reg === 4) return -1;
       if (reg === 5) return pc.leg >= 1 ? -0.004 : -1;
-      var d = waistY - y;
+      var d = waistY + (rise ? rise * smooth01(bz[0], bz[1], z) : 0) - y;
       // its rise from her crotch (hip joints sit at different heights), higher at the back over the seat
       if (pc.style === "brief") d = mp.crotchY + 0.11 + 0.06 * pc.waist + 0.04 * smooth01(j.hips[2] + 0.05, j.hips[2] - 0.05, z) - y;
       if (pc.style === "brief" && (reg === 0 || reg === 2)) {
@@ -643,7 +651,7 @@ LVS.Wardrobe = (function () {
   var FRAG_PARS = [
     "varying float vCut; varying vec3 vRest; varying vec3 vRestN;",
     "uniform vec3 uColor; uniform vec3 uColor2; uniform float uFab; uniform float uStyle; uniform float uPrint;",
-    "uniform float uWaistY; uniform float uHipsY; uniform float uChestY; uniform float uLegX; uniform float uSoleY; uniform float uHemY;",
+    "uniform float uWaistY; uniform float uHipsY; uniform float uChestY; uniform float uLegX; uniform float uSoleY; uniform float uHemY; uniform vec3 uBackRise;",
     "float gH; vec3 gCol; float gRough;",
     "float wHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
     "float wNoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);",
@@ -682,9 +690,10 @@ LVS.Wardrobe = (function () {
     "  vec3 thread = uStyle == 5.0 || uStyle == 6.0 ? uColor2 : uColor * 0.7;",
     "  col = mix(col, thread, stitch * 0.85);",
     // waistband on bottoms
-    "  if (uWaistY > 0.0) { float wb = smoothstep(uWaistY - 0.042, uWaistY - 0.036, p.y);",
+    "  if (uWaistY > 0.0) { float wy = uWaistY + uBackRise.x * smoothstep(uBackRise.y, uBackRise.z, p.z);",   // (higher over the back)
+    "    float wb = smoothstep(wy - 0.042, wy - 0.036, p.y);",
     "    col *= 1.0 - 0.05 * wb; h += 0.3 * wb;",
-    "    float ws = wLine(p.y - (uWaistY - 0.039), 0.0009) * wDash(circ, 0.006); col = mix(col, thread, ws * 0.85); }",
+    "    float ws = wLine(p.y - (wy - 0.039), 0.0009) * wDash(circ, 0.006); col = mix(col, thread, ws * 0.85); }",
     // jeans / trousers / cargo: side seams, fly, pockets
     "  if (uStyle == 5.0 || uStyle == 6.0 || uStyle == 10.0) {",
     "    float side = 1.0 - smoothstep(0.05, 0.09, abs(n.z));",
@@ -758,7 +767,7 @@ LVS.Wardrobe = (function () {
       uFab: { value: fab }, uStyle: { value: style }, uPrint: { value: pc.print || 0 },
       uWaistY: { value: pc.kind === "bottom" ? j.hips[1] + 0.02 + 0.13 * pc.waist : -1 },
       uHipsY: { value: j.hips[1] }, uChestY: { value: mp.apexL[1] }, uHemY: { value: hemY },
-      uLegX: { value: Math.abs(j.knL[0] - j.knR[0]) / 2 },
+      uLegX: { value: Math.abs(j.knL[0] - j.knR[0]) / 2 }, uBackRise: { value: new THREE.Vector3(pc.kind === "bottom" ? pc.backRise || 0 : 0, backZ(mp)[0], backZ(mp)[1]) },
       uSoleY: { value: mp.minY + (pc.chunky ? 0.045 : (pc.style === "boot" ? 0.03 : 0.022)) }
     };
     return makeGarmentMat(u);
@@ -784,7 +793,7 @@ LVS.Wardrobe = (function () {
           "  vec3 grad = sign(gDet) * (hx * gR1 + hy * gR2); normal = normalize(abs(gDet) * normal - grad);",
           "  if (!gl_FrontFacing) diffuseColor.rgb *= 0.55; }"].join("\n"));
     };
-    m.customProgramCacheKey = function () { return "lvs-garment-2"; };
+    m.customProgramCacheKey = function () { return "lvs-garment-3"; };
     return m;
   }
   /* A copy of a garment's material in other colours (the crowd shares one

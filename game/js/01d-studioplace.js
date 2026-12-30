@@ -25,6 +25,15 @@
    leave(owner) puts you back exactly there. Studios
    opened over each other share one stay: you come back when the last one
    closes.
+
+   🎬 stage(owner, o): the same private place for the studios that only
+   show you (🫧 Soft Body js/05f-softbody.js, 💇 Hair js/05g-hairstudio.js,
+   🤝 Action js/06n-actionstudio.js, 🎭 Face js/06h-facestudio.js): a
+   backdrop of its own round your spot, the city hidden, the city's bar and
+   pad hidden, and a camera round you. Drag turns it round and up or down,
+   pinch or the wheel zooms (the city's own camera input, put back as it
+   was when the stage closes). You stand clear of the studio's panel.
+   🧍 / 🚶 / 🏃 walks or runs you on the spot (soft parts and hair move).
    ===================================================================== */
 window.LVS = window.LVS || {};
 
@@ -118,5 +127,138 @@ LVS.StudioPlace = (function () {
     if (x === "player" || x === s.player || (x && x === s.player.resident)) return true;
     return !!(x && x.studioAway);
   }
-  return { enter: enter, leave: leave, pin: pin, hideWorld: hideWorld, active: active, isAway: isAway, why: why, owner: function () { return owners[owners.length - 1] || null; }, spot: function () { return keep; } };
+  /* ---------- 🎬 a stage for a studio that only shows you ----------
+     o: { panel(): its panel (you stand clear of it), keep: ids of its own elements that stay seen,
+          show(): more things on the stage (paint dots, objects in front of you),
+          frame(): { y, d, h } what the camera looks at (metres above your feet), from how far at least,
+            and how much of you must fit in the free part of the screen (metres high),
+          cam(cam, pos, tgt, dt): its own camera from the stage's view (true if it took it),
+          pace: true for 🧍 / 🚶 / 🏃 } */
+  var stages = [], css = null, bar = null;
+  function topStage() { return stages[stages.length - 1] || null; }
+  function rootOf(p) {
+    if (p.root) return p.root;
+    var o = p.rig && p.rig.root; while (o && o.parent && o.parent !== S().scene) o = o.parent;
+    return o || null;
+  }
+  function backdropAt(x, y, z, R) {
+    var g = new THREE.Group();
+    var sg = new THREE.SphereGeometry(R, 32, 16), cols = [];
+    for (var i = 0; i < sg.attributes.position.count; i++) { var h = sg.attributes.position.getY(i) / R, c = 0.6 + 0.24 * Math.max(0, h); cols.push(c, c * 0.99, c * 1.03); }
+    sg.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    g.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
+    var fl = new THREE.Mesh(new THREE.CircleGeometry(R - 0.5, 48), new THREE.MeshStandardMaterial({ color: 0x96959b, roughness: 0.9 }));
+    fl.rotation.x = -Math.PI / 2; fl.position.y = 0.002; fl.receiveShadow = true; g.add(fl);
+    g.add(new THREE.HemisphereLight(0xffffff, 0x777777, 0.55 * Math.PI));
+    var key = new THREE.DirectionalLight(0xffffff, 0.5 * Math.PI); key.position.set(1.5, 3, 2.5); g.add(key); g.add(key.target);
+    g.position.set(x, y, z); g.userData.studio = true; g.name = "studio-stage";
+    return g;
+  }
+  // the part of the screen the panel leaves free, as a shift of its middle (-1..1 each way)
+  function freeMiddle(el) {
+    var W = innerWidth || 1, H = innerHeight || 1, r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;   // (nothing while it is hidden)
+    var f = { x0: 0, x1: W, y0: 0, y1: H };
+    if (r && r.width > 0 && r.height > 0) {
+      if (r.width > W * 0.6) { if (r.top + r.height / 2 < H / 2) f.y0 = Math.min(H * 0.6, r.bottom); else f.y1 = Math.max(H * 0.4, r.top); }
+      else if (r.left + r.width / 2 > W / 2) f.x1 = Math.max(W * 0.4, r.left); else f.x0 = Math.min(W * 0.6, r.right);
+    }
+    if (bar && bar.style.display !== "none") { var br = bar.getBoundingClientRect(); if (br.height > 0) f.y1 = Math.max(f.y0 + H * 0.3, Math.min(f.y1, br.top - 6)); }   // (and over the 🧍 / 🚶 / 🏃 buttons)
+    return { f: f, x: (f.x0 + f.x1) / W - 1, y: 1 - (f.y0 + f.y1) / H, h: (f.y1 - f.y0) / H, w: (f.x1 - f.x0) / W };
+  }
+  function paceBar(sg) {
+    if (!bar) {
+      bar = document.createElement("div"); bar.id = "stage-pace";
+      bar.style.cssText = "position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);z-index:2160;display:none;gap:6px;padding:5px;border-radius:18px;background:rgba(18,16,28,0.85);border:1px solid rgba(255,255,255,0.18);";
+      [[0, "🧍 Still"], [2.2, "🚶 Walk"], [7, "🏃 Run"]].forEach(function (q) {
+        var b = document.createElement("button"); b.type = "button"; b.dataset.pace = q[0]; b.textContent = q[1];
+        b.style.cssText = "padding:7px 11px;border-radius:14px;border:1px solid rgba(255,255,255,0.2);background:rgba(60,56,84,0.9);color:#fff;font:600 13px system-ui;cursor:pointer;";
+        b.addEventListener("click", function (e) { e.stopPropagation(); var s = S(); if (s && s.away) s.away.pace = +q[0]; syncBar(); });
+        bar.appendChild(b);
+      });
+      ["pointerdown", "touchstart", "wheel"].forEach(function (ev) { bar.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+      document.body.appendChild(bar);
+    }
+    bar.style.display = sg && sg.o.pace ? "flex" : "none";
+    syncBar();
+  }
+  function syncBar() {
+    if (!bar) return; var s = S(), v = s && s.away ? s.away.pace || 0 : 0;
+    Array.prototype.forEach.call(bar.children, function (b) { b.style.background = +b.dataset.pace === v ? "rgba(224,69,123,0.9)" : "rgba(60,56,84,0.9)"; });
+  }
+  function hideCss(on) {
+    if (!css) { css = document.createElement("style"); css.id = "stage-css"; document.head.appendChild(css); }
+    var keep = ["webgl-canvas", "toast", "model-info", "inv-panel", "inv-overlay", "inv-sort", "inv-adjust", "stage-pace"];
+    stages.forEach(function (sg) { keep = keep.concat(sg.o.keep || []); });
+    css.textContent = "body.lvs-stage-on > *" + keep.map(function (k) { return ":not(#" + k + ")"; }).join("") + ":not(script):not(style){visibility:hidden!important}";
+    document.body.classList.toggle("lvs-stage-on", !!on);
+  }
+  function stage(owner, o) {
+    o = o || {};
+    var sg = { o: o, back: null, was: null, fog: undefined, lastT: 0 }, R = 9, _t = null, _p = null, _r = null, _u = null;
+    function hook(cam) {
+      var s = S(), p = s.player, top = topStage();
+      if (top !== sg || !sg.back) return top && top !== sg ? top.hook(cam) : false;
+      var k = pin(); if (!k) return false;
+      hideWorld([sg.back, rootOf(p)].concat(o.show ? o.show() || [] : []));
+      if (s.camHook && s.camHook(cam)) return true;      // ✋ the inventory's camera on a part (js/05h-inventory.js)
+      if (!_t) { _t = new THREE.Vector3(); _p = new THREE.Vector3(); _r = new THREE.Vector3(); _u = new THREE.Vector3(); }
+      var now = performance.now(), dt = Math.min(0.1, (now - (sg.lastT || now)) / 1000); sg.lastT = now;
+      var fm = freeMiddle(o.panel ? o.panel() : null), th = Math.tan((cam.fov || 60) * Math.PI / 360), asp = cam.aspect || 1;
+      var hs = p.root ? p.root.scale.y / 0.97 : 1, fr = o.frame ? o.frame() : {}, ty = (fr.y !== undefined ? fr.y : 0.9) * hs, fh = (fr.h || 2.0) * hs;
+      // all of what's framed in the free part of the screen, up and down and across (you're about 0.6 m wide)
+      var d0 = Math.max((fr.d || 2.6) * hs, fh / (2 * th * Math.max(0.2, fm.h)), 0.7 * fh / (2 * th * asp * Math.max(0.2, fm.w)));
+      var d = Math.min(R - 1.2, d0 * (s.camZoom || 1)), ang = (s.camYaw || 0) + Math.PI, pit = Math.max(-0.5, Math.min(1.2, (s.camTilt || 0) * 0.9 + 0.08));
+      _t.set(k.x, k.y + ty, k.z);
+      _p.set(k.x - Math.sin(ang) * Math.cos(pit) * d, k.y + ty + Math.sin(pit) * d, k.z - Math.cos(ang) * Math.cos(pit) * d);
+      _p.y = Math.max(k.y + 0.12, _p.y);
+      if (o.cam && o.cam(cam, _p.clone(), _t.clone(), dt)) return true;     // 🎭 the Face Studio's close-up
+      cam.up.set(0, 1, 0); cam.position.copy(_p); cam.lookAt(_t); cam.updateMatrixWorld(true);
+      // you in the middle of the free part of the screen, clear of the panel
+      _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1);
+      cam.position.addScaledVector(_r, -fm.x * th * asp * d).addScaledVector(_u, -fm.y * th * d);
+      cam.updateMatrixWorld(true);
+      if (bar && o.pace) { var cx = (fm.f.x0 + fm.f.x1) / 2; bar.style.left = Math.round(cx) + "px"; }
+      return true;
+    }
+    sg.hook = hook;
+    var claim = 0;
+    function open() {
+      var s = S(); if (!s || !s.player || !s.scene) return false;
+      if (stages.indexOf(sg) >= 0) return true;
+      if (s.appMode !== "game") return false;
+      if (!enter(owner)) return false;
+      var p = s.player, k = keep;
+      sg.was = { yaw: s.camYaw, tilt: s.camTilt, zoom: s.camZoom, studioCam: s.studioCam === topHook ? null : s.studioCam };
+      s.camYaw = p.yaw || 0; s.camTilt = 0; s.camZoom = 1;               // from the front, all of you
+      sg.back = backdropAt(k.x, k.y, k.z, R); s.scene.add(sg.back);
+      if (!stages.length) { sg.fog = s.scene.fog; s.scene.fog = null; }
+      stages.push(sg);
+      s.studioCam = topHook;
+      // another studio that set the camera and gave it back: the stage takes it again
+      clearInterval(claim); claim = setInterval(function () { var q = S(); if (q && stages.indexOf(sg) >= 0 && !q.studioCam) q.studioCam = topHook; }, 250);
+      hideCss(true); paceBar(sg);
+      try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+      return true;
+    }
+    function close() {
+      var i = stages.indexOf(sg); if (i < 0) return;
+      var s = S(); clearInterval(claim);
+      stages.splice(i, 1);
+      if (sg.back) { s.scene.remove(sg.back); if (LVS.Character && LVS.Character.disposeObject) LVS.Character.disposeObject(sg.back); sg.back = null; }   // 📉 its sky and floor leave the graphics card
+      if (sg.was) { s.camYaw = sg.was.yaw; s.camTilt = sg.was.tilt; s.camZoom = sg.was.zoom; }
+      if (!stages.length) {
+        if (s.studioCam === topHook) s.studioCam = sg.was && sg.was.studioCam || null;
+        if (sg.fog !== undefined) s.scene.fog = sg.fog;
+        hideCss(false);
+      } else hideCss(true);
+      paceBar(topStage());
+      sg.was = null;
+      leave(owner);                          // back on your spot in the city
+    }
+    // 🎥 the view from the front again (the 🖌 painting of 🫧 Soft Body)
+    function front() { var s = S(); if (s && stages.indexOf(sg) >= 0) { s.camYaw = s.player.yaw || 0; s.camTilt = 0; } }
+    return { open: open, close: close, on: function () { return stages.indexOf(sg) >= 0; }, front: front };
+  }
+  function topHook(cam) { var t = topStage(); return t ? t.hook(cam) : false; }
+  return { enter: enter, leave: leave, pin: pin, hideWorld: hideWorld, active: active, isAway: isAway, why: why, owner: function () { return owners[owners.length - 1] || null; }, spot: function () { return keep; }, stage: stage };
 })();

@@ -235,6 +235,12 @@ LVS.Physics = (function () {
     });
     return best;
   }
+  // 🌳 the trees (their trunks) round a point, passable or not (js/12-main.js: the camera keeps out of their crowns)
+  function treesNear(x, z, r) {
+    var out = [];
+    query(cgrid, x - r, x + r, z - r, z + r, function (c) { if (c.cat === "tree" && Math.abs(c.x - x) <= r && Math.abs(c.z - z) <= r) out.push(c); });
+    return out;
+  }
   function remove(it) {
     if (!it) return;
     if (it.rings) { unlink(pgrid, it, it.minX, it.maxX, it.minZ, it.maxZ); var pk = polys.indexOf(it); if (pk >= 0) polys.splice(pk, 1); return; }
@@ -284,6 +290,6 @@ LVS.Physics = (function () {
     });
     return hit;
   }
-  return { boxesNear: boxesNear, segBlocked: segBlocked, setOff: function (cat, off) { OFF[cat] = !!off; }, isOff: function (cat) { return !!OFF[cat]; }, clear: clear, remove: remove, addBox: addBox, addRect: addRect, addCircle: addCircle, circleNear: circleNear, addFloor: addFloor, addPoly: addPoly, inPoly: inPoly, addRamp: addRamp, rampAt: rampAt, levelFloor: levelFloor, resolveCircle: resolveCircle, separate: separate, groundY: groundY,
+  return { boxesNear: boxesNear, segBlocked: segBlocked, setOff: function (cat, off) { OFF[cat] = !!off; }, isOff: function (cat) { return !!OFF[cat]; }, clear: clear, remove: remove, addBox: addBox, addRect: addRect, addCircle: addCircle, circleNear: circleNear, treesNear: treesNear, addFloor: addFloor, addPoly: addPoly, inPoly: inPoly, addRamp: addRamp, rampAt: rampAt, levelFloor: levelFloor, resolveCircle: resolveCircle, separate: separate, groundY: groundY,
     _counts: function () { return { boxes: boxes.length, circles: circles.length, polys: polys.length, floors: floors.length }; } };
 })();
