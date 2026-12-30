@@ -235,12 +235,12 @@ LVS.LocalsData = {
         { c: "b", first: "Monika", kind: "woman", role: "adult", age: 36, seed: 80202, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 3 } },
         { c: "c", first: "Ritika", kind: "girl", role: "kid", age: 9, seed: 80203, outfit: "Frock", off: 0 }
       ] },
-      { n: "03", surname: "Dhillon", skin: 0.84, home: "well", k: 3, bhk: 2, off: 11, sea: "corner", market: "greens", out: 1, pair: ["a", "b"], who: [
+      { n: "03", surname: "Dhillon", skin: 0.84, home: "well", k: 3, bhk: 2, off: 3, sea: "corner", market: "greens", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Harbans", kind: "man", role: "elder", age: 68, seed: 80301, outfit: "Kurta pyjama", off: -5, sea: "court" },
         { c: "b", first: "Gurmeet", kind: "woman", role: "elder", age: 65, seed: 80302, outfit: "Salwar kameez", off: 4, sea: "court" },
         { c: "c", first: "Navdeep", kind: "man", role: "adult", age: 27, seed: 80303, outfit: "T-shirt & jeans", off: 6, job: { at: "guide", what: "telling visitors the way", from: 7, to: 16, post: 0 } }
       ] },
-      { n: "04", surname: "Masih", skin: 0.76, home: "well", k: 4, bhk: 2, off: -2, sea: "corner", market: "greens", play: "court", out: 0, pair: ["a", "b"], who: [
+      { n: "04", surname: "Masih", skin: 0.76, home: "well", k: 4, bhk: 2, off: -10, sea: "corner", market: "greens", play: "court", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Samson", kind: "man", role: "adult", age: 42, seed: 80401, outfit: "Shirt & trousers", off: -2, job: { at: "guests", what: "running the place", from: 7, to: 16, post: 0 } },
         { c: "b", first: "Rosy", kind: "woman", role: "adult", age: 38, seed: 80402, outfit: "Salwar kameez", off: 5, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 1 } },
         { c: "c", first: "Samuel", kind: "boy", role: "kid", age: 10, seed: 80403, outfit: "T-shirt & shorts", off: 1 },
@@ -265,9 +265,9 @@ LVS.LocalsData = {
         { c: "d", first: "Omkar", kind: "man", role: "elder", age: 71, seed: 80704, outfit: "Kurta pyjama", off: -6, sea: "gate" }
       ] },
       { n: "08", surname: "Sethi", skin: 0.95, home: "kik", k: 1, bhk: 2, off: -13, sea: "corner", market: "juice", play: "yard", out: 0, pair: ["a", "b"], who: [
-        { c: "a", first: "Pankaj", kind: "man", role: "adult", age: 38, seed: 80801, outfit: "Shirt & trousers", off: 2, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 2 } },
+        { c: "a", first: "Pankaj", kind: "man", role: "adult", age: 38, seed: 80801, outfit: "Shirt & trousers", off: 2, job: { at: "lodge", what: "running the lodge", from: 10, to: 18, post: 1 } },
         { c: "b", first: "Shweta", kind: "woman", role: "adult", age: 35, seed: 80802, outfit: "Saree", off: -4, job: { at: "lodge", what: "at the lodge's front desk", from: 9, to: 17, post: 0 } },
-        { c: "c", first: "Daksh", kind: "boy", role: "kid", age: 8, seed: 80803, outfit: "T-shirt & shorts", off: 1 }
+        { c: "c", first: "Daksh", kind: "boy", role: "kid", age: 11, seed: 80803, outfit: "T-shirt & shorts", off: 1 }
       ] },
       { n: "09", surname: "Randhawa", skin: 0.78, home: "kik", k: 2, bhk: 2, off: 8, sea: "corner", market: "juice", play: "yard", out: 1, pair: ["a", "b"], who: [
         { c: "a", first: "Kuldeep", kind: "man", role: "adult", age: 46, seed: 80901, outfit: "Half sleeves", off: -2, job: { at: "garden", what: "looking after the garden", from: 6, to: 14, post: 0 } },

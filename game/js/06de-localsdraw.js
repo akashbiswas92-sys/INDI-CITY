@@ -15,13 +15,15 @@
      In the building you are in nobody near you is ever one of the crowd:
      they are seen once a body is free.
    - Clothes are fitted behind the curtain (wardrobe). In play a body is
-     only ever copied from what is ready, one at a time.
+     only ever copied from what is ready, one at a time. What there was no
+     time for on a slow machine is fitted when somebody near needs it, one
+     outfit a second: else whoever wears it would never be seen indoors.
    ========================================================================= */
 "use strict";
 window.LVS = window.LVS || {};
 
 LVS.LocalsDraw = (function () {
-  var st = null, Pop = null, CAP = { low: 6, medium: 10, high: 14 }, BUDGET = { low: 320000, medium: 750000, high: 1600000 }, FAR = 55, KEEP = 60, SELF = 12, OFF = 30, next = 0, frame = 0, heavy = {};
+  var st = null, Pop = null, CAP = { low: 6, medium: 10, high: 14 }, BUDGET = { low: 320000, medium: 750000, high: 1600000 }, FAR = 55, KEEP = 60, SELF = 12, OFF = 30, next = 0, fitT = 0, unfit = {}, frame = 0, heavy = {};
   function tris(R) { return R._tri || heavy[form(R)] || (R.kind === "woman" ? 140000 : 34000); }
   function weigh(R) { var n = 0; R.root.traverse(function (o) { if (o.isMesh && o.visible && o.geometry) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position ? o.geometry.attributes.position.count : 0) / 3; }); R._tri = n; heavy[form(R)] = n; }
   function with1(R, V) { return !!(R.rec && V.eye.rec && V.eye.rec.id === R.rec); }      // in the building you are in (or whoever you watch)
@@ -83,17 +85,20 @@ LVS.LocalsDraw = (function () {
   function press(R, V) {
     var e = V.eye, d = R._d = hyp(R.x - e.x, R.z - e.z), mine = !!(R.root && R.root.parent), now = st.elapsed; if (R.talk || R.ctl || R.gest || LVS.Locals.watched() === R) return -100 + d; if (now - (R.soonT || -9) < 2) return d;
     if (R.rec) { var B = V.recs[R.rec]; if (!B || !LVS.Interiors.isLive(B)) return 1e9; var up = Math.abs(R.floorY - e.y); if (up > B.fh * 1.6 && !(V.eye.up && V.eye.rec === B)) return 1e9; if (d > 40) return 1e9; d += up * 3; if (R.hidden) d += 8; if (with1(R, V)) d -= 10; } else if (R.hidden) return 1e9; else if (LVS.Quality.effective() === "low" && d > (mine ? 30 : 22)) return 1e9;      // (on a weak phone the crowd's figures begin nearer)
-    if (d > (mine ? KEEP + 6 : KEEP)) return 1e9; if (mine && d < 25) d -= 40; if (!R.sees) d += 14; return mine ? d - 8 : d;
+    if (d > (mine ? KEEP + 6 : KEEP)) return 1e9; if (R.trip2 && R.rec && R.rec === e.rec) d -= 14; if (mine && d < 25 && !upstairs(R, V)) d -= 40; if (!R.sees) d += 14; return mine ? d - 8 : d;
   }
+  // at rest on another storey of the house one looks into: nobody misses their body, and whoever comes up the stairs needs it
+  function upstairs(R, V) { return !!R.rec && R.rec === V.eye.rec && R.k !== V.eye.k && !R.trip2 && !R.sees; }
   function step(dt, L, V) {
     var now = st.elapsed, i, R, n = 0, Q, C = cap(), B = [], got = 0, W = 0, most = BUDGET[LVS.Quality.effective()] || BUDGET.medium; frame++;
-    for (i = 0; i < L.length; i++) { R = L[i]; if (R.played) continue; R._p = press(R, V); if (R._p < 1e8) R.wantT = now; if (R.root && R.root.parent) { got++; W += tris(R); } }
+    for (i = 0; i < L.length; i++) { R = L[i]; if (R.played) continue; late(R, now); R._p = press(R, V); if (R._p < 1e8) R.wantT = now; if (R.root && R.root.parent) { got++; W += tris(R); } }
     // one at a time: hand back, copy
     if (now >= next) {
-      Q = L.filter(function (R) { return !R.played && R._p < 1e8; }).sort(function (a, b) { return a._p - b._p; }); R = null; for (i = 0; i < Math.min(Q.length, C) && !R; i++) if (!(Q[i].root && Q[i].root.parent) && dressed(Q[i]) && may(Q[i]) && (W + tris(Q[i]) <= most || Q[i]._d < 6 || Q[i]._p < -50)) R = Q[i];
+      Q = L.filter(function (R) { return !R.played && R._p < 1e8; }).sort(function (a, b) { return a._p - b._p; }); R = null; for (i = 0; i < Math.min(Q.length, C) && !R; i++) if (!(Q[i].root && Q[i].root.parent) && dressed(Q[i]) && may(Q[i]) && !(got >= C && upstairs(Q[i], V)) && (W + tris(Q[i]) <= most || Q[i]._d < 6 || Q[i]._p < -50)) R = Q[i];
       var H = holders(L), old = H.filter(function (o) { return (R || got > C) && (o._p > 1e8 || got > C && Q.indexOf(o) >= C) && loose(o, now); }).sort(function (a, b) { return b._d - a._d; })[0]; if (!old && R && got >= C) old = H.filter(function (o) { return o._d > 25 && o._p > R._p + 15 && loose(o, now, true); }).sort(function (a, b) { return b._p - a._p; })[0];
-      if (!old && R && got >= C && R._d < SELF) old = H.filter(function (o) { return !o.talk && !o.ctl && !o.gest && LVS.Locals.watched() !== o && !o.sees && now - o.seenT > 1 && o._d > 8 && o._d > R._d && !LVS.Locals._sight(o); }).sort(function (a, b) { return b._d - a._d; })[0];      // (somebody right beside you, and one behind your back who isn't)
+      if (!old && R && got >= C && R._d < SELF) old = H.filter(function (o) { return !o.talk && !o.ctl && !o.gest && LVS.Locals.watched() !== o && !o.sees && now - o.seenT > 1 && (o._d > 8 && o._d > R._d || upstairs(o, V)) && !LVS.Locals._sight(o); }).sort(function (a, b) { return b._d - a._d; })[0];      // (somebody right beside you, and one behind your back who isn't)
       if (!old) old = H.filter(function (o) { return now - (o.wantT || 0) > 3 && loose(o, now); })[0]; if (old && (got >= C || !R)) { drop(old); got--; next = now + 0.03; } else if (R && got < C) { if (embody(R)) got++; next = now + 0.12; }
+      if (!R && now - fitT > 1) { R = Q.slice(0, C).filter(function (o) { return o._d < 20 && !unfit[form(o) + o.outfit] && !dressed(o); })[0]; if (R) { fitT = now; try { if (!Pop.ensureTemplate(form(R), R.outfit)) unfit[form(R) + R.outfit] = 1; } catch (e) { unfit[form(R) + R.outfit] = 1; } } }
     }
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) continue; var body = lit(R), was = R.lod; if (!R.hidden && R._hid) { R.freshT = now; was = "ghost"; } R._hid = R.hidden;
@@ -104,7 +109,9 @@ LVS.LocalsDraw = (function () {
     B.sort(function (a, b) { return a._d - b._d; }); var e = V.eye, big = 0; for (i = 0; i < B.length; i++) { R = B[i]; R.shade = i < 4 && !(tris(R) > 100000 && big++ >= 2); R.every = R.sees || R.freshT > now - 0.5 ? R._d < 14 ? 1 : R._d < 30 ? 2 : 3 : 6; var K = R.rec && V.recs[R.rec], vis = !K || !e.rec || e.rec === K || R.k === 0; if (K && e.rec === K && Math.abs(R.floorY - e.y) > K.fh * 1.7 && !e.up) vis = false; if (K && !LVS.Interiors.isLive(K)) vis = false; R.vis = vis; sandals(R); try { Pop.paint(R, i, R._d * R._d, vis, dt); } catch (err) { if (!R._bad && window.console) console.warn("Locals:", R.id, err.message); R._bad = true; } }
   }
   function self(R) { return R._d < SELF || R._d > OFF; }
-  function may(R) { return R.lod !== "stand" || LVS.Locals.watched() === R || R.lie > 0 || self(R) || !R.sees; }
+  // somebody at rest there was no body for when you came in (a full class): their seat fills when you look away, not before your eyes
+  function late(R, now) { if (R.hidden || R.lod !== "ghost" || !R.sees || R.trip2 || R.state !== "stay" || R.talk) { R.lackT = 0; return; } if (!R.lackT) R.lackT = now; }
+  function may(R) { return !(R.lackT && st.elapsed - R.lackT > 4 && LVS.Locals.watched() !== R) && (R.lod !== "stand" || LVS.Locals.watched() === R || R.lie > 0 || self(R) || !R.sees); }
   // may they be drawn another way just now?
   function change(R, now) { return LVS.Locals.watched() === R || R._d >= FAR || R.lie > 0 || !R.sees && now - R.seenT > 0.3 && !LVS.Locals._sight(R) || now - (R.freshT || -9) < 0.8 && R.lod !== "stand" || lit(R) && self(R) || R.lod === "ghost" && (R._d > 30 || R.talk || LVS.Locals.watched() === R); }
   // can their body go (without them being missed)?
