@@ -350,6 +350,8 @@ LVS.CityLife = (function () {
   }
   // would it lie against the ambulance, e metres farther to its left?
   function touching(E, m, e) { if (hyp(E.x - m.x, E.z - m.z) > 9) return false; foot(m, F1); F1.x += F1.c * e; F1.z -= F1.s * e; foot(E, F2, 0.05); F2.a += 4; return overlap(F1, F2); }
+  // do the two of them cover the same ground?
+  function bump(E, m) { foot(E, F2, 0.02); F2.a = -E.tail; return overlap(foot(m, F1), F2); }
   function pose(a, m, dt) {
     var g = m.g; at(g, m.s, O); var x = O.x + O.dz * m.lat, z = O.z - O.dx * m.lat, i = Math.min(g.n - 2, find(g, m.s)), t = (m.s - g.S[i]) / (g.S[i + 1] - g.S[i] || 1), y = g.y[i] + (g.y[i + 1] - g.y[i]) * clamp(t, 0, 1);
     // the front axle is on the line, the rear one is drawn along behind it: that is how a vehicle turns
@@ -387,8 +389,11 @@ LVS.CityLife = (function () {
       m.still = m.v < 0.15 ? m.still + dt : Math.max(0, m.still - dt * 4); m.look.brake = m.a < -0.7 || m.v < 0.1; m.look.lights = dark; var turn = g.turn ? g.side : m.next && left < 25 ? m.next.side : 0, bl = (st.elapsed * 1.5 + (m.n0 % 7) / 7) % 1 < 0.5; m.look.left = turn > 0 && bl; m.look.right = turn < 0 && bl;
       if (m.why === "you" && m.still > 3.5 && (m.honk = (m.honk || 0) - dt) < 0 && d < 30) { m.honk = 4 + a.R() * 5; if (LVS.Audio && LVS.Audio.horn) LVS.Audio.horn(); }
       if (m.car) m.car.enterable = m.v < 0.2 && /taxi|hatch|sedan|suv|auto/.test(m.k);
+      var E = a.ems, by = E ? hyp(E.x - m.x, E.z - m.z) : 99, on = by < 10 && bump(E, m), s1 = m.s, l1 = m.lat, x1 = m.rx, z1 = m.rz;
       m.s += m.v * dt; while (m.s >= m.g.len) { m.s -= m.g.len; if (m.g.turn) { m.g = m.g.next[0]; if (TWOW[m.k] && !m.urged) m.latTo = side2(m.g, a.R); plan(a, m); } else if (m.next) { if (m.next.node.many && m.held !== m.next.node) { free(m); m.next.node.on.push(m); m.held = m.next.node; m.way = m.next; } m.g = m.next; } else { m.over = true; m.s = m.g.len; break; } }
-      if (m.held && !m.g.turn && m.held.k === m.g.a && m.s > m.tail + 1.2 + m.K.axles[0]) free(m); pose(a, m, dt); if (m.car) { m.car.mesh.position.set(m.x + a.P.ox, m.y, m.z + a.P.oz); m.car.yaw = m.car.mesh.rotation.y = m.yaw; m.car.speed = m.v; }
+      if (m.held && !m.g.turn && m.held.k === m.g.a && m.s > m.tail + 1.2 + m.K.axles[0]) free(m); pose(a, m, dt);
+      if (by < 10 && m.g === g && bump(E, m) && (!on || hyp(E.x - m.x, E.z - m.z) < by - 1e-4)) { m.s = s1; m.lat = l1; m.rx = x1; m.rz = z1; m.v = 0; m.why = "queue"; m.by = E; pose(a, m, 0); }      // (never into the ambulance, wherever on the road it is)
+      if (m.car) { m.car.mesh.position.set(m.x + a.P.ox, m.y, m.z + a.P.oz); m.car.yaw = m.car.mesh.rotation.y = m.yaw; m.car.speed = m.v; }
     }
   }
 
@@ -510,6 +515,6 @@ LVS.CityLife = (function () {
   function mayCross(x0, z0, x1, z1) { var a = A; return !a || !a.ready || safe(a, { x: x0 - a.P.ox, z: z0 - a.P.oz, go: { x: x1 - a.P.ox, z: z1 - a.P.oz } }); }
   function init(s) { st = s; }
   // for the ambulance (js/06zd-emsplace.js)
-  var KIT = { line: line, at: at, hits: hits, built: built, dry: dry, high: high, kind: kind, seen: seen, foot: foot, overlap: overlap };
+  var KIT = { bump: bump, line: line, at: at, hits: hits, built: built, dry: dry, high: high, kind: kind, seen: seen, foot: foot, overlap: overlap };
   return { kit: KIT, aid: aid, taken: taken, _knock: knock, init: init, warm: warm, arrive: arrive, leave: leave, update: update, many: many, mayCross: mayCross, on: function (v) { off = !v; if (off) leave(); }, _: function () { return A; }, _strays: function () { return strays; }, cost: function () { return spent; } };
 })();
