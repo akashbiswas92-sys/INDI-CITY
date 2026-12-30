@@ -29,9 +29,9 @@ LVS.Fittings = (function () {
 
   /* ---------------- what things are made of ---------------- */
   // 0-8: the photographed surfaces of LVS.Surface; 9…: painted here (paints(), below); 40: the sheet of scans, pictures and labels; 63: plain
-  var WOOD = 9, GRANITE = 10, WEAVE = 11, BUTA = 12, JAAL = 13, STRIPE = 14, CHECK = 15, AJRAKH = 16, LEAFY = 17, PERSIAN = 18, DHURRIE = 19, CARVED = 20, BRUSHED = 21, TILE = 22, TILES = 23, SHEET = 40, PLAIN = 63;
+  var WOOD = 9, GRANITE = 10, WEAVE = 11, BUTA = 12, JAAL = 13, STRIPE = 14, CHECK = 15, AJRAKH = 16, LEAFY = 17, PERSIAN = 18, DHURRIE = 19, CARVED = 20, BRUSHED = 21, TILE = 22, TILES = 23, SILK = 24, ZARI = 25, PHUL = 26, PHUL2 = 27, INDIGO = 28, TIED = 29, SHEET = 40, PLAIN = 63;
   // metres one repeat covers, neutral (tinted by the colour) or not, how deep the relief is
-  var REP = [0.8, 0.3, 0.12, 0.27, 0.5, 0.6, 0.36, 0.42, 0.5, 1, 1, 0.5, 0.5, 0.3, 0.3], TINT = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1], DEEP = [0.0006, 0, 0.0012, 0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.002, 0.002, 0.007, 0.0002, 0.0012, 0.0012], NP = REP.length;
+  var REP = [0.8, 0.3, 0.12, 0.27, 0.5, 0.6, 0.36, 0.42, 0.5, 1, 1, 0.5, 0.5, 0.3, 0.3, 0.24, 0.12, 0.3, 0.32, 0.26, 0.24], TINT = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1], DEEP = [0.0006, 0, 0.0012, 0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.002, 0.002, 0.007, 0.0002, 0.0012, 0.0012, 0.0003, 0.0006, 0.001, 0.001, 0.0003, 0.0003], NP = REP.length;
   // look: [layer, roughness, metalness, colour, special]   special 1 lit from inside, 2 see-through (opacity after it)
   var LOOK = {
     wood: [WOOD, 0.42, 0, 0x8a5a33], wood2: [WOOD, 0.5, 0, 0x5c3a22], ply: [WOOD, 0.75, 0, 0xb08a5e], lam: [PLAIN, 0.3, 0, 0xece7dc], lam2: [PLAIN, 0.3, 0, 0x7f8f8a], carve: [CARVED, 0.45, 0, 0x6e4022], gap: [PLAIN, 0.9, 0, 0x17120f],
@@ -39,8 +39,17 @@ LVS.Fittings = (function () {
     chrome: [PLAIN, 0.07, 1, 0xd9dcdf], steel: [BRUSHED, 0.28, 1, 0xc3c6c8], brass: [PLAIN, 0.2, 1, 0xc9973f], iron: [PLAIN, 0.45, 0.6, 0x2a2b2d], alu: [BRUSHED, 0.35, 0.9, 0xb9bdc0], mirror: [PLAIN, 0, 1, 0xf4f8f8], grip: [PLAIN, 0.42, 1, 0x84888b], aqua: [PLAIN, 0.05, 0, 0x7fb8dc, 2, 0.45],
     glaze: [PLAIN, 0.08, 0, 0xf4f5f2], glaze2: [PLAIN, 0.12, 0, 0xf4f5f2], water: [PLAIN, 0.02, 0, 0x9fb7b8], gloss: [PLAIN, 0.15, 0, 0xf1f2f2], white: [PLAIN, 0.4, 0, 0xeeeeea], plastic: [PLAIN, 0.4, 0, 0xe9e9e6], colour: [PLAIN, 0.35, 0, 0x2e6fae], grey: [PLAIN, 0.5, 0, 0x8e9296], ink: [PLAIN, 0.35, 0, 0x141517], black: [PLAIN, 0.08, 0, 0x0a0b0d], rubber: [PLAIN, 0.85, 0, 0x26272a], leather: [3, 0.45, 0, 0x2a2523],
     granite: [GRANITE, 0.16, 0, 0x4a4a4c], tile: [TILES, 0.14, 0, 0xf1efe8], marble: [2, 0.2, 0, 0xe8e4dc], clay: [8, 0.8, 0, 0xa8593a], earth: [8, 0.95, 0, 0x3b2a1d], leaf: [PLAIN, 0.5, 0, 0x3d6b2c], leaf2: [PLAIN, 0.5, 0, 0x6d8d3a], mari: [PLAIN, 0.9, 0, 0xf08a14], coir: [3, 1, 0, 0x8f6a3e], paper: [PLAIN, 0.8, 0, 0xf0ead9], cane: [WEAVE, 0.7, 0, 0xd2b27c], rope: [WEAVE, 0.9, 0, 0xd8c9a6], red: [PLAIN, 0.35, 0, 0xb3201f], ward: [3, 0.92, 0, 0x7fa9bd], bag: [PLAIN, 0.1, 0, 0xdfe9ea], velvet: [WEAVE, 0.9, 0, 0x7a1420],
-    persian: [PERSIAN, 0.95, 0, 0xffffff], fringe: [3, 0.95, 0, 0xe6dcc4], tassel: [3, 0.95, 0, 0x7a4a2c], sheet: [SHEET, 0.5, 0, 0xffffff], scan: [SHEET, 0.6, 0, 0xffffff], label: [SHEET, 0.3, 0, 0xffffff], lit: [PLAIN, 0.6, 0, 0xfff4dc, 1], led: [PLAIN, 0.6, 0, 0x37ff6a, 1], ledr: [PLAIN, 0.6, 0, 0xff3a20, 1], shade: [WEAVE, 0.9, 0, 0xf6e3bd, 1], glass: [PLAIN, 0.03, 0, 0xb4d2c8, 2, 0.26], smoke: [PLAIN, 0.03, 0, 0x1a2022, 2, 0.8], shadow: [PLAIN, 1, 0, 0x000000, 2, 0]
+    persian: [PERSIAN, 0.95, 0, 0xffffff], fringe: [3, 0.95, 0, 0xe6dcc4], tassel: [3, 0.95, 0, 0x7a4a2c], sheet: [SHEET, 0.5, 0, 0xffffff], scan: [SHEET, 0.6, 0, 0xffffff], label: [SHEET, 0.3, 0, 0xffffff], lit: [PLAIN, 0.6, 0, 0xfff4dc, 1], led: [PLAIN, 0.6, 0, 0x37ff6a, 1], ledr: [PLAIN, 0.6, 0, 0xff3a20, 1], shade: [WEAVE, 0.9, 0, 0xf6e3bd, 1], glass: [PLAIN, 0.03, 0, 0xb4d2c8, 2, 0.26], smoke: [PLAIN, 0.03, 0, 0x1a2022, 2, 0.8], shadow: [PLAIN, 1, 0, 0x000000, 2, 0],
+    // for the shops (js/03wd-shopgoods.js): gold thread, clay and glazed ware, leather, spices, sweets, embers
+    zari: [ZARI, 0.38, 0.35, 0xffffff], zari2: [ZARI, 0.4, 0.3, 0xffb0a0], mattr: [3, 0.9, 0, 0xc9a06a], blue0: [INDIGO, 0.12, 0, 0xd8e6ff], blue1: [PLAIN, 0.1, 0, 0x1d4f9c], blue2: [PLAIN, 0.1, 0, 0x2a8f9e], hide0: [3, 0.55, 0, 0xa5622e], hide1: [3, 0.5, 0, 0x5f2f18], hide2: [3, 0.5, 0, 0x1f1a18], aqua2: [PLAIN, 0.35, 0, 0x1f8a94],
+    warm: [PLAIN, 0.6, 0, 0xffdca4, 1], lampin: [PLAIN, 0.6, 0, 0xd8a868, 1], shade2: [PLAIN, 0.4, 0, 0xc8481a, 1], shade3: [PLAIN, 0.4, 0, 0xd99a20, 1], shade4: [PLAIN, 0.4, 0, 0x2f7f6a, 1], flame: [PLAIN, 0.6, 0, 0xff8a2a, 1], coal: [8, 0.95, 0, 0x8a2408, 1], char: [PLAIN, 0.9, 0, 0x4a2c16],
+    tin0: [PLAIN, 0.3, 0, 0x1f5a3c], tin1: [PLAIN, 0.3, 0, 0x8e2420], tin2: [PLAIN, 0.3, 0, 0xc08a2a], tea: [PLAIN, 0.2, 0, 0xa8622c], coffee2: [PLAIN, 0.4, 0, 0x7a4a26], curry: [PLAIN, 0.45, 0, 0x7a3a14], foil: [BRUSHED, 0.25, 0.9, 0xe4e6e8], bun: [3, 0.8, 0, 0xc08a48], durrie: [DHURRIE, 0.95, 0, 0xffffff],
+    spice0: [3, 0.95, 0, 0xd8960c], spice1: [3, 0.95, 0, 0xa3200c], spice2: [3, 0.95, 0, 0x9a8442], spice3: [3, 0.95, 0, 0xf0e8d2], spice4: [3, 0.95, 0, 0xd07a22], spice5: [3, 0.95, 0, 0x5b3216], sweet0: [3, 0.6, 0, 0xea9a16], sweet1: [3, 0.7, 0, 0xf3e6c8], sweet2: [PLAIN, 0.15, 0, 0x6a2610], sweet3: [3, 0.7, 0, 0x9fb45c], sweet4: [PLAIN, 0.15, 0, 0xe87f0c], sweet5: [3, 0.7, 0, 0x5a2e18]
   };
+  // the cloths of a shop, each a name of its own so one shelf shows many (silks, printed cottons, tie-dyes, phulkari, plain cottons), and glass bangles: their colours come below with the other SETS
+  var JEWEL = [0x8a1230, 0x0f6074, 0xcf9216, 0x155c38, 0xb21c64, 0x21389a, 0xc93e1e, 0x5c2674, 0xd42e78, 0x6a961f, 0xeadcc0, 0x231c28, 0x1c9a9a, 0xdf7050], MILD = [0xe9dfca, 0x4f7f9c, 0xc56a4a, 0x7f9a6a, 0xd9b25a, 0x8c5a7a, 0xb8c6cc, 0x3b4f6e, 0xe0a6a0, 0x6f8f8a, 0xf2efe6];
+  function many(n, k, e, f) { for (var i = 0; i < n; i++) LOOK[k + i] = e.concat([f(i, 0)]); }
+  many(8, "silk", [SILK, 0.42, 0], function () { return 0x8a1230; }); many(6, "cot", [BUTA, 0.88, 0], function () { return 0xffffff; }); many(4, "tie", [TIED, 0.7, 0], function () { return 0xc93e1e; }); many(4, "phul", [PHUL, 0.72, 0], function () { return 0xffffff; }); many(6, "pln", [WEAVE, 0.88, 0], function () { return 0xe9dfca; }); many(6, "bang", [PLAIN, 0.1, 0], function () { return 0xb5122f; });
   var KEYS = Object.keys(LOOK), KI = {}; KEYS.forEach(function (k, i) { KI[k] = i; });
   // the variants: woods, laminates, sofa cloths, bed prints, curtains, rugs…
   var SETS = {
@@ -51,6 +60,11 @@ LVS.Fittings = (function () {
     curt: [[0xffffff, LEAFY], [0xb4633f, WEAVE], [0xffffff, STRIPE], [0x4f7480, WEAVE], [0xffffff, BUTA], [0xcfb079, WEAVE]], towel: [0x3f7f86, 0xb0503f, 0xd2a548, 0x5b6f95], towel2: [0xe7d9c4, 0xd9e0e2, 0xe9cfc4, 0xf0efe9],
     colour: [0x2e6fae, 0xb5322f, 0x2f8a55, 0xd08a1e], granite: [0x3a3a3c, 0x6b5b52, 0x35463d, 0x8b8886], glaze2: [0xf4f5f2, 0xf4f5f2, 0xe9e2d2, 0xd6e3e6], persian: [[0xffffff, PERSIAN], [0xffffff, DHURRIE], [0xb8c6d8, PERSIAN], [0xd9c2b0, DHURRIE]], gloss: [0xf0f1f1, 0xb9bec2, 0x8c2630, 0x2b2e33], leather: [0x26221f, 0x3b2a20, 0x1f2a38], shade: [0xf6e3bd, 0xf2d3a4, 0xf4eee0], clay: [0xa8593a, 0xd9d4c8, 0x5d6b66]
   };
+  (function () {
+    var i, C = [[0xffffff, BUTA], [0xffffff, INDIGO], [0xffffff, JAAL], [0xffffff, LEAFY], [0xffffff, AJRAKH], [0xffd2c4, INDIGO], [0xf2dcb0, BUTA], [0xd8f0dc, LEAFY]], F = [[0xffffff, PHUL], [0xffffff, PHUL2], [0xffc6dc, PHUL], [0xd8e4ff, PHUL2], [0xffe6b8, PHUL2]], N = [0xb5122f, 0x127a4a, 0x1f4fb0, 0xd58a0e, 0xc22a80, 0x5f2a8a, 0x18969a, 0xe0562a];
+    function set(k, L, a, b) { var o = [], j; for (j = 0; j < L.length; j++) o.push(L[(i * a + j * b) % L.length]); SETS[k + i] = o; }
+    for (i = 0; i < 8; i++) set("silk", JEWEL, 5, 3); for (i = 0; i < 6; i++) { set("cot", C, 1, 3); set("pln", MILD, 3, 2); set("bang", N, 1, 3); } for (i = 0; i < 4; i++) { set("tie", JEWEL, 3, 5); set("phul", F, 1, 2); }
+  })();
   function lin(h) { var o = []; [16, 8, 0].forEach(function (s) { o.push(Math.pow(((h >> s) & 255) / 255, 2.2)); }); return o; }
   function look(k, v) { var L = LOOK[k], S = SETS[k], c = L[3], m = L[0]; if (S) { c = S[((v % S.length) + S.length) % S.length]; if (Array.isArray(c)) { m = c[1]; c = c[0]; } } return { c: lin(c), m: m, r: L[1], e: L[2], s: L[4] === 1 ? 1 : 0, a: L[4] === 2 ? L[5] : 1 }; }
 
@@ -96,7 +110,22 @@ LVS.Fittings = (function () {
       function () { var f = drawn(function (g) {     // glazed tiles, one in four patterned
         g.fillStyle = "#cfc9bb"; g.fillRect(0, 0, S, S); for (var i = 0; i < 4; i++) { var x = (i % 2) * 128, y = (i >> 1) * 128, q = i === 1 || i === 2; g.fillStyle = q ? "#dfe7e4" : "#f2f0e8"; g.fillRect(x + 2, y + 2, 124, 124); if (q) { g.save(); g.translate(x + 64, y + 64); g.strokeStyle = "#3f6f80"; g.lineWidth = 5; [[-62, -62], [62, -62], [62, 62], [-62, 62]].forEach(function (p) { g.save(); g.beginPath(); g.rect(-61, -61, 122, 122); g.clip(); g.beginPath(); g.arc(p[0], p[1], 40, 0, 7); g.stroke(); g.restore(); }); flower(g, 34, 8, "#3f6f80", "#d79a4a"); g.restore(); } } }); return f(); },
       function () { return pixels(function (u, v) {       // plain glazed tiles, each a shade of its own
-        var x = u * 2 % 1, y = v * 2 % 1, e = min(min(x, 1 - x), min(y, 1 - y)), q = k(Math.floor(u * 2) * 3 + 1, Math.floor(v * 2) * 5 + 2, 64, 64), l = 0.705 + 0.02 * (q - 0.5) + 0.02 * (n(u * 6, v * 6, 6, 6) - 0.5); return e < 0.014 ? [0.53, 0.52, 0.5] : [l, l, l]; }); }
+        var x = u * 2 % 1, y = v * 2 % 1, e = min(min(x, 1 - x), min(y, 1 - y)), q = k(Math.floor(u * 2) * 3 + 1, Math.floor(v * 2) * 5 + 2, 64, 64), l = 0.705 + 0.02 * (q - 0.5) + 0.02 * (n(u * 6, v * 6, 6, 6) - 0.5); return e < 0.014 ? [0.53, 0.52, 0.5] : [l, l, l]; }); },
+      function () { return pixels(function (u, v) {       // silk: fine threads that catch the light, small woven sprigs a shade brighter
+        var x = u * 4, y = v * 4, a = (Math.floor(y) & 1) * 0.5, dx = (x + a) % 1 - 0.5, dy = y % 1 - 0.5, q = Math.atan2(dy, dx), r = Math.hypot(dx, dy), p = r < 0.05 ? 1 : r < 0.1 + 0.06 * cos(q * 5) ? 0.8 : 0, t = 0.018 * sin(v * 128 * TAU) + 0.03 * (n(u * 64, v * 4, 64, 4) - 0.5), l = 0.66 + t + 0.03 * (m(u * 5, v * 5, 5, 5) - 0.5) + 0.3 * p; return [l, l, l * (p ? 0.86 : 1)]; }); },
+      drawn(function (g) {                         // zari: gold brocade on maroon, a row of mangoes between two bands
+        g.fillStyle = "#a8781e"; g.fillRect(0, 0, S, S); g.fillStyle = "#5e1220"; g.fillRect(44, 0, 168, S); g.fillStyle = "#f0cf78"; [8, 28, 44, 206, 222, 240].forEach(function (x) { g.fillRect(x, 0, 6, S); }); for (var i = 0; i < 16; i++) { g.fillStyle = "#e3b84e"; g.beginPath(); g.moveTo(14, i * 16); g.lineTo(28, i * 16 + 8); g.lineTo(14, i * 16 + 16); g.fill(); g.beginPath(); g.moveTo(240, i * 16); g.lineTo(228, i * 16 + 8); g.lineTo(240, i * 16 + 16); g.fill(); }
+        [0, 1].forEach(function (j) { tiled(g, 128, 64 + j * 128, function (h) { h.scale(j ? -1 : 1, 1); buta(h, 1.9, "#e9bf58", "#7a1a28", "#f6de98"); }); }); for (i = 0; i < 10; i++) tiled(g, 62 + (i % 2) * 132, i * 25.6 + 8, function (h) { flower(h, 9, 6, "#e9bf58", "#f6de98"); }); }),
+      drawn(function (g) {                         // phulkari, the whole cloth worked: lozenges of floss silk, laid in lines
+        g.fillStyle = "#7a1c1e"; g.fillRect(0, 0, S, S); var C = ["#f0a41e", "#e8e0c8", "#d6336c", "#f0a41e", "#3f8a4a", "#e2571e"]; for (var i = 0; i < 4; i++) for (var j = 0; j < 8; j++) { var k = 0; [30, 21, 11].forEach(function (w) { tiled(g, i * 64 + (j % 2) * 32, j * 32, function (h) { h.fillStyle = C[(i + j * 2 + k * 2 + (j >> 1)) % 6]; h.beginPath(); h.moveTo(-w, 0); h.lineTo(0, -w); h.lineTo(w, 0); h.lineTo(0, w); h.fill(); if (k === 2) { h.fillStyle = "#7a1c1e"; h.fillRect(-3, -3, 6, 6); } }); k++; }); }
+        g.globalAlpha = 0.17; for (i = 0; i < 128; i++) { g.fillStyle = i % 2 ? "#3a0c0c" : "#fff4d8"; g.fillRect(0, i * 2, S, 1); } g.globalAlpha = 1; }),
+      drawn(function (g) {                         // phulkari with flowers and wheat ears on madder
+        g.fillStyle = "#a52420"; g.fillRect(0, 0, S, S); [[64, 64], [192, 192]].forEach(function (q, i) { tiled(g, q[0], q[1], function (h) { flower(h, 52, 8, i ? "#f2b02a" : "#e84a86", "#f4ead0"); flower(h, 30, 8, i ? "#e84a86" : "#f2b02a", "#2f7a44"); }); }); [[192, 64], [64, 192]].forEach(function (q, i) { tiled(g, q[0], q[1], function (h) { for (var a = 0; a < 4; a++) { h.save(); h.rotate(a * PI / 2 + PI / 4); leafAt(h, 0, 44, "#f4ead0"); h.translate(0, -12); leafAt(h, 0.7, 26, "#3f8a4a"); leafAt(h, -0.7, 26, "#3f8a4a"); h.restore(); } flower(h, 15, 6, "#f2b02a", "#a52420"); }); }); for (var j = 0; j < 8; j++) { tiled(g, j * 32 + 16, 0, function (h) { h.fillStyle = "#f2b02a"; h.fillRect(-5, -5, 10, 10); }); tiled(g, 0, j * 32 + 16, function (h) { h.fillStyle = "#f4ead0"; h.fillRect(-4, -4, 8, 8); }); }
+        g.globalAlpha = 0.15; for (j = 0; j < 128; j++) { g.fillStyle = j % 2 ? "#3a0c0c" : "#fff4d8"; g.fillRect(j * 2, 0, 1, S); } g.globalAlpha = 1; }),
+      drawn(function (g) {                         // indigo and white, printed by hand: sprigs in rows, a vine between
+        g.fillStyle = "#e9e6da"; g.fillRect(0, 0, S, S); for (var j = 0; j < 4; j++) for (var i = 0; i < 4; i++) tiled(g, i * 64 + (j % 2) * 32 + 16, j * 64 + 32, function (h) { h.strokeStyle = "#25437c"; h.lineWidth = 2.5; h.beginPath(); h.moveTo(0, 22); h.quadraticCurveTo(4, 8, 0, -4); h.stroke(); leafAt(h, 1, 20, "#25437c"); leafAt(h, -1, 20, "#3a63a4"); h.translate(0, -10); flower(h, 12, 7, "#25437c", "#c8452e"); }); for (j = 0; j < 4; j++) for (i = 0; i < 16; i++) { g.fillStyle = "#3a63a4"; g.beginPath(); g.arc(i * 16 + 8, j * 64 + 3 * sin(i * PI / 2), 2.6, 0, 7); g.fill(); } }),
+      function () { return pixels(function (u, v) {       // tied and dyed: rings of small pale dots
+        var x = u * 16, y = v * 16, i = Math.floor(x), j = Math.floor(y), dx = x - i - 0.5, dy = y - j - 0.5, r = Math.hypot(dx, dy), cx = (i % 8) - 3.5, cy = (j % 8) - 3.5, R0 = Math.hypot(cx, cy), on = R0 < 1 || R0 > 2 && R0 < 3.1 || i % 8 === 0 && j % 8 === 0, l = 0.63 + 0.07 * (n(u * 6, v * 6, 6, 6) - 0.5), p = on ? smooth(0.36, 0.26, r) * (1 - 0.7 * smooth(0.12, 0.05, r)) : 0; return [l + (0.99 - l) * p, l + (0.95 - l) * p, l + (0.8 - l) * p]; }); }
     ];
   }
   function printTex() {
@@ -708,7 +737,7 @@ LVS.Fittings = (function () {
     }).catch(function () { });
   }
   function ready() {
-    if (going) return going; return (going = start().then(function () { return Promise.all(Object.keys(SCAN).map(scan)); }).then(function () { return Object.keys(B).reduce(function (p, n) { return p.then(function () { for (var g = 0; g < min(B[n].n, 2); g++) piece(n, g); return rest(4); }); }, Promise.resolve()); }).then(function () { return true; }));
+    if (going) return going; return (going = start().then(function () { return Promise.all(Object.keys(SCAN).map(scan)); }).then(function () { return Object.keys(B).filter(function (n) { return !B[n].later; }).reduce(function (p, n) { return p.then(function () { for (var g = 0; g < min(B[n].n, 2); g++) piece(n, g); return rest(4); }); }, Promise.resolve()); }).then(function () { return true; }));
   }
 
   /* ---------------- all the pieces in rows, to look at (from the console: LVS.Fittings._gallery()) ---------------- */
@@ -719,7 +748,9 @@ LVS.Fittings = (function () {
     L.push({ name: "doormat", x: x, y: y, z: z + 50 }); show = place(L, x, z); show.position.set(x, 0, z); scene.add(show); show.userData.where = where; return show;
   }
 
-  var NAMES = {}; Object.keys(B).forEach(function (n) { var b = B[n]; NAMES[n] = { w: b.w, d: b.d, h: b.h, wall: b.wall, solid: b.solid }; if (b.y !== undefined) NAMES[n].y = b.y; });
+  var NAMES = {}; function name(n) { var b = B[n]; NAMES[n] = { w: b.w, d: b.d, h: b.h, wall: b.wall, solid: b.solid }; if (b.y !== undefined) NAMES[n].y = b.y; } Object.keys(B).forEach(name);
+  // more pieces, from a file of their own: f(def, the small things used in many places)
+  function extend(f) { var old = Object.keys(B); f(def, { rng: rng, lab: lab, jar: jar, pot: pot, book: book, legs: legs, SPINES: SPINES }); Object.keys(B).forEach(function (n) { if (old.indexOf(n) < 0) { B[n].later = true; name(n); } }); }
   NAMES.shower.blocks = [{ odd: true, x0: -0.47, x1: -0.43, z0: 0.02, z1: 0.89, h: 2 }];      // the glass screen of its odd variants, for whoever sets out walls to bump into
-  return { NAMES: NAMES, place: place, batch: batch, matrix: matrix, ready: ready, tris: function (n, v) { return piece(n, shapeOf(n, v | 0)).tris; }, _gallery: gallery, _scans: scans };
+  return { NAMES: NAMES, extend: extend, place: place, batch: batch, matrix: matrix, ready: ready, tris: function (n, v) { return piece(n, shapeOf(n, v | 0)).tris; }, _gallery: gallery, _scans: scans };
 })();
