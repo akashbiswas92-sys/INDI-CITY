@@ -853,11 +853,12 @@ LVS.Cast = (function () {
   /* ---------------- living a resident's day: goals ---------------- */
   var GOAL = { sleep: "Go to bed", nap: "Have a nap", bath: "Have a bath", wash: "Wash up", cook: "Cook for the family", eat: "Eat with the family",
     tv: "Relax at home", study: "Do your homework", idle: "Be at home", school: "Go to school", park: "Take a walk in the park", play: "Play in the park" };
-  // the same for someone of a real place: their own words for their work, the seafront for the park
-  var GOAL_LOC = { park: "Take a walk on the seafront", play: "Go out and play", errand: "Go to the market", visit: "Visit friends" };
+  // the same for someone of a real place: their own words for their work, the place's own for the walk
+  var GOAL_LOC = { play: "Go out and play", errand: "Go to the market", visit: "Visit friends" };
   function goalLoc(R, a) {
     if (a === "work") return "Go to work: " + (R.job.place.label || R.job.what);
     if (a === "school") { var sc = LVS.Locals.placesFor(R).filter(function (q) { return q.kind === "school"; })[0]; return "Go to " + (sc ? sc.label : "school"); }
+    if (a === "park") return "Take a walk " + R.loc.walk;
     return GOAL_LOC[a] || GOAL[a] || "Be at home";
   }
   function goalText(R) {

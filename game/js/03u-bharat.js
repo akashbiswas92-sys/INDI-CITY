@@ -239,6 +239,8 @@ LVS.Bharat = (function () {
 
   async function build(P, plaster) {
     var D = P.data, key = P.key, S = STYLE[key], G = P.group, PH = LVS.Physics, R = rng(4242);
+    // an empty shop the residents' data has a use for (js/06db-localsdata.js: use, sign)
+    var LD = LVS.LocalsData && LVS.LocalsData[key]; if (LD) Object.keys(LD.places).forEach(function (k) { var q = LD.places[k]; if (q.use) D.b.forEach(function (B) { if (!B[9] && LVS.Objects.bid(key, B) === q.rec) { B[9] = q.use; B[10] = q.sign; } }); });
     var y = function (x, z) { return landY(P, x, z); }, yp = function (x, z) { return landY(P, x, z) + 0.12; };
     // the surface map: what's underfoot, and the picture on the map
     var c = cv(1600, 1600), g = c.getContext("2d", { willReadFrequently: true });
@@ -272,7 +274,7 @@ LVS.Bharat = (function () {
     var FT = LVS.Fronts, FR = FT && FT.wants(key) ? await FT.begin(P) : null;      // (this city's own fronts: js/03ya-fronts.js)
     var up = FR ? [] : UPPER[key].map(function (f, i) { return front(31 + i * 7, f, plaster); }), shop = FR ? null : front(77, shopFront(key), plaster), plain = FR ? null : front(91, plainFloor, plaster), roof = scan("plaster", 6, 0xffffff, "assets/city/", 2);
     P.lit = FR ? [] : up.concat([shop, plain]);
-    P.lit.forEach(function (m) { P.own.push(m, m.map, m.normalMap, m.emissiveMap); });
+    P.lit.forEach(function (m) { P.own.push(m, m.map, m.normalMap, m.emissiveMap, m.roughnessMap); });
     var mats = FR ? [roof, roof, roof, roof, roof] : up.concat([shop, plain, roof]), tiles = {}, tanks = [], leaves = [], SB = new Buf(), col = new THREE.Color(), rc = new THREE.Color(S.roof).multiplyScalar(0.75), LM = P.landmarks = { spires: [] };
     var tajHi = LVS.Taj ? LVS.Taj.level(D.b, y) : 0;      // (its three buildings share one ground floor)
     for (var bi = 0; bi < D.b.length; bi++) {

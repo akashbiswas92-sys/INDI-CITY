@@ -156,7 +156,7 @@ LVS.Daily = (function () {
       if (/counter|teller|display/.test(it.kind) && !k) { var q0 = it.W(0, 0.35); pushed.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); R.posts.push(pushed[pushed.length - 1]); }
       else if (/desk|office/.test(it.kind) && d[2]) { q0 = it.W(d[2][0], d[2][1]); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + d[2][2], k: k, kind: it.kind, sit: true }); }
       else if (/^board/.test(it.kind)) { q0 = it.W(-0.75, d[1] + 0.4); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw, k: k, kind: it.kind, sit: false }); }
-      else if (it.kind === "bench2" && d[2]) [d[2], d[3]].forEach(function (e) { if (!e) return; var q = it.W(e[0], e[1]); R.seats.push({ x: q[0], z: q[1], y: A.y, yaw: w.yaw + e[2], k: k, kind: it.kind, sit: true, h: d[3] ? 0.41 : 0.45, cls: it.cls || 0 }); });
+      else if (it.kind === "bench2" && d[2]) [d[2], d[3]].forEach(function (e) { if (!e) return; var q = it.W(e[0] * e, e[1]); R.seats.push({ x: q[0], z: q[1], y: A.y, yaw: w.yaw + e[2], k: k, kind: it.kind, sit: true, h: d[3] ? 0.41 : 0.45, cls: it.cls || 0 }); });
       else if (it.kind === "stove") { q0 = it.W(0, d[1] + 0.35); R.posts.push({ x: q0[0], z: q0[1], y: A.y, yaw: w.yaw + Math.PI, k: k, kind: it.kind, sit: false }); }
     });
     if (cls.length) LVS.Classes.seat(R, k, R.seats.filter(function (q) { return q.k === k; }));

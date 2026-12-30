@@ -32,8 +32,8 @@ LVS.LocalsNav = (function () {
 
   /* ================= the footpaths ================= */
   var net = null;
-  function street(json) {
-    if (!json || json.v !== 1 || !json.nodes || !json.edges) return false; if (net && net.json === json) return true;
+  function street(json) {                          // null: none (another place, whose own aren't here yet)
+    if (!json) net = null; if (!json || json.v !== 1 || !json.nodes || !json.edges) return false; if (net && net.json === json) return true;
     var n = json.nodes.length / 2, X = new Float64Array(n), Z = new Float64Array(n), L = [], E = [], i, a, b; for (i = 0; i < n; i++) { X[i] = json.nodes[i * 2] / 10; Z[i] = json.nodes[i * 2 + 1] / 10; L.push([]); }
     for (i = 0; i + 2 < json.edges.length; i += 3) { a = json.edges[i]; b = json.edges[i + 1]; if (a < 0 || b < 0 || a >= n || b >= n || a === b) continue; var e = [a, b, !!json.edges[i + 2], Math.hypot(X[a] - X[b], Z[a] - Z[b])]; L[a].push([b, e[3], e[2]]); L[b].push([a, e[3], e[2]]); E.push(e); }
     net = { json: json, n: n, X: X, Z: Z, L: L, E: E, doors: json.doors || {}, len: json.len || {}, memo: new Map(), tag: [], D: new Float64Array(n + 2), from: new Int32Array(n + 2) }; return true;
