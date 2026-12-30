@@ -456,14 +456,18 @@ LVS.Locals = (function () {
   function comesOutOf(R) {
     var G = R.group, b = null; if (G && G.lead === R && G.all) G.all.forEach(function (M) { var q = M !== R && M.trip2, g = q && q.legs.filter(function (e) { return e.t === "out"; })[0]; if (g && g.a && g.a.doors && hyp(g.a.doors[0].x - R.x, g.a.doors[0].z - R.z) < 9) b = g.a; }); return b;
   }
-  // … and whoever walks home with somebody takes the same way: from where they are over to it, if nothing stands in between.
-  // → its points; null: a way of their own; "wait": theirs isn't found yet
+  // … and whoever walks with somebody takes the same way: from where they are over to it, if nothing stands in between, or out of the
+  // same door; and at its end over to their own place. → its points; null: a way of their own; "wait": theirs isn't found yet
   function theirWay(R, g) {
-    var G = R.group, L = G && G.lead, q = L && L !== R && L.plKey === R.plKey && L.trip2, e = q && q.legs[q.i], i, k, d, b = 0, bd = 1e9, p, n; if (!e || e.t !== "out" || g.a !== "me" || !g.b.id || e.b.id !== g.b.id || hyp(L.x - R.x, L.z - R.z) > 25) return null;
+    var G = R.group, L = G && G.lead, q = L && L !== R && L.plKey === R.plKey && L.trip2, e = q && q.legs[q.i], i, k, d, b = 0, bd = 1e9, p, n, own = g.b === "end", door = g.a !== "me";
+    if (!e || e.t !== "out" || (own ? e.b !== "end" || hyp(L.T.x - R.T.x, L.T.z - R.T.z) > 25 : !g.b.id || e.b.id !== g.b.id) || (door ? e.a !== g.a : hyp(L.x - R.x, L.z - R.z) > 25)) return null;
     if (!e.pts) return (g.wait = (g.wait || 0) + 1) < 30 ? "wait" : null;
-    on(e, e.d); k = O.i; p = [{ x: O.x, z: O.z }].concat(e.pts.slice(k)); for (i = 0; i < Math.min(p.length, 10); i++) { d = hyp(p[i].x - R.x, p[i].z - R.z) + i * 0.5; if (d < bd) { bd = d; b = i; } }
-    d = hyp(p[b].x - R.x, p[b].z - R.z); n = Math.ceil(d / 0.4); for (i = 1; i < n; i++) { var x = R.x + (p[b].x - R.x) * i / n, z = R.z + (p[b].z - R.z) * i / n; if (LVS.Physics.resolveCircle(x, z, 0.22).hit || LVS.Bharat.ground(x, z) === null) return null; }
-    return [{ x: R.x, z: R.z }].concat(p.slice(b));
+    if (door) p = e.pts.slice(); else {
+      on(e, e.d); k = O.i; p = [{ x: O.x, z: O.z }].concat(e.pts.slice(k)); for (i = 0; i < Math.min(p.length, 10); i++) { d = hyp(p[i].x - R.x, p[i].z - R.z) + i * 0.5; if (d < bd) { bd = d; b = i; } }
+      if (!clear(R.x, R.z, p[b].x, p[b].z)) return null; p = [{ x: R.x, z: R.z }].concat(p.slice(b)); }
+    if (!own) return p;
+    for (bd = 1e9, n = p.length - 1, i = n; i > 0 && i > n - 12 && !(i < n && p[i + 1].cross); i--) { d = hyp(p[i].x - R.T.x, p[i].z - R.T.z) + (n - i) * 0.5; if (d < bd && clear(p[i].x, p[i].z, R.T.x, R.T.z)) { bd = d; b = i; } }
+    return bd < 1e9 ? p.slice(0, b + 1).concat([{ x: R.T.x, z: R.T.z }]) : null;
   }
   // who goes with somebody goes the way they go: from where that one set out (the shortest way from a few metres off may be round the other side of the block)
   function sideBySide(R, g) { var G = R.group, f = G && G.lead !== R && g.a === "me" && G.from; return f && hyp(f.x - R.x, f.z - R.z) < 25 ? f : null; }
@@ -504,7 +508,7 @@ LVS.Locals = (function () {
   }
   function walk(R, dt) {
     var q = R.trip2, T = R.T, g = q.legs[q.i], G = R.group, L = G && G.lead, seen = !R.hidden, x0 = R.x, z0 = R.z, v; R.vx = R.vz = 0; R.crossing = false;
-    if (!g) { finish(R); return; } if (g.rec && g.pts && !open(g.rec)) { g.pts = null; g.c = null; if (seen) { hide(R); seen = false; } } if (q.wait > 0) { q.wait -= dt; if (seen) { R.v = 0; return; } }
+    if (!g) { finish(R); return; } if (g.rec && g.pts && !open(g.rec)) { g.pts = null; g.c = null; if (seen) { hide(R); seen = false; } } if (q.wait > 0) { q.wait -= dt; if (seen && !mayHurry(R)) { R.v = 0; return; } }
     if (!g.pts) { g.s = chart(R, g); if (g.s === "ok") q.pts = g.pts; }
     if (L && L !== R && small(R) && seen && (L.talk || L.ctl || L.gest || L.played)) { R.v = 0; if (L.played && !R.sees && st.elapsed - R.seenT > 0.5) begin(R, R.act, true); return; }      // (they wait by whoever they walk with)
     if (L && L !== R && !(L.group && L.group.all === G.all)) L = null;      // (whoever took them has gone on somewhere else: the last steps they go by themselves)
