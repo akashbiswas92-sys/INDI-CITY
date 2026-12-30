@@ -1232,7 +1232,7 @@ Make a move do things. 🎛 Studios → 🤝 Action Studio, or right inside 🎬
   take them to a bed on the big ward. Nearly two minutes later they get up and go on with their day. It takes one
   patient at a time; others wait their turn. Someone too far from any road, or on an island, gets up by themselves.
   In the real places (Colaba, Jaipur, Varanasi, Amritsar; `js/06zd-emsplace.js`) it comes along the place's own roads
-  from where you cannot see it: cars pull over for the siren, the crew wheels the stretcher over the footpaths, up to
+  from where you cannot see it: cars pull over for the siren, or squeeze aside if it is wedged in, the crew wheels the stretcher over the footpaths, up to
   170 m, and it drives off out of sight. A resident is then "at the hospital" for three hours (the list and their family
   say so) and comes home. Where no road is near enough (the lanes and ghats of Varanasi) a resident or passer-by comes
   over and helps them up. Your car can knock down grown-up passers-by of the street too. Leave the place midway, and
