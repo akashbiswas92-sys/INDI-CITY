@@ -180,10 +180,11 @@ FACTS = {
  "New India Assurance": (("Cooperage",), 0, "office"), "Campion School": (("Cooperage",), 5, "school"), "Holy Name High School": (("Convent",), 0, "school"), "Eucharistic Congress Building": (("Convent",), 0, "office"),
  "Metro House": (CAUSEWAY, 4, ""), "Holland House": (CAUSEWAY, 0, ""), "Cafe Leopold": (CAUSEWAY, 0, "cafe"), "Wesley Church ( C.N.I )": (CAUSEWAY, 0, ""), "Cusrow Baug": (CAUSEWAY, 0, ""), "Donald House": (CAUSEWAY, 0, "food"), "Rahim Mansion - I": (CAUSEWAY, 0, ""), "Rahim Mansion - II": (CAUSEWAY, 0, "food"), "Kulsum Terrace": (CAUSEWAY, 0, ""), "Cafe Churchill": (CAUSEWAY, 0, "cafe"),
  "Fosbery House 1921": (MERRY, 4, ""), "Churchill Chambers": (MERRY, 4, ""), "Hotel Diplomat": (MERRY, 4, "hotel"), "Sargent House": (("Allana",), 4, ""), "Hotel Ascot": (("Garden",), 4, "hotel"), "Sea Palace Hotel": (STRAND, 4, "hotel"), "Evelyn House": (STRAND, 0, ""), "Electric House": (("BEST",), 0, "office"),
+ "government schoool manak chowk": ((), 0, "school"),      # (Jaipur: the map puts a jeweller's in it, its own name says what it is)
  "Hotel Kishan Aga Beg's": ((), 0, "hotel"), "Hotel Oliver": ((), 0, "hotel"), "Hotel Prosser's": ((), 0, "hotel"), "Northcote Nursing Home": ((), 0, "health"), "Colaba Police Colony": ((), 0, "flats"), "Merry Weather Pumping Station": ((), 1, "") }
 # (and where the name of the street is not enough: the spot on the outline)
 SPOT = {"Regal Cinema": (-4,-254), "Majestic Aamdaar Niwas": (-63,-220), "Indian Mercantile Mansion": (-72,-285.5), "Department of Atomic Energy": (172,-136), "Holy Name High School": (-182,-65)}
-fact = lambda name, b: FACTS.get((b.get("names") or {}).get("primary") or "") if name == "mumbai" else None
+fact = lambda name, b: FACTS.get((b.get("names") or {}).get("primary") or "") if name in ("mumbai", "jaipur") else None
 ONLY = sys.argv[3:]
 for name, cfg in AREAS.items():
     if ONLY and name not in ONLY: continue

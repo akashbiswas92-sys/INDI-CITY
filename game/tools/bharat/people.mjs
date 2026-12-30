@@ -124,7 +124,8 @@ function bake(A, V) {
   function lay(p, plain) {
     let was = add(...p[0]); const ends = [was]; for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], l = hyp(a[0] - b[0], a[1] - b[1]) || 1e-6, runs = []; if (!plain) { let s = -1, e = 0; along(a, b, (x, z, m) => { if (road(x, z)) { if (s < 0) s = m; e = m; } else if (s >= 0 && m - e > 0.7) { if (e - s > 2.4) runs.push([s, e]); s = -1; } }); if (s >= 0 && e - s > 2.4) runs.push([s, e]); }
       const cut = []; let at = 0; runs.forEach(([s, e]) => { s = Math.max(0, s - 0.45); e = Math.min(l, e + 0.45); if (s < 1) s = 0; if (l - e < 1) e = l; cut.push([at, s, 0], [s, e, 1]); at = e; }); cut.push([at, l, 0]);
-      cut.forEach(([s, e, c]) => { if (e - s < 0.05) return; const n = c ? 1 : Math.ceil((e - s) / 11); for (let k = 1; k <= n; k++) { const m = s + (e - s) * k / n, v = add(a[0] + (b[0] - a[0]) * m / l, a[1] + (b[1] - a[1]) * m / l); tie(was, v, c); was = v; ends.push(v); } }); } return ends;
+      cut.forEach(([s, e, c]) => { if (e - s < 0.05) return; const n = Math.ceil((e - s) / (c ? 24 : 11));      // (a very wide street in two goes, with a stop at the middle)
+        for (let k = 1; k <= n; k++) { const m = s + (e - s) * k / n, v = add(a[0] + (b[0] - a[0]) * m / l, a[1] + (b[1] - a[1]) * m / l); tie(was, v, c); was = v; ends.push(v); } }); } return ends;
   }
   // straight over, not down the middle: its length on the road against the shortest way over from there
   function straight(a, b) { const M = []; along(a, b, (x, z) => { if (road(x, z)) M.push([x, z]); }); if (!M.length) return true; const m = M[M.length >> 1], w = (c, s) => { let r = 0; for (const d of [1, -1]) for (let k = 0.25; k < 15 && road(m[0] + c * k * d, m[1] + s * k * d); k += 0.25) r += 0.25; return r; }; let least = 99; for (let k = 0; k < 16; k++) least = Math.min(least, w(Math.cos(k * Math.PI / 16), Math.sin(k * Math.PI / 16))); return M.length * 0.2 < least * 1.3 + 1; }

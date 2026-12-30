@@ -1507,8 +1507,10 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   the top guest floor: lobby, grand staircase, atrium, dining room, rooms and bathrooms. Check: `node tests/taj.test.cjs`.
 - **👪 Residents** (`js/06db-localsdata.js`, `06dc-localsnav.js`, `06dd-locals.js`, `06de-localsdraw.js`): 16 families, 52 people, live in four
   blocks of Colaba, with flats, beds, work, school, meals and evenings by the sea; 14 families, 51 people, in five houses on the lanes behind
-  the ghats of Varanasi, with a school, a silk weaving shop, stalls and boats, and evenings on the river steps. 👥 Cast lists them: Watch (indoors too), Play, Walk to;
-  away from their place the train takes you there first. They are kept apart from the people of the bayfront: ask `Population.near()`, `folk()` or
+  the ghats of Varanasi, with a school, a silk weaving shop, stalls and boats, and evenings on the river steps; 16 more, 50 people, in five
+  houses of Jaipur's walled city, most by the bazaar and the school, two by the observatory; and in Amritsar 15 families, 49 people, in the lanes north
+  of the garden. 👥 Cast lists them: Watch (indoors too), Play, Walk to;
+  away from their place the train takes you to them first. They are kept apart from the people of the bayfront: ask `Population.near()`, `folk()` or
   `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first. To change who lives where, edit `06db`
   and run `node tools/bharat/people.mjs mumbai <port>` on a served build: it makes their footpaths anew and checks them. People, houses and house
   names are invented. Another place needs an entry in `06db` and a ways file. Amritsar has 15 families, 49 people,
