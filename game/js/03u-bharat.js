@@ -535,17 +535,21 @@ LVS.Bharat = (function () {
     if (P.boats) P.boats.forEach(function (b, k) { b.L.forEach(function (l, i) { DUM.position.set(l[0], Math.sin(t * 1.1 + i * 1.7 + k) * 0.09 * rough, l[2]); DUM.scale.setScalar(l[3]); DUM.rotation.set(Math.sin(t * 0.9 + i) * 0.035 * rough, l[4], Math.sin(t * 0.7 + i * 2) * 0.02 * rough); DUM.updateMatrix(); b.m.setMatrixAt(i, DUM.matrix); }); b.m.instanceMatrix.needsUpdate = true; });
   }
   // the camera stays on this side of the walls in the narrow lanes
-  // watching somebody in a shop, a school or a lobby: from the nearest side with room to see them from
+  // watching somebody in a shop, a school or a lobby, or at a stall with houses close behind it: from the nearest side with room to see them from
   var side = 0, sideTo = 0, sideOf = null, sideN = 0;
+  // how much of the way from (tx, tz) to (x, z) the camera has before a house stands in it
+  function roomTo(tx, ty, tz, x, y, z) {
+    for (var i = 2, n = 10; i <= n; i++) if (LVS.Physics.inPoly(tx + (x - tx) * i / n, tz + (z - tz) * i / n, 0.25, ty + (y - ty) * i / n - landY(cur, tx - cur.ox, tz - cur.oz))) return (i - 1) / n;
+    return 1;
+  }
   function aside(c, tx, ty, tz) {
-    var R = LVS.Locals && LVS.Locals.watched(), W = R && LVS.Interiors.where(), post = R && !W && R.act === "work" && R.state === "stay" && R.pose !== "counter"; if (!W && !post) { sideOf = null; return; } var a0 = Math.atan2(c.x - tx, c.z - tz), l = Math.min(post ? 4 : 2.8, Math.hypot(c.x - tx, c.z - tz)), i, a, m, best = -9, was = sideOf === R;
+    var R = LVS.Locals && LVS.Locals.watched(), W = R && LVS.Interiors.where(), out = R && !W && R.act === "work" && R.state === "stay", post = out && R.pose !== "counter"; if (!W && !out) { sideOf = null; return; } var a0 = Math.atan2(c.x - tx, c.z - tz), l = Math.min(post ? 4 : 2.8, Math.hypot(c.x - tx, c.z - tz)), i, a, m, best = -9, was = sideOf === R;
     if (post) { if (!was) { side = sideTo = Math.atan2(Math.sin(R.yaw + 0.5 - a0), Math.cos(R.yaw + 0.5 - a0)); sideOf = R; } }      // (at a post out of doors, a doorman say: from the front, not through the door behind)
-    else if (!was || (sideN = (sideN + 1) % 15) === 0) { for (i = 0; i < 12; i++) { a = i / 6 * Math.PI; if (a > Math.PI) a -= Math.PI * 2; m = LVS.Interiors.clear(tx, ty, tz, tx + Math.sin(a0 + a) * l, ty + 0.4, tz + Math.cos(a0 + a) * l) * l - Math.abs(a) * 0.25 + (was && Math.abs(a - sideTo) < 0.1 ? 0.4 : 0); if (m > best) { best = m; sideTo = a; } } if (!was) side = sideTo; sideOf = R; }
+    else if (!was || (sideN = (sideN + 1) % 15) === 0) { for (i = 0; i < 12; i++) { a = i / 6 * Math.PI; if (a > Math.PI) a -= Math.PI * 2; m = LVS.Interiors.clear(tx, ty, tz, tx + Math.sin(a0 + a) * l, ty + 0.4, tz + Math.cos(a0 + a) * l) * l * (W ? 1 : roomTo(tx, ty, tz, tx + Math.sin(a0 + a) * l, ty + 0.4, tz + Math.cos(a0 + a) * l)) - Math.abs(a) * 0.25 + (was && Math.abs(a - sideTo) < 0.1 ? 0.4 : 0); if (m > best) { best = m; sideTo = a; } } if (!was) side = sideTo; sideOf = R; }
     a = sideTo - side; side += Math.atan2(Math.sin(a), Math.cos(a)) * 0.1; c.x = tx + Math.sin(a0 + side) * l; c.z = tz + Math.cos(a0 + side) * l; c.y = Math.min(c.y, ty + 0.55);
   }
   function camera(cam, tx, ty, tz) {
-    if (!cur) return; aside(cam.position, tx, ty, tz); var c = cam.position, dx = c.x - tx, dz = c.z - tz, n = 10, k = 1;
-    for (var i = 2; i <= n; i++) { var q = LVS.Physics.inPoly(tx + dx * i / n, tz + dz * i / n, 0.25, ty + (c.y - ty) * i / n - landY(cur, tx - cur.ox, tz - cur.oz)); if (q) { k = (i - 1) / n; break; } }
+    if (!cur) return; aside(cam.position, tx, ty, tz); var c = cam.position, dx = c.x - tx, dz = c.z - tz, k = roomTo(tx, ty, tz, c.x, c.y, c.z);
     var ck = LVS.Interiors.clear(tx, ty, tz, c.x, c.y, c.z); if (ck < 1) k = Math.min(k, Math.max(0.08, ck - 0.06));
     var W = LVS.Interiors.where(); if (W) { var fy = W.base + Math.max(0, Math.floor((ty - 1.45 - W.base + 0.4) / W.fh)) * W.fh; c.y = Math.min(c.y, ty + 1.05, fy + (W.shaft && Math.abs(ty - 1.45 - fy) > 0.25 ? 99 : W.fh - 0.35)); }
     if (k < 1) { c.x = tx + dx * k; c.z = tz + dz * k; if (!W) c.y = Math.max(c.y, ty + 0.5 + (1 - k) * 0.7); }
