@@ -508,7 +508,7 @@ LVS.Locals = (function () {
   }
   function walk(R, dt) {
     var q = R.trip2, T = R.T, g = q.legs[q.i], G = R.group, L = G && G.lead, seen = !R.hidden, x0 = R.x, z0 = R.z, v; R.vx = R.vz = 0; R.crossing = false;
-    if (!g) { finish(R); return; } if (g.rec && g.pts && !open(g.rec)) { g.pts = null; g.c = null; if (seen) { hide(R); seen = false; } } if (q.wait > 0) { q.wait -= dt; if (seen && !mayHurry(R)) { R.v = 0; return; } }
+    if (!g) { finish(R); return; } if (g.rec && g.pts && !open(g.rec)) { g.pts = null; g.c = null; if (seen) { hide(R); seen = false; } } if (q.wait > 0) { q.wait -= dt; v = L && L !== R && g.t === "out" && L.trip2 && L.trip2.legs[L.trip2.i]; if (seen && !(v && v.t === "out" && mayHurry(R))) { R.v = 0; return; } }      // (nobody waits on alone in the street while the one who takes them hurries ahead, unseen)
     if (!g.pts) { g.s = chart(R, g); if (g.s === "ok") q.pts = g.pts; }
     if (L && L !== R && small(R) && seen && (L.talk || L.ctl || L.gest || L.played)) { R.v = 0; if (L.played && !R.sees && st.elapsed - R.seenT > 0.5) begin(R, R.act, true); return; }      // (they wait by whoever they walk with)
     if (L && L !== R && !(L.group && L.group.all === G.all)) L = null;      // (whoever took them has gone on somewhere else: the last steps they go by themselves)

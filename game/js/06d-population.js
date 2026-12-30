@@ -94,7 +94,7 @@ LVS.Population = (function () {
   function refit(R) {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
-    if (KINDS[f] && KINDS[f].cast && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }
+    if (KINDS[f] && (KINDS[f].cast || R.loc) && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }
     if (R.root && KINDS[f].ownBody && !templateSoon(f, R.outfit)) { if (later.indexOf(R) < 0) later.push(R); return false; }      // (their clothes in this size first)
     if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
     R.form = f === R.kind ? null : f;
@@ -1659,7 +1659,7 @@ LVS.Population = (function () {
     if (!frustum) { frustum = new THREE.Frustum(); projM = new THREE.Matrix4(); sph = new THREE.Sphere(new THREE.Vector3(), 1.3); }
     projM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projM);
-    for (var q = 0; q < 2 && queue.length; q++) { try { embody(queue.shift()); } catch (e) { if (window.console) console.warn("Population:", e.message); } }
+    for (var q = 0; q < 2 && queue.length; q++) { try { if (!templateSoon(formOf(queue[0]), queue[0].outfit)) break; } catch (e) { /* embody says so */ } try { embody(queue.shift()); } catch (e) { if (window.console) console.warn("Population:", e.message); } }
     thinkT += dt;
     var think = false;
     if (thinkT > 0.25) { thinkT = 0; think = true; }
