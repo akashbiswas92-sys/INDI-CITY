@@ -573,7 +573,7 @@ LVS.Locals = (function () {
 
   // whom to step round, whom to follow, whom to let pass
   function meet(R, g, lat0) {
-    var L = V.shown, i, o, s = 1, lat = lat0, room = g.t === "out" ? 0.85 : g.t === "free" ? 0.8 : g.t === "up" ? 0.27 : 0.34, p = st.player, stop = null; on(g, Math.min(g.len, g.d + 0.15)); var ux = O.ux, uz = O.uz; if (R.push > 0) return { slow: 0.8, lat: lat0 };
+    var L = V.shown, i, o, s = 1, lat = lat0, room = g.t === "out" ? 0.85 : g.t === "free" ? 0.8 : g.t === "up" ? 0.27 : 0.34, p = st.player, stop = null; on(g, Math.min(g.len, g.d + 0.15)); var ux = O.ux, uz = O.uz; if (R.push > 0) return { slow: 0.8, lat: g.t === "up" ? R.lat : lat0 };      // (on the stairs they keep to the side they are on)
     for (i = 0; i <= L.length; i++) {
       if (i < L.length) { o = L[i]; if (o === R || Math.abs(o.floorY - R.floorY) > 1.2) continue; } else { if (p.inVehicle || watched() || Math.abs(p.y - R.floorY) > 1.2 || p.resident === R) break; o = p; }
       var ex = o.x - R.x, ez = o.z - R.z, e = hyp(ex, ez); if (e > 2.4) continue; var f = ex * ux + ez * uz, h = ex * uz - ez * ux, vx = o.vx || 0, vz = o.vz || 0, same = vx * ux + vz * uz > 0.25; if (f < -0.05 || o.lie) continue;
@@ -615,7 +615,7 @@ LVS.Locals = (function () {
   function clear(x0, z0, x1, z1) { var l = hyp(x1 - x0, z1 - z0), n = Math.ceil(l / 0.4), i, x, z, P = cur; for (i = 1; i <= n; i++) { x = x0 + (x1 - x0) * i / n; z = z0 + (z1 - z0) * i / n; if (LVS.Physics.resolveCircle(x, z, 0.25).hit || LVS.Bharat.ground(x, z) === null) return false; if (P.kind && i > 1 && P.kind[Math.floor((z - P.oz + 400) * 2) * 1600 + Math.floor((x - P.ox + 400) * 2)] === 1) return false; } return true; }
 
   // how close two may come: GAP; one of them squeezing past in a doorway, a hand's breadth; the second time they try (q.hard), right past
-  function gapOf(a, b) { function by(R) { return !(R.push > 0) || !R.trip2 ? GAP : R.trip2.hard > 1 ? 0 : 0.22; } return Math.min(by(a), by(b)); }
+  function gapOf(a, b) { function by(R) { return !(R.push > 0) || !R.trip2 ? GAP : R.trip2.hard > 1 ? 0 : R.trip2.still > 10 ? 0.22 : 0.37; } return Math.min(by(a), by(b)); }
   // too close, however it came about: they shift apart, those who stand still as well (not in a chair, a bed or at their work)
   function apart(dt) {
     for (var L = V.shown, i = 0; i < L.length; i++) for (var a = L[i], j = i + 1; j < L.length; j++) {

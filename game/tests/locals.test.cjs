@@ -24,7 +24,7 @@ let bad = 0; const ok = (v, t, x) => { if (!v) bad++; console.log((v ? "  ok   "
     T.auto = () => { window._hand = false; const f = window._cb; window._cb = null; requestAnimationFrame(f); };
     // n seconds of the game
     T.go = async (n, each) => { const F = Math.round(n * 20); for (let i = 0; i < F; i++) { const f = window._cb; window._cb = null; T.now += 50; const t0 = performance.now(); f(T.now); const ms = performance.now() - t0; if (ms > 60) T.long.push(Math.round(ms)); if (each && each(i) === false) return i / 20; if (i % 8 === 7) await T.wait(0); } return n; };
-    T.stand = (x, z, y) => { const p = st.player; p.x = x; p.z = z; p.y = y === undefined ? LVS.Bharat.ground(x, z) || 0 : y; LVS.Interiors.note(); }; T.at = (x, z) => { const D = LVS.Bharat._cur(); T.stand(D.ox + x, D.oz + z); };
+    T.stand = (x, z, y) => { const p = st.player; p.swim = null; p.x = x; p.z = z; p.y = y === undefined ? LVS.Bharat.ground(x, z) || 0 : y; LVS.Interiors.note(); }; T.at = (x, z) => { const D = LVS.Bharat._cur(); T.stand(D.ox + x, D.oz + z); };
     T.all = () => L.people().filter(R => R.plKey === T.place); T.fams = () => L.families().filter(F => F.members[0].plKey === T.place);      // (those of the other places are elsewhere)
     T.people = () => T.all().filter(R => !R.played); T.name = R => R.first + " (" + R.id + ")"; T.rec = id => L._().recs[id]; T.clock = h => { P.clock.min = h * 60; };
     // where they stand is where their day has them
