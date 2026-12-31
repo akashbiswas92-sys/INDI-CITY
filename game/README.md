@@ -1472,6 +1472,8 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   decide what you stand on and bump into. You can go up the Gateway, Hawa Mahal and the Samrat Yantra.
 - **Weather:** by month and city (rounded averages): clear, cloud, haze, fog, rain, storm, dust. Wet
   roads grip less; the sun follows the latitude and month; gravity is 9.81 (Arcade and Moon too).
+- **Names on signs** are invented (`tools/bharat/names.py`; check: `node tests/names.test.cjs`): no real shop, bank, hotel or private person.
+  `tools/bharat/floors.py` cuts the bare ground out under houses whose floor it would show through. `build.py` runs both.
 - **Another place:** `python tools/bharat/fetch.py GEO`, `python tools/bharat/build.py GEO assets/bharat`,
   then an entry in `PLACES`.
 - **Houses of worship** (`js/03y-temples.js` outside, `js/03z-sacred.js` inside): temples with their own deity
@@ -1504,7 +1506,7 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   use the flats' glass (`LVS.FlatDraw.panes`). The home district keeps its own shops.
 - **🏫 Classrooms** (`js/03zk-classes.js`): schools and colleges have classes on every storey: blackboard, teacher's table, rows of benches,
   charts, and children in class from 10 to 14:30 (figures of the street crowd; the seats of residents are left to them). Check:
-  `node tests/rooms.test.mjs` (hotels, hospitals and schools).
+  `node tests/rooms.test.mjs` (hotels, hospitals and schools). `SPLIT` and `ROOMY` there: walls that make rooms of a wide ground floor.
 - **🍛 Meals** (`js/06df-localsmeals.js`, the mats' places in `06dc-localsnav.js`): residents eat at the table, on a mat on the floor or with
   the plate in the lap, and the plate empties. Check: `node tests/locals.test.cjs eat class` on a served build.
 - **🏨 The grand hotel by the Gateway** (`js/03zg-taj.js`, `03zg-tajkit.js`, `03zg-tajrooms.js`): walk in at the main entrance facing the sea and up to
@@ -1515,6 +1517,8 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   silk weaving shop, stalls and boats. The lanes north of the garden in Amritsar: 15 families, 49 people. 👥 Cast lists them: Watch (indoors
   too), Play, Walk to; away from their place the train takes you to them first. They are kept apart from the people of the bayfront: ask
   `Population.near()`, `folk()` or `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first.
+  - How they look is in `js/06dg-localslook.js`: hair in layers, children's clothes, uniforms, the vests under them, blankets, and the camera, broom or basket
+    of whoever works out of doors. In a holy precinct everybody of the crowd is barefoot, with covered head and without a bag (`03zd`, `03zf`).
   - To change who lives where, edit `06db` (its header explains every field: `about`, `front`, `walk`, `speak` are a place's own words, `reach` how
     far the footpaths go, `holy` the outline of a shrine's precinct where nobody has work, a spot or a way, `use`/`sign` fit out an empty shop,
     `wait` is where grown-ups stand at a school in a narrow lane) and run `node tools/bharat/people.mjs <place> <port>` on a served build: it
@@ -1522,6 +1526,7 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
     People, houses and house names are invented.
   - Check: `npm run locals`, `localspeople`, `localsin`, `node tests/localsnav.test.cjs` and `localsdata.test.cjs`; `PLACE=jaipur`, `varanasi` or
     `amritsar` before `locals`, `localsnav` and `localsdata` takes that place. `localshome`: the bayfront's people live exactly as before.
+    `takeover`: you become somebody the ambulance's people are carrying.
 - **🏖 Sand** (`js/03zf-sand.js`): how the beaches look and behave: feet sink, walking is slower, footprints and tyre tracks stay until a
   wave or time takes them, wheels lose grip, balls stop. Check: `node tests/sand.test.cjs`.
 - **🌊 Mumbai Bayfront** (`js/03yd-bayfront.js`, `03ye-homes.js`, `03yf-seatraffic.js`): the home seafront's fronts, homes of 1 RK to 4 BHK
