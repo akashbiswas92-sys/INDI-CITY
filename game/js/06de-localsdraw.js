@@ -23,7 +23,7 @@
 window.LVS = window.LVS || {};
 
 LVS.LocalsDraw = (function () {
-  var st = null, Pop = null, CAP = { low: 6, medium: 10, high: 14 }, BUDGET = { low: 320000, medium: 750000, high: 1600000 }, FAR = 55, KEEP = 60, SELF = 12, OFF = 30, next = 0, fitT = 0, unfit = {}, frame = 0, heavy = {};
+  var st = null, Pop = null, CAP = { low: 6, medium: 10, high: 14 }, BUDGET = { low: 320000, medium: 750000, high: 1600000 }, FAR = 55, KEEP = 60, SELF = 12, OFF = 30, next = 0, fitT = 0, wall = 0, unfit = {}, frame = 0, heavy = {};
   function tris(R) { return R._tri || heavy[form(R)] || (R.kind === "woman" ? 140000 : 34000); }
   function weigh(R) { var n = 0; R.root.traverse(function (o) { if (o.isMesh && o.visible && o.geometry) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position ? o.geometry.attributes.position.count : 0) / 3; }); R._tri = n; heavy[form(R)] = n; }
   function with1(R, V) { return !!(R.rec && V.eye.rec && V.eye.rec.id === R.rec); }      // in the building you are in (or whoever you watch)
@@ -93,6 +93,8 @@ LVS.LocalsDraw = (function () {
   function step(dt, L, V) {
     var now = st.elapsed, i, R, n = 0, Q, C = cap(), B = [], got = 0, W = 0, most = BUDGET[LVS.Quality.effective()] || BUDGET.medium; frame++;
     for (i = 0; i < L.length; i++) { R = L[i]; if (R.played) continue; late(R, now); R._p = press(R, V); if (R._p < 1e8) R.wantT = now; if (R.root && R.root.parent) { got++; W += tris(R); } }
+    // (clothes are made in small steps: as many as there is time for, more where a frame takes long anyway, and for whoever you look at or talk to)
+    var t0 = performance.now(), room = Math.max(10, Math.min(80, (t0 - wall) * 0.15)); wall = t0;
     // one at a time: hand back, copy
     if (now >= next) {
       Q = L.filter(function (R) { return !R.played && R._p < 1e8; }).sort(function (a, b) { return a._p - b._p; }); R = null; for (i = 0; i < Math.min(Q.length, C) && !R; i++) if (!(Q[i].root && Q[i].root.parent) && dressed(Q[i]) && may(Q[i]) && !(got >= C && upstairs(Q[i], V)) && (W + tris(Q[i]) <= most || Q[i]._d < 6 || Q[i]._p < -50)) R = Q[i];
@@ -100,7 +102,7 @@ LVS.LocalsDraw = (function () {
       var H = holders(L), old = H.filter(function (o) { return (R || got > C) && (o._p > 1e8 || got > C && Q.indexOf(o) >= C) && loose(o, now); }).sort(function (a, b) { return b._d - a._d; })[0]; if (!old && R && got >= C) old = H.filter(function (o) { return o._d > 25 && o._p > R._p + 15 && loose(o, now, true); }).sort(function (a, b) { return b._p - a._p; })[0];
       if (!old && R && got >= C && (R._d < SELF || with1(R, V) && !pupil(R))) old = H.filter(function (o) { return !o.talk && !o.ctl && !o.gest && LVS.Locals.watched() !== o && !o.sees && now - o.seenT > 1 && (o._d > (R.sees || R.trip2 && !o.trip2 ? 2 : 8) && (o._d > R._d || R.trip2 && !o.trip2) || upstairs(o, V) || pupil(o) && !pupil(R)) && !LVS.Locals._sight(o); }).sort(function (a, b) { return b._d - a._d; })[0];      // (somebody right beside you, and one behind your back who isn't)
       if (!old) old = H.filter(function (o) { return now - (o.wantT || 0) > 3 && loose(o, now); })[0]; if (old && (got >= C || !R)) { drop(old); got--; next = now + 0.03; } else if (R && got < C && st.heavyT !== now) { if (embody(R)) got++; st.heavyT = now; next = now + 0.12; }
-      if (!R && now > fitT && st.heavyT !== now) { R = Q.slice(0, C).filter(function (o) { return o._d < 20 && !unfit[form(o) + o.outfit] && !dressed(o); })[0]; if (R) { fitT = now + 0.06; st.heavyT = now; try { i = Pop.templateSoon(form(R), R.outfit); if (i) fitT = now + 0.8; else if (i === null) unfit[form(R) + R.outfit] = 1; } catch (e) { unfit[form(R) + R.outfit] = 1; } } }
+      if (!R && now > fitT && st.heavyT !== now) { R = Q.slice(0, C).filter(function (o) { return o._d < 20 && !unfit[form(o) + o.outfit] && !dressed(o); })[0]; if (R) { if (R._p < -50) room = Math.max(room, 40); fitT = now + 0.06; st.heavyT = now; try { t0 = performance.now(); do i = Pop.templateSoon(form(R), R.outfit); while (i === false && performance.now() - t0 < room); if (i) fitT = now + 0.8; else if (i === null) unfit[form(R) + R.outfit] = 1; } catch (e) { unfit[form(R) + R.outfit] = 1; } } }
     }
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) continue; var body = lit(R), was = R.lod; if (!R.hidden && R._hid) { R.freshT = now; was = "ghost"; } R._hid = R.hidden;
