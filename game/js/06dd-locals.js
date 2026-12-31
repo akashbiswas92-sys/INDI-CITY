@@ -562,7 +562,7 @@ LVS.Locals = (function () {
     // at their own pace, minding the others
     v = g.t === "free" && R.act === "play" ? R.speed * 1.5 : pace(R, q.act); var dl, wait = false, lat = 0, i, lim;
     if (G && L && L !== R && L.trip2 && !L.talk) { var a = toDoor(q, L.trip2), b = toDoor(L.trip2, q); if (a !== null && b !== null) { v = clamp(L.v + (a - b - behind(G, g, g.d)) * 0.8, 0, Math.max(R.speed * 1.5, L.v * 1.3)); if (L.trip2.door) v = pace(R, q.act); else if (g.t === "out" && g.d > 2.5 && g.len - g.d > 3) lat = G.side; } }
-    else if (G && L === R && G.all) { v = G.pace; var b0 = 0; for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2, q) : null; if (a0 !== null) b0 = toDoor(q, M.trip2); if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (M.trip2.round > st.elapsed || seen && small(M) && g.t === "out" && M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t === "out" && a0 < b0 + 0.5 && (M.trip2.goN || 0) < 6 && hyp(M.x - R.x, M.z - R.z) > 5) dl = Math.max(dl, hyp(M.x - R.x, M.z - R.z) - 1); if (dl > (small(M) && (b0 < 4 || M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t !== "out") ? 3 : 6)) { wait = true; if (small(M) && (q.long = (q.long || 0) + dt) < 150) q.slow = 0; } else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = q.long = 0; }
+    else if (G && L === R && G.all) { v = G.pace; var b0 = 0; for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2, q) : null; if (a0 !== null) b0 = toDoor(q, M.trip2); if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (M.trip2.round > st.elapsed || seen && small(M) && g.t === "out" && M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t === "out" && a0 < b0 + 0.5 && (M.trip2.goN || 0) < 6 && hyp(M.x - R.x, M.z - R.z) > 5 && (q.geo = (q.geo || 0) + dt) < 30) dl = Math.max(dl, hyp(M.x - R.x, M.z - R.z) - 1); if (dl > (small(M) && (b0 < 4 || M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t !== "out") ? 3 : 6)) { wait = true; if (small(M) && (q.long = (q.long || 0) + dt) < 150) q.slow = 0; } else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = q.long = 0; }
     if (seen && (g.t === "in" || g.t === "up") && q.still > 1.5) g.d = further(R, g);
     on(g, g.d); var pt = g.pts[O.i], c0 = g.S[O.i - 1];
     if (seen && g.t === "out" && pt.cross && g.over !== O.i && g.d < c0 + 0.5) { if ((q.look = (q.look || 0) - dt) < 0) { q.look = 0.35; q.kerb = (q.kerb || 0) + 0.35; if (q.kerb > 9 || V.shown.some(function (M) { return M !== R && M.crossing && M.v > 0.3 && hyp(M.x - R.x, M.z - R.z) < 5 && (M.vx || 0) * O.ux + (M.vz || 0) * O.uz > 0.2; }) || G && L && L !== R && L.trip2 && L.trip2.legs[L.trip2.i] && L.trip2.legs[L.trip2.i].t === "out" && toDoor(L.trip2) < g.len - g.d - 0.8 || LVS.CityLife.mayCross(R.x, R.z, pt.x, pt.z)) { g.over = O.i; q.kerb = 0; } } if (g.over !== O.i) { v = 0; R.face = Math.atan2(O.ux, O.uz); } } R.crossing = !!(pt.cross && g.over === O.i);
@@ -761,7 +761,7 @@ LVS.Locals = (function () {
       if (R === F.takes && !HELD[R.act] && f < 12) return F.members.some(function (M) { return small(M) && M.act === "school" && M.trip2; });
     }
     if (R === F.minder && kindOf(R, n.act) === "play" && F.members.some(function (M) { return small(M) && !busy(M) && M.T && (M.T.token !== F.home.building || !idle(M)); })) return true;      // (the little ones aren't home yet)
-    if (R.party && R.T.out && R.role !== "kid" && R.party.some(function (M) { return M !== R && small(M) && M.party === R.party && M.T && M.T.out && !about(M); })) return true;
+    if (R.T.out && (R.party || F.members).some(function (M) { return M !== R && small(M) && M.T && M.T.out && !about(M) && (R.party ? M.party === R.party : playing(R) && M.act === "play" && !busy(M)); })) return true;      // (whoever of them wants to go first, a sister too: she set off with their mother, and he stood there alone)
     if (R.party && R.party[0] !== R && idle(R)) { var B = R.party[0]; if (!HOMEACT[B.act] && !busy(B) && B.party === R.party && now < (R.stayTo || 0) + 25 && !HELD[R.act]) return true; }
     return false;
   }
@@ -771,7 +771,7 @@ LVS.Locals = (function () {
     if (R.act !== "school" && atSchool(R) && !HOMEACT[n.act] && !HELD[n.act] || R.act === "school" && !HOMEACT[n.act]) n.act = "idle";      // (home first, whatever comes next)
     if (waits(R, n, now) || depart(R, n, h)) return;
     // a little one, and nobody to go with: whoever should come is awaited, else they are moved, but only when nobody can see it
-    if (!R.balk) R.balk = now; var G = guide(R, n.act), far = G && !busy(G) ? 100 : 8; if ((HOMEACT[n.act] || HELD[n.act]) && now - R.balk > far && !R.sees && st.elapsed - R.seenT > 0.5) { R.balk = 0; R.party = null; begin(R, n.act, true); }
+    if (!R.balk) R.balk = now; var G = guide(R, n.act), far = G && !busy(G) && (atSchool(R) || hyp(G.x - R.x, G.z - R.z) < 25) ? 100 : 8; if ((HOMEACT[n.act] || HELD[n.act]) && now - R.balk > far && !R.sees && st.elapsed - R.seenT > 0.5) { R.balk = 0; R.party = null; begin(R, n.act, true); }
   }
 
   /* ================= each frame ================= */
