@@ -828,7 +828,7 @@ LVS.Locals = (function () {
   function step(R, x, z) {
     var rec = recOf(R.rec), X = R.x, Z = R.z, n, i, q; if (!R.rec) { q = LVS.Physics.resolveCircle(x, z, 0.24); return LVS.Bharat.ground(q.x, q.z) === null ? { x: X, z: Z } : { x: q.x, z: q.z }; } if (!open(rec)) return { x: X, z: Z };
     var y = R.floorY, k = storeyAt(rec, y), ring = rec.ringAt ? rec.ringAt(k) : rec.rings[0], dx = x - X, dz = z - Z; n = Math.ceil(hyp(dx, dz) / 0.08); function ok(a, b) { if (!LVS.Interiors.has(ring, a, b) || wallAt(rec, a, b, y, 0.24)) return false; var g = floorY(rec, a, b, y + 0.05); return Math.abs(g - y) < 0.35; }
-    if (!ok(X, Z)) { var c = floorOf(rec, k), m = c.s === "ok" ? c.S.near({ x: X, z: Z }) : null; if (m && hyp(m.x - X, m.z - Z) < 1.5) { X = m.x; Z = m.z; } }
+    if (!ok(X, Z)) { var c = floorOf(rec, k), m = c.s === "ok" ? c.S.near({ x: X, z: Z }) : null; q = m ? hyp(m.x - X, m.z - Z) : 9; if (q < 1.5) { i = hyp(dx, dz); if (i < 0.3 && q > i) return { x: X + (m.x - X) / q * i, z: Z + (m.z - Z) / q * i }; X = m.x; Z = m.z; } }      // (brushed against while getting up from a sofa: no farther than the push, never at one go to the free floor)
     for (i = 0; i < n; i++) { var a = X + dx / n, b = Z + dz / n; if (ok(a, b)) { X = a; Z = b; } else if (ok(a, Z)) X = a; else if (ok(X, b)) Z = b; else break; } return { x: X, z: Z };
   }
   // the way for somebody (you) at p to R, or to where R is going when you are R: { pts: [{ x, y, z, leg }] }
