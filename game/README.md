@@ -1498,6 +1498,10 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   `node tests/flats.test.cjs mumbai` (`FULL=1` for every home).
 - **🛋 Fittings** (`js/03wb-fittings.js`): beds, sofas, wardrobes, kitchens, toilets, basins and doors, shared by flats, hotels, wards and
   the bayfront's homes. **🛏 Rooms** (`js/03zi-rooms.js`): hotel floors become guest rooms with bathrooms, hospital floors wards.
+- **🧵 Shop goods** (`js/03wd-shopgoods.js`): what a shop sells, by its use and name (sarees, phulkari, block print, bangles, juttis, sweets,
+  medicines, books, lamps, tea, coffee, kulcha): shelves, counters, dressed forms, tables and what hangs on the walls, each one modelled once
+  and shared. Every piece keeps the size of the plain one it stands for, so ways and places stay as they were. Windows of all these buildings
+  use the flats' glass (`LVS.FlatDraw.panes`). The home district keeps its own shops.
 - **🏫 Classrooms** (`js/03zk-classes.js`): schools and colleges have classes on every storey: blackboard, teacher's table, rows of benches,
   charts, and children in class from 10 to 14:30 (figures of the street crowd; the seats of residents are left to them). Check:
   `node tests/rooms.test.mjs` (hotels, hospitals and schools).

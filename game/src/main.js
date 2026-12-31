@@ -43,6 +43,7 @@ import "../js/03ya-fronts.js";     // 🏚 the outsides of a real place's buildi
 import "../js/03yc-monuments.js"; // 🏛 the Gateway's carving, the Taj's turrets and domes
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
 import "../js/03wb-fittings.js";    // 🛋 what stands in a home: beds, sofas, wardrobes, kitchens, bathrooms, doors
+import "../js/03wd-shopgoods.js";  // 🧵 what the shops of the real places sell: folded sarees, phulkari, bangles, juttis, sweets, lamps
 import "../js/03yd-bayfront.js";   // 🌊 the seafront: weathered fronts, road, parapet, tetrapods, palms, lamps, signs, skyline
 import "../js/03yf-seatraffic.js"; // 🚕 the seafront road kept busy: taxis and cars going up and down it
 import "../js/03ye-homes.js";      // 🚪 1 RK to 4 BHK homes on every storey of the blocks

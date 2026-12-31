@@ -66,6 +66,12 @@ LVS.FlatDraw = (function () {
     U.uSky.value.setRGB(0.02 + 0.40 * d, 0.03 + 0.60 * d, 0.08 + 0.84 * d); U.uHor.value.setRGB(0.05 + 0.86 * d, 0.05 + 0.86 * d, 0.09 + 0.82 * d); if (cl > 0) { U.uSky.value.lerp(new THREE.Color(0.62 * d, 0.66 * d, 0.7 * d), cl * 0.8); }
   }
 
+  // the same panes for the windows of shops, schools and workshops (js/03w-interiors.js), all of a building in one drawing. Q: { a: [x, z], b: [x, z], y0, y1, n: [nx, nz] into the room, g: the ground's height }
+  function panes(Q, ox, oz) {
+    var b = Buf(); Q.forEach(function (q) { var i = b.m.length; [[q.a, q.y0, 0], [q.b, q.y0, 1], [q.b, q.y1, 1], [q.a, q.y1, 0]].forEach(function (c) { b.p.push(c[0][0], c[1], c[0][1]); b.n.push(q.n[0], 0, q.n[1]); b.c.push(q.g, 0, 0); b.l.push(1, 1, 1); b.u.push(c[2], c[1]); b.m.push(VIEW); }); b.i.push(i, i + 1, i + 2, i, i + 2, i + 3); });
+    var m = new THREE.Mesh(geo(b, ox, oz), mats.room); m.name = "window-glass"; m.userData.noEdit = true; return m;
+  }
+
   /* ---------------- the shell of one home (or of the lobby) ---------------- */
   function Buf() { return { p: [], n: [], c: [], l: [], u: [], m: [], i: [] }; }
   function geo(b, ox, oz) {
@@ -335,5 +341,5 @@ LVS.FlatDraw = (function () {
   }
   function opened(R) { if (!is(R)) return; R.seed0 = LVS.Flats.seedOf(R.id || "home"); R.fd = {}; }
   function closed(R) { if (R.fd) { Object.keys(R.fd).forEach(function (k) { drop(R, +k); }); R.fd = null; } }
-  return { init: function (s) { st = s; setup(); light(); if (LVS.Fittings) setTimeout(function () { LVS.Fittings.ready(); }, 9000); }, is: is, at: at, update: update, opened: opened, closed: closed, step: step, home: home, now: function () { return hood; }, camera: camera, ready: function (R, k) { var S = R.fd && R.fd[k]; return !at(R, k) || !!(S && S.ready); }, plans: plans, _shell: shell };
+  return { init: function (s) { st = s; setup(); light(); if (LVS.Fittings) setTimeout(function () { LVS.Fittings.ready(); }, 9000); }, is: is, at: at, update: update, opened: opened, closed: closed, step: step, home: home, panes: panes, now: function () { return hood; }, camera: camera, ready: function (R, k) { var S = R.fd && R.fd[k]; return !at(R, k) || !!(S && S.ready); }, plans: plans, _shell: shell };
 })();
