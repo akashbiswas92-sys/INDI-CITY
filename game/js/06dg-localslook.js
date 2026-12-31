@@ -112,7 +112,12 @@ LVS.LocalsLook = (function () {
       set(o.material, function (u) { if (p.kind === "top") u.uPrint.value = uni ? 11 : shirt ? 10 : p.print === 1 ? pr : u.uPrint.value; else if (uni && p.kind === "bottom") u.uPrint.value = 12; });
     });
   }
-  function wear(R, rig) { hair(R, rig); clothes(R, rig); }
+  // the skin of the bodies that come with their own (naina …) is painted cool, violet in a shade: warmer here
+  function warm(R, rig) {
+    var K = LVS.Population.KINDS[LVS.Population.formOf(R)]; if (!K || !K.ownBody) return;
+    rig.root.traverse(function (o) { var m = o.isMesh && o.material; if (m && /^Skin/.test(m.name || "") && !m.userData.warm) { m.userData.warm = true; m.color.multiply(new THREE.Color().setRGB(1.06, 0.93, 0.8)); } });
+  }
+  function wear(R, rig) { hair(R, rig); warm(R, rig); clothes(R, rig); }
 
   /* ---------------- under a blanket ---------------- */
   // whoever sleeps has one drawn up to the chest; it hangs on their body (its y runs from the feet to the head, its z up), so it comes and goes with them

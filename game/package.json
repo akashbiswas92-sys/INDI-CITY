@@ -12,6 +12,7 @@
     "smoke": "node tests/smoke.test.cjs",
     "localshome": "node tests/localshome.test.cjs",
     "localsin": "node tests/localsin.test.cjs",
+    "takeover": "node tests/takeover.test.cjs",
     "locals": "node tests/locals.test.cjs",
     "localspeople": "node tests/localspeople.test.cjs",
     "bharat": "node tests/bharat.test.cjs && node tests/objects.test.cjs"

@@ -1219,7 +1219,7 @@ LVS.Saree = (function () {
   // the blouse on her: its cut piece, its look, its dori
   function blouse(rig, body, j, mp, o, pc, hideArr, W, made, S) {
     var A = analyse(body, j, mp), G = blouseMeasures(o, j, mp, A);
-    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", even: true, _item: pc._item, fitAdd: tuckOf(o, body, mp, A, G, puffOf(o, mp, G)) };
+    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", even: true, drape: pc.loose ? 0.003 : 0, _item: pc._item, fitAdd: tuckOf(o, body, mp, A, G, puffOf(o, mp, G)) };
     var mb = W.shellPiece(rig, body, j, mp, bl, blouseField(o, j, mp, G), hideArr ? { arr: hideArr } : null);
     if (!mb) return;
     // per point: on an arm, and how far along it
@@ -1262,7 +1262,7 @@ LVS.Saree = (function () {
     var mr = W.addCloth(rig, body, RB.geo, sareeMaterial(pieceUniforms(o, A, legU, "ribbon"), true, sheer));
     mr.userData.sareeRole = "ribbon"; made.push(mr);
     yield;
-    var BD = buildBand(body, j, mp, A, o, RB);
+    var BD = buildBand(body, j, mp, A, o, RB); if (W.lift && pc.loose) W.lift(body.geometry, j, mp, BD.geo, 0.003, A.waistY - 0.02);      // (over the blouse, not in it)
     var mbd = W.addCloth(rig, body, BD.geo, sareeMaterial(pieceUniforms(o, A, legU, "band"), false, sheer));
     mbd.userData.sareeRole = "band"; made.push(mbd);
     // fabric: how it moves (the Fashion Studio's sliders tune it; its switch turns it off)

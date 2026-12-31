@@ -657,7 +657,7 @@ LVS.Wardrobe = (function () {
     for (r = 2; r < n - 2; r++) for (a = 0; a < DN; a++) { q = (S[r - 2][a] + S[r + 2][a]) / 2 + 0.006; if (S[r][a] > q) S[r][a] = q; }
     var E = S.map(hull), bust = Math.round((mp.apexL[1] - y0) / DY); for (r = Math.min(bust, n - 1) - 1; r >= 0; r--) for (a = 0; a < DN; a++) E[r][a] = Math.max(E[r][a], E[r + 1][a] - DY * 0.24);
     for (k = 0; k < 2; k++) E = E.map(function (L, r) { return L.map(function (v, a) { var lo = E[Math.max(0, r - 1)], hi = E[Math.min(n - 1, r + 1)]; return (v * 2 + lo[a] + hi[a] + L[(a + 1) % DN] + L[(a + DN - 1) % DN]) / 6; }); });
-    mp._drape = { y0: y0, n: n, E: E, CZ: CZ, cx: cx }; return mp._drape;
+    mp._drape = { y0: y0, n: n, E: E, S: S, CZ: CZ, cx: cx }; return mp._drape;
   }
   // a row of radii → those of the tightest string round it
   function hull(L) {
@@ -672,6 +672,14 @@ LVS.Wardrobe = (function () {
     var f = Math.max(0, Math.min(D.n - 1.001, (y - D.y0) / DY)), r = Math.floor(f), g = ((ang / (Math.PI * 2) + 1) * DN) % DN, a = Math.floor(g), u = f - r, v = g - a, b = (a + 1) % DN, E = D.E;
     var low = smooth01(hipsY + 0.16, hipsY - 0.02, y), fold = Math.sin(ang * 7 + y * 5) * 0.6 + Math.sin(ang * 11 - y * 9 + 1.7) * 0.4;
     return (E[r][a] * (1 - v) + E[r][b] * v) * (1 - u) + (E[r + 1][a] * (1 - v) + E[r + 1][b] * v) * u + loose * (0.55 + 0.45 * smooth01(D.y0 + D.n * DY, hipsY, y)) + low * 0.02 + fold * (0.0025 + 0.005 * low);
+  }
+  // what lies on such a cloth, made to lie on her skin (a saree's pallu over the blouse): moved out as far as the cloth hangs off her there. y0..: from where on, up from the waist
+  function lift(geo, j, mp, over, loose, y0) {
+    var D = drapeOf(geo, j, mp), pit = j.shL[1] - 0.15, top = j.shL[1] + 0.01, P = over.attributes.position, i;
+    for (i = 0; i < P.count; i++) {
+      var y = P.getY(i), f = Math.max(0, Math.min(D.n - 1.001, (y - D.y0) / DY)), k = Math.floor(f), u = f - k, cz = D.CZ[Math.round(f)], dx = P.getX(i) - D.cx, dz = P.getZ(i) - cz, an = Math.atan2(dz, dx), g = ((an / (Math.PI * 2) + 1) * DN) % DN, a = Math.floor(g), v = g - a, b = (a + 1) % DN, w = smooth01(top, pit, y) * smooth01(y0, y0 + 0.16, y); if (!w) continue;
+      var skin = (D.S[k][a] * (1 - v) + D.S[k][b] * v) * (1 - u) + (D.S[k + 1][a] * (1 - v) + D.S[k + 1][b] * v) * u, m = Math.max(0, drapeR(D, y, an, loose, j.hips[1]) - skin) * w; m = Math.min(m, 0.07); P.setX(i, P.getX(i) + Math.cos(an) * m); P.setZ(i, P.getZ(i) + Math.sin(an) * m);
+    }
   }
   // her fitted shell of cloth let out to where it hangs, then eased so the parts join smoothly
   function hang(geo, mp, j, puffed, cut, loose) {
@@ -1568,7 +1576,7 @@ LVS.Wardrobe = (function () {
     if (LVS.FashionStudio) LVS.FashionStudio.onDress(rig);   // her saved nails and makeup (js/05e-fashionstudio.js)
   }
 
-  var INT = { shellPiece: shellPiece, topField: topField, addCloth: addCloth };    // for js/05i-saree.js
+  var INT = { shellPiece: shellPiece, topField: topField, addCloth: addCloth, lift: lift };    // for js/05i-saree.js
 
   return { OUTFITS: OUTFITS, dress: dress, closed: closed, dressing: dressing, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
 })();

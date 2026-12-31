@@ -208,10 +208,10 @@ LVS.Population = (function () {
       // 🥻 the drape, the pleats and the pallu (js/05i-saree.js); colours: body, border, blouse
       //    their blouses (js/05i-saree.js STYLES): a classic short-sleeved one, an elbow-sleeved boat neck, a sleeveless one tied at the back
       { name: "Saree", pieces: [
-        { kind: "saree", fabric: "silk", pattern: "buti", pallu: "pleated", palluLen: "knee", blouse: "classic", back: "closed", bfabric: "brocade", pleats: 7, pal: "saree", ci: [0, 1, 2] },
+        { kind: "saree", fabric: "silk", pattern: "buti", pallu: "pleated", palluLen: "knee", blouse: "classic", back: "closed", bfabric: "brocade", loose: true, pleats: 7, pal: "saree", ci: [0, 1, 2] },
         { kind: "shoes", style: "sandal", color: 0xc9973f, color2: 0xc9973f }] },
       { name: "Cotton saree", pieces: [
-        { kind: "saree", fabric: "cotton", pattern: "border", pallu: "pleated", palluLen: "knee", blouse: "elbow", neck: "boat", bfabric: "cotton", pleats: 6, pal: "saree", ci: [0, 1, 2] },
+        { kind: "saree", fabric: "cotton", pattern: "border", pallu: "pleated", palluLen: "knee", blouse: "elbow", neck: "boat", bfabric: "cotton", loose: true, pleats: 6, pal: "saree", ci: [0, 1, 2] },
         { kind: "shoes", style: "sandal", color: 0x6b4a2e, color2: 0x6b4a2e }] },
       { name: "Chiffon saree", pieces: [
         { kind: "saree", fabric: "chiffon", pattern: "border", pallu: "open", palluLen: "knee", blouse: "sleeveless", motif: "buti", pleats: 7, pal: "saree", ci: [0, 1, 2] },
