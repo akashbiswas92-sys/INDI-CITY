@@ -128,10 +128,10 @@ LVS.LocalsDraw = (function () {
 
   /* ---------------- one of the crowd ---------------- */
   var KIND = { "Shirt & trousers": "office", "Half sleeves": "shirt", "Kurta pyjama": "kurta", "T-shirt & jeans": "polo", "Vest & lungi": "kurta", "Police khaki": "shirt", "Doctor's coat": "office", "Saree": "saree", "Cotton saree": "saree", "Chiffon saree": "saree", "Salwar kameez": "kurti", "Kurti & jeans": "tee" },
-    HEAD = { saree: [10, 11], kurti: [12, 13], tee: [8, 9], boy: [14], girl: [15] };
+    HEAD = { saree: [10, 11], kurti: [12, 13], plain: [12, 13], tee: [8, 9], boy: [14], girl: [15] };
   function rgb(h) { return [h >> 16, h >> 8, h].map(function (v) { return Math.pow((v & 255) / 255, 2.2); }); }
   function kind(R) {
-    if (R.who && R.whoFit === R.outfit) return R.who; var O = Pop.residentOutfits(R)[R.outfit], k = R.kind === "boy" ? "boy" : R.kind === "girl" ? "kurti" : KIND[O.name] || (R.kind === "woman" ? "kurti" : "shirt"), T = null, B = null, H = HEAD[k] || [0, 1, 2, 3, 4, 5, 6, 7], h = Pop.KINDS[R.kind];
+    if (R.who && R.whoFit === R.outfit) return R.who; var O = Pop.residentOutfits(R)[R.outfit], k = R.kind === "boy" ? "boy" : R.kind === "girl" ? "plain" : KIND[O.name] || (R.kind === "woman" ? "kurti" : "shirt"), T = null, B = null, H = HEAD[k] || [0, 1, 2, 3, 4, 5, 6, 7], h = Pop.KINDS[R.kind];
     if (R.kind === "woman" && k === "office") k = "kurti"; O.pieces.forEach(function (p) { if (p.kind === "saree") { T = { color: p.color3 || p.color }; B = p; } else if (p.kind === "top") T = p; else if (p.kind === "bottom" || p.kind === "skirt") B = p; }); T = T || B || { color: 0xd8d0c0 }; B = B || T; var t = rgb(T.color), b = rgb(B.color);
     if ((R.kind === "woman" || R.kind === "girl") && HEAD[k]) H = HEAD[k]; R.whoFit = R.outfit; return (R.who = { kind: k, face: H[R.seed % H.length], top: t, bottom: b, trim: B.kind === "saree" && B.color2 ? rgb(B.color2) : b, skin: Math.max(0.1, Math.min(0.9, 0.12 + (1 - R.skin) / 0.38 * 0.6)), size: R.kind === "girl" ? (h.h || 1.3) / Pop.KINDS.woman.h * R.height : R.kind === "boy" ? (h.h || 1.3) / 1.3 * R.height : R.height, wide: R.build || 1 });
   }

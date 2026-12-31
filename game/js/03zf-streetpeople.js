@@ -28,6 +28,7 @@ LVS.StreetPeople = (function () {
       var t = new THREE.DataTexture(f, nb * 2, H.rows, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; POSE.value = t; out.pose = f; out.nb = nb;
       H.people.forEach(function (p) { out.names.push(p.n); out.kinds[p.n] = { name: p.n, female: p.f, h: p.h, row: p.row, moves: p.moves, at: p.at, lod: p.lod.map(function (L) { return geo(DEC, buf, at, L, H.scale); }) }; });
       Object.keys(H.props).forEach(function (n) { out.props[n] = { at: H.props[n].at, lod: H.props[n].lod.map(function (L) { return geo(DEC, buf, at, L, H.scale); }) }; });
+      young(out.kinds.boy, 1.03, 0); young(out.kinds.girl, 1.0, 0); var B = out.kinds.kurti; out.kinds.plain = Object.assign({}, B, { name: "plain", lod: B.lod.map(function (g) { return g.clone(); }) }); young(out.kinds.plain, 1.16, 1);
       data = out; return out;
     }).catch(function (e) { wait = null; throw e; }));
   }
@@ -36,6 +37,22 @@ LVS.StreetPeople = (function () {
     var p16 = new Int16Array(src.buffer), u16 = new Uint16Array(src.buffer), pos = new Float32Array(L.v * 3), nor = new Int8Array(L.v * 4), uv = new Uint16Array(L.v * 2), bone = new Uint8Array(L.v * 4), fx = new Uint8Array(L.v * 4);
     for (i = 0; i < L.v; i++) { for (j = 0; j < 3; j++) pos[i * 3 + j] = p16[i * 12 + j] / unit; for (j = 0; j < 4; j++) { nor[i * 4 + j] = src[i * 24 + 8 + j]; bone[i * 4 + j] = src[i * 24 + 16 + j]; fx[i * 4 + j] = src[i * 24 + 20 + j]; } uv[i * 2] = u16[i * 12 + 6]; uv[i * 2 + 1] = u16[i * 12 + 7]; }
     var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 4, true)); g.setAttribute("aUv", new THREE.BufferAttribute(uv, 2, true)); g.setAttribute("aBone", new THREE.BufferAttribute(bone, 4, false)); g.setAttribute("aFx", new THREE.BufferAttribute(fx, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); return g;
+  }
+
+  // 🧒 the bodies were a grown-up's made small: a child has a wide, short head with a small nose and jaw on a narrow chest (flat: a girl
+  // without a headscarf wears the kurti of the women, "plain" is it as a child's)
+  function young(K, big, flat) {
+    var m = K.h / 1.26, P0 = K.lod[0].attributes.position.array, F0 = K.lod[0].attributes.aFx.array, B0 = K.lod[0].attributes.aBone.array, top = -9, zf = -9, zb = 9, y0, z0, i; for (i = 0; i < P0.length / 3; i++) if (F0[i * 4 + 1] === 1 && B0[i * 4] === 5) { top = Math.max(top, P0[i * 3 + 1]); if (P0[i * 3 + 1] > K.h - 0.1 * m) { zf = Math.max(zf, P0[i * 3 + 2]); zb = Math.min(zb, P0[i * 3 + 2]); } }
+    y0 = top - 0.2 * m; z0 = (zf + zb) / 2; function soft(a, b, v) { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }
+    K.lod.forEach(function (g) {
+      var P = g.attributes.position.array, N = g.attributes.normal.array, F = g.attributes.aFx.array, k, x, y, z, t, l, c;
+      for (k = 0; k < P.length / 3; k++) {
+        x = P[k * 3]; y = P[k * 3 + 1]; z = P[k * 3 + 2]; if (F[k * 4 + 1] === 1) {
+          t = soft(y0 - 0.035 * m, y0 + 0.03 * m, y); if (!t) continue; l = z0 + 0.052 * m; if (z > l) z = l + (z - l) * (1 - 0.45 * t);      // (nose and chin)
+          c = y - y0; c = c < 0.075 * m ? c * 0.82 : c - 0.0135 * m; P[k * 3] = x * (1 + (0.15 * big + big - 1) * t); P[k * 3 + 1] = y + (y0 + c * big - y) * t; P[k * 3 + 2] = z + (z - z0) * (big - 1) * t;
+        } else if (flat && y > 0.98 * m / 1.278 && z > 0.02 && Math.abs(x) < 0.2) { t = soft(0.8 * m, 0.86 * m, y) * (1 - soft(1.02 * m, 1.06 * m, y)); if (!t) continue; c = 1 - 0.62 * t; l = 0.03; if (z > l) { P[k * 3 + 2] = l + (z - l) * c; x = N[k * 4]; y = N[k * 4 + 1]; z = N[k * 4 + 2] / c; l = 127 / (Math.hypot(x, y, z) || 1); N[k * 4] = x * l; N[k * 4 + 1] = y * l; N[k * 4 + 2] = z * l; } }
+      }
+    });
   }
 
   /* 🙏 a cloth over the head, cut from the head (and hair) of each body itself and laid 1 cm over it, so it fits and moves
