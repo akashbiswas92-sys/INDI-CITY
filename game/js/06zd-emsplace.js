@@ -99,12 +99,22 @@ LVS.EmsPlace = (function () {
   function free(m, x, z) { var f = kit().foot(m, {}, 0); f.x += x; f.z += z; return !D.a.movers.some(function (q) { return q !== m && hyp(q.x - m.x, q.z - m.z) < 11 && kit().overlap(f, kit().foot(q, F2, 0)) && !kit().overlap(kit().foot(m, F3, 0), F2); }); }
   // those near it that it does not touch
   function clear() { var E = D.a.ems; return D.a.movers.filter(function (m) { return hyp(m.x - E.x, m.z - E.z) < 11 && !kit().bump(E, m); }); }
+  function along(m, l) { return m.s + l * 0.1 > 0.05 && m.s + l * 0.1 < m.g.len - 0.05; }
+  // in a queue nobody has room to back out on their own: those behind them back up as well, each along their own lane. → L: [[who, on (1) or back (-1)] ..]
+  function follow(m, x, z, L, done) {
+    var f = kit().foot(m, {}, 0), M = D.a.movers, i, q, l; f.x += x * 0.3; f.z += z * 0.3; if (done.length > 6) return false;
+    for (i = 0; i < M.length; i++) { q = M[i]; if (done.indexOf(q) >= 0 || hyp(q.x - m.x, q.z - m.z) > 13 || !kit().overlap(f, kit().foot(q, F2, 0)) || kit().overlap(kit().foot(m, F3, 0), F2)) continue;
+      l = Math.sin(q.yaw) * x + Math.cos(q.yaw) * z; if (Math.abs(l) < 0.6) return false; l = l > 0 ? 1 : -1; if (!along(q, l)) return false; done.push(q); L.push([q, l]); if (!follow(q, Math.sin(q.yaw) * l, Math.cos(q.yaw) * l, L, done)) return false; }
+    return true;
+  }
   // wedged in for long, before your eyes: it noses its way through, and they squeeze aside. → one of them is right before it still
-  function shove(dt) { var E = D.a.ems, i, q, m, u, l, c, e, b, w, t, x, z, on = false; F1.s = Math.sin(E.yaw); F1.c = Math.cos(E.yaw); F1.x = E.x; F1.z = E.z; F1.a = -HL; F1.b = HL + 1.3; F1.w = HW + 0.25; for (i = 0; i < BOX.length; i++) { q = BOX[i]; m = q.m; if (!m || hyp(m.x - E.x, m.z - E.z) > 11) continue; kit().foot(m, F2, 0.05); if (!kit().overlap(F1, F2)) continue; 
+  function shove(dt) { var E = D.a.ems, i, q, m, u, l, c, e, b, w, t, x, z, L, T, on = false; F1.s = Math.sin(E.yaw); F1.c = Math.cos(E.yaw); F1.x = E.x; F1.z = E.z; F1.a = -HL; F1.b = HL + 1.3; F1.w = HW + 0.25; for (i = 0; i < BOX.length; i++) { q = BOX[i]; m = q.m; if (!m || hyp(m.x - E.x, m.z - E.z) > 11) continue; kit().foot(m, F2, 0.05); if (!kit().overlap(F1, F2)) continue; 
       // sideways, or a little on or back: whichever takes them out of its way soonest, and nobody else stands there
       c = Math.sin(m.yaw); e = Math.cos(m.yaw); u = (m.z - E.z) * Math.sin(E.yaw) - (m.x - E.x) * Math.cos(E.yaw); if (m.shove !== D.pn) { m.shove = D.pn; m.shoveTo = u > 0.5 ? 1 : -1; } b = 0; w = 0.15;
-      for (t = 1; t < 5; t++) { l = t % 2 ? 1 : -1; if (t < 3 ? Math.abs(m.lat + l * 0.1) > 2.6 : m.s + l * 0.1 < 0.05 || m.s + l * 0.1 > m.g.len - 0.05) continue; x = t < 3 ? e * l : c * l; z = t < 3 ? -c * l : e * l; u = (z * Math.sin(E.yaw) - x * Math.cos(E.yaw)) * m.shoveTo; if (u > w && free(m, x * 0.3, z * 0.3)) { w = u; b = t; } }
-      if (b) { l = (b % 2 ? 1 : -1) * dt * 1.3; if (b < 3) { x = m.lat; m.lat = clamp(x + l, -2.6, 2.6); x = m.lat - x; m.rx += e * x; m.rz -= c * x; } else m.s = clamp(m.s + l, 0.05, m.g.len - 0.05); } m.latTo = m.lat; m.kerb = m.lat; m.kerbT = 6; F1.b = HL + 0.2; F1.w = HW + 0.05; if (kit().overlap(F1, kit().foot(m, F2, 0))) on = true; F1.b = HL + 1.3; F1.w = HW + 0.25; } return on; }
+      L = []; for (t = 1; t < 5; t++) { l = t % 2 ? 1 : -1; if (t < 3 ? Math.abs(m.lat + l * 0.1) > 2.6 : !along(m, l)) continue; x = t < 3 ? e * l : c * l; z = t < 3 ? -c * l : e * l; u = (z * Math.sin(E.yaw) - x * Math.cos(E.yaw)) * m.shoveTo; T = []; if (u > w && (free(m, x * 0.3, z * 0.3) || D.wait > 2 && follow(m, x, z, T, [m]))) { w = u; b = t; L = T; } }
+      // (nothing takes them aside, nose to nose in a lane: straight back, then, or on, whichever leads away from it)
+      if (!b && D.wait > 2) for (t = 3; t < 5; t++) { l = t % 2 ? 1 : -1; T = []; if ((c * F1.s + e * F1.c) * l > 0.3 && along(m, l) && follow(m, c * l, e * l, T, [m])) { b = t; L = T; break; } }
+      if (b) { l = (b % 2 ? 1 : -1) * dt * 1.3; if (b < 3) { x = m.lat; m.lat = clamp(x + l, -2.6, 2.6); x = m.lat - x; m.rx += e * x; m.rz -= c * x; } else m.s = clamp(m.s + l, 0.05, m.g.len - 0.05); L.forEach(function (q) { q[0].s = clamp(q[0].s + q[1] * dt * 1.3, 0.05, q[0].g.len - 0.05); }); } m.latTo = m.lat; m.kerb = m.lat; m.kerbT = 6; F1.b = HL + 0.2; F1.w = HW + 0.05; if (kit().overlap(F1, kit().foot(m, F2, 0))) on = true; F1.b = HL + 1.3; F1.w = HW + 0.25; } return on; }
   var pushes = 0;
   function near(q, f) { return hyp(q.x - f.x, q.z - f.z) < 9; }
   // is there somebody next to it, over to that side? (it has passed them with its nose only: it holds its line until its tail has, too)
