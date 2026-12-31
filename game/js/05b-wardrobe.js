@@ -752,6 +752,10 @@ LVS.Wardrobe = (function () {
     "108 crew uniform": { drape: 0.018, sleeve: 0.48, slit: 0.05, slitW: 0.014, tail: 0.42, collar: 1, u: 1 },
     "Mechanic's overalls": { drape: 0.02, sleeve: 0.48, slit: 0.05, slitW: 0.014, tail: 0.42, collar: 1, u: 1 }
   };
+  /* a man's shirt closed round the neck, with a collar; out: worn over the trousers, and how far down */
+  function closed(outfit, out) {
+    var L = outfit.pieces, p = L[0]; if (!p || p.kind !== "top" || p.neck !== "v" || p.drape) return outfit; return Object.assign({}, outfit, { pieces: L.map(function (q, i) { return i ? q : Object.assign({}, q, { drape: 0.004, slit: 0.05, slitW: 0.026, collar: 1, sleeve: Math.min(q.sleeve, 0.95) + (q.sleeve < 0.5 ? 0.08 : 0) }, out ? { hem: 0.13, tail: out } : {}); }).map(function (q) { return out && q.kind === "bottom" ? Object.assign({}, q, { tuck: true, waist: Math.min(q.waist, 0.5) }) : q; }) });
+  }
   function tailored(outfit) {
     var T = LOOSE[outfit.name], L = outfit.pieces || []; if (!T || !L[0] || L[0].kind !== "top" || L[0].drape || L[0].hem > 0 || T.u && L[0].neck !== "crew") return L;      // (a man's uniform has a V neck: his stays as it is)
     return L.map(function (pc, i) {
@@ -884,7 +888,23 @@ LVS.Wardrobe = (function () {
     "  if (uPrint > 0.5 && uPrint < 1.5) { vec2 q = vec2(p.x, p.y - (uChestY - 0.01)); float fr = step(0.3, n.z);",
     "    float ring = wLine(length(q) - 0.045, 0.006) + (1.0 - smoothstep(0.022, 0.024, length(q)));",
     "    col = mix(col, uColor2, clamp(ring, 0.0, 1.0) * fr); }",
-    "  if (uPrint > 1.5) { float st = step(0.5, fract(p.y / 0.026)); col = mix(col, uColor2, st * step(p.y, uChestY + 0.07)); }",
+    "  if (uPrint > 1.5 && uPrint < 2.5) { float st = step(0.5, fract(p.y / 0.026)); col = mix(col, uColor2, st * step(p.y, uChestY + 0.07)); }",
+    // a broad band over the chest; a small breast pocket; shoulders of another colour
+    "  if (uPrint > 2.5 && uPrint < 3.5) col = mix(col, uColor2, smoothstep(0.032, 0.029, abs(p.y - uChestY + 0.01)) + smoothstep(0.0035, 0.002, abs(abs(p.y - uChestY + 0.01) - 0.042)));",
+    "  if (uPrint > 3.5 && uPrint < 4.5) { vec2 q = vec2(p.x - 0.05, p.y - uChestY); float b = max(abs(q.x) - 0.026, abs(q.y) - 0.03), fr = step(0.3, n.z); col = mix(col, uColor2, fr * (wLine(b, 0.0012) + step(b, 0.0) * step(0.02, q.y))); }",
+    "  if (uPrint > 4.5 && uPrint < 5.5) { col = mix(col, uColor2, smoothstep(0.035, 0.037, p.y - uChestY)); }",
+    // a man's shirt: button strip, buttons, a pocket on the left; in uniform two, with flaps, a name badge, shoulder flaps, a belt
+    "  if (uPrint > 9.5 && uPrint < 11.5) { float fr = step(0.25, n.z), uni = step(10.5, uPrint);",
+    "    float ps = wLine(abs(p.x) - 0.014, 0.0008) * fr; col *= 1.0 - 0.3 * ps; h += fr * smoothstep(0.015, 0.013, abs(p.x)) * 0.5;",
+    "    vec2 b = vec2(p.x, (fract((p.y - uChestY) / 0.085) - 0.5) * 0.085); float bt = fr * (1.0 - smoothstep(0.0042, 0.0055, length(b))); col = mix(col, mix(uColor * 0.45 + 0.12, vec3(0.16, 0.11, 0.05), uni), bt); h += bt;",
+    "    vec2 q = vec2(uni > 0.5 ? abs(p.x) - 0.072 : p.x - 0.072, p.y - uChestY + 0.012); float pk = max(abs(q.x) - 0.036, abs(q.y) - 0.044), pf = fr * step(pk, 0.004); col *= 1.0 - 0.38 * fr * wLine(pk, 0.0011); h += pf * 0.4;",
+    "    col *= 1.0 - uni * pf * (0.45 * wLine(q.y - 0.02 + 0.25 * (0.036 - abs(q.x)) * 0.6, 0.0014)); float pb = uni * pf * (1.0 - smoothstep(0.003, 0.0045, length(q - vec2(0.0, 0.012)))); col = mix(col, vec3(0.5, 0.36, 0.12), pb);",
+    "    float nb = uni * fr * step(abs(p.x - -0.072), 0.028) * step(abs(p.y - uChestY - 0.045), 0.0075); col = mix(col, vec3(0.015), nb); col = mix(col, vec3(0.75), nb * step(abs(p.y - uChestY - 0.045), 0.002) * step(abs(p.x + 0.072), 0.02));",
+    "    float ep = uni * step(0.45, n.y) * step(0.07, abs(p.x)) * step(abs(p.x), 0.165) * step(abs(p.z - (-0.01)), 0.024) * step(uChestY + 0.08, p.y); col = mix(col, uColor * 0.42, ep); h += ep;",
+    "    col = mix(col, vec3(0.55, 0.42, 0.16), ep * step(abs(abs(p.x) - 0.14), 0.007) * step(abs(p.z + 0.01), 0.012));",
+    "    float by = p.y - uHipsY - 0.10, bl = uni * smoothstep(0.021, 0.020, abs(by)); if (uni > 0.5 && by < -0.02) col *= uColor2 / max(uColor, vec3(0.01)); col = mix(col, vec3(0.075, 0.035, 0.016) * (0.8 + 0.4 * nz), bl); rough = mix(rough, 0.42, bl); h += bl;",
+    "    float bk = uni * step(0.4, n.z) * step(abs(p.x), 0.026) * step(abs(by), 0.017); col = mix(col, vec3(0.62, 0.46, 0.17), bk * step(0.006, 0.026 - abs(p.x) > 0.017 - abs(by) ? abs(by) - 0.005 : abs(p.x) - 0.013)); }",
+    "  if (uPrint > 11.5) { float bl = smoothstep(0.045, 0.043, abs(p.y - uWaistY + 0.02)); float bk = bl * step(0.3, n.z) * step(abs(p.x), 0.027), hole = step(abs(p.x), 0.016) * step(abs(p.y - uWaistY + 0.022), 0.010); col = mix(col, uColor2 * (0.85 + 0.3 * nz), bl); rough = mix(rough, 0.45, bl); h += bl; col = mix(col, vec3(0.60, 0.44, 0.15), bk * (1.0 - hole)); }",
     // shoes: soles, toe caps, laces
     "  if (uStyle == 8.0) {",
     "    float sole = 1.0 - smoothstep(uSoleY - 0.002, uSoleY, p.y);",
@@ -1317,6 +1337,17 @@ LVS.Wardrobe = (function () {
       puffed[i * 3] = px; puffed[i * 3 + 1] = py; puffed[i * 3 + 2] = pz;
     }
   }
+  /* lined cloth over the bust (a saree blouse): nothing of the body's own detail shows through it. Round each side the cloth a little
+     farther out says how it is curved, and the middle follows that */
+  function even(geo, mp, puffed) {
+    [mp.apexL, mp.apexR || [-mp.apexL[0], mp.apexL[1], mp.apexL[2]]].forEach(function (A) {
+      var n = geo.attributes.position.count, M = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], B = [0, 0, 0, 0], i, a, b, k, F, u, v, r, c = 0;
+      function at(i) { u = (puffed[i * 3] - A[0]) / 0.075; v = (puffed[i * 3 + 1] - A[1]) / 0.075; r = Math.hypot(u, v); return mp.reg[i] === 0 && r < 1.3 && Math.abs(puffed[i * 3 + 2] - A[2]) < 0.09; }
+      for (i = 0; i < n; i++) if (at(i) && r > 0.62) { F = [1, u, v, r * r]; c++; for (a = 0; a < 4; a++) { B[a] += F[a] * puffed[i * 3 + 2]; for (b = 0; b < 4; b++) M[a * 4 + b] += F[a] * F[b]; } }
+      if (c < 8) return; for (a = 0; a < 4; a++) { var p = M[a * 5]; if (Math.abs(p) < 1e-6) return; for (b = 0; b < 4; b++) if (b !== a) { k = M[b * 4 + a] / p; for (i = a; i < 4; i++) M[b * 4 + i] -= k * M[a * 4 + i]; B[b] -= k * B[a]; } }
+      for (i = 0; i < n; i++) if (at(i) && r < 0.95) { k = 1 - smooth01(0.55, 0.95, r); puffed[i * 3 + 2] += (B[0] / M[0] + B[1] / M[5] * u + B[2] / M[10] * v + B[3] / M[15] * r * r + 0.0015 - puffed[i * 3 + 2]) * k; }
+    });
+  }
   function shellPiece(rig, body, j, mp, pc, field, hide) {
     var geo = body.geometry, pos = geo.attributes.position, nrm = geo.attributes.normal, n = pos.count;
     var cut = new Float32Array(n), any = false;
@@ -1353,6 +1384,7 @@ LVS.Wardrobe = (function () {
     var smoothed = pc.kind === "top" || pc.kind === "bikiniTop" || pc.kind === "sash" || capped.length > 0;   // (its own normals over a closed opening too)
     if (pc.kind === "top" || pc.kind === "sash") smoothChest(geo, mp, j, puffed, 1.0, pc.kind === "sash" ? 45 : 30);
     else if (pc.kind === "bikiniTop") smoothChest(geo, mp, j, puffed, 1.0, 8);
+    if (pc.even) even(geo, mp, puffed);
     if (pc.drape && !pc.band) hang(geo, mp, j, puffed, cut, pc.drape);
     var g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(puffed, 3));
@@ -1538,5 +1570,5 @@ LVS.Wardrobe = (function () {
 
   var INT = { shellPiece: shellPiece, topField: topField, addCloth: addCloth };    // for js/05i-saree.js
 
-  return { OUTFITS: OUTFITS, dress: dress, dressing: dressing, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
+  return { OUTFITS: OUTFITS, dress: dress, closed: closed, dressing: dressing, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
 })();

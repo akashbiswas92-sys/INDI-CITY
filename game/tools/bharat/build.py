@@ -35,7 +35,8 @@ AREAS = {
 }
 # where the residents (js/06db-localsdata.js) learn, work and buy and the map has nothing: a use and a plain name for a building
 # (by its door, cm), and stalls [kind, x, z, yaw] in cm and hundredths. Always last, so that no other thing's number changes
-OURS = {"varanasi": dict(uses={(-2727,22616): ("school","Primary School"), (3928,18875): ("weave","SILK LOOMS"), (-4507,25420): ("food","कचौड़ी जलेबी"), (1444,24576): ("chem","Medical Store")},
+OURS = {"amritsar": dict(uses={(14674,-3499): ("museum","Sikh History Museum")}),      # (the halls round the pool: the map puts a cash machine in them)
+    "varanasi": dict(uses={(-2727,22616): ("school","Primary School"), (3928,18875): ("weave","SILK LOOMS"), (-4507,25420): ("food","कचौड़ी जलेबी"), (1444,24576): ("chem","Medical Store")},
     things=[["cart:flowers",5830,22640,105,0],["cart:chai",4940,24150,105,0],["cart:veg",-300,24280,157,0],["cart:fruit",820,25380,223,0]])}
 STEP, RISE = 1.4, 0.4        # the ghats: tread and riser (big stone steps)
 def polys(g):
@@ -60,6 +61,7 @@ def dem(cfg, n):
 # ---- the way in and up: every building gets a door you can reach, stairs to every storey and the roof, a lift if tall
 from scipy import ndimage
 import shapely
+from names import invent                         # no real shop names (names.py)
 def rect(x, z, a, w, l, v0=0.0):
     c, s = math.cos(a), math.sin(a); f = lambda u,v: (x-s*u+c*v, z+c*u+s*v)
     return Polygon([f(-w/2,v0), f(w/2,v0), f(w/2,l), f(-w/2,l)])
@@ -474,6 +476,7 @@ for name, cfg in AREAS.items():
     for q in blds:
         if (q[5][0],q[5][1]) in OURS.get(name,{}).get("uses",{}): q[9],q[10] = OURS[name]["uses"][(q[5][0],q[5][1])]
     things += OURS.get(name,{}).get("things",[])
+    invent(blds, things)
     b64 = lambda a: base64.b64encode(np.asarray(a).round().astype("<i2").tobytes()).decode()
     o = dict(v=1, name=name, half=H, center=[la,lo], ghat=cfg["ghat"], step=[STEP,RISE], hN=N, h=b64(land_h*100), dN=M, d=b64(np.clip(sd,-300,300)*100),
         layers=lay, kerb=kerb, ghats=ghats, shore=shore, water=cells(water.intersection(big)), b=blds, trees=[[round(v*10) for v in t] for t in trees],

@@ -1219,7 +1219,7 @@ LVS.Saree = (function () {
   // the blouse on her: its cut piece, its look, its dori
   function blouse(rig, body, j, mp, o, pc, hideArr, W, made, S) {
     var A = analyse(body, j, mp), G = blouseMeasures(o, j, mp, A);
-    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", _item: pc._item, fitAdd: tuckOf(o, body, mp, A, G, puffOf(o, mp, G)) };
+    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", even: true, _item: pc._item, fitAdd: tuckOf(o, body, mp, A, G, puffOf(o, mp, G)) };
     var mb = W.shellPiece(rig, body, j, mp, bl, blouseField(o, j, mp, G), hideArr ? { arr: hideArr } : null);
     if (!mb) return;
     // per point: on an arm, and how far along it

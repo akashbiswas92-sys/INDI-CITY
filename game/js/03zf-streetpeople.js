@@ -9,7 +9,8 @@
      var C = LVS.StreetPeople.crowd(group);
      C.begin(camera, draw); C.add(person, x, y, z, yaw, move, phase, noShade, lie); C.end();      lie 0..1: down on their back, feet at x, z
    person: { kind, face, top, bottom, trim: [r, g, b], skin, size, wide,
-             umbrella, tote, backpack, helmet }
+             umbrella, tote, backpack, helmet,
+             holy: "rumal" | "veil" (their head is covered with it, in the colour scarf, and their feet are bare) }
    ========================================================================= */
 "use strict";
 window.LVS = window.LVS || {};
@@ -37,6 +38,18 @@ LVS.StreetPeople = (function () {
     var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 4, true)); g.setAttribute("aUv", new THREE.BufferAttribute(uv, 2, true)); g.setAttribute("aBone", new THREE.BufferAttribute(bone, 4, false)); g.setAttribute("aFx", new THREE.BufferAttribute(fx, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); return g;
   }
 
+  /* 🙏 a cloth over the head, cut from the head (and hair) of each body itself and laid 1 cm over it, so it fits and moves
+     with it: a square tied round the hair, or the end of the dupatta or saree drawn over it. The face is left out */
+  function cloth(K, q, how) {
+    var id = how + q; if (K[id]) return K[id]; var g0 = K.lod[q], P = g0.attributes.position.array, N = g0.attributes.normal.array, F = g0.attributes.aFx.array, B = g0.attributes.aBone.array, I = g0.index.array, top = 0, zf = -9, zb = 9, i, j, m = K.h / 1.7;
+    for (i = 0; i < P.length / 3; i++) if (F[i * 4 + 1] === 1) top = Math.max(top, P[i * 3 + 1]); for (i = 0; i < P.length / 3; i++) if (F[i * 4 + 1] === 1 && P[i * 3 + 1] > top - 0.12 * m) { zf = Math.max(zf, P[i * 3 + 2]); zb = Math.min(zb, P[i * 3 + 2]); }
+    function over(v) { var y = top - P[v * 3 + 1], z = (P[v * 3 + 2] - zb) / (zf - zb), low = how === "veil" ? z > 0.62 ? 0.045 : z > 0.5 ? 0.045 + (0.62 - z) * 2.2 : 0.5 : z > 0.6 ? 0.068 : 0.068 + (0.6 - z) * 0.17; return F[v * 4 + 1] === 1 && y < low * m; }
+    var map = {}, L = [], ix = []; for (i = 0; i < I.length; i += 3) { if (!over(I[i]) || !over(I[i + 1]) || !over(I[i + 2])) continue; for (j = 0; j < 3; j++) { var v = I[i + j]; if (map[v] === undefined) { map[v] = L.length; L.push(v); } ix.push(map[v]); } }
+    var n = L.length, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uv = new Uint16Array(n * 2), bone = new Uint8Array(n * 4), fx = new Uint8Array(n * 4);
+    L.forEach(function (v, k) { var a = Math.atan2(P[v * 3], P[v * 3 + 2] - (zf + zb) / 2), e = (0.011 + 0.0025 * Math.sin(a * 9 + P[v * 3 + 1] * 60)) * m; for (var c = 0; c < 3; c++) pos[k * 3 + c] = P[v * 3 + c] + N[v * 4 + c] / 127 * e; for (c = 0; c < 4; c++) { nor[k * 4 + c] = N[v * 4 + c]; bone[k * 4 + c] = B[v * 4 + c]; } bone[k * 4 + 3] = 1; fx[k * 4] = 205 + 50 * Math.sin(a * 9 + P[v * 3 + 1] * 60 + 1.2) | 0; fx[k * 4 + 1] = 2; });
+    var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 4, true)); g.setAttribute("aUv", new THREE.BufferAttribute(uv, 2, true)); g.setAttribute("aBone", new THREE.BufferAttribute(bone, 4, false)); g.setAttribute("aFx", new THREE.BufferAttribute(fx, 4, true)); g.setIndex(ix); g.boundingSphere = g0.boundingSphere; return (K[id] = g);
+  }
+
   /* ---------------- bending and dressing them ---------------- */
   var HEADV = "uniform highp sampler2D pPose; attribute vec4 aBone, aFx, iPose, iTop, iBot, iTrim, iAt; attribute vec2 aUv;\n" +
     "vec3 pTurn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }\n" +
@@ -48,12 +61,12 @@ LVS.StreetPeople = (function () {
     var m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = function (s) {
       s.uniforms.pPose = POSE; s.uniforms.pBody = SB; s.uniforms.pHead = SH; s.uniforms.pWet = WET;
-      s.vertexShader = HEADV + "varying vec2 vU; varying vec3 vP; varying vec2 vF; flat varying vec3 vT, vB, vR; flat varying float vS, vG;\n" + s.vertexShader
+      s.vertexShader = HEADV + "varying vec2 vU; varying vec3 vP; varying vec2 vF; flat varying vec3 vT, vB, vR; flat varying float vS, vG, vH;\n" + s.vertexShader
         .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n vec3 pP = position; pBend(pP, objectNormal);")
-        .replace("#include <begin_vertex>", "vec3 transformed = pP; vU = aUv; if (aFx.y * 255.0 > 0.5 && aFx.y * 255.0 < 1.5) vU = (aUv + vec2(mod(iBot.w, 4.0), floor(iBot.w * 0.25))) * 0.25; vP = position; vF = aFx.xy * vec2(1.0, 255.0); vT = iTop.rgb; vB = iBot.rgb; vR = iTrim.rgb; vS = iTop.w; vG = aBone.w;");
-      s.fragmentShader = "uniform sampler2D pBody, pHead; uniform float pWet; varying vec2 vU; varying vec3 vP; varying vec2 vF; flat varying vec3 vT, vB, vR; flat varying float vS, vG;\n" + s.fragmentShader
+        .replace("#include <begin_vertex>", "vec3 transformed = pP; vU = aUv; if (aFx.y * 255.0 > 0.5 && aFx.y * 255.0 < 1.5) vU = (aUv + vec2(mod(iBot.w, 4.0), floor(iBot.w * 0.25))) * 0.25; vP = position; vF = aFx.xy * vec2(1.0, 255.0); vT = iTop.rgb; vB = iBot.rgb; vR = iTrim.rgb; vS = iTop.w; vG = aBone.w; vH = iTrim.w;");
+      s.fragmentShader = "uniform sampler2D pBody, pHead; uniform float pWet; varying vec2 vU; varying vec3 vP; varying vec2 vF; flat varying vec3 vT, vB, vR; flat varying float vS, vG, vH;\n" + s.fragmentShader
         .replace("#include <color_fragment>", "vec3 pTone = mix(vec3(0.50, 0.275, 0.165), vec3(0.17, 0.082, 0.045), vS); float pSkin = 0.0;\n" +
-          " if (vF.y < 0.5) { vec3 pT = texture2D(pBody, vU).rgb; float pD = pT.r * 2.0, pTop = pT.b; pSkin = pT.g; float pLow = clamp(1.0 - pTop - pSkin, 0.0, 1.0); diffuseColor.rgb = pTone * pow(pD, 1.5) * pSkin + (vT * pTop + vB * pLow) * pD * pD; }\n" +
+          " if (vF.y < 0.5) { vec3 pT = texture2D(pBody, vU).rgb; float pD = pT.r * 2.0, pTop = pT.b; pSkin = pT.g; float pLow = clamp(1.0 - pTop - pSkin, 0.0, 1.0); diffuseColor.rgb = pTone * pow(pD, 1.5) * pSkin + (vT * pTop + vB * pLow) * pD * pD; if (vH > 0.5 && vP.y < 0.085) { pSkin = 1.0; diffuseColor.rgb = pTone * (0.62 + 0.5 * clamp(pD, 0.0, 1.0)); } }\n" +
           " else if (vF.y < 1.5) { vec4 pT = texture2D(pHead, vU); vec3 pD = pT.rgb * 2.0; pSkin = clamp(1.0 - abs(pT.a - 0.5) * 4.0, 0.0, 1.0); diffuseColor.rgb = mix(pT.rgb * pT.rgb * 0.9, pTone * pow(max(pD, 0.0), vec3(1.5)), pSkin); diffuseColor.rgb = mix(diffuseColor.rgb, vT * pD * pD, clamp(pT.a * 4.0 - 3.0, 0.0, 1.0)); }\n" +
           " else diffuseColor.rgb = vG < 1.5 ? vT : vG < 2.5 ? vB : vG < 3.5 ? vR : vec3(0.012);\n diffuseColor.rgb *= vF.x;")
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vG > 3.5 && vG < 4.5 ? 0.15 : mix(0.86, 0.52, pSkin);")
@@ -77,7 +90,7 @@ LVS.StreetPeople = (function () {
     function put(id, g0, q, x, y, z, yaw, s, pose, p, at, wide, lie) {
       var m = M[id] || mesh(id, g0, 12, q), i, a; if (m.count >= m.userData.cap) { var o = m; m = mesh(id, g0, o.userData.cap * 2, q); m.instanceMatrix.array.set(o.instanceMatrix.array); ATT.forEach(function (k) { m.geometry.attributes[k].array.set(o.geometry.attributes[k].array); }); m.count = o.count; drop(o); }
       i = m.count++; var f = s * (wide || 1), c = Math.cos(yaw) * f, n = Math.sin(yaw) * f; a = m.instanceMatrix.array; i *= 16; a[i] = c; a[i + 1] = 0; a[i + 2] = -n; a[i + 3] = 0; a[i + 4] = 0; a[i + 5] = s; a[i + 6] = 0; a[i + 7] = 0; a[i + 8] = n; a[i + 9] = 0; a[i + 10] = c; a[i + 11] = 0; a[i + 12] = x; a[i + 13] = y; a[i + 14] = z; a[i + 15] = 1; if (lie) { var u = Math.sin(lie * Math.PI / 2), v = Math.cos(lie * Math.PI / 2); a[i + 4] = -Math.sin(yaw) * u * s; a[i + 5] = v * s; a[i + 6] = -Math.cos(yaw) * u * s; a[i + 8] = n * v; a[i + 9] = u * f; a[i + 10] = c * v; } i /= 4;
-      var A = m.geometry.attributes; w(A.iPose.array, i, pose, pose[3]); w(A.iTop.array, i, p.top, p.skin); w(A.iBot.array, i, p.bottom, p.face || 0); w(A.iTrim.array, i, p.trim || p.bottom, 0); w(A.iAt.array, i, at, at[3]);
+      var A = m.geometry.attributes; w(A.iPose.array, i, pose, pose[3]); w(A.iTop.array, i, p.top, p.skin); w(A.iBot.array, i, p.bottom, p.face || 0); w(A.iTrim.array, i, p.trim || p.bottom, p.holy ? 1 : 0); w(A.iAt.array, i, at, at[3]);
     }
     function w(a, i, v, l) { a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; a[i + 3] = l; }
     function drop(m) { group.remove(m); m.dispose(); ATT.forEach(function (k) { m.geometry.deleteAttribute(k); }); m.geometry.dispose(); }
@@ -87,7 +100,7 @@ LVS.StreetPeople = (function () {
       add: function (p, x, y, z, yaw, move, phase, noShade, lie) {
         var K = data && data.kinds[p.kind]; if (!K) return false; var dx = x - cx, dz = z - cz, dy = y + 1 - cy, d = Math.sqrt(dx * dx + dz * dz + dy * dy * 0.6); if (d > far) return false; if ((fx || fz) && dx * fx + dz * fz < -2 && d > 3 && !(d < 20 && D > 1)) return false;
         var v = K.moves[move] || K.moves.idle, f = (phase - Math.floor(phase)) * v[1], a = Math.floor(f) % v[1], q = d < NEAR * D ? 0 : d < MID * D ? 1 : 2, s = p.size || 1; tmp[0] = K.row + v[0] + a; tmp[1] = K.row + v[0] + (a + 1) % v[1]; tmp[2] = f - Math.floor(f); tmp[3] = 0;
-        put(p.kind + q, K.lod[q], q, x, y, z, yaw, s, tmp, p, none, p.wide, lie); drawn++;
+        put(p.kind + q, K.lod[q], q, x, y, z, yaw, s, tmp, p, none, p.wide, lie); drawn++; if (p.holy) { pc.top = pc.bottom = pc.trim = p.scarf || p.bottom; put(p.kind + p.holy + q, cloth(K, q, p.holy), q, x, y, z, yaw, s, tmp, pc, none, p.wide, lie); }
         if (d < 60 * D) { if (p.umbrella) thing("umbrella", p.umbrella, 1); if (p.tote) thing("tote", p.tote, 1); if (p.backpack) thing("backpack", p.backpack, 2); } if (p.helmet && d < 80 * D) thing("helmet", p.helmet, 2);
         if (!noShade && d < 45 && n < 160) { var j = n++ * 16, A = dark.instanceMatrix.array; for (var i = 0; i < 16; i++) A[j + i] = 0; A[j] = 0.85; A[j + 5] = 1; A[j + 10] = 0.85; A[j + 12] = x; A[j + 13] = y + 0.02; A[j + 14] = z; A[j + 15] = 1; } return true;
         function thing(nm, col, how) { var T = data.props[nm], at = K.at[T.at]; tmp2[0] = at[0]; tmp2[1] = at[1]; tmp2[2] = at[2]; tmp2[3] = how; pc.top = col; pc.bottom = col; pc.trim = p.trim || bagIn; put(nm + (q ? 1 : 0), T.lod[q ? 1 : 0], q, x, y, z, yaw, s, tmp, pc, tmp2, how === 1 ? 1 : p.wide, lie); }

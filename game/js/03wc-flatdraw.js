@@ -237,8 +237,12 @@ LVS.FlatDraw = (function () {
   function build(R, S, u) {
     var y = R.base + S.k * R.fh, b = shell(S.P, u.id, y, R, S.k); u.on = true; u.m = []; [[b.room, mats.room], [b.shade, mats.shade]].forEach(function (q) { if (!q[0].i.length) return; var m = new THREE.Mesh(geo(q[0], S.ox, S.oz), q[1]); m.userData.noEdit = true; if (q[1] === mats.shade) m.renderOrder = 1; S.G.add(m); u.m.push(m); });
   }
+  // a home without a Hindu shrine (plain: true in js/06db-localsdata.js): a plant stands there, on its whole storey.
+  // And no second pillow leaning on the double beds where somebody really sleeps: it would lie on their face
+  function lived(R, k) { var D = LVS.LocalsData && LVS.LocalsData[String(R.id).split(":")[0]]; return D ? D.families.filter(function (F) { return F.k === k && D.homes[F.home].rec === R.id; }) : []; }
   function furnish(R, S, u) {
-    var y = R.base + S.k * R.fh, L = []; var hx = eye().x, hz = eye().z; u.at = [hx, hz]; S.P.items.forEach(function (it) { var front = it.name === "door_main" || it.name === "doormat"; if ((front ? S.P.lob : it.flat) !== u.id || it.hide || front && !u.id && Math.hypot(it.x - hx, it.z - hz) > 17) return; var Z = LVS.Fittings.NAMES[it.name], mid = it.solid && Z && !Z.wall;      // (what stands free, a charpai, a plant, is built round its middle, also when it was put against a wall)
+    var fam = lived(R, S.k), no = fam.some(function (F) { return F.plain; });
+    var y = R.base + S.k * R.fh, L = []; var hx = eye().x, hz = eye().z; u.at = [hx, hz]; S.P.items.forEach(function (it) { if (no && it.name === "pooja") it = Object.assign({}, it, { name: "plant" }); else if (fam.length && it.name === "bed_double" && it.variant % 2 === 0) it = Object.assign({}, it, { variant: it.variant + 1 }); var front = it.name === "door_main" || it.name === "doormat"; if ((front ? S.P.lob : it.flat) !== u.id || it.hide || front && !u.id && Math.hypot(it.x - hx, it.z - hz) > 17) return; var Z = LVS.Fittings.NAMES[it.name], mid = it.solid && Z && !Z.wall;      // (what stands free, a charpai, a plant, is built round its middle, also when it was put against a wall)
       L.push({ name: it.sill && LVS.Fittings.NAMES[it.name + "_sill"] ? it.name + "_sill" : it.name, x: mid ? it.cx : it.x, y: y + (it.y || 0) + (it.dy || 0) + (/rug|doormat/.test(it.name) ? 0.016 : it.y ? 0 : 0.008), z: mid ? it.cz : it.z, ry: it.ry, variant: it.variant, w: it.w, s: it.s }); });
     u.fit = LVS.Fittings.place(L, S.ox, S.oz, { later: true }); S.G.add(u.fit);
   }

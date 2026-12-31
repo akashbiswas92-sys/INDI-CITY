@@ -158,9 +158,12 @@ LVS.Bodies = (function () {
 
   /* the body for someone of this kind ("man", "woman", "boy", "girl") and age:
      a line's id, or the kind itself (the default body) */
-  function pick(kind, age, seed) {
+  // own: somebody whose clothes are written down (js/06db-localsdata.js): never by lot into a 3D character that comes
+  // in clothes of its own (a list the player made in 👪 Citizens still counts)
+  function pick(kind, age, seed, own) {
     if (!DEFAULTS[kind] || !(age >= 0)) return kind;
-    var c = catOf(kind, age), fl = c ? fromList(c, kind, seed) : undefined;
+    var c = catOf(kind, age); if (own && c && !over[c.id]) return lineFor(kind, age, seed);
+    var fl = c ? fromList(c, kind, seed) : undefined;
     if (fl) return fl;
     return lineFor(kind, age, seed);
   }

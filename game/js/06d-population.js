@@ -65,7 +65,7 @@ LVS.Population = (function () {
   function wantForm(R) {
     if (!R) return null;
     var age = LVS.Society && LVS.Society.ageOf ? LVS.Society.ageOf(R) : NaN;
-    var f = LVS.Bodies.pick(R.kind, age, R.seed);
+    var f = LVS.Bodies.pick(R.kind, age, R.seed, !!R.loc);
     if (f !== R.kind && !KINDS[f] && ensureKind(f)) wantCast(f);
     else if (KINDS[f] && KINDS[f].cast && !kinds[f]) wantCast(f);
     if (kinds[f] && !away[f] && fits(R, f)) return f;
@@ -95,7 +95,7 @@ LVS.Population = (function () {
     if (!freeToRefit(R)) return false;
     var f = wantForm(R); if (f === (R.form || R.kind) || !kinds[f]) return false;
     if (((KINDS[f] && KINDS[f].cast) || R.loc || away[R.form]) && inSight(R)) { if (later.indexOf(R) < 0) later.push(R); return false; }   // (📉 nor out of one let go: letGoCast)
-    if (R.root && !templateSoon(f, R.outfit)) { if (later.indexOf(R) < 0) later.push(R); return false; }      // (their clothes in this size first)
+    if (R.root && !templateSoon(f, wearOf(R))) { if (later.indexOf(R) < 0) later.push(R); return false; }      // (their clothes in this size first)
     if (R.bare) { if (R.bare.root.parent) R.bare.root.parent.remove(R.bare.root); R.bare = null; }
     R.form = f === R.kind ? null : f;
     if (R.root) rebody(R, true);
@@ -145,7 +145,7 @@ LVS.Population = (function () {
   /* ---------------- clothes ---------------- */
   // palettes: each entry is a set of colours a piece picks from (ci = indices)
   var PAL = {
-    shirt: [[0xf2efe6], [0x9cc3e4], [0xe9dfa8], [0xbfe0c9], [0xc9cbd0], [0xe4b9a4], [0x6f8fb8], [0xf4f4f4]],
+    shirt: [[0xf2efe6], [0x9cc3e4], [0xe9dfa8], [0xbfe0c9], [0xc9cbd0], [0xcfa8b8], [0x6f8fb8], [0xf4f4f4]],
     pants: [[0x2b2e35], [0x1f2a44], [0x8a7a58], [0x55595f], [0x5a4632], [0x3c3f45]],
     kurta: [[0xf4f0e6, 0xd8c08a], [0xefe2c4, 0xb48a3c], [0xd8742a, 0xf1d28a], [0x7a2232, 0xe0b45c], [0xa9c6dc, 0xf4f4f4], [0x2f5d4a, 0xe8d6a8]],
     tee:   [[0xd23a3a, 0xffffff], [0x2a3550, 0xf6d24a], [0x3c7a4a, 0xffffff], [0xf2efe6, 0x1d2a44], [0x6a3d8a, 0xf2a2bd], [0xf0a23c, 0x2a2a2a], [0x1f6f8b, 0xffffff]],
@@ -388,6 +388,10 @@ LVS.Population = (function () {
   }
 
   function tkey(k, oi) { return srcOf(k) + ":" + KINDS[k].kind + ":" + (KINDS[k].ownClothes ? 0 : oi); }      // bodies that share files share their dressed copies too
+  /* What to make for somebody: their outfit's number; for a resident of a real place whose shirt has the V cut (it lies off a man's
+     shoulders) the number and an L: the same outfit closed round the neck, with a collar. At home the shirts stay as they were */
+  function wearOf(R) { var o = R.loc && OUT[R.kind] && OUT[R.kind][R.outfit], p = o && o.pieces[0]; return p && R.kind === "man" && p.kind === "top" && p.style === "tee" && p.neck === "v" && !p.drape && (!o.job || o.name === "Police khaki") ? R.outfit + "L" : R.outfit; }
+  function outOf(k, oi) { return OUT[k][parseInt(oi, 10)]; }
   function template(k, oi) {
     var key = tkey(k, oi), g, q;
     if (templates[key]) return templates[key];
@@ -405,7 +409,7 @@ LVS.Population = (function () {
     if (KINDS[k].ownClothes) { templates[key] = cloneRig(K.rig, false); templates[key].ankOffL = null; return templates[key]; }   // 👪 dressed as it came
     var t = cloneRig(K.rig, KINDS[k].ownBody ? "light" : true);
     yield;
-    yield* LVS.Wardrobe.dressing(t, K.joints, OUT[k][oi]);
+    yield* LVS.Wardrobe.dressing(t, K.joints, typeof oi === "string" ? LVS.Wardrobe.closed(outOf(k, oi), { "Half sleeves": 0.28, "Shirt & trousers": 0.3, "Kurta pyjama": 0.85 }[outOf(k, oi).name]) : OUT[k][oi]);
     t.ankOffL = null;
     yield;
     // skin under the clothes is never seen: drop those triangles from this outfit's body
@@ -568,7 +572,7 @@ LVS.Population = (function () {
   /* one person's visible body: a copy of the template in their own colours */
   function bodyRig(kind, oi, seed, skin, grey) {
     var t = template(kind, oi), rig = cloneRig(t, false), r = seeded(seed * 31 + 7);
-    var outfit = OUT[kind][oi], chosen = {};
+    var outfit = outOf(kind, oi), chosen = {};
     var covered = outfit.pieces.some(function (pc) { return pc.kind === "bottom" || pc.kind === "skirt" || pc.kind === "sash" || pc.kind === "saree"; });
     rig.root.traverse(function (o) {
       if (!(o.isMesh || o.isSkinnedMesh) || !o.material) return;
@@ -592,7 +596,7 @@ LVS.Population = (function () {
   function embody(R) {
     if (LVS.Ages) LVS.Ages.prep(R);                     // middle-aged and elders: build and pace (js/06q-ages.js)
     if (LVS.Citizens) LVS.Citizens.prep(R, formOf(R));  // 👪 their height from their group's 🎲 ranges (js/06y-citizens.js)
-    var rig = bodyRig(formOf(R), R.outfit, R.seed, R.skin, R.grey);
+    var rig = bodyRig(formOf(R), wearOf(R), R.seed, R.skin, R.grey);
     var s = KINDS[formOf(R)].h / 1.75 * R.height;
     rig.root.scale.set(s * R.build, s, s * R.build);
     rig.root.position.set(R.x, R.y, R.z);
@@ -605,6 +609,7 @@ LVS.Population = (function () {
     if (LVS.Ages) LVS.Ages.style(R, rig);               // stoop, stick, greying hair
     if (LVS.Look && LVS.Look.crowd) LVS.Look.crowd(R, rig, formOf(R));   // 🪞 a face and build of their own from a few shared shapes, undertone, lines with age (js/09c-look.js)
     if (LVS.Citizens) LVS.Citizens.dress(R, rig, formOf(R));             // 👪 their own hairstyle and starting things on or off
+    if (R.loc && LVS.LocalsLook) LVS.LocalsLook.wear(R, rig);            // 💇 the residents of the real places: hair, buttons, prints (js/06dg-localslook.js)
     LVS.Animator.update(rig, "idle", 0, kinds[formOf(R)].restPose, null);
     if (LVS.Editor && LVS.Editor.reapply) LVS.Editor.reapply("res" + R.id);
   }
@@ -939,7 +944,7 @@ LVS.Population = (function () {
     if (!fam.cook || fam.members.length === 1) fam.cook = R.role !== "kid" ? R : fam.cook || R;
     if (ready) {
       try { begin(R, wanted(R, hourNow()), true); } catch (e) {}
-      if (kinds[formOf(R)]) { try { template(formOf(R), R.outfit); } catch (e) {} queue.push(R); }
+      if (kinds[formOf(R)]) { try { template(formOf(R), wearOf(R)); } catch (e) {} queue.push(R); }
     }
     return R;
   }
@@ -973,7 +978,7 @@ LVS.Population = (function () {
     if (!keepForm) R.form = null;               // chosen again for who they are now (js/06a-bodies.js)
     if (R.root && R.root.parent) R.root.parent.remove(R.root);
     R.root = null; R.rig = null; R.body = null; R.meshes = null;
-    if (ready && kinds[formOf(R)]) { try { template(formOf(R), R.outfit); } catch (e) {} queue.push(R); }
+    if (ready && kinds[formOf(R)]) { try { template(formOf(R), wearOf(R)); } catch (e) {} queue.push(R); }
     return true;
   }
   function removePerson(R) {
@@ -1701,7 +1706,7 @@ LVS.Population = (function () {
     projM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projM);
     // (one such piece of work a frame: whoever comes after sees st.heavyT, also js/06de-localsdraw.js and js/09c-look.js)
-    for (var q = 0; q < 2 && queue.length && st.heavyT !== st.elapsed; q++) { t1 = performance.now(); try { if (!templateSoon(formOf(queue[0]), queue[0].outfit)) { st.heavyT = st.elapsed; break; } } catch (e) { /* embody says so */ } try { embody(queue.shift()); } catch (e) { if (window.console) console.warn("Population:", e.message); }  if (performance.now() - t1 > 15) st.heavyT = st.elapsed; }
+    for (var q = 0; q < 2 && queue.length && st.heavyT !== st.elapsed; q++) { t1 = performance.now(); try { if (!templateSoon(formOf(queue[0]), wearOf(queue[0]))) { st.heavyT = st.elapsed; break; } } catch (e) { /* embody says so */ } try { embody(queue.shift()); } catch (e) { if (window.console) console.warn("Population:", e.message); }  if (performance.now() - t1 > 15) st.heavyT = st.elapsed; }
     thinkT += dt;
     var think = false;
     if (thinkT > 0.25) { thinkT = 0; think = true; }
@@ -1980,7 +1985,7 @@ LVS.Population = (function () {
     bodyRig: function (kind, oi, seed, skin) { return kinds[kind] ? bodyRig(kind, oi, seed, skin, false) : null; },
     // 👪 js/06y-citizens.js: a body of a group's list, loaded (a loaded 3D character's too); which one a resident wears
     loadBody: function (k, asked) { if (!KINDS[k] && !ensureKind(k)) return Promise.reject(new Error("no body " + k)); return asked ? askCast(k).then(function () { return loadKind(k); }) : loadKind(k); },
-    formOf: formOf, wantForm: wantForm, freeToRefit: freeToRefit, ensureTemplate: function (k, oi) { return kinds[k] ? template(k, oi) : null; }, templateSoon: function (k, oi) { return kinds[k] ? templateSoon(k, oi) : null; },
+    wearOf: wearOf, formOf: formOf, wantForm: wantForm, freeToRefit: freeToRefit, ensureTemplate: function (k, oi) { return kinds[k] ? template(k, oi) : null; }, templateSoon: function (k, oi) { return kinds[k] ? templateSoon(k, oi) : null; },
     homeW: function (fam, lx, lz) { var b = fam && fam.home && fam.home.building; return b ? W(b, lx, lz) : null; },
     homeYaw: function (fam, ly) { var b = fam && fam.home && fam.home.building; return b ? yawIn(b, ly) : ly; },
     KINDS: KINDS, hourNow: hourNow, clockText: clockText, wanted: wanted, begin: begin, arrive: arrive, release: release, doingText: doingText,

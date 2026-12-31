@@ -181,12 +181,17 @@ LVS.CityLife = (function () {
   function unsettle(P, c) { (c.cols || []).forEach(function (q) { LVS.Physics.remove(q); var i = P.cols ? P.cols.indexOf(q) : -1; if (i >= 0) P.cols.splice(i, 1); }); c.cols = null; }
 
   /* ---------------- where people walk ---------------- */
+  /* 🙏 inside a holy precinct (js/06db-localsdata.js holy): heads covered, feet bare, nothing carried. Nobody changes
+     on the way in or out: who is in there stays there, who is outside passes by */
+  function holy(key, x, z) { var h = LVS.LocalsData && LVS.LocalsData[key] && LVS.LocalsData[key].holy, c = false, i, j; if (!h) return false; for (i = 0, j = h.length - 2; i < h.length; j = i, i += 2) if ((h[i + 1] > z) !== (h[j + 1] > z) && x < (h[j] - h[i]) * (z - h[i + 1]) / (h[j + 1] - h[i + 1]) + h[i]) c = !c; return c; }
+  var RUMAL = [[0.72, 0.22, 0.02], [0.78, 0.40, 0.05], [0.02, 0.05, 0.22], [0.72, 0.70, 0.62], [0.30, 0.03, 0.05]];
+  function devout(p, r) { p.holy = p.kind === "saree" || p.kind === "kurti" || p.kind === "girl" ? "veil" : "rumal"; p.scarf = p.kind === "kurti" ? p.bottom : p.kind === "saree" ? p.bottom : RUMAL[r * RUMAL.length | 0]; p.tote = p.backpack = null; return p; }
   // not the same face, body or colour as somebody close by
   function other(L, n, at, make) { var w, t, i; for (t = 0; t < 7; t++) { w = make(); for (i = 0; i < n; i++) { var q = L[i]; if (!q.who || q === at || Math.abs(q.x - at.x) > 9 || Math.abs(q.z - at.z) > 9) continue; if (q.who.face === w.face || q.who.kind === w.kind && Math.abs(q.who.top[0] - w.top[0]) + Math.abs(q.who.top[1] - w.top[1]) + Math.abs(q.who.top[2] - w.top[2]) < 0.16) break; } if (i === n) return w; } return w; }
   function* walks(P, G) {
     var W = { ways: [], spots: [] }, o = {}, i, j, roads = P.data.roads, city = P.key;
     function free(x, z, r) { return Math.abs(x) < 392 && Math.abs(z) < 392 && !hits(P, x, z, r).hit && !built(P, x, z, r) && !LVS.Physics.inPoly(x + P.ox, z + P.oz, r) && dry(P, x, z); }
-    function put(p) { if (p.length < 4) return; var g = line(p); if (g.len < 7) return; g.on = 0; g.id = W.ways.length; g.ends = [[], []]; g.y = p.map(function (v) { return high(P, v[0], v[1]); }); W.ways.push(g); }
+    function put(p) { if (p.length < 4) return; var g = line(p); if (g.len < 7) return; g.on = 0; g.id = W.ways.length; g.ends = [[], []]; g.holy = false; for (var u = 0; u < p.length && !g.holy; u++) g.holy = holy(city, p[u][0], p[u][1]); g.y = p.map(function (v) { return high(P, v[0], v[1]); }); W.ways.push(g); }
     for (i = 0; i < roads.length; i++) {
       var r = roads[i], pts = [], w = r[1] / 10; for (var q = 0; q < r[0].length; q += 2) pts.push([r[0][q] / 10, r[0][q + 1] / 10]); var C = line(pts), quiet = r[2] === "pedestrian" || r[2] === "unknown" || r[2] === "service" || r[2] === "living_street" || city !== "mumbai" && w < 5.2; if (C.len < 8) continue;
       for (var side = -1; side < 2; side += 2) {
@@ -212,7 +217,7 @@ LVS.CityLife = (function () {
     var E = [], grid = {}; W.ways.forEach(function (g) { E.push({ g: g, e: 0, x: g.X[0], z: g.Z[0] }, { g: g, e: 1, x: g.X[g.n - 1], z: g.Z[g.n - 1] }); });
     E.forEach(function (v) { var k = Math.floor(v.x / 16) + "," + Math.floor(v.z / 16); (grid[k] = grid[k] || []).push(v); });
     for (i = 0; i < E.length; i++) {
-      var a = E[i], c = []; for (var ix = -1; ix < 2; ix++) for (var iz = -1; iz < 2; iz++) (grid[(Math.floor(a.x / 16) + ix) + "," + (Math.floor(a.z / 16) + iz)] || []).forEach(function (b) { if (b.g === a.g) return; var d = hyp(b.x - a.x, b.z - a.z); if (d < 16) c.push([d, b]); });
+      var a = E[i], c = []; for (var ix = -1; ix < 2; ix++) for (var iz = -1; iz < 2; iz++) (grid[(Math.floor(a.x / 16) + ix) + "," + (Math.floor(a.z / 16) + iz)] || []).forEach(function (b) { if (b.g === a.g || b.g.holy !== a.g.holy) return; var d = hyp(b.x - a.x, b.z - a.z); if (d < 16) c.push([d, b]); });
       c.sort(function (p, q) { return p[0] - q[0]; }); for (j = 0; j < c.length && a.g.ends[a.e].length < 4 && j < 9; j++) { var b = c[j][1]; if (!clear(a.x, a.z, b.x, b.z)) continue; var road = 0, m = Math.ceil(c[j][0] / 0.7); for (q = 1; q < m; q++) if (kind(P, a.x + (b.x - a.x) * q / m, a.z + (b.z - a.z) * q / m) === 1) road++; a.g.ends[a.e].push({ g: b.g, e: b.e, cross: road * 0.7 > 2.6 }); } if (i % 14 === 13) yield;
     }
     // customers at the stalls, people waiting for a bus, somebody on the sea wall
@@ -236,7 +241,7 @@ LVS.CityLife = (function () {
     yield;
     // pairs who stopped for a word on the footpath
     W.ways.forEach(function (g) { if (R() < 0.45 || g.len < 12) return; at(g, g.len * (0.25 + R() * 0.5), o); for (var k = 0; k < 2; k++) { var e = (k ? -1 : 1) * 1.05, x = o.x + o.dz * e, z = o.z - o.dx * e, u = o.dx * 0.42, v = o.dz * 0.42; if (!stand(x + u, z + v, Math.atan2(-u, -v), "talk", 0.8, 0.6)) continue; if (!stand(x - u, z - v, Math.atan2(u, v), R() < 0.5 ? "talk" : "idle", 0.8, 0.6)) W.spots[W.spots.length - 1].move = "phone"; else if (R() < 0.35) stand(x + o.dz * e * 0.66, z - o.dx * e * 0.66, Math.atan2(-o.dz * e, o.dx * e), "idle", 0.6, 0.6); return; } });
-    W.spots.forEach(function (s, k) { if (s.y === undefined) s.y = high(P, s.x, s.z); s.who = other(W.spots, k, s, function () { return LVS.StreetPeople.person(R, city, s.move === "sit" ? { adult: true, male: R() < 0.7, plain: true } : { adult: true }); }); s.ph = R(); s.hr = R(); if (s.move === "sit") s.who.tote = null; s.k = k; });
+    W.spots.forEach(function (s, k) { if (s.y === undefined) s.y = high(P, s.x, s.z); s.who = other(W.spots, k, s, function () { return LVS.StreetPeople.person(R, city, s.move === "sit" ? { adult: true, male: R() < 0.7, plain: true } : { adult: true }); }); s.ph = R(); s.hr = R(); if (s.move === "sit") s.who.tote = null; if (holy(city, s.x, s.z)) devout(s.who, s.hr); s.k = k; });
     return W;
   }
 
@@ -410,7 +415,7 @@ LVS.CityLife = (function () {
     var p = LVS.Bharat.eye(), px = p.x - a.P.ox, pz = p.z - a.P.oz, t, g, s, near = 0, i; for (i = 0; i < a.walkers.length; i++) if (hyp(a.walkers[i].x - px, a.walkers[i].z - pz) < 30) near++; var want = near < a.crowded, W = around(a, a.W.ways, want ? 30 : 66, want ? "nc" : "nw"); if (!W.length) { W = around(a, a.W.ways, 85, "nw"); want = false; } if (!W.length) return false;
     for (t = 0; t < 20; t++) {      // most of them within a stone's throw of you
       g = W[a.R() * W.length | 0]; if (g.on > g.len / 4 + 1) continue; s = a.R() * g.len; at(g, s, O); var d = hyp(O.x - px, O.z - pz); if (d > (want ? 32 : 82) || d < (first ? 4 : 13) || !want && a.R() * 70 < d - 26 || !first && d < 70 && seen(a, O.x, O.z)) continue; if (a.walkers.some(function (q) { return hyp(q.x - O.x, q.z - O.z) < 1.1; }) || a.here.some(function (q) { return hyp(q.x - O.x, q.z - O.z) < 1; }) || locals().some(function (q) { return hyp(q.x - a.P.ox - O.x, q.z - a.P.oz - O.z) < 1; })) continue;
-      var R = a.R, dir = R() < 0.5 ? 1 : -1, me = { x: O.x, z: O.z }, who = other(a.walkers, a.walkers.length, me, function () { return LVS.StreetPeople.person(R, a.P.key); }), w = { g: g, s: s, dir: dir, x: O.x, z: O.z, y: high(a.P, O.x, O.z), yaw: Math.atan2(O.dx * dir, O.dz * dir), v: 1, pace: 0.95 + R() * 0.5, off: (R() - 0.5) * 0.5, ph: R(), who: who, wait: 0, still: 0, go: null }; if (/boy|girl/.test(w.who.kind)) w.pace *= 0.95; w.size = (LVS.StreetPeople.kind(w.who.kind) || {}).h || 1.6; w.tr = w.off; g.on++; a.walkers.push(w); return true;
+      var R = a.R, dir = R() < 0.5 ? 1 : -1, me = { x: O.x, z: O.z }, who = other(a.walkers, a.walkers.length, me, function () { return LVS.StreetPeople.person(R, a.P.key); }), w = { g: g, s: s, dir: dir, x: O.x, z: O.z, y: high(a.P, O.x, O.z), yaw: Math.atan2(O.dx * dir, O.dz * dir), v: 1, pace: 0.95 + R() * 0.5, off: (R() - 0.5) * 0.5, ph: R(), who: who, wait: 0, still: 0, go: null }; if (g.holy) { devout(who, w.ph); w.pace *= 0.75; } if (/boy|girl/.test(w.who.kind)) w.pace *= 0.95; w.size = (LVS.StreetPeople.kind(w.who.kind) || {}).h || 1.6; w.tr = w.off; g.on++; a.walkers.push(w); return true;
     } return false;
   }
   function onward(a, w) {               // at the end of a stretch: round a corner, over the road, or back

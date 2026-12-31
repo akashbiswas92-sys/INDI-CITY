@@ -267,7 +267,8 @@ LVS.Locals = (function () {
   function evening(F) { return (Pop.clock.day + (F.out || 0)) % 2 === 0; }
   function at(h, a, b) { return h >= a && h < b; }
   function working(R, h) { if (!R.job) return false; var a = R.job.hours[0], b = R.job.hours[1]; return b > 24 ? h >= a || h < b - 24 : b < a ? h >= a || h < b : h >= a && h < b; }
-  function wanted(R, h0) {
+  function wanted(R, h) { var a = wants(R, h); return a === "visit" && friendOf(R) === R.family ? "tv" : a; }      // (nobody goes to a flat where nobody is)
+  function wants(R, h0) {
     var F = R.family, f = h0 - (F.off || 0) / 60, h = h0 - R.off, late = R.late ? 1 : 0, sea = !!(F.sea || F.market);
     if (!teaches(R) && (R === F.takes && at(f, CLASS - 0.04, CLASS + 0.22) || R === F.fetches && at(f, OVER - 0.18, OVER + 0.1))) return "errand";       // school and back with the little ones
     var B = F.kids ? 7 : 7.4, run = R === F.takes || R === F.fetches;      // breakfast: early where somebody goes to school
@@ -317,7 +318,9 @@ LVS.Locals = (function () {
   /* ================= where that is ================= */
   function schoolOf(L) { for (var k in L.places) if (L.places[k].kind === "school") return L.places[k]; return null; }
   function spotAt(L, key, i) { var D = key && L.data.spots[key], o = LVS.Bharat.PLACES[L.key], q; if (!D || !D.at.length) return null; q = D.at[i % D.at.length]; return { x: o.ox + q[0], z: o.oz + q[1], yaw: q[2], low: q[3], label: D.label, key: key }; }
-  function friendOf(R) { var L = R.loc.families, i = L.indexOf(R.family), k, F, b = null, bd = 1e9; if (L.length < 2) return R.family; for (k = 0; k < L.length; k++) { F = L[(i + 1 + (k + R.seed + Pop.clock.day) % (L.length - 1)) % L.length]; var d = hyp(F.home.x - R.family.home.x, F.home.z - R.family.home.z); if (F !== R.family && d < 60) return F; if (F !== R.family && d < bd) { bd = d; b = F; } } return b || R.family; }
+  // somebody of that family up and at home now, to open the door and sit with them
+  function hosts(F, h) { return F.members.some(function (M) { var a = wants(M, h); return a === "tv" || a === "idle" || a === "cook" || a === "study" || a === "eat"; }); }
+  function friendOf(R) { var h = Pop.hourNow(), L = R.loc.families.filter(function (F) { return F === R.family || hosts(F, h); }), i = L.indexOf(R.family), k, F, b = null, bd = 1e9; if (L.length < 2) return R.family; for (k = 0; k < L.length; k++) { F = L[(i + 1 + (k + R.seed + Pop.clock.day) % (L.length - 1)) % L.length]; var d = hyp(F.home.x - R.family.home.x, F.home.z - R.family.home.z); if (F !== R.family && d < 60) return F; if (F !== R.family && d < bd) { bd = d; b = F; } } return b || R.family; }
   // room to stand near (x, z): nobody else's place, dry, off the road, clear of walls and posts
   function roomy(R, x, z, wide) {
     var k, a, r, X, Z, C = LVS.CityLife && LVS.CityLife._ ? LVS.CityLife._() : null, P = cur, c; if (!P) return { x: x, z: z };
@@ -370,7 +373,7 @@ LVS.Locals = (function () {
     } return null;
   }
   // no chair or sofa left: on the edge of a bed, feet on the floor
-  var SITS = { tv: 1, eat: 1, study: 1, visit: 1 };
+  var SITS = { tv: 1, eat: 1, study: 1 };
   function edge(R, tk, L) {
     for (var i = 0; i < L.length; i++) { var s = L[i], f = s.from, h = s.head; if (!f || !h || s.kind === "bunk" || !mine(R, tk, s) || !mine(R, tk, { key: s.key + "e" })) continue; var x = s.x + (h.x - s.x) * 0.45, z = s.z + (h.z - s.z) * 0.45, ux = h.x - s.x, uz = h.z - s.z, l = hyp(ux, uz) || 1, o; ux /= l; uz /= l; o = (f.x - x) * -uz + (f.z - z) * ux; if (Math.abs(o) < 0.35) continue; var e = o > 0 ? 1 : -1, w = clamp(Math.abs(o) - 0.36, 0.12, 0.5) * e, t = clamp((f.x - x) * ux + (f.z - z) * uz, -0.45, 0.35); return { x: x + ux * t - uz * w, z: z + uz * t + ux * w, yaw: Math.atan2(-uz * e, ux * e), seat: 0.5, key: s.key + "e", from: f }; } return null;
   }
@@ -398,7 +401,9 @@ LVS.Locals = (function () {
       else for (i = 0; from && i < 24 && !s; i++) { var b = rec.box,      // (not in the doorway: nobody could get past)
         u = rngs(R.seed * 3 + i * 17), v = rngs(R.seed * 5 + i * 29), p = S.near({ x: b[0] + (b[1] - b[0]) * u, z: b[2] + (b[3] - b[2]) * v }); if (p && hyp(p.x - from.x, p.z - from.z) > 1.8 && LVS.Interiors.has(rec.rings[0], p.x, p.z) && !V.L.people.some(function (o) { return o !== R && o.T && o.T.spot && o.T.rec === T.rec && o.T.k === T.k && hyp(o.T.spot.x - p.x, o.T.spot.z - p.z) < 0.9; }) && S.path(from, p)) s = { x: p.x, z: p.z, yaw: u * 6.28, key: "s" + R.id }; }
     }
-    if (!s) return null; s = T.spot = { x: s.x, z: s.z, yaw: s.yaw, lie: s.lie || 0, seat: s.seat || 0, key: s.key, food: s.food || null, top: s.top || 0, mat: s.mat || null, pose: null, pts: (s.pts || (s.from ? [s.from] : [])).concat([{ x: s.x, z: s.z }]) };
+    if (!s) return null; var kind = String(s.kind || ""); s = T.spot = { x: s.x, z: s.z, yaw: s.yaw, lie: s.lie || 0, seat: s.seat || 0, key: s.key, food: s.food || null, top: s.top || 0, mat: s.mat || null, pose: null, pts: (s.pts || (s.from ? [s.from] : [])).concat([{ x: s.x, z: s.z }]) };
+    if (s.seat && /^(sofa|armchair)/.test(kind)) { var on = Math.max(0, 0.43 - 0.24 * Pop.KINDS[Pop.formOf(R)].h * R.height); s.x += Math.sin(s.yaw) * on; s.z += Math.cos(s.yaw) * on; }      // (short legs don't reach over a deep cushion: they sit nearer the edge)
+    if (s.lie && Pop.KINDS[Pop.formOf(R)].ownBody) s.lie += 0.07;      // (these bodies lie flat, the pillow no lower for it)
     s.pose = s.lie ? "sleep" : act === "work" || act === "school" ? s.seat ? "study" : R.job && /teach/i.test(R.job.what) ? "teach" : "counter" : act === "visit" ? s.seat ? "tv" : null : SEATED[act] ? s.seat ? s.food === "floor" ? skirted(R) ? "eatside" : "eatfloor" : act : null : act === "cook" || act === "wash" ? act : s.seat ? "tv" : null; if (act === "wash" && s.key !== "basin") s.pose = null;
     keep(R, tk, s.key); if (T.post) R.post = T.post; return s;
   }

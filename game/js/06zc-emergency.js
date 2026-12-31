@@ -89,6 +89,11 @@ LVS.Emergency = (function () {
     var w = k.w; k.held = true; if (w.crowd) { w.held = true; k.head = w.yaw + Math.PI; k.x = w.x + Math.sin(k.head) * 0.86; k.z = w.z + Math.cos(k.head) * 0.86; return true; } if (w.loc) LVS.Locals.alone(w); if (k.ped) { if (!w.ko) return false; w.off = true; w.ko.held = true; k.head = w.mesh.rotation.y + Math.PI; k.x = w.x + Math.sin(k.head) * 0.86; k.z = w.z + Math.cos(k.head) * 0.86; return true; }
     var clip = w.ctlClip, F = LVS.Fight._fighters(), i = F.indexOf(w); if (i >= 0) F.splice(i, 1); k.head = w.yaw + Math.PI; k.x = w.x + Math.sin(k.head) * 0.86; k.z = w.z + Math.cos(k.head) * 0.86; w.ctl = { mode: "ems", ems: true, hp: 1, max: 60 }; w.ctlClip = LVS.Fight.CLIP.down; w.ctlT = 0.4; w.state = "ctl"; return !!(clip || 1);
   }
+  // you become whoever lies there: nothing of the stretcher or of the fall stays with them (their day goes on once you leave them)
+  function yours(k) {
+    var w = k.w, F = LVS.Fight._fighters(), i = F.indexOf(w); if (i >= 0) F.splice(i, 1); if (k.bed) k.bed.who = null; w.ctl = null; w.ride = null; w.ctlLie = 0; w.ctlMove = false; w.ctlClip = null; w.rideY = 0; w.lie = 0; w.seatH = 0; w.pose = null; w.hidden = false; k.hide = false; if (w.root) w.root.visible = true;
+    if (k.held && w.loc) { var q = LVS.Physics.resolveCircle(k.home.x, k.home.z, 0.35), p = st.player; w.x = q.x; w.z = q.z; if (p && p.resident === w) { p.x = q.x; p.z = q.z; p.y = LVS.Physics.groundY(q.x, q.z); p.vx = p.vz = 0; } }
+  }
   function better(k) {      // up and about again
     var w = k.w; cases.splice(cases.indexOf(k), 1); if (k.H) { free(k.H); k.H = null; } if (w.crowd) { w.x = k.home.x; w.z = k.home.z; w.hide = false; w.held = false; w.up = true; return; }
     if (w.loc) { w.x = k.home.x; w.z = k.home.z; w.hidden = false; w.rideY = 0; w.ctlLie = 0; var F = LVS.Fight._fighters(), i = F.indexOf(w); if (i >= 0) F.splice(i, 1); free(w); return; }
@@ -329,7 +334,7 @@ LVS.Emergency = (function () {
     st = state; if (!P() || st.appMode !== "game" || dt <= 0) return; if (!built && !build()) return; dt = Math.min(dt, 0.05); T += dt;
     if (here() !== at) { leave(); at = here(); }
     cases.slice().forEach(function (k) {
-      var w = k.w; k.t += dt; if (w.played || !k.ped && !w.loc && !w.crowd && P().residents().indexOf(w) < 0) { if (k.H) { free(k.H); k.H = null; } if (run && run.k === k) { cases.splice(cases.indexOf(k), 1); abort(); } else cases.splice(cases.indexOf(k), 1); return; }
+      var w = k.w; k.t += dt; if (w.played || !k.ped && !w.loc && !w.crowd && P().residents().indexOf(w) < 0) { if (w.played) yours(k); if (k.H) { free(k.H); k.H = null; } if (run && run.k === k) { cases.splice(cases.indexOf(k), 1); abort(); } else cases.splice(cases.indexOf(k), 1); return; }
       if (k.stage === "treated") { lay(k, k.bed.at.x, k.bed.at.z, k.bed.head, k.y1); if (!k.ped) w.ctlClip = LVS.Fight.CLIP.down; if (k.t > REST) better(k); return; }
       if (k.ped) { if (!w.ko) { if (!k.held) cases.splice(cases.indexOf(k), 1); return; } w.ko.dur = w.ko.t + 5; if (w.mesh) w.mesh.visible = !k.hide; }
       else if (!k.held && !w.crowd) { if (!w.ctl) LVS.Fight.floor(w); if (w.ctl) { w.ctl.mode = "down"; w.ctl.hp = 0; w.ctl.downT = 5; } }
