@@ -27,7 +27,7 @@ LVS.Interiors = (function () {
   function wall(R, ax, az, bx, bz, y0, y1, t) { var w = { ax: ax, az: az, bx: bx, bz: bz, y0: y0, y1: y1, t: t || 0.06, on: true }; R.walls.push(w); return w; }
   function homes(R) { return !!LVS.FlatDraw && LVS.FlatDraw.is(R); }      // flats, drawn by js/03wc-flatdraw.js
   function plan(R) {                              // the walls you meet, once
-    if (R.walls) return; R.walls = []; if (R.solve) return; var rings, k, W = function (F, u0, v0, u1, v1, y0, y1, t) { var a = F(u0, v0), b = F(u1, v1); return wall(R, a[0], a[1], b[0], b[1], y0, y1, t); };
+    if (R.walls) return; R.walls = []; R.veils = null; if (R.solve) return; var rings, k, W = function (F, u0, v0, u1, v1, y0, y1, t) { var a = F(u0, v0), b = F(u1, v1); return wall(R, a[0], a[1], b[0], b[1], y0, y1, t); };
     for (k = 0; k < (R.ringAt ? R.fl : 1); k++) {
       rings = [ringOf(R, k)].concat(R.rings.slice(1));
       var y0 = k ? R.base + k * R.fh : R.base - 4, y1 = R.ringAt ? R.base + (k + 1) * R.fh + 0.8 : R.top + (R.par === undefined ? 0.8 : R.par);
@@ -79,7 +79,7 @@ LVS.Interiors = (function () {
   }
   function along(R, x0, y0, z0, x1, z1) { var L = R.walls || NO; if (!R.near) return L; for (var n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.5), i = 0; i <= n; i++) L = L.concat(R.near(x0 + (x1 - x0) * i / (n || 1), z0 + (z1 - z0) * i / (n || 1), y0)); return L; }
   // how far along a line of sight a camera can go (0..1)
-  function clear(x0, y0, z0, x1, y1, z1) { var b = 1; for (var i = 0; i < live.length; i++) along(live[i], x0, y0, z0, x1, z1).forEach(function (w) { if (!w.on || w.low) return; var t = cross(w, x0, z0, x1, z1); if (t >= 0 && t < b) { var y = y0 + (y1 - y0) * t; if (y > w.y0 && y < w.y1) b = t; } }); return b; }
+  function clear(x0, y0, z0, x1, y1, z1) { var b = 1; for (var i = 0; i < live.length; i++) along(live[i], x0, y0, z0, x1, z1).forEach(function (w) { if (!w.on || w.low) return; var t = cross(w, x0, z0, x1, z1); if (t >= 0 && t < b) { var y = y0 + (y1 - y0) * t; if (y > w.y0 && y < w.y1) b = t; } }); for (i = 0; i < live.length; i++) (live[i].veils || NO).forEach(function (w) { if (!w.by.on) return; var t = cross(w, x0, z0, x1, z1), y = y0 + (y1 - y0) * t; if (t >= 0 && t < b && y > w.y0 && y < w.y1) b = t; }); return b; }      // (veils: the sides of tall things in shops, js/03zb-daily.js)
   // where you look on from: the resident you watch in a real place (js/06dd-locals.js), else you yourself
   function eye() { return LVS.Bharat && LVS.Bharat.eye ? LVS.Bharat.eye() : st.player; }
   function where() { var p = eye(); for (var i = 0; i < live.length; i++) { var R = live[i]; if (!R.fl || p.y > R.top - 0.6 || p.y < R.base - 0.7) continue; if (inRec(R, Math.max(0, Math.min(R.fl - 1, Math.floor((p.y - R.base + 0.3) / R.fh))), p.x, p.z)) return R; } return null; }

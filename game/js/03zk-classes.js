@@ -48,16 +48,30 @@ LVS.Classes = (function () {
     walls: [[-3.1, 0.05, -3.1, 13.55, [[2.3, 3.45], [8.6, 9.75]]], [-9.95, 6.36, -3.1, 6.36, []], [-9.98, 0.05, -9.98, 4.5, [[0.35, 1.35]]]],
     cls: [{ u: -9.88, v: 3.2 }, { u: -9.86, v: 10.05, outer: true }],
     things: [["map", -5, 6.27, [0, -1]], ["chart", -7.6, 6.27, [0, -1]], ["chart", -5, 6.45, [0, 1]], ["notice", -7.4, 6.45, [0, 1]], ["notice", -3.01, 5.1, [1, 0]], ["chart", -3.01, 11.6, [1, 0]], ["books", -8.6, 15.27, [0, -1]], ["books", -2.0, 13.47, [0, -1]], ["cooler", 0.35, 13.47, [0, -1]], ["books", -13.65, 1.5, [1, 0]], ["books", -12.6, 4.4, [0, -1]], ["tdesk", -11.7, 2.4, [1, 0], true]] } };
-  function split(R, k, A, s, pier) {
-    var Q = SPLIT[R.id]; if (!Q) return null; var d = R.doors[0], W = function (u, v) { return [d.x + u * d.nz - v * d.nx, d.z - u * d.nx - v * d.nz]; }, turn = function (u, v) { return Math.atan2(u * d.nz - v * d.nx, -u * d.nx - v * d.nz); }, y = A.y, H = A.h;
-    Q.walls.forEach(function (w) {
-      var a = W(w[0], w[1]), b = W(w[2], w[3]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, ry = Math.atan2(-uz, ux), at = 0;
+  function walls(R, A, s, L) {
+    var d = R.doors[0], y = A.y, H = A.h, W = function (u, v) { return [d.x + u * d.nz - v * d.nx, d.z - u * d.nx - v * d.nz]; };
+    L.forEach(function (w) {
+      var a = W(w[0], w[1]), b = W(w[2], w[3]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, ry = Math.atan2(-uz, ux), at = 0, o0 = Math.abs(w[2] - w[0]) > Math.abs(w[3] - w[1]) ? w[0] : w[1];
       function bx(c, t0, t1, y0, y1, th, off) { var m = (t0 + t1) / 2, o = off || 0; s.box(c, a[0] + ux * m - uz * o - A.ox, y + (y0 + y1) / 2, a[1] + uz * m + ux * o - A.oz, t1 - t0, y1 - y0, th, ry); }
       function solid(t0, t1) { if (t1 - t0 < 0.05) return; bx("cream", t0, t1, 0, H, 0.12); bx("sky", t0, t1, 0.1, 1.05, 0.136); bx("teal", t0, t1, 1.05, 1.08, 0.14); bx("concrete", t0, t1, 0, 0.1, 0.15); A.wall(a[0] + ux * (t0 + 0.06), a[1] + uz * (t0 + 0.06), a[0] + ux * (t1 - 0.06), a[1] + uz * (t1 - 0.06), y - 0.1, y + H, 0.06); }
       w[4].forEach(function (g) {       // a doorway: its frame, the wall over it, the leaf folded back inside the class
-        var t0 = g[0] - w[1], t1 = g[1] - w[1]; solid(at, t0); at = t1; bx("cream", t0, t1, DH, H, 0.12); bx("wood", t0 - 0.01, t0 + 0.06, 0, DH, 0.18); bx("wood", t1 - 0.06, t1 + 0.01, 0, DH, 0.18); bx("wood", t0, t1, DH - 0.05, DH + 0.03, 0.18); bx("teal", t1 + 0.03, t1 + 0.98, 0.02, DH - 0.06, 0.04, 0.11); bx("brass", t1 + 0.85, t1 + 0.93, 0.98, 1.0, 0.09, 0.13);
+        var t0 = g[0] - o0, t1 = g[1] - o0; solid(at, t0); at = t1; bx("cream", t0, t1, DH, H, 0.12); bx("wood", t0 - 0.01, t0 + 0.06, 0, DH, 0.18); bx("wood", t1 - 0.06, t1 + 0.01, 0, DH, 0.18); bx("wood", t0, t1, DH - 0.05, DH + 0.03, 0.18); bx("teal", t1 + 0.03, t1 + 0.98, 0.02, DH - 0.06, 0.04, 0.11); bx("brass", t1 + 0.85, t1 + 0.93, 0.98, 1.0, 0.09, 0.13);
       }); solid(at, l);
     });
+  }
+  /* Ground floors as wide as a market hall: walls that leave a room of a believable size by the street, with doors to what lies
+     behind (stores, stairs). Same frame, same walls; nothing that stood there moves, only what would stand in a wall goes. */
+  var ROOMY = {
+    "jaipur:b19412_13940": [[-21.15, 8.1, -1.3, 8.1, [[-19, -17.9], [-9.9, -8.8], [-3.4, -2.3]]], [-1.3, 0.05, -1.3, 8.1, []], [1.1, 0.05, 1.1, 8.1, []], [1.1, 8.1, 8.6, 8.1, [[2.2, 3.3]]], [8.6, 0.05, 8.6, 8.1, []], [-8.05, 0.05, -8.05, 8.1, []], [-15, 0.05, -15, 8.1, []], [5.45, 16.7, 9.8, 16.7, [[7, 8.1]]]],
+    "jaipur:b15610_13972": [[-8.5, 11, 12.45, 11, [[2.1, 3.2]]], [12.45, 0.05, 12.45, 11, [[5.7, 6.8]]]],
+    "varanasi:b5032_21294": [[-4.45, 6.3, 11, 6.3, [[2, 3.1]]], [-4.45, 0.05, -4.45, 6.3, []]]
+  };
+  function divide(R, k, A, s) {
+    var L = k ? null : ROOMY[R.id]; if (!L) return null; walls(R, A, s, L); var d = R.doors[0];
+    return function (x, z, m) { var X = x - d.x, Z = z - d.z, u = X * d.nz - Z * d.nx, v = -X * d.nx - Z * d.nz; return L.some(function (w) { var a = w[2] - w[0], b = w[3] - w[1], t = Math.max(0, Math.min(1, ((u - w[0]) * a + (v - w[1]) * b) / (a * a + b * b))), along = Math.abs(a) > Math.abs(b) ? u : v; return Math.hypot(u - w[0] - a * t, v - w[1] - b * t) < m || w[4].some(function (g) { return along > g[0] - 0.3 && along < g[1] + 0.3 && Math.hypot(u - w[0] - a * t, v - w[1] - b * t) < 1.5; }); }); };
+  }
+  function split(R, k, A, s, pier) {
+    var Q = SPLIT[R.id]; if (!Q) return null; walls(R, A, s, Q.walls); var d = R.doors[0], W = function (u, v) { return [d.x + u * d.nz - v * d.nx, d.z - u * d.nx - v * d.nz]; }, turn = function (u, v) { return Math.atan2(u * d.nz - v * d.nx, -u * d.nx - v * d.nz); }, y = A.y;
     // the same painted dado round the outer walls, under the windows
     A.ring.forEach(function (a, i) {
       var b = A.ring[(i + 1) % A.ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.3) return; var ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, nx = -uz, nz = ux, ry = Math.atan2(-uz, ux), at = 0.1; if (!LVS.Interiors.has(A.ring, (a[0] + b[0]) / 2 + nx * 0.2, (a[1] + b[1]) / 2 + nz * 0.2)) { nx = -nx; nz = -nz; }
@@ -188,5 +202,5 @@ LVS.Classes = (function () {
     });
   }
   if (LVS.Daily && LVS.Daily._pieces) pieces(LVS.Daily._pieces.IT, LVS.Daily._pieces.FREE);
-  return { plan: plan, split: split, small: function (id) { return !!SPLIT[id]; }, cards: cards, seat: seat, draw: draw };
+  return { plan: plan, split: split, divide: divide, small: function (id) { return !!SPLIT[id]; }, cards: cards, seat: seat, draw: draw };
 })();

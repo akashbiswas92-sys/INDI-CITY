@@ -61,6 +61,7 @@ def dem(cfg, n):
 # ---- the way in and up: every building gets a door you can reach, stairs to every storey and the roof, a lift if tall
 from scipy import ndimage
 import shapely
+from floors import cut                             # no earth over the floors (floors.py)
 from names import invent                         # no real shop names (names.py)
 def rect(x, z, a, w, l, v0=0.0):
     c, s = math.cos(a), math.sin(a); f = lambda u,v: (x-s*u+c*v, z+c*u+s*v)
@@ -481,6 +482,7 @@ for name, cfg in AREAS.items():
     o = dict(v=1, name=name, half=H, center=[la,lo], ghat=cfg["ghat"], step=[STEP,RISE], hN=N, h=b64(land_h*100), dN=M, d=b64(np.clip(sd,-300,300)*100),
         layers=lay, kerb=kerb, ghats=ghats, shore=shore, water=cells(water.intersection(big)), b=blds, trees=[[round(v*10) for v in t] for t in trees],
         lamps=[[round(l[0]*10),round(l[1]*10),round(l[2]*100)] for l in lamps], roads=roads, things=things)
+    print(name, "houses with the ground cut out", cut(o))
     s = json.dumps(o, separators=(",",":"), ensure_ascii=False); open(f"{OUT}/{name}.json","w").write(s)
     import gzip
     print(name, len(s)//1024,"KB, gz",len(gzip.compress(s.encode()))//1024, "| buildings",len(blds),"estimated heights",sum(b[4] for b in blds),"trees",len(trees),"lamps",len(lamps),"roads",len(roads),"dem ±",round(float(g.min()),1),round(float(g.max()),1))
