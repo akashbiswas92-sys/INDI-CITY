@@ -60,7 +60,9 @@ LVS.OwnMoves = (function () {
     if (R.state !== "stay" && R.state !== "ride") return null;
     if (R.pose && SIT[R.pose] && R.seatH && !(R.talk && !R.seatH)) {
       var si = loop(draw, SIT[R.pose], R.animT);
-      if (si) { var s = draw.root.scale.y, hr = draw.hipsRestY || draw.native.hips0.y; si.hipsY = (R.seatH + 0.08 * s / 0.97 - hr * s) / s; }
+      if (si) { var s = draw.root.scale.y, hr = draw.hipsRestY || draw.native.hips0.y; si.hipsY = (R.seatH + 0.08 * s / 0.97 - hr * s) / s;
+        // a body whose hips are modelled behind its middle sits as far forward as the others, not through the chair's back
+        var hz = draw.native.hips0.z * draw.root.scale.z, fw = R.loc && hz < -0.045 ? Math.min(0.1, -0.045 - hz) : 0; if (fw) { draw.root.position.x += Math.sin(R.yaw) * fw; draw.root.position.z += Math.cos(R.yaw) * fw; } }
       return si;
     }
     if (R.talk || R.pose === "teach") return loop(draw, "Talk_Gesture_Loop", R.animT);

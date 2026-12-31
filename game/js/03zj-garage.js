@@ -53,7 +53,17 @@ LVS.Garage = (function () {
     for (i = 0; i < 4; i++) { var y = w * (0.07 + i * 0.13); g.fillStyle = "#8a5a2c"; g.fillRect(y, h * 0.6, w * 0.013, h * 0.32); g.fillStyle = "#8d9094"; g.fillRect(y - w * 0.03, h * 0.57, w * 0.073, h * 0.075); } for (i = 0; i < 4; i++) { var q = w * (0.63 + i * 0.09); g.strokeStyle = i % 2 ? "#c9241c" : "#1d1d1f"; g.lineWidth = h * 0.028; g.beginPath(); g.moveTo(q, h * 0.62); g.quadraticCurveTo(q - w * 0.018, h * 0.78, q - w * 0.012, h * 0.92); g.moveTo(q, h * 0.62); g.quadraticCurveTo(q + w * 0.018, h * 0.78, q + w * 0.012, h * 0.92); g.stroke(); g.fillStyle = "#a9adb1"; g.fillRect(q - w * 0.008, h * 0.55, w * 0.016, h * 0.09); }
     weather(g, w, h, 12);
   }
-  function oil(g, w, h) { for (var i = 0; i < 46; i++) { var x = w * (0.12 + Math.random() * 0.76), y = h * (0.12 + Math.random() * 0.76), r = 6 + Math.random() * Math.random() * 74, q = g.createRadialGradient(x, y, r * 0.2, x, y, r), a = 0.2 + Math.random() * 0.5; q.addColorStop(0, "rgba(12,10,9," + a + ")"); q.addColorStop(0.75, "rgba(16,13,11," + a * 0.75 + ")"); q.addColorStop(1, "rgba(16,13,11,0)"); g.fillStyle = q; g.beginPath(); g.ellipse(x, y, r, r * (0.6 + Math.random() * 0.4), Math.random() * 3, 0, 7); g.fill(); } }
+  // what years of work leave on a concrete floor: a few old stains where engines have stood, soaked in and uneven at the edge, drips, faint tyre marks
+  function oil(metres) {
+    return function (g, w, h) {
+      var m = w / metres, r = (function (s) { return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(4711), big = metres > 6, i, k;
+      function blot(x, y, R, a) { for (var k = 0; k < 26; k++) { var t = r() * 6.283, d = Math.sqrt(r()) * R * 0.75, b = R * (0.14 + r() * 0.34), X = x + Math.cos(t) * d, Y = y + Math.sin(t) * d * 0.8, q = g.createRadialGradient(X, Y, 0, X, Y, b); q.addColorStop(0, "rgba(22,18,14," + a * (0.5 + r() * 0.5) + ")"); q.addColorStop(0.6, "rgba(26,21,17," + a * 0.45 + ")"); q.addColorStop(1, "rgba(26,21,17,0)"); g.fillStyle = q; g.beginPath(); g.ellipse(X, Y, b, b * (0.55 + r() * 0.45), r() * 3, 0, 7); g.fill(); } }
+      function drips(x, y, R, n) { for (var k = 0; k < n; k++) { var t = r() * 6.283, d = r() * R; g.fillStyle = "rgba(20,16,13," + (0.12 + r() * 0.26) + ")"; g.beginPath(); g.ellipse(x + Math.cos(t) * d, y + Math.sin(t) * d, m * (0.004 + r() * r() * 0.022), m * (0.004 + r() * r() * 0.016), t, 0, 7); g.fill(); } }
+      if (big) [-0.74, 0.74].forEach(function (s) { for (k = 0; k < 5; k++) { g.strokeStyle = "rgba(18,16,15," + (0.035 + r() * 0.04) + ")"; g.lineWidth = m * (0.1 + r() * 0.07); g.beginPath(); var x = w / 2 + (-1.9 + s + (r() - 0.5) * 0.14) * m; g.moveTo(x, h); g.quadraticCurveTo(x + (r() - 0.5) * 0.12 * m, h * 0.6, x + (r() - 0.5) * 0.1 * m, h * (0.16 + r() * 0.2)); g.stroke(); } });      // (in the bay, where they drive in)
+      (big ? [[-1.85, 1.6, 0.34, 0.2], [-2.05, 0.2, 0.2, 0.15], [-1.5, -1.5, 0.26, 0.12], [2.3, -3.2, 0.24, 0.17], [3.1, 0.9, 0.2, 0.16], [0.5, 2.2, 0.13, 0.1]] : [[-1.2, -0.3, 0.2, 0.16], [0.4, 0.4, 0.13, 0.12]]).forEach(function (q) { var x = w / 2 + q[0] * m, y = h / 2 + q[1] * m; blot(x, y, q[2] * m, q[3]); drips(x, y, q[2] * m * 2.6, 34); });
+      for (i = 0; i < (big ? 90 : 30); i++) { var a = 0.02 + r() * 0.04, R = m * (0.05 + r() * 0.35), x = r() * w, y = r() * h, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, "rgba(40,33,26," + a + ")"); q.addColorStop(1, "rgba(40,33,26,0)"); g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2); }      // (dirt trodden in)
+    };
+  }
   function mats() {
     if (M.iron) return; var T = new THREE.TextureLoader(), base = (LVS.assetBase ? LVS.assetBase() : "") + "assets/city/"; function tx(f, srgb) { var t = T.load(base + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
     M.iron = new THREE.MeshStandardMaterial({ map: tx("iron_diff.jpg", true), vertexColors: true, roughness: 0.62, metalness: 0.35, side: THREE.DoubleSide });
@@ -78,7 +88,7 @@ LVS.Garage = (function () {
   function big(G) {
     var I = new Bin(), N = new Bin(), C = new Bin(), k, rs = [0xffffff, 0xd8c3ae, 0xc9a58c, 0xf0ede6, 0xb98d72];
     box(C, -4.35, 4.35, -0.12, 0.035, -4.9, 4.7, 0x57524b);                                                                    // the slab, stained
-    var o = board(8.6, 9.5, oil, 512); o.rotation.x = -Math.PI / 2; o.position.set(0, 0.042, -0.1); o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false; o.receiveShadow = true; G.g.add(o);
+    var o = board(8.6, 9.5, oil(8.6), 1024); o.rotation.x = -Math.PI / 2; o.position.set(0, 0.042, -0.1); o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false; o.receiveShadow = true; G.g.add(o);
     for (k = 0; k < 9; k++) for (var j = 0; j < 38; j++) box(C, -4.35 + j * 0.23 - (k % 2) * 0.1, -4.35 + j * 0.23 + 0.215 - (k % 2) * 0.1, 0.035 + k * 0.1, 0.125 + k * 0.1, -5.0, -4.85, [0x8e4a34, 0x7c3f2d, 0x9a5740][(j * 7 + k * 3) % 3]);        // a low brick wall behind, sheets above it
     box(C, -4.4, 4.4, 0.03, 0.95, -4.98, -4.88, 0x9d958a);
     for (k = 0; k < 9; k++) sheet(I, 1.02, 2.35, mat4(-3.96 + k * 0.99, 2.1, -4.86 - (k % 2) * 0.012, 0, 0, 0), rs[k * 3 % 5]);
@@ -112,7 +122,7 @@ LVS.Garage = (function () {
   }
   function small(G) {      // the puncture-wala: a lean-to of tin and a blue tarpaulin, a compressor and a tub of water
     var I = new Bin(), N = new Bin(), C = new Bin(), k; box(C, -2.6, 2.6, -0.1, 0.03, -1.1, 1.1, 0x57524b);
-    var o = board(5, 2.1, oil, 512); o.rotation.x = -Math.PI / 2; o.position.set(0, 0.036, 0); o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false; G.g.add(o);
+    var o = board(5, 2.1, oil(5), 1024); o.rotation.x = -Math.PI / 2; o.position.set(0, 0.036, 0); o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false; G.g.add(o);
     for (k = 0; k < 5; k++) { sheet(I, 1.06, 2.1, mat4(-2.08 + k * 1.04, 1.08, -1.08 - (k % 2) * 0.012), [0xffffff, 0xc9a58c, 0xd8c3ae, 0xb98d72, 0xf0ede6][k]); sheet(I, 1.06, 2.3, new THREE.Matrix4().multiplyMatrices(mat4(-2.08 + k * 1.04, 2.28 + (k % 2) * 0.012, 0), mat4(0, 0, 0, -Math.PI / 2 - 0.13, 0, 0)), [0xb98d72, 0xf0ede6, 0xffffff, 0xd8c3ae, 0xc9a58c][k], true); }
     [[-2.5, -1], [2.5, -1], [-2.5, 1], [2.5, 1]].forEach(function (p) { pipe(N, [p[0], 0, p[1]], [p[0], 2.24 + p[1] * 0.13, p[1]], 0.035, 0x6b5a45); if (p[1] > 0) solid(G, p[0] - 0.05, p[0] + 0.05, 0.95, 1.05, 2); }); pipe(N, [-2.55, 2.36, 1], [2.55, 2.36, 1], 0.028, 0x6b5a45); pipe(N, [-2.55, 2.1, -1], [2.55, 2.1, -1], 0.028, 0x6b5a45);
     var tg = new THREE.PlaneGeometry(1.9, 1.5, 12, 10), P = tg.attributes.position; for (k = 0; k < P.count; k++) P.setZ(k, 0.03 + Math.sin(P.getX(k) * 5 + P.getY(k)) * 0.018 + Math.cos(P.getY(k) * 6) * 0.012); tg.computeVertexNormals(); var tp = new THREE.Mesh(tg, M.tarp); tp.rotation.x = -Math.PI / 2 - 0.13; tp.position.set(1.4, 2.32, 0.2); tp.castShadow = true; tp.userData.noEdit = true; G.g.add(tp);
@@ -186,8 +196,14 @@ LVS.Garage = (function () {
     j.ham.visible = on; if (!on) return; b.getWorldPosition(j.ham.position); j.ham.position.x += Math.sin(R.yaw) * 0.06; j.ham.position.z += Math.cos(R.yaw) * 0.06; var q = ((j.w - 0.3) / 0.62 % 1 + 1) % 1; j.ham.rotation.set(0.75 - Math.sin(q * Math.PI) * 0.9, R.yaw, 0);
   }
   function finish(j) { if (j.ham) { st.scene.remove(j.ham); j.ham.children.forEach(function (m) { m.geometry.dispose(); m.material.dispose(); }); j.ham = null; } jobs.splice(jobs.indexOf(j), 1); if (j.c.held === j) delete j.c.held; if (j.R && j.R.ctl && j.R.ctl.mode === "garage") LVS.Emergency.free(j.R); }
+  // a car left on the slab stands on it: its wheels and the shadow under it were down in the concrete when it hadn't been driven in
+  var tick = 0;
+  function ground() {
+    st.cars.forEach(function (c) { if (c.isPlayer || c.sunk || !c.mesh) return; var m = c.mesh.position; for (var i = 0; i < LIST.length; i++) { var G = LIST[i]; if (!G.big || Math.abs(m.x - G.x) > 5 || Math.abs(m.z - G.z) > 5) continue; var y = LVS.Physics.groundY(m.x, m.z, 0, m.y); if (Math.abs(y - m.y) > 0.004 && Math.abs(y - m.y) < 0.4) { m.y = y; c.mesh.rotation.x = 0; } } });
+  }
   function update(dt, state) {
     if (!built) { init(state); return; } jobs.slice().forEach(function (j) { step(j, dt); if (jobs.indexOf(j) >= 0) hammer(j); });
+    if (tick++ % 6 === 0) ground();
     if (LIST[0].lamp) LIST[0].lamp.intensity = LVS.Climate && LVS.Climate.night() > 0.35 ? 9 : 0;
   }
   return { update: update, posts: posts, list: function () { return LIST; }, offer: offer, start: start, jobs: function () { return jobs; }, W: W, props: propsReady, sheet: sheet, Bin: Bin, mat4: mat4, box: box, pipe: pipe, board: board, letters: letters, mats: function () { mats(); return M; } };

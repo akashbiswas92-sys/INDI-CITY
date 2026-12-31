@@ -206,6 +206,14 @@ LVS.Bharat = (function () {
       else { pane(g, b, e, R, x + 76, y + 84, 104, 92, "#d9ccb2"); grille(g, x + 76, y + 84, 104, 92, "#2e2c2a", 13); }
     }
   }
+  /* How a front l metres long is laid out round its real doors: [from, to, u there, u there, on the plain
+     wall?]. Each real door gets the painted door's bay to itself, centred on it, so its frame is round the
+     door that opens and no barred window is cut in half; what is left on each side takes whole bays. */
+  function strips(l, u0, w, D) {
+    if (!D.length) return [[0, l, u0 + w, u0]]; var o = [], at = 0, HALF = 0.8, mid = u0 < 0.5 ? 0.375 : 0.875, bay = 0.25 / 3.2;
+    function wall(a, b) { var n = b - a; if (n < 0.005) return; if (n < 2) o.push([a, b, 0.25 + Math.min(n, 0.8) * bay, 0.25, 1]); else o.push([a, b, u0 + Math.max(1, Math.round(n / 3.2)) / 4, u0]); }      // (too short for a window: plain wall)
+    D.sort(function (a, b) { return a - b; }).forEach(function (c) { var a = Math.max(at, c - HALF), b = Math.min(l, c + HALF); if (b <= a) return; wall(at, a); o.push([a, b, mid + (c - a) * bay, mid - (b - c) * bay, 1]); at = b; }); wall(at, l); return o;
+  }
   function img(url) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = url; }); }
   function scan(id, metres, color, dir, two) {          // two: seen from both sides, with vertex colours if it is 2
     var k = id + metres + color + (two || ""); if (shared[k]) return shared[k];
@@ -285,7 +293,7 @@ LVS.Bharat = (function () {
       if (B[2] === 2) top = hi + 5;                                                        // the observatory's drums, open to the sky
       col.setHex(taj ? 0xd9cdb8 : S.tints[R() * S.tints.length | 0]); var tem = LVS.Temples.is(B); if (tem) col.setHex(LVS.Temples.paint(key, B)); if (key === "amritsar" && !tem && shoreD(P, cx, cz) < 48) col.setHex(0xfbf6ec).multiplyScalar(1.35); col.multiplyScalar(tem ? LVS.Temples.faith(B[3]) === "temple" ? 0.56 : 0.85 : 0.5 + R() * 0.12);
       var tk = LVS.Taj && LVS.Taj.is(B[3]) ? "hotel" : Math.floor(cx / 200) + "," + Math.floor(cz / 200), T = tiles[tk] || (tiles[tk] = mats.map(function () { return new Buf(); }));
-      var rings = [o].concat(B[0].slice(1).map(function (r) { var h = pts(r); if (area(h) > 0) h.reverse(); return h; })), par = 0.8, rec = record(P, B, rings, base, fh, top, false); rec.id = LVS.Objects.bid(key, B0); if (B[9]) { rec.use = B[9]; rec.parts = [];      /* a shop, a classroom: one open floor. Hotels and hospitals are divided by js/03zi-rooms.js */ rec.useName = B[10]; if (!rec.name) rec.name = B[10]; } if (tem) { rec.temple = { col: LVS.Temples.paint(key, B), faith: LVS.Temples.faith(B[3]), q: P.qibla }; if (/Harmandir/.test(rec.name)) fourDoors(rec); } if (LVS.Taj) LVS.Taj.attach(P, rec); rec.doors.forEach(function (dr) { if (!dr.glass) leaves.push({ rec: rec, at: [dr.x - P.ox, base, dr.z - P.oz, 1, Math.atan2(dr.nx, dr.nz)] }); }); P.objs.push(objOf(P, B0, rec)); if (B[2] === 3) { LM.hawaRec = rec; LM.hawaCol = col.clone(); }
+      var rings = [o].concat(B[0].slice(1).map(function (r) { var h = pts(r); if (area(h) > 0) h.reverse(); return h; })), par = 0.8, rec = record(P, B, rings, base, fh, top, false); rec.id = LVS.Objects.bid(key, B0); if (B[9]) { rec.use = B[9]; rec.parts = []; if (LVS.Classes && LVS.Classes.small(rec.id)) rec.lift = null;      /* a shop, a classroom: one open floor. Hotels and hospitals are divided by js/03zi-rooms.js */ rec.useName = B[10]; if (!rec.name) rec.name = B[10]; } if (tem) { rec.temple = { col: LVS.Temples.paint(key, B), faith: LVS.Temples.faith(B[3]), q: P.qibla }; if (/Harmandir/.test(rec.name)) fourDoors(rec); } if (LVS.Taj) LVS.Taj.attach(P, rec); rec.doors.forEach(function (dr) { if (!dr.glass) leaves.push({ rec: rec, at: [dr.x - P.ox, base, dr.z - P.oz, 1, Math.atan2(dr.nx, dr.nz)] }); }); P.objs.push(objOf(P, B0, rec)); if (B[2] === 3) { LM.hawaRec = rec; LM.hawaCol = col.clone(); }
       if (taj && A > 2500) LM.taj.rec = rec; var fb = FR && !tem && B[2] === 0 ? FT.building(FR, rec, { x: cx, z: cz, area: A, fl: fl, base: base, top: top, taj: taj, id: rec.id }) : null;
       rings.forEach(function (P0) {
         for (var i = 0; i < P0.length; i++) {
@@ -296,13 +304,15 @@ LVS.Bharat = (function () {
           var bays = Math.max(1, Math.round(l / 3.2)), w = l < 1.5 ? 0.012 : bays / 4, u0 = l < 1.5 ? 0 : (R() * 4 | 0) / 4, g0 = lo - 0.3, g1 = base + fh, row = R() < 0.5 ? 0.5 : 0;
           if (fb) { FT.edge(FR, fb, a, b, { nx: nx, nz: nz, l: l, street: busyStreet, hole: P0 !== rings[0], ground: y, g0: g0, dh: LVS.Interiors.DH, cuts: LVS.Interiors.cut(rec, [a.x + P.ox, a.y + P.oz], [b.x + P.ox, b.y + P.oz], 0) }); continue; }
           if (B[2] === 3) continue;                                                          // (Hawa Mahal: its own fronts, below)
-          var shopHere = busyStreet && l > 2.4 && !taj && B[2] === 0, gb = T[tem ? 4 : shopHere ? 2 : taj ? si : 3], ub = T[si];      // (no painted doors on the grand hotel: it has a real one)
+          var shopHere = busyStreet && l > 2.4 && !taj && B[2] === 0, gb0 = T[tem ? 4 : shopHere ? 2 : taj ? si : 3], ub = T[si];      // (no painted doors on the grand hotel: it has a real one)
            if (shopHere) rec.shop = true;
-          LVS.Interiors.cut(rec, [a.x + P.ox, a.y + P.oz], [b.x + P.ox, b.y + P.oz], 0).forEach(function (q) {
-            var ya = q[4] === null ? g0 : base + LVS.Interiors.DH, s1 = u0 + w * (1 - q[6] / l), s2 = u0 + w * (1 - q[7] / l), V = function (yy) { return row + 0.5 * (yy - g0) / (g1 - g0); }, x1 = q[0] - P.ox, z1 = q[1] - P.oz, x2 = q[2] - P.ox, z2 = q[3] - P.oz;
+          var Q0 = LVS.Interiors.cut(rec, [a.x + P.ox, a.y + P.oz], [b.x + P.ox, b.y + P.oz], 0), lay = tem || taj ? [[0, l, u0 + w, u0]] : strips(l, u0, w, Q0.filter(function (q) { return q[4] !== null; }).map(function (q) { return (q[6] + q[7]) / 2; }));
+          Q0.forEach(function (q0) { lay.forEach(function (sp) {
+            var t0 = Math.max(q0[6], sp[0]), t1 = Math.min(q0[7], sp[1]); if (t1 - t0 < 1e-4) return; var f = function (t) { return (t - q0[6]) / (q0[7] - q0[6]); }, q = [q0[0] + (q0[2] - q0[0]) * f(t0), q0[1] + (q0[3] - q0[1]) * f(t0), q0[0] + (q0[2] - q0[0]) * f(t1), q0[1] + (q0[3] - q0[1]) * f(t1), q0[4], q0[5], t0, t1], gb = sp[4] ? T[3] : gb0;
+            var us = function (t) { return sp[2] + (sp[3] - sp[2]) * (t - sp[0]) / (sp[1] - sp[0]); }, ya = q[4] === null ? g0 : base + LVS.Interiors.DH, s1 = us(t0), s2 = us(t1), V = function (yy) { return row + 0.5 * (yy - g0) / (g1 - g0); }, x1 = q[0] - P.ox, z1 = q[1] - P.oz, x2 = q[2] - P.ox, z2 = q[3] - P.oz;
             if (tem) { s1 = q[6]; s2 = q[7]; V = function (yy) { return yy; }; LVS.Temples.bands(gb, x1, z1, x2, z2, nx, nz, base, top, col, q[4] !== null); }
             gb.quad(gb.v(x1, ya, z1, s1, V(ya), col), gb.v(x1, g1, z1, s1, row + 0.5, col), gb.v(x2, g1, z2, s2, row + 0.5, col), gb.v(x2, ya, z2, s2, V(ya), col)); if (q[4] !== null && base - g0 > 0.05) gb.quad(gb.v(x1, g0, z1, s1, row, col), gb.v(x1, base, z1, s1, row, col), gb.v(x2, base, z2, s2, row, col), gb.v(x2, g0, z2, s2, row, col));
-          });
+          }); });
           if (fl > 1 || B[2] === 2) ub.quad(ub.v(a.x, g1, a.y, u0 + w, 0, col), ub.v(a.x, top, a.y, u0 + w, (top - g1) / FH / 2, col), ub.v(b.x, top, b.y, u0, (top - g1) / FH / 2, col), ub.v(b.x, g1, b.y, u0, 0, col));
           var rb = T[4]; rb.quad(rb.v(a.x, top, a.y, 0, 0, col), rb.v(a.x, top + par, a.y, 0, par, col), rb.v(b.x, top + par, b.y, l, par, col), rb.v(b.x, top, b.y, l, 0, col));
         }

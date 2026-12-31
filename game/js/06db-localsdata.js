@@ -235,7 +235,7 @@ LVS.LocalsData = {
       ] },
       { n: "02", surname: "Arora", skin: 0.9, home: "well", k: 2, bhk: 2, off: 19, sea: "corner", market: "greens", play: "court", out: 0, pair: ["a", "b"], who: [
         { c: "a", first: "Ramesh", kind: "man", role: "adult", age: 39, seed: 80201, outfit: "Police khaki", off: -4, job: { at: "beat", what: "on duty by the garden", from: 8, to: 17, post: 0 } },
-        { c: "b", first: "Monika", kind: "woman", role: "adult", age: 36, seed: 80202, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 3 } },
+        { c: "b", first: "Monika", kind: "woman", role: "adult", age: 36, seed: 80202, outfit: "Kurti & jeans", off: 3, job: { at: "school", what: "teaching", from: 10, to: 14.5, post: 0 } },
         { c: "c", first: "Ritika", kind: "girl", role: "kid", age: 9, seed: 80203, outfit: "Frock", off: 0 }
       ] },
       { n: "03", surname: "Dhillon", skin: 0.84, home: "well", k: 3, bhk: 2, off: 3, sea: "corner", market: "greens", out: 1, pair: ["a", "b"], who: [
