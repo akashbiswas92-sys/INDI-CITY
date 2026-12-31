@@ -465,7 +465,7 @@ LVS.Locals = (function () {
   // … and whoever walks with somebody takes the same way: from where they are over to it, if nothing stands in between, or out of the
   // same door; and at its end over to their own place. → its points; null: a way of their own; "wait": theirs isn't found yet
   function theirWay(R, g) {
-    var G = R.group, L = G && G.lead, q = L && L !== R && L.plKey === R.plKey && L.trip2, e = q && q.legs[q.i], i, k, d, b = 0, bd = 1e9, p, n, own = g.b === "end", door = g.a !== "me";
+    var G = R.group, L = G && G.lead, q = L && L !== R && L.plKey === R.plKey && L.trip2, e = q && q.legs[q.i], i, k, d, two, b = 0, bd = 1e9, p, n, own = g.b === "end", door = g.a !== "me";
     // (out of the door before them, as the little ones go, or after them: it is the same street all the same)
     if (e && e.t !== "out" && door) e = q.legs.filter(function (f) { return f.t === "out"; })[0];
     if (!e || e.t !== "out" || (own ? e.b !== "end" || hyp(L.T.x - R.T.x, L.T.z - R.T.z) > 25 : !g.b.id || e.b.id !== g.b.id) || (door ? e.a !== g.a : hyp(L.x - R.x, L.z - R.z) > 25)) return null;
@@ -473,10 +473,17 @@ LVS.Locals = (function () {
     if (!e.pts) return (g.wait = (g.wait || 0) + 1) < 30 ? "wait" : null;
     if (door) p = e.pts.slice(); else {
       on(e, e.d); k = O.i; p = [{ x: O.x, z: O.z }].concat(e.pts.slice(k)); for (i = 0; i < Math.min(p.length, 10); i++) { d = hyp(p[i].x - R.x, p[i].z - R.z) + i * 0.5; if (d < bd) { bd = d; b = i; } }
-      if (!clear(R.x, R.z, p[b].x, p[b].z)) return null; p = [{ x: R.x, z: R.z }].concat(p.slice(b)); }
+      d = around(R, p[b]); if (d === "wait" || !d) return d; two = d.length > 0; p = [{ x: R.x, z: R.z }].concat(d, p.slice(b)); }
     if (!own) return p;
     for (bd = 1e9, n = p.length - 1, i = n; i > 0 && i > n - 12 && !(i < n && p[i + 1].cross); i--) { d = hyp(p[i].x - R.T.x, p[i].z - R.T.z) + (n - i) * 0.5; if (d < bd && clear(p[i].x, p[i].z, R.T.x, R.T.z)) { bd = d; b = i; } }
-    return bd < 1e9 ? p.slice(0, b + 1).concat([{ x: R.T.x, z: R.T.z }]) : null;
+    if (bd < 1e9) return p.slice(0, b + 1).concat([{ x: R.T.x, z: R.T.z }]); d = around(p[n], R.T, two); return d === "wait" || !d ? d : p.concat(d, [{ x: R.T.x, z: R.T.z }]);
+  }
+  // from a to b, a few steps off: straight over; with something in between, round it (not off by a way of their own, to stand somewhere
+  // alone until the other has come round). null: that is farther than 40 m
+  // (one search a frame; two: the second one of the same way, else it would wait for ever)
+  function around(a, b, two) {
+    if (clear(a.x, a.z, b.x, b.z)) return []; if (V.asked === V.frame && !two) return "wait"; V.asked = V.frame; var c = nav().route({ x: a.x - cur.ox, z: a.z - cur.oz }, { x: b.x - cur.ox, z: b.z - cur.oz }), m = 0, p; if (!c || !c.pts || !c.pts.length) return null;
+    p = c.pts.map(function (q) { return { x: q.x + cur.ox, z: q.z + cur.oz, cross: !!q.cross }; }); p.forEach(function (q, i) { if (i) m += hyp(q.x - p[i - 1].x, q.z - p[i - 1].z); }); return m > 40 ? null : p;
   }
   // who goes with somebody goes the way they go: from where that one set out (the shortest way from a few metres off may be round the other side of the block)
   function sideBySide(R, g) { var G = R.group, f = G && G.lead !== R && g.a === "me" && G.from; return f && hyp(f.x - R.x, f.z - R.z) < 25 ? f : null; }
