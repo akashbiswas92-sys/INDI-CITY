@@ -472,8 +472,8 @@ LVS.Locals = (function () {
     if (!e.pts && e !== q.legs[q.i]) { p = q.pts; e.s = chart(L, e); q.pts = p; }      // (whoever takes them is still inside: their way is found now, for both)
     if (!e.pts) return (g.wait = (g.wait || 0) + 1) < 30 ? "wait" : null;
     if (door) p = e.pts.slice(); else {
-      on(e, e.d); k = O.i; p = [{ x: O.x, z: O.z }].concat(e.pts.slice(k)); for (i = 0; i < Math.min(p.length, g.near ? 1 : 10); i++) { d = hyp(p[i].x - R.x, p[i].z - R.z) + i * 0.5; if (d < bd) { bd = d; b = i; } }
-      d = around(R, p[b]); if (d === "wait" || !d) return d; two = d.length > 0; p = [{ x: R.x, z: R.z }].concat(d, p.slice(b)); }
+      on(e, e.d); k = O.i; p = [{ x: O.x, z: O.z }].concat(e.pts.slice(k)); q = g.near && track(R, e, k, p[0]); for (i = 0; i < Math.min(p.length, g.near ? 1 : 10); i++) { d = hyp(p[i].x - R.x, p[i].z - R.z) + i * 0.5; if (d < bd) { bd = d; b = i; } }
+      if (q) p = q; else { d = around(R, p[b]); if (d === "wait" || !d) return d; two = d.length > 0; p = [{ x: R.x, z: R.z }].concat(d, p.slice(b)); } }
     if (!own) return p;
     for (bd = 1e9, n = p.length - 1, i = n; i > 0 && i > n - 12 && !(i < n && p[i + 1].cross); i--) { d = hyp(p[i].x - R.T.x, p[i].z - R.T.z) + (n - i) * 0.5; if (d < bd && clear(p[i].x, p[i].z, R.T.x, R.T.z)) { bd = d; b = i; } }
     if (bd < 1e9) return p.slice(0, b + 1).concat([{ x: R.T.x, z: R.T.z }]); d = around(p[n], R.T, two); return d === "wait" || !d ? d : p.concat(d, [{ x: R.T.x, z: R.T.z }]);
@@ -484,6 +484,11 @@ LVS.Locals = (function () {
   function around(a, b, two) {
     if (clear(a.x, a.z, b.x, b.z)) return []; if (V.asked === V.frame && !two) return "wait"; V.asked = V.frame; var c = nav().route({ x: a.x - cur.ox, z: a.z - cur.oz }, { x: b.x - cur.ox, z: b.z - cur.oz }), m = 0, p; if (!c || !c.pts || !c.pts.length) return null;
     p = c.pts.map(function (q) { return { x: q.x + cur.ox, z: q.z + cur.oz, cross: !!q.cross }; }); p.forEach(function (q, i) { if (i) m += hyp(q.x - p[i - 1].x, q.z - p[i - 1].z); }); return m > 40 ? null : p;
+  }
+  // … behind them on the same street: in their track, over to where they walked just now (at: where they are, on their piece k). null: that is not near, or not free
+  function track(R, e, k, at) {
+    var i, a, b, t, l, x, z, d, bd = 5, best = null, n = 0; for (i = k; i > 0 && n < 14; i--) { a = e.pts[i - 1]; b = i === k ? at : e.pts[i]; l = hyp(b.x - a.x, b.z - a.z); n += l; if (l < 0.05) continue; t = clamp(((R.x - a.x) * (b.x - a.x) + (R.z - a.z) * (b.z - a.z)) / (l * l), 0, 1); x = a.x + (b.x - a.x) * t; z = a.z + (b.z - a.z) * t; d = hyp(x - R.x, z - R.z); if (d < bd && clear(R.x, R.z, x, z)) { bd = d; best = [{ x: R.x, z: R.z }, { x: x, z: z }].concat(e.pts.slice(i)); } }
+    return best;
   }
   // a child on the street goes to whoever takes them, where they are now, and on along their way. → done? (else their old way holds)
   function goTo(R, q, g) {
@@ -557,7 +562,7 @@ LVS.Locals = (function () {
     // at their own pace, minding the others
     v = g.t === "free" && R.act === "play" ? R.speed * 1.5 : pace(R, q.act); var dl, wait = false, lat = 0, i, lim;
     if (G && L && L !== R && L.trip2 && !L.talk) { var a = toDoor(q, L.trip2), b = toDoor(L.trip2, q); if (a !== null && b !== null) { v = clamp(L.v + (a - b - behind(G, g, g.d)) * 0.8, 0, Math.max(R.speed * 1.5, L.v * 1.3)); if (L.trip2.door) v = pace(R, q.act); else if (g.t === "out" && g.d > 2.5 && g.len - g.d > 3) lat = G.side; } }
-    else if (G && L === R && G.all) { v = G.pace; var b0 = 0; for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2, q) : null; if (a0 !== null) b0 = toDoor(q, M.trip2); if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (M.trip2.round > st.elapsed || seen && small(M) && g.t === "out" && M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t === "out" && a0 < b0 + 0.5 && hyp(M.x - R.x, M.z - R.z) > 5) dl = Math.max(dl, hyp(M.x - R.x, M.z - R.z) - 1); if (dl > (small(M) && (b0 < 4 || M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t !== "out") ? 3 : 6)) { wait = true; if (small(M) && (q.long = (q.long || 0) + dt) < 150) q.slow = 0; } else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = q.long = 0; }
+    else if (G && L === R && G.all) { v = G.pace; var b0 = 0; for (i = 1; i < G.all.length; i++) { var M = G.all[i], a0 = M.trip2 && M.group && M.group.lead === R && !M.hidden === seen ? toDoor(M.trip2, q) : null; if (a0 !== null) b0 = toDoor(q, M.trip2); if (a0 !== null && b0 !== null) { dl = a0 - b0 - M.group.back; if (M.trip2.round > st.elapsed || seen && small(M) && g.t === "out" && M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t === "out" && a0 < b0 + 0.5 && (M.trip2.goN || 0) < 6 && hyp(M.x - R.x, M.z - R.z) > 5) dl = Math.max(dl, hyp(M.x - R.x, M.z - R.z) - 1); if (dl > (small(M) && (b0 < 4 || M.trip2.legs[M.trip2.i] && M.trip2.legs[M.trip2.i].t !== "out") ? 3 : 6)) { wait = true; if (small(M) && (q.long = (q.long || 0) + dt) < 150) q.slow = 0; } else if (dl > 2.5) v = Math.min(v, 0.55); } } if (wait && (q.slow = (q.slow || 0) + dt) < 40) v = 0; else if (!wait) q.slow = q.long = 0; }
     if (seen && (g.t === "in" || g.t === "up") && q.still > 1.5) g.d = further(R, g);
     on(g, g.d); var pt = g.pts[O.i], c0 = g.S[O.i - 1];
     if (seen && g.t === "out" && pt.cross && g.over !== O.i && g.d < c0 + 0.5) { if ((q.look = (q.look || 0) - dt) < 0) { q.look = 0.35; q.kerb = (q.kerb || 0) + 0.35; if (q.kerb > 9 || V.shown.some(function (M) { return M !== R && M.crossing && M.v > 0.3 && hyp(M.x - R.x, M.z - R.z) < 5 && (M.vx || 0) * O.ux + (M.vz || 0) * O.uz > 0.2; }) || G && L && L !== R && L.trip2 && L.trip2.legs[L.trip2.i] && L.trip2.legs[L.trip2.i].t === "out" && toDoor(L.trip2) < g.len - g.d - 0.8 || LVS.CityLife.mayCross(R.x, R.z, pt.x, pt.z)) { g.over = O.i; q.kerb = 0; } } if (g.over !== O.i) { v = 0; R.face = Math.atan2(O.ux, O.uz); } } R.crossing = !!(pt.cross && g.over === O.i);
