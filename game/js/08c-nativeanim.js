@@ -70,7 +70,7 @@ LVS.NativeAnim = (function () {
     // tracks by bone, kept per clip
     var byRaw = {}; bones.forEach(function (r, i) { byRaw[r.raw] = i; byRaw[THREE.PropertyBinding.sanitizeNodeName(r.raw)] = i; });
     var cl = clips.map(function (c) {
-      var q = [], p = null, ctl = null;
+      var q = [], p = null, ctl = null, cs = c.userData && c.userData.lvsClipScene;   // 🎞 a shared clip file (js/05-character.js loadParts)
       c.tracks.forEach(function (tr) {
         var dot = tr.name.lastIndexOf("."), node = tr.name.slice(0, dot), prop = tr.name.slice(dot + 1);
         var bi = byRaw[node]; if (bi === undefined) return;
@@ -78,12 +78,12 @@ LVS.NativeAnim = (function () {
         else if (prop === "position" && bones[bi].parent < 0) p = [bi, tr.createInterpolant()];
         else if (prop === "position" && /^ctl/i.test(bones[bi].raw)) (ctl || (ctl = [])).push([bi, tr.createInterpolant()]);   // a control bone's slide (js/08e-correctives.js reads it)
       });
-      var rec = { name: c.name, duration: c.duration || 1, q: q, p: p, ctl: ctl };
+      var rec = { name: c.name, duration: c.duration || 1, q: q, p: p, ctl: ctl, rest: cs && LVS.clipOwnRest !== false ? restOf(cs, bones, norm) : null };
       // the shape keys over the clip (face, eyes, breath: the women's bodies, js/06t-women.js), by name
       var seen = {};
       c.tracks.forEach(function (tr) {
         if (!/\.morphTargetInfluences$/.test(tr.name)) return;
-        var nd = tr.name.slice(0, tr.name.lastIndexOf(".")), o = gltfScene.getObjectByName(nd) || gltfScene.getObjectByProperty("uuid", nd);
+        var nd = tr.name.slice(0, tr.name.lastIndexOf(".")), ks = cs || gltfScene, o = ks.getObjectByName(nd) || ks.getObjectByProperty("uuid", nd);
         var d = o && o.morphTargetDictionary;
         if (!d) return;
         var names = []; Object.keys(d).forEach(function (k2) { names[d[k2]] = k2; });
@@ -124,6 +124,32 @@ LVS.NativeAnim = (function () {
     // a skeleton the game can't read (no hips, arms and legs) is kept aside
     // (unread): its bones can be mapped by hand in the Rig Studio (🗺 Map bones)
     return { bones: bones, clips: cl, norm: norm, restHipsY: hb ? hb.bindP[1] : undefined, meshW: meshW, boneW: boneW, shape: shape, unread: !readable() };
+  }
+
+  /* 🎞 The rest pose of the skeleton a shared clip file was made on, bone by bone (by name) for the body's own
+     bones: the clip is played as that skeleton's change since its own rest, so one file can drive bodies whose
+     rest poses differ (the women). Bones the file doesn't have keep the body's. Once per clip file. */
+  function restOf(cs, bones, norm) {
+    if (cs.userData.lvsRest) return cs.userData.lvsRest;
+    var sm = null;
+    cs.traverse(function (o) { if (!sm && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.length > 10) sm = o; });
+    if (!sm) return (cs.userData.lvsRest = null);
+    cs.updateMatrixWorld(true);
+    var by = {}; sm.skeleton.bones.forEach(function (b) { by[b.name] = b; by[THREE.PropertyBinding.sanitizeNodeName(b.name)] = b; });
+    var pp = new THREE.Vector3(), qq = new THREE.Quaternion(), ss = new THREE.Vector3(), R = { restQ: [], restP: [], bindWQ: [], rootQ: [], rootM: [], hipsY: undefined, n: 0 };
+    bones.forEach(function (r, i) {
+      var b = by[r.raw];
+      if (!b) { R.restQ[i] = r.restQ; R.restP[i] = r.restP; R.bindWQ[i] = r.bindWQ; R.rootQ[i] = r.rootQ; R.rootM[i] = r.rootM; return; }
+      R.n++; b.matrixWorld.decompose(pp, qq, ss);
+      R.restQ[i] = b.quaternion.clone(); R.restP[i] = b.position.clone(); R.bindWQ[i] = qq.clone();
+      if (r.parent < 0 && b.parent) {
+        R.rootM[i] = b.parent.matrixWorld.clone(); b.parent.getWorldQuaternion(R.rootQ[i] = new THREE.Quaternion());
+        // its hips in the body's units, and how much taller (or shorter) the body's hips stand: the hips' moves are scaled by that
+        R.hipsP = [(pp.x - norm.cx) * norm.scale, (pp.y - norm.minY) * norm.scale, (pp.z - norm.cz) * norm.scale]; R.hipsY = R.hipsP[1];
+        var bodyY = r.bindP[1] / norm.scale + norm.minY; R.hipsK = pp.y > 1e-3 && bodyY > 1e-3 ? bodyY / pp.y : 1;
+      }
+    });
+    return (cs.userData.lvsRest = R);
   }
 
   /* 🦴 A skeleton whose bones have names the game doesn't know (Bone_000,
@@ -283,8 +309,8 @@ LVS.NativeAnim = (function () {
   function init() { if (_q) return; _q = new THREE.Quaternion(); _v = new THREE.Vector3(); _D = new THREE.Quaternion(); _inv = new THREE.Quaternion(); FLIP = new THREE.Quaternion(0, 1, 0, 0); }
   function sample(na, clip, t, out) {
     init();
-    var B = na.bones, n = B.length, loc = out.loc, wq = out.wq;
-    for (var i = 0; i < n; i++) loc[i].copy(B[i].restQ);
+    var B = na.bones, n = B.length, loc = out.loc, wq = out.wq, R = clip.rest;
+    for (var i = 0; i < n; i++) loc[i].copy(R ? R.restQ[i] : B[i].restQ);
     for (var k = 0; k < clip.q.length; k++) {
       var r = clip.q[k][1].evaluate(t);
       loc[clip.q[k][0]].set(r[0], r[1], r[2], r[3]).normalize();
@@ -292,13 +318,15 @@ LVS.NativeAnim = (function () {
     for (var b = 0; b < n; b++) {   // skeleton lists parents before children
       var par = B[b].parent;
       if (par >= 0) wq[b].copy(wq[par]).multiply(loc[b]);
-      else wq[b].copy(B[b].rootQ || _q.identity()).multiply(loc[b]);
+      else wq[b].copy((R ? R.rootQ[b] : B[b].rootQ) || _q.identity()).multiply(loc[b]);
     }
     out.hips = null;
     if (clip.p) {
       var rp = clip.p[1].evaluate(t), rb = B[clip.p[0]], nm = na.norm;
-      _v.set(rp[0], rp[1], rp[2]); if (rb.rootM) _v.applyMatrix4(rb.rootM);
+      var rM = R ? R.rootM[clip.p[0]] : rb.rootM;
+      _v.set(rp[0], rp[1], rp[2]); if (rM) _v.applyMatrix4(rM);
       out.hips = [(_v.x - nm.cx) * nm.scale, (_v.y - nm.minY) * nm.scale, (_v.z - nm.cz) * nm.scale];
+      if (R && R.hipsP && R.hipsK !== 1) for (var hk = 0; hk < 3; hk++) out.hips[hk] = R.hipsP[hk] + (out.hips[hk] - R.hipsP[hk]) * R.hipsK;   // 🎞 another body's clip: its hips' moves to this body's size
     }
   }
 
@@ -427,8 +455,8 @@ LVS.NativeAnim = (function () {
       if (clip.ctl) {
         cl0 = {};
         for (var ci = 0; ci < clip.ctl.length; ci++) {
-          var cb = B[clip.ctl[ci][0]], cv = clip.ctl[ci][1].evaluate(tt), r0 = cb.restP || _v.set(0, 0, 0);
-          _v.set(cv[0] - r0.x, cv[1] - r0.y, cv[2] - r0.z).applyQuaternion(_inv.copy(cb.restQ).invert());
+          var cb = B[clip.ctl[ci][0]], cv = clip.ctl[ci][1].evaluate(tt), cR = clip.rest, r0 = (cR ? cR.restP[clip.ctl[ci][0]] : cb.restP) || _v.set(0, 0, 0);
+          _v.set(cv[0] - r0.x, cv[1] - r0.y, cv[2] - r0.z).applyQuaternion(_inv.copy(cR ? cR.restQ[clip.ctl[ci][0]] : cb.restQ).invert());
           cl0[cb.raw] = [_v.x, _v.y, _v.z];
         }
       }
@@ -442,7 +470,7 @@ LVS.NativeAnim = (function () {
         if (pk < 0) _D.identity();
       } else {
         // change in world orientation of the original bone since bind
-        _D.copy(wq[ni]).multiply(_inv.copy(B[ni].bindWQ).invert());
+        _D.copy(wq[ni]).multiply(_inv.copy(clip.rest ? clip.rest.bindWQ[ni] : B[ni].bindWQ).invert());
         if (nv.flipped) _D.premultiply(FLIP).multiply(_inv.copy(FLIP).invert());
       }
       tgt[k].copy(_D).multiply(nv.bindW[k]);
@@ -454,7 +482,7 @@ LVS.NativeAnim = (function () {
     if (h && dr) {
       var a = dr[0], e = dr[1], f = tt / T, sx = nv.flipped ? -1 : 1;
       var dx = (h[0] - (a[0] + (e[0] - a[0]) * f)), dz = (h[2] - (a[2] + (e[2] - a[2]) * f));
-      var restY = nv.na.restHipsY !== undefined ? nv.na.restHipsY : a[1];
+      var restY = clip.rest && clip.rest.hipsY !== undefined ? clip.rest.hipsY : nv.na.restHipsY !== undefined ? nv.na.restHipsY : a[1];
       bones[0].position.set(nv.hips0.x + dx * sx * 0.6, nv.hips0.y + (h[1] - restY), nv.hips0.z + dz * sx * 0.6);
     } else bones[0].position.copy(nv.hips0);
     bones[0].position.y += lifts[clip.name];

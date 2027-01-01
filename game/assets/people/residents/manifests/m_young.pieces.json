@@ -1,0 +1,2481 @@
+{
+ "resident": "m_young",
+ "master": "m_young.blend",
+ "written": "2026-12-31 07:22 UTC",
+ "about": "Pieces manifest for the game studios: which object is the body, hair, beard, headwear, jewellery or accessory, its religion tag, default look and wear rules. Not an export; the GLB handover happens only after the user confirms the export.",
+ "sex": "male",
+ "age_band": "young",
+ "suggested_ages": [
+  20,
+  30
+ ],
+ "citizen_groups": [
+  "m18"
+ ],
+ "cast_id_suggestion": "cast:resmyoung",
+ "height_m": 1.592,
+ "body": {
+  "object": "model",
+  "export_name": "Body (res/exp.py renames model -> Body)",
+  "materials": {
+   "Skin": "body skin (exact game name \"Skin\": Look Studio / population tint it)",
+   "face_parts": "eye-socket and mouth lining atlas (not skin; NOT_SKIN via \"part\")",
+   "SkinGenital": "genital skin patch (game hides it under bottoms by this exact name)",
+   "SkinAnus": "anus interior",
+   "mouth_dark": "mouth cavity (not skin)"
+  },
+  "eyes": [
+   "Eye_L",
+   "Eye_R"
+  ],
+  "teeth": "Teeth",
+  "tongue": "Tongue",
+  "nails": "Nails",
+  "verts": 47649,
+  "shape_keys": 98,
+  "eyelid": "no separate eyelid material/object on this body: the eyelids are part of Skin; the face_parts slot on the body is the eye-socket and mouth lining (pink-to-dark gradient), kept non-skin like mouth_dark",
+  "genital_anus_setup": "unchanged by the cleanup (genref check 0.000 mm, same keys and bones)"
+ },
+ "rig": {
+  "armature": "SmartRigArmature",
+  "bones": 85,
+  "actions": 83,
+  "action_names": [
+   "Block",
+   "Carry_Bag_Idle",
+   "Carry_Bag_Walk_Loop",
+   "Carry_Shoulder_Idle",
+   "Carry_Shoulder_Walk_Loop",
+   "Climb_Pipe_Loop",
+   "Climb_Wall",
+   "Combo_Jab_Cross_Hook",
+   "Combo_Kicks",
+   "Cook_Stir_Loop",
+   "Counter_Chop_Loop",
+   "Crouch_Idle",
+   "Crouch_Walk_Loop",
+   "Dodge",
+   "Drink",
+   "Drowning_Struggle_Loop",
+   "Expressions_Showcase",
+   "Fall_And_Get_Up",
+   "Fight_Idle_Loop",
+   "Get_Up",
+   "Grab",
+   "Grab_Pick_Over_Shoulder",
+   "Head_Shake",
+   "Hit_Reaction",
+   "Idle",
+   "Idle_Elder",
+   "Jump",
+   "Jump_Air_Loop",
+   "Jump_Land",
+   "Jump_Over",
+   "Jump_Start",
+   "Kick",
+   "Kneel_Down",
+   "Kneel_Idle",
+   "Kneel_Up",
+   "Lie_Down",
+   "Look_Around",
+   "Lying_Idle_Back",
+   "Namaste",
+   "Nod",
+   "Open_Door",
+   "Pick_Up",
+   "Point",
+   "Prone_Crawl_Loop",
+   "Prone_Lie_Flat",
+   "Prone_On_Elbows_Idle",
+   "Pull",
+   "Punch",
+   "Push",
+   "Reach_High",
+   "Roll_Over",
+   "Run_InPlace",
+   "Run_Loop",
+   "Sit_Down",
+   "Sit_Down_Elder",
+   "Sit_Eat",
+   "Sit_Idle",
+   "Sleep_Loop",
+   "Sprint",
+   "Squat",
+   "Stairs_Down_Loop",
+   "Stairs_Up_Loop",
+   "Stand_Up",
+   "Stand_Up_Elder",
+   "Strafe_L_Loop",
+   "Strafe_R_Loop",
+   "Stumble",
+   "Swim_Breaststroke_Underwater_Loop",
+   "Swim_Freestyle_Loop",
+   "T_Pose",
+   "Talk_Gesture_Loop",
+   "Talk_Visemes_Showcase",
+   "Tread_Water_Loop",
+   "Turn_L_90",
+   "Turn_R_90",
+   "Walk",
+   "Walk_Back_Loop",
+   "Walk_Elder_Loop",
+   "Walk_InPlace",
+   "Walk_Loop",
+   "Walk_Start",
+   "Walk_Stop",
+   "Wave"
+  ],
+  "clip_edits_fix6r": {
+   "Namaste": {
+    "note": "fix6 repair, Namaste only: palms pressed together in front of the chest as the source clip authored them (fix6 had opened the palms 13-20 mm). The joined hands move as one rigid unit (same transform for both hands, so the palms stay pressed), centred on the chest midline and shifted forward/up; each elbow swings symmetrically about its shoulder-wrist axis toward a chest-frame pole (arm IK, UpperArm/Forearm/Hand rotations; Shoulder, fingers, spine, face, genital and anus keys untouched); eased in/out of the joined frames and temporally smoothed.",
+    "palm_gap_hold_mm": {
+     "base": 12.7,
+     "orig": 0.9,
+     "after": 0.9
+    },
+    "armtorso_sum": {
+     "base": 11425,
+     "orig": 22122,
+     "after": 2677
+    },
+    "max_edit_step_deg_per_frame": 10.09,
+    "max_local_velocity_deg": {
+     "orig": 12.9,
+     "new": 13.5
+    },
+    "jewellery_contact_frames_after": 0,
+    "identical_on_all_men": true
+   }
+  },
+  "clip_edits_fix6": {
+   "note": "shared clip edits (identical on the three men; S/res/fix6/cl/edits_final.npz): UpperArm.R in Pick_Up, Get_Up, Fall_And_Get_Up, Lie_Down, Sit_Down(_Elder), Stand_Up(_Elder), Push, Sprint, Grab_Pick_Over_Shoulder, Carry_Bag_Walk_Loop, Combo_Jab_Cross_Hook f20 (2-8 deg); Namaste both upper arms forward up to ~24 deg (replaced by clip_edits_fix6r); Grab_Pick UpperArm.L up to 16 deg; Climb_Pipe UpperArm.L 7; Swim_Breaststroke Shoulder.L/R 8; Counter_Chop Head raised 11 deg (constant). Loop seams: Swim_Freestyle 1 deg -> 0, Breaststroke 0. No genital/anus bone or key touched."
+  },
+  "clip_edits_fix6r2": {
+   "Namaste": {
+    "note": "fix6 repair 2, Namaste only: a real namaste. The source hands were interlocked (fingers through each other, 599-1148 crossing triangle pairs). Now palm to palm in front of the chest, fingers straight and flat against the other hand (slight extension), thumbs off the other hand. Right arm = mirror of the left arm (Shoulder.R follows the mirror by at most 0.7 deg), hands closed onto each other until the skins touch. Only Shoulder.R (<= 0.7 deg), UpperArm/Forearm/Hand and finger/thumb rotations of Namaste changed; Shoulder.L, spine, face, genital and anus untouched. Identical for the three men (one solve over all three hand meshes).",
+    "palm_surface_gap_hold_mm": 0.28,
+    "palm_vertex_gap_hold_mm": 0.28,
+    "hand_cross_pairs_max": 0,
+    "max_edit_deg": 62.0,
+    "max_edit_step_deg_per_frame": 16.41,
+    "local_velocity_max_deg_per_frame_src_new": [
+     19.4,
+     23.3
+    ],
+    "tool": "S/res/fix6r2/nfix2.py (+ ncopy.py for m_mid/m_elder)"
+   }
+  }
+ },
+ "rest_key_values": {
+  "model": {
+   "Glute_Flex.L": 0.12,
+   "Glute_Flex.R": 0.12,
+   "Leg_Spread_L": 0.1151,
+   "Leg_Spread_R": 0.1168
+  }
+ },
+ "default_look": [
+  "Acc_Kara_Bracelet",
+  "Acc_Turban_Navy",
+  "Beard_Punjabi_Full"
+ ],
+ "looks": {
+  "sikh (default)": [
+   "Acc_Turban_Navy (or any Acc_Turban_<Colour>)",
+   "Beard_Punjabi_Full",
+   "Acc_Kara_Bracelet"
+  ],
+  "muslim": [
+   "Hair or Hair_Receding",
+   "Acc_Taqiyah_Cap",
+   "Beard or Beard_NoMoustache"
+  ],
+  "hindu": [
+   "Hair",
+   "Acc_Tilak",
+   "Beard_Moustache or none"
+  ],
+  "christian": [
+   "Hair",
+   "Acc_Cross_Pendant_Chain",
+   "any short beard or none"
+  ],
+  "parsi": [
+   "Hair or Hair_Receding",
+   "Acc_Parsi_Topi_Cap",
+   "Beard_Moustache or none"
+  ],
+  "no religion shown": [
+   "Hair or Hair_Receding",
+   "any short beard or none",
+   "Acc_Chain_Gold optional"
+  ]
+ },
+ "rules": [
+  "Show at most one object per slot (hair, beard, head, neck, wrists/wrist_r, forehead).",
+  "A piece with \"hides\" hides those objects while it is worn; \"requires\" / \"worn_with\" name the piece that goes with it.",
+  "conflicts_with: do not wear both (they occupy the same place and intersect).",
+  "Shape keys on hair, beards, headwear and jewellery have the same names as the body keys; drive them from the body key of the same name.",
+  "rest_key_values: the driven correctives that are non-zero at the rest pose (they come from the rig's own drivers); write these as the default morph weights on export, everything else 0.",
+  "Alpha: materials marked MASK 0.5 export as glTF MASK, cutoff 0.5 (Math ROUND in the node tree); everything else OPAQUE.",
+  "Colour variants: \"object\" variants are separate objects (pick one); \"base_color\" variants are a linear RGBA for the piece's only material (set baseColorFactor / material colour).",
+  "Sikh look: an Acc_Turban_* is always worn with Beard_Punjabi_Full (\"Punjabi full beard is mandatory\" with the dastar) and hides Hair / Hair_Receding."
+ ],
+ "pieces": [
+  {
+   "object": "Acc_Bag_Jhola",
+   "kind": "prop",
+   "slot": "hand",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / bag)",
+   "inventory_guess_from_name": {
+    "bag_cotton": {
+     "kind": "acc",
+     "sub": "bag"
+    }
+   },
+   "verts": 24,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Hand.R"
+   ],
+   "materials": [
+    {
+     "name": "bag_cotton",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "note": "cloth shoulder bag used by the Carry_Bag_* clips",
+   "fit_fix6": "fix6: bag tilted 10 deg about the grip (Hand.R) so it clears the thigh in Carry_Bag_* clips; show it only with the Carry_Bag_* clips."
+  },
+  {
+   "object": "Acc_Chain_Gold",
+   "kind": "jewellery",
+   "slot": "neck",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Gold_22k": {
+     "kind": "acc",
+     "sub": "neck"
+    }
+   },
+   "verts": 1920,
+   "shape_keys": 5,
+   "drivers": 5,
+   "bones": [
+    "Head",
+    "Neck",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_02",
+    "Spine_03",
+    "UpperArm.L"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Gold_22k",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "conflicts_with": "Acc_Cross_Pendant_Chain",
+   "fit_fix6r": "fix6 repair: re-laid as one smooth hanging loop (closed inextensible string draped over the body with gravity, left/right symmetric): no hooks or kinks at the trapezius, no flat box bottom. Lateral reach 108 mm from the neck (off the shoulder joints), front bottom 21 mm below the neck base (fix6 25), length 627 mm (fix6 620), max bend 5.4 deg per 2.6 mm. Bound to the skin under it (bone weights + same-name body-key deltas sampled along the centreline and smoothed, each link rigid; drivers copied from the body keys).",
+   "fit_fix6": "fix6: re-laid nearer the neck (half-width 0.21 -> 0.11 m) and bound to the torso skin it lies on (copied body keys Breath/Arm_* + drivers; the master drivers were dead), 4.5 mm rest gap.",
+   "keys_driven_by": "copy of the body key driver (same name)"
+  },
+  {
+   "object": "Acc_Cross_Pendant_Chain",
+   "kind": "jewellery",
+   "slot": "neck",
+   "religion": "christian",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Silver": {
+     "kind": "acc",
+     "sub": "neck"
+    }
+   },
+   "verts": 3768,
+   "shape_keys": 5,
+   "drivers": 5,
+   "bones": [
+    "Head",
+    "Neck",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "UpperArm.L"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Silver",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Silver",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "conflicts_with": "Acc_Chain_Gold",
+   "fit_fix6r": "fix6 repair: re-laid as one smooth hanging loop (closed inextensible string draped over the body with gravity and the pendant weight, left/right symmetric): no hooks or kinks at the trapezius, no flat box bottom, links evenly spaced (pitch 2.26 mm), pendant hanging straight down at the sternum. Lateral reach 104 mm from the neck (off the shoulder joints), front bottom 159 mm below the neck base (fix6 155), length 840 mm (fix6 1087), max bend 11.0 deg per 3.5 mm. Bound to the skin under it (bone weights + same-name body-key deltas sampled along the centreline and smoothed, each link rigid; drivers copied from the body keys).",
+   "fit_fix6": "fix6: re-laid nearer the neck (half-width 0.21 -> 0.11 m) and bound to the torso skin it lies on (copied body keys Breath/Arm_* + drivers; the master drivers were dead), 4.5 mm rest gap.",
+   "keys_driven_by": "copy of the body key driver (same name)"
+  },
+  {
+   "object": "Acc_Kara_Bracelet",
+   "kind": "jewellery",
+   "slot": "wrist_r",
+   "religion": "sikh",
+   "default": true,
+   "visible_in_master": true,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Steel": {
+     "kind": "acc",
+     "sub": "wrist"
+    }
+   },
+   "verts": 720,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Forearm.R",
+    "Hand.R",
+    "Thumb1.R"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Steel",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "note": "Sikh kara: steel bracelet, right wrist"
+  },
+  {
+   "object": "Acc_Parsi_Topi_Cap",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "parsi",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "cap_black_velvet": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 2561,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "cap_black_velvet",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "worn_over": "Hair or Hair_Receding",
+   "colour_default": "black",
+   "colour_variants": [
+    {
+     "name": "black",
+     "base_color": [
+      0.012,
+      0.012,
+      0.014,
+      1.0
+     ]
+    },
+    {
+     "name": "maroon",
+     "base_color": [
+      0.16,
+      0.012,
+      0.02,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "object": "Acc_Taqiyah_Cap",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "muslim",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "cap_white_knit": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 4961,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "cap_white_knit",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "worn_over": "Hair or Hair_Receding (no Cap_Press needed)",
+   "colour_default": "white",
+   "colour_variants": [
+    {
+     "name": "white",
+     "base_color": [
+      0.92,
+      0.91,
+      0.88,
+      1.0
+     ]
+    },
+    {
+     "name": "cream",
+     "base_color": [
+      0.85,
+      0.79,
+      0.66,
+      1.0
+     ]
+    },
+    {
+     "name": "light_grey",
+     "base_color": [
+      0.55,
+      0.55,
+      0.56,
+      1.0
+     ]
+    },
+    {
+     "name": "black",
+     "base_color": [
+      0.02,
+      0.02,
+      0.022,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "object": "Acc_Tilak",
+   "kind": "accessory",
+   "slot": "forehead",
+   "religion": "hindu",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "tilak_red": {
+     "kind": null,
+     "sub": null
+    }
+   },
+   "verts": 32,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "tilak_red",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": false,
+   "note": "tilak forehead mark (decal mesh, fitted to this face)",
+   "inventory_note": "the game's name guess for tilak_red: None/None; file it as acc (use this manifest, not the name)"
+  },
+  {
+   "object": "Acc_Turban_Black",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Black": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Black",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Black",
+   "fifty": "White",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Bottle_Green",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Bottle_Green": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Bottle_Green",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Bottle_Green",
+   "fifty": "White",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Kesri_Orange",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Kesri_Orange": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Kesri_Orange",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Kesri_Orange",
+   "fifty": "Black",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Light_Pink",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Light_Pink": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Light_Pink",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Light_Pink",
+   "fifty": "Navy",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Maroon",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Maroon": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Maroon",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Maroon",
+   "fifty": "Black",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Mustard",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Mustard": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Mustard",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Mustard",
+   "fifty": "Black",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Navy",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": true,
+   "visible_in_master": true,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Navy": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Navy",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Navy",
+   "fifty": "White",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Olive",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Olive": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Olive",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Olive",
+   "fifty": "Black",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Rani_Pink",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Rani_Pink": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Rani_Pink",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Rani_Pink",
+   "fifty": "White",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Royal_Blue",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Royal_Blue": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Royal_Blue",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Royal_Blue",
+   "fifty": "White",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Saffron",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Saffron": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Saffron",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Saffron",
+   "fifty": "Black",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_Sky_Blue",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_Sky_Blue": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_Sky_Blue",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "Sky_Blue",
+   "fifty": "Navy",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Acc_Turban_White",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "Acc_Turban_White": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 27986,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "Acc_Turban_White",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "style": "dastar (Patiala shahi), sculpted wraps sweeping up diagonally from a low pinch at the back-right of the nape, fitted to this head",
+   "colour": "White",
+   "fifty": "Navy",
+   "requires": "Beard_Punjabi_Full",
+   "hides": "Hair,Hair_Receding",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "colour_variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ],
+   "tris": 55706,
+   "build": "fix5 dastar v5: low one-side nape pinch, rim rising diagonally from it, taller slightly peaked crown (S/res/fix5/dastar/build5.py + apply3.py)",
+   "fix3": "dastar v2 (sculpt2)",
+   "fix4": "dastar v3 (back rolls + panel, build3.py)",
+   "fix5": "dastar v5 (low one-side nape pinch, diagonal rolls, taller peaked crown; fix5/dastar/build5.py)"
+  },
+  {
+   "object": "Beard",
+   "kind": "beard",
+   "slot": "beard",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Hair Studio (inventory: Beard / moustache)",
+   "inventory_guess_from_name": {
+    "beard_young": {
+     "kind": "beard",
+     "sub": null
+    }
+   },
+   "verts": 3585,
+   "shape_keys": 49,
+   "drivers": 39,
+   "bones": [
+    "AnusRim",
+    "Chest",
+    "Foot.L",
+    "Foot.R",
+    "Forearm.L",
+    "Forearm.R",
+    "GenRoot",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "Hips",
+    "Index1.L",
+    "Index1.R",
+    "Index2.L",
+    "Index2.R",
+    "Index3.L",
+    "Index3.R",
+    "Middle1.L",
+    "Middle1.R",
+    "Middle2.L",
+    "Middle2.R",
+    "Middle3.L",
+    "Middle3.R",
+    "Neck",
+    "PenisBase",
+    "Pinky1.L",
+    "Pinky1.R",
+    "Pinky2.L",
+    "Pinky2.R",
+    "Pinky3.L",
+    "Pinky3.R",
+    "Ring1.L",
+    "Ring1.R",
+    "Ring2.L",
+    "Ring2.R",
+    "Ring3.L",
+    "Ring3.R",
+    "Scrotum1",
+    "Scrotum2",
+    "Shaft1",
+    "Shaft2",
+    "Shaft3",
+    "Shaft4",
+    "Shaft5",
+    "Shin.L",
+    "Shin.R",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "Thigh.L",
+    "Thigh.R",
+    "Thumb1.L",
+    "Thumb1.R",
+    "Thumb2.L",
+    "Thumb2.R",
+    "Thumb3.L",
+    "Thumb3.R",
+    "Toes.L",
+    "Toes.R",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "beard_young",
+     "alpha": "MASK 0.5"
+    }
+   ],
+   "style": "full_short",
+   "variants": "Beard_Punjabi_Full,Beard,Beard_Moustache,Beard_NoMoustache (none = no beard object)",
+   "tris": 6722,
+   "fix3": "fix3 beard rework (pb3.py)",
+   "build": "fix4: jaw/face keys rebuilt (bfix4 jaw swing + bfix5 state corrector) | fix4: jaw/face keys rebuilt (bfix4 jaw swing + sfollow skin-follow + bfix5 state corrector)",
+   "fix4": "fix4 jaw/face keys (bfix4 + bfix5)",
+   "fix5": "fix5: bfix5 state corrector re-run"
+  },
+  {
+   "object": "Beard_Moustache",
+   "kind": "beard",
+   "slot": "beard",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Hair Studio (inventory: Beard / moustache)",
+   "inventory_guess_from_name": {
+    "beard_young": {
+     "kind": "beard",
+     "sub": null
+    }
+   },
+   "verts": 1469,
+   "shape_keys": 49,
+   "drivers": 39,
+   "bones": [
+    "AnusRim",
+    "Chest",
+    "Foot.L",
+    "Foot.R",
+    "Forearm.L",
+    "Forearm.R",
+    "GenRoot",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "Hips",
+    "Index1.L",
+    "Index1.R",
+    "Index2.L",
+    "Index2.R",
+    "Index3.L",
+    "Index3.R",
+    "Middle1.L",
+    "Middle1.R",
+    "Middle2.L",
+    "Middle2.R",
+    "Middle3.L",
+    "Middle3.R",
+    "Neck",
+    "PenisBase",
+    "Pinky1.L",
+    "Pinky1.R",
+    "Pinky2.L",
+    "Pinky2.R",
+    "Pinky3.L",
+    "Pinky3.R",
+    "Ring1.L",
+    "Ring1.R",
+    "Ring2.L",
+    "Ring2.R",
+    "Ring3.L",
+    "Ring3.R",
+    "Scrotum1",
+    "Scrotum2",
+    "Shaft1",
+    "Shaft2",
+    "Shaft3",
+    "Shaft4",
+    "Shaft5",
+    "Shin.L",
+    "Shin.R",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "Thigh.L",
+    "Thigh.R",
+    "Thumb1.L",
+    "Thumb1.R",
+    "Thumb2.L",
+    "Thumb2.R",
+    "Thumb3.L",
+    "Thumb3.R",
+    "Toes.L",
+    "Toes.R",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "beard_young",
+     "alpha": "MASK 0.5"
+    }
+   ],
+   "style": "moustache_only",
+   "variants": "Beard_Punjabi_Full,Beard,Beard_Moustache,Beard_NoMoustache (none = no beard object)",
+   "tris": 2586,
+   "fix3": "fix3 beard rework (pb3.py)",
+   "build": "fix4: jaw/face keys rebuilt (bfix4 jaw swing + bfix5 state corrector) | fix4: jaw/face keys rebuilt (bfix4 jaw swing + sfollow skin-follow + bfix5 state corrector)",
+   "fix4": "fix4 jaw/face keys (bfix4 + bfix5)",
+   "fix5": "fix5: bfix5 state corrector re-run"
+  },
+  {
+   "object": "Beard_NoMoustache",
+   "kind": "beard",
+   "slot": "beard",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Hair Studio (inventory: Beard / moustache)",
+   "inventory_guess_from_name": {
+    "beard_young": {
+     "kind": "beard",
+     "sub": null
+    }
+   },
+   "verts": 2718,
+   "shape_keys": 49,
+   "drivers": 39,
+   "bones": [
+    "AnusRim",
+    "Chest",
+    "Foot.L",
+    "Foot.R",
+    "Forearm.L",
+    "Forearm.R",
+    "GenRoot",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "Hips",
+    "Index1.L",
+    "Index1.R",
+    "Index2.L",
+    "Index2.R",
+    "Index3.L",
+    "Index3.R",
+    "Middle1.L",
+    "Middle1.R",
+    "Middle2.L",
+    "Middle2.R",
+    "Middle3.L",
+    "Middle3.R",
+    "Neck",
+    "PenisBase",
+    "Pinky1.L",
+    "Pinky1.R",
+    "Pinky2.L",
+    "Pinky2.R",
+    "Pinky3.L",
+    "Pinky3.R",
+    "Ring1.L",
+    "Ring1.R",
+    "Ring2.L",
+    "Ring2.R",
+    "Ring3.L",
+    "Ring3.R",
+    "Scrotum1",
+    "Scrotum2",
+    "Shaft1",
+    "Shaft2",
+    "Shaft3",
+    "Shaft4",
+    "Shaft5",
+    "Shin.L",
+    "Shin.R",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "Thigh.L",
+    "Thigh.R",
+    "Thumb1.L",
+    "Thumb1.R",
+    "Thumb2.L",
+    "Thumb2.R",
+    "Thumb3.L",
+    "Thumb3.R",
+    "Toes.L",
+    "Toes.R",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "beard_young",
+     "alpha": "MASK 0.5"
+    }
+   ],
+   "style": "beard_no_moustache",
+   "variants": "Beard_Punjabi_Full,Beard,Beard_Moustache,Beard_NoMoustache (none = no beard object)",
+   "tris": 4973,
+   "fix3": "fix3 beard rework (pb3.py)",
+   "build": "fix4: jaw/face keys rebuilt (bfix4 jaw swing + bfix5 state corrector) | fix4: jaw/face keys rebuilt (bfix4 jaw swing + sfollow skin-follow + bfix5 state corrector)",
+   "fix4": "fix4 jaw/face keys (bfix4 + bfix5)",
+   "fix5": "fix5: bfix5 state corrector re-run"
+  },
+  {
+   "object": "Beard_Punjabi_Full",
+   "kind": "beard",
+   "slot": "beard",
+   "religion": "sikh",
+   "default": true,
+   "visible_in_master": true,
+   "studio": "Hair Studio (inventory: Beard / moustache)",
+   "inventory_guess_from_name": {
+    "beard_young": {
+     "kind": "beard",
+     "sub": null
+    },
+    "beard_strands_young": {
+     "kind": "beard",
+     "sub": null
+    }
+   },
+   "verts": 5125,
+   "shape_keys": 49,
+   "drivers": 39,
+   "bones": [
+    "AnusRim",
+    "Chest",
+    "Foot.L",
+    "Foot.R",
+    "Forearm.L",
+    "Forearm.R",
+    "GenRoot",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "Hips",
+    "Index1.L",
+    "Index1.R",
+    "Index2.L",
+    "Index2.R",
+    "Index3.L",
+    "Index3.R",
+    "Middle1.L",
+    "Middle1.R",
+    "Middle2.L",
+    "Middle2.R",
+    "Middle3.L",
+    "Middle3.R",
+    "Neck",
+    "PenisBase",
+    "Pinky1.L",
+    "Pinky1.R",
+    "Pinky2.L",
+    "Pinky2.R",
+    "Pinky3.L",
+    "Pinky3.R",
+    "Ring1.L",
+    "Ring1.R",
+    "Ring2.L",
+    "Ring2.R",
+    "Ring3.L",
+    "Ring3.R",
+    "Scrotum1",
+    "Scrotum2",
+    "Shaft1",
+    "Shaft2",
+    "Shaft3",
+    "Shaft4",
+    "Shaft5",
+    "Shin.L",
+    "Shin.R",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "Thigh.L",
+    "Thigh.R",
+    "Thumb1.L",
+    "Thumb1.R",
+    "Thumb2.L",
+    "Thumb2.R",
+    "Thumb3.L",
+    "Thumb3.R",
+    "Toes.L",
+    "Toes.R",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "beard_young",
+     "alpha": "MASK 0.5"
+    },
+    {
+     "name": "beard_strands_young",
+     "alpha": "MASK 0.5"
+    },
+    {
+     "name": "beard_strands_young",
+     "alpha": "MASK 0.5"
+    }
+   ],
+   "style": "punjabi_full_young",
+   "worn_with": "Acc_Turban_*",
+   "variants": "Beard_Punjabi_Full,Beard,Beard_Moustache,Beard_NoMoustache (none = no beard object)",
+   "tris": 8042,
+   "fix3": "fix3 beard rework (pb3.py)",
+   "build": "fix4: jaw/face keys rebuilt (bfix4 jaw swing + bfix5 state corrector) | fix4: jaw/face keys rebuilt (bfix4 jaw swing + sfollow skin-follow + bfix5 state corrector) | fix5: jaw keys = graded soft bend (chin-following top, lagging lower part, smoothed forward push off the throat; bend5.py) + bfix5 state corrector",
+   "fix4": "fix4 jaw/face keys (bfix4 + bfix5)",
+   "fix5": "fix5 graded soft jaw bend (bend5.py + bfix5)"
+  },
+  {
+   "object": "Hair",
+   "kind": "hair",
+   "slot": "hair",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Hair Studio (inventory: Hair)",
+   "inventory_guess_from_name": {
+    "hair": {
+     "kind": "hair",
+     "sub": null
+    }
+   },
+   "verts": 3270,
+   "shape_keys": 1,
+   "drivers": 0,
+   "bones": [
+    "Chest",
+    "Foot.L",
+    "Foot.R",
+    "Forearm.L",
+    "Forearm.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "Hips",
+    "Index1.L",
+    "Index1.R",
+    "Index2.L",
+    "Index2.R",
+    "Index3.L",
+    "Index3.R",
+    "Middle1.L",
+    "Middle1.R",
+    "Middle2.L",
+    "Middle2.R",
+    "Middle3.L",
+    "Middle3.R",
+    "Neck",
+    "Pinky1.L",
+    "Pinky1.R",
+    "Pinky2.L",
+    "Pinky2.R",
+    "Pinky3.L",
+    "Pinky3.R",
+    "Ring1.L",
+    "Ring1.R",
+    "Ring2.L",
+    "Ring2.R",
+    "Ring3.L",
+    "Ring3.R",
+    "Shin.L",
+    "Shin.R",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "Thigh.L",
+    "Thigh.R",
+    "Thumb1.L",
+    "Thumb1.R",
+    "Thumb2.L",
+    "Thumb2.R",
+    "Thumb3.L",
+    "Thumb3.R",
+    "Toes.L",
+    "Toes.R",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "hair",
+     "alpha": "OPAQUE"
+    }
+   ]
+  },
+  {
+   "object": "Hair_Receding",
+   "kind": "hair",
+   "slot": "hair",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Hair Studio (inventory: Hair)",
+   "inventory_guess_from_name": {
+    "hair": {
+     "kind": "hair",
+     "sub": null
+    }
+   },
+   "verts": 1821,
+   "shape_keys": 1,
+   "drivers": 0,
+   "bones": [
+    "Chest",
+    "Foot.L",
+    "Foot.R",
+    "Forearm.L",
+    "Forearm.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "Hips",
+    "Index1.L",
+    "Index1.R",
+    "Index2.L",
+    "Index2.R",
+    "Index3.L",
+    "Index3.R",
+    "Middle1.L",
+    "Middle1.R",
+    "Middle2.L",
+    "Middle2.R",
+    "Middle3.L",
+    "Middle3.R",
+    "Neck",
+    "Pinky1.L",
+    "Pinky1.R",
+    "Pinky2.L",
+    "Pinky2.R",
+    "Pinky3.L",
+    "Pinky3.R",
+    "Ring1.L",
+    "Ring1.R",
+    "Ring2.L",
+    "Ring2.R",
+    "Ring3.L",
+    "Ring3.R",
+    "Shin.L",
+    "Shin.R",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "Thigh.L",
+    "Thigh.R",
+    "Thumb1.L",
+    "Thumb1.R",
+    "Thumb2.L",
+    "Thumb2.R",
+    "Thumb3.L",
+    "Thumb3.R",
+    "Toes.L",
+    "Toes.R",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "hair",
+     "alpha": "OPAQUE"
+    }
+   ]
+  }
+ ],
+ "credits": [
+  {
+   "asset": "sikh_turban.glb",
+   "title": "Sikh Turban",
+   "author": "harshkumar4756",
+   "source": "Sketchfab, https://sketchfab.com/3d-models/sikh-turban-30cddcf08c2e4f0fbdc19eb3ced5ed75",
+   "licence": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+   "used": "reference only for the dastar; since the HEADWEAR fix2 step no geometry or texture of it is in this file",
+   "credit_line": "\"Sikh Turban\" by harshkumar4756 (Sketchfab), CC BY 4.0, used as a reference for the residents' dastar."
+  },
+  {
+   "asset": "everything else (bodies, rig, clips, hair, beards, headwear, jewellery, textures)",
+   "source": "made in this project from the game's own Naina / Zara / Carol bodies and the project's male templates",
+   "licence": "the user's own assets"
+  }
+ ],
+ "written_fix6r2": "fix6 repair 2 (Namaste real namaste; m_mid tilak skin-bound)",
+ "phone_lods_fix6r2": {
+  "files": [
+   "res/lod/m_young_near_body.blend",
+   "res/lod/m_young_near_parts.blend",
+   "res/lod/m_young_far_body.blend",
+   "res/lod/m_young_far_parts.blend"
+  ],
+  "note": "Round 7 phone LODs rebuilt from these masters with lod3h.py: Namaste palm-zone vertices kept (PALMLOCK, +1 body tri per locked vert) so the palms meet; same body mesh in body and parts files.",
+  "namaste_palm_surface_gap_mm": {
+   "near": 0.28,
+   "far": 0.83
+  },
+  "namaste_crossing_pairs": 0,
+  "body_tris": {
+   "near": 9518,
+   "far": 3305
+  }
+ }
+}

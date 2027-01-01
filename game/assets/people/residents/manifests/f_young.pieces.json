@@ -1,0 +1,1425 @@
+{
+ "resident": "f_young",
+ "master": "f_young.blend",
+ "written": "2026-12-31 07:22 UTC",
+ "about": "Pieces manifest for the game studios: which object is the body, hair, beard, headwear, jewellery or accessory, its religion tag, default look and wear rules. Not an export; the GLB handover happens only after the user confirms the export.",
+ "sex": "female",
+ "age_band": "young",
+ "suggested_ages": [
+  20,
+  30
+ ],
+ "citizen_groups": [
+  "w18"
+ ],
+ "cast_id_suggestion": "cast:resfyoung",
+ "height_m": 1.5,
+ "body": {
+  "object": "model",
+  "export_name": "Body (res/exp.py renames model -> Body)",
+  "materials": {
+   "Skin": "body skin (exact game name \"Skin\": Look Studio / population tint it)",
+   "face_parts": "eye-socket and mouth lining atlas (not skin; NOT_SKIN via \"part\")",
+   "SkinGenital": "genital skin patch (game hides it under bottoms by this exact name)",
+   "SkinGroin": "groin skin patch",
+   "mouth_dark": "mouth cavity (not skin)"
+  },
+  "eyes": [
+   "Eye_L",
+   "Eye_R"
+  ],
+  "teeth": "Teeth",
+  "tongue": "Tongue",
+  "nails": "Nails",
+  "verts": 49940,
+  "shape_keys": 91,
+  "eyelid": "no separate eyelid material/object on this body: the eyelids are part of Skin; the face_parts slot on the body is the eye-socket and mouth lining (pink-to-dark gradient), kept non-skin like mouth_dark",
+  "genital_anus_setup": "unchanged by the cleanup (genref check 0.000 mm, same keys and bones)"
+ },
+ "rig": {
+  "armature": "SmartRigArmature",
+  "bones": 238,
+  "actions": 89,
+  "action_names": [
+   "Block",
+   "Carry_Bag_Idle",
+   "Carry_Bag_Walk_Loop",
+   "Carry_Shoulder_Idle",
+   "Carry_Shoulder_Walk_Loop",
+   "Climb_Pipe_Loop",
+   "Climb_Wall",
+   "Combo_Jab_Cross_Hook",
+   "Combo_Kicks",
+   "Cook_Stir_Loop",
+   "Counter_Chop_Loop",
+   "Crouch_Idle",
+   "Crouch_Walk_Loop",
+   "Dodge",
+   "Drink",
+   "Drowning_Struggle_Loop",
+   "Expressions_Showcase",
+   "Fall_And_Get_Up",
+   "Fight_Idle_Loop",
+   "Get_Up",
+   "Grab",
+   "Grab_Pick_Over_Shoulder",
+   "Head_Shake",
+   "Hit_Reaction",
+   "Idle",
+   "Idle_Elder",
+   "Jump",
+   "Jump_Air_Loop",
+   "Jump_Land",
+   "Jump_Over",
+   "Jump_Start",
+   "Kick",
+   "Kneel_Down",
+   "Kneel_Idle",
+   "Kneel_Up",
+   "Lie_Down",
+   "Look_Around",
+   "Lying_Idle_Back",
+   "Namaste",
+   "Nod",
+   "Open_Door",
+   "Pick_Up",
+   "Point",
+   "Prone_Crawl_Loop",
+   "Prone_Lie_Flat",
+   "Prone_On_Elbows_Idle",
+   "Pull",
+   "Punch",
+   "Push",
+   "Reach_High",
+   "Roll_Over",
+   "Run_InPlace",
+   "Run_Loop",
+   "Sit_Down",
+   "Sit_Down_Elder",
+   "Sit_Eat",
+   "Sit_Idle",
+   "Sleep_Loop",
+   "Sprint",
+   "Squat",
+   "Stairs_Down_Loop",
+   "Stairs_Up_Loop",
+   "Stand_Up",
+   "Stand_Up_Elder",
+   "Strafe_L_Loop",
+   "Strafe_R_Loop",
+   "Stumble",
+   "Swim_Breaststroke_Underwater_Loop",
+   "Swim_Freestyle_Loop",
+   "T_Pose",
+   "Talk_Gesture_Loop",
+   "Talk_Visemes_Showcase",
+   "Tread_Water_Loop",
+   "Turn_L_90",
+   "Turn_R_90",
+   "VA_Innie",
+   "VA_Open Anus",
+   "VA_Open Vagina",
+   "VA_Opened",
+   "VA_Puckered",
+   "VA_Resting",
+   "Walk",
+   "Walk_Back_Loop",
+   "Walk_Elder_Loop",
+   "Walk_InPlace",
+   "Walk_Loop",
+   "Walk_Start",
+   "Walk_Stop",
+   "Wave"
+  ],
+  "clip_edits_fix5": {
+   "note": "arm touch-ups (Shoulder/UpperArm/Forearm/Hand rotations only; fingers, spine, legs, face, genital/anus bones untouched) so arms, hands, nails and wrist pieces never touch the hijab; hand world orientation kept (clavicle edits also keep the hand position), smooth 8-frame ramps in/out, loops stay seamless; arm skin vs body contacts not increased",
+   "clips": {
+    "Climb_Pipe_Loop": [
+     {
+      "frames": [
+       12,
+       19
+      ],
+      "window": [
+       4,
+       27
+      ],
+      "sides_moved": [
+       "L"
+      ],
+      "edit": {
+       "min_clear_dist_mm": 99.0,
+       "min_clear_arm_mm": 3.79,
+       "clavicle_protraction_deg": 10,
+       "clavicle_elevation_deg": 0,
+       "wrist_move_cm": 0,
+       "elbow_swivel_deg": 0
+      }
+     }
+    ],
+    "Grab_Pick_Over_Shoulder": [
+     {
+      "frames": [
+       69,
+       78
+      ],
+      "window": [
+       61,
+       86
+      ],
+      "sides_moved": [
+       "L"
+      ],
+      "edit": {
+       "min_clear_dist_mm": 72.8,
+       "min_clear_arm_mm": 2.4,
+       "wrist_move_dir": "sideways (out)",
+       "wrist_move_cm": 4.0,
+       "elbow_swivel_deg": 45
+      }
+     }
+    ],
+    "Sit_Eat": [
+     {
+      "frames": [
+       30,
+       44
+      ],
+      "window": [
+       22,
+       52
+      ],
+      "sides_moved": [
+       "R"
+      ],
+      "edit": {
+       "min_clear_dist_mm": 8.28,
+       "min_clear_arm_mm": 3.62,
+       "wrist_move_dir": "away from the hijab surface",
+       "wrist_move_cm": 2.0,
+       "elbow_swivel_deg": 10
+      }
+     },
+     {
+      "frames": [
+       95,
+       108
+      ],
+      "window": [
+       87,
+       116
+      ],
+      "sides_moved": [
+       "R"
+      ],
+      "edit": {
+       "min_clear_dist_mm": 8.31,
+       "min_clear_arm_mm": 3.6,
+       "wrist_move_dir": "away from the hijab surface",
+       "wrist_move_cm": 2.0,
+       "elbow_swivel_deg": 10
+      }
+     }
+    ],
+    "Swim_Breaststroke_Underwater_Loop": [
+     {
+      "frames": [
+       25,
+       51
+      ],
+      "window": [
+       1,
+       48
+      ],
+      "sides_moved": [
+       "L",
+       "R"
+      ],
+      "edit": {
+       "min_clear_dist_mm": 13.8,
+       "min_clear_arm_mm": 2.79,
+       "clavicle_protraction_deg": 15,
+       "clavicle_elevation_deg": 0,
+       "wrist_move_cm": 0,
+       "elbow_swivel_deg": 0
+      }
+     }
+    ],
+    "Swim_Freestyle_Loop": [
+     {
+      "frames": [
+       1,
+       4
+      ],
+      "window": [
+       1,
+       72
+      ],
+      "sides_moved": [
+       "L"
+      ],
+      "edit": {
+       "min_clear_dist_mm": 72.16,
+       "min_clear_arm_mm": 3.25,
+       "wrist_move_dir": "away from the hijab surface",
+       "wrist_move_cm": 5.0,
+       "elbow_swivel_deg": 0.0
+      }
+     },
+     {
+      "frames": [
+       37,
+       40
+      ],
+      "window": [
+       29,
+       48
+      ],
+      "sides_moved": [
+       "L"
+      ],
+      "edit": {
+       "min_clear_dist_mm": 72.16,
+       "min_clear_arm_mm": 3.25,
+       "wrist_move_dir": "away from the hijab surface",
+       "wrist_move_cm": 5.0,
+       "elbow_swivel_deg": 0.0
+      }
+     }
+    ]
+   }
+  },
+  "clip_edits_fix6": {
+   "note": "wrist pieces / bag / chains off the body: the wrist moves out along the touched body part (arm IK: UpperArm/Forearm/Hand rotations only, shoulder fixed, hand keeps its world orientation; on thigh/knee contacts the hand pivots so the fingertips stay where they were), eased in/out over ~8 frames, loops seamless. No finger, spine, leg, face, genital or anus keys touched.",
+   "clips": {
+    "Carry_Bag_Idle": {
+     "sides_moved": [
+      "R"
+     ],
+     "frames": {
+      "R": [
+       1,
+       96
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "R": 23.0
+     },
+     "max_bone_rot_deg": 4.71
+    },
+    "Carry_Bag_Walk_Loop": {
+     "sides_moved": [
+      "R"
+     ],
+     "frames": {
+      "R": [
+       1,
+       52
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "R": 59.3
+     },
+     "max_bone_rot_deg": 38.87
+    },
+    "Climb_Pipe_Loop": {
+     "sides_moved": [
+      "L",
+      "R"
+     ],
+     "frames": {
+      "L": [
+       1,
+       59
+      ],
+      "R": [
+       1,
+       59
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "L": 35.9,
+      "R": 63.0
+     },
+     "max_bone_rot_deg": 22.81
+    },
+    "Fall_And_Get_Up": {
+     "sides_moved": [
+      "L",
+      "R"
+     ],
+     "frames": {
+      "L": [
+       16,
+       32
+      ],
+      "R": [
+       16,
+       32
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "L": 4.0,
+      "R": 4.0
+     },
+     "max_bone_rot_deg": 2.3
+    },
+    "Grab_Pick_Over_Shoulder": {
+     "sides_moved": [
+      "L"
+     ],
+     "frames": {
+      "L": [
+       62,
+       87
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "L": 34.0
+     },
+     "max_bone_rot_deg": 11.92
+    },
+    "Namaste": {
+     "sides_moved": [
+      "L",
+      "R"
+     ],
+     "frames": {
+      "L": [
+       1,
+       76
+      ],
+      "R": [
+       1,
+       76
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "L": 120.5,
+      "R": 131.0
+     },
+     "max_bone_rot_deg": 32.11
+    },
+    "Sprint": {
+     "sides_moved": [
+      "L",
+      "R"
+     ],
+     "frames": {
+      "L": [
+       10,
+       49
+      ],
+      "R": [
+       1,
+       49
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "L": 5.0,
+      "R": 4.0
+     },
+     "max_bone_rot_deg": 3.09
+    },
+    "Stand_Up": {
+     "sides_moved": [
+      "L",
+      "R"
+     ],
+     "frames": {
+      "L": [
+       1,
+       15
+      ],
+      "R": [
+       1,
+       16
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "L": 13.0,
+      "R": 13.0
+     },
+     "max_bone_rot_deg": 12.43
+    },
+    "Stand_Up_Elder": {
+     "sides_moved": [
+      "L",
+      "R"
+     ],
+     "frames": {
+      "L": [
+       1,
+       32
+      ],
+      "R": [
+       1,
+       32
+      ]
+     },
+     "max_wrist_offset_mm": {
+      "L": 41.0,
+      "R": 41.0
+     },
+     "max_bone_rot_deg": 25.42
+    }
+   },
+   "ramp_smoothing": {}
+  },
+  "clip_edits_fix6r": {
+   "Namaste": {
+    "note": "fix6 repair, Namaste only: palms pressed together in front of the chest as the source clip authored them (fix6 had pulled the palms 60-100 mm apart, asymmetric). The joined hands move as one rigid unit (same transform for both hands, so the palms stay pressed), centred on the chest midline and shifted forward/up; each elbow swings symmetrically about its shoulder-wrist axis toward a chest-frame pole (arm IK, UpperArm/Forearm/Hand rotations; Shoulder, fingers, spine, face, genital and anus keys untouched); eased in/out of the joined frames and temporally smoothed.",
+    "palm_gap_hold_mm": {
+     "base": 70.4,
+     "orig": 1.5,
+     "after": 1.3
+    },
+    "armtorso_sum": {
+     "base": 6842,
+     "orig": 17735,
+     "after": 0
+    },
+    "max_edit_step_deg_per_frame": 11.59,
+    "max_local_velocity_deg": {
+     "orig": 14.7,
+     "new": 15.2
+    },
+    "jewellery_contact_frames_after": 0
+   }
+  },
+  "clip_edits_fix6r2": {
+   "Namaste": {
+    "note": "fix6 repair 2, Namaste only: a real namaste. The source hands were interlocked (fingers through each other, 599-1148 crossing triangle pairs). Now palm to palm in front of the chest, fingers straight and flat against the other hand (slight extension), thumbs off the other hand. Right arm = mirror of the left arm (Shoulder.R follows the mirror by at most 0.7 deg), hands closed onto each other until the skins touch. Only Shoulder.R (<= 0.7 deg), UpperArm/Forearm/Hand and finger/thumb rotations of Namaste changed; Shoulder.L, spine, face, genital and anus untouched.",
+    "palm_surface_gap_hold_mm": 0.41,
+    "palm_vertex_gap_hold_mm": 1.04,
+    "hand_cross_pairs_max": 0,
+    "max_edit_deg": 75.4,
+    "max_edit_step_deg_per_frame": 17.03,
+    "local_velocity_max_deg_per_frame_src_new": [
+     20.4,
+     26.7
+    ],
+    "tool": "S/res/fix6r2/nfix2.py (+ ncopy.py for m_mid/m_elder)"
+   }
+  }
+ },
+ "rest_key_values": {
+  "model": {
+   "Glute_Flex.L": 0.12,
+   "Glute_Flex.R": 0.12,
+   "Leg_Spread_L": 0.096,
+   "Leg_Spread_R": 0.1356
+  }
+ },
+ "default_look": [
+  "Acc_Bracelets_Gold",
+  "Acc_Earrings_Jhumka",
+  "Hair_Open"
+ ],
+ "looks": {
+  "neutral (default)": [
+   "Hair_Open",
+   "Acc_Earrings_Jhumka",
+   "Acc_Bracelets_Gold"
+  ],
+  "hindu": [
+   "Hair_Open",
+   "Acc_Bindi",
+   "Acc_Sindoor (married)",
+   "Acc_Mangalsutra_Necklace (married)",
+   "Acc_Bracelets_Gold"
+  ],
+  "muslim": [
+   "Acc_Hijab_Black or Acc_Hijab_Cream (hides all hair)",
+   "Acc_Earrings_Jhumka, Acc_Mangalsutra_Necklace, Acc_Necklace_Rani, Acc_Cross_Pendant_Chain, Acc_Maang_Tikka and Acc_Sindoor are hidden while the hijab is worn (covered)"
+  ],
+  "christian": [
+   "Hair_Open",
+   "Acc_Cross_Pendant_Chain"
+  ],
+  "sikh": [
+   "Hair_Open",
+   "Acc_Kara_Bracelet (not with Acc_Bracelets_Gold)"
+  ],
+  "festive": [
+   "Hair_Open",
+   "Acc_Necklace_Rani",
+   "Acc_Maang_Tikka",
+   "Acc_Earrings_Jhumka",
+   "Acc_Bracelets_Gold"
+  ]
+ },
+ "rules": [
+  "Show at most one object per slot (hair, beard, head, neck, wrists/wrist_r, forehead).",
+  "A piece with \"hides\" hides those objects while it is worn; \"requires\" / \"worn_with\" name the piece that goes with it.",
+  "conflicts_with: do not wear both (they occupy the same place and intersect).",
+  "Shape keys on hair, beards, headwear and jewellery have the same names as the body keys; drive them from the body key of the same name.",
+  "rest_key_values: the driven correctives that are non-zero at the rest pose (they come from the rig's own drivers); write these as the default morph weights on export, everything else 0.",
+  "Alpha: materials marked MASK 0.5 export as glTF MASK, cutoff 0.5 (Math ROUND in the node tree); everything else OPAQUE.",
+  "Colour variants: \"object\" variants are separate objects (pick one); \"base_color\" variants are a linear RGBA for the piece's only material (set baseColorFactor / material colour).",
+  "Hijab hides Hair_Bun, Hair_Open, Hair_Ponytail, Acc_Earrings_Jhumka, Acc_Mangalsutra_Necklace, Acc_Necklace_Rani, Acc_Cross_Pendant_Chain, Acc_Maang_Tikka, Acc_Sindoor (hair, ears, neck, upper chest and hair parting are covered by the fabric); each hidden piece names the hijabs in \"hidden_by\".",
+  "Acc_Sindoor: set its key Fit_Hair_Open / Fit_Hair_Ponytail to 1 while that hair is worn (all 0 with Hair_Bun); these keys are hairstyle fits, not body keys."
+ ],
+ "pieces": [
+  {
+   "object": "Acc_Bag_Jhola",
+   "kind": "prop",
+   "slot": "hand",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / bag)",
+   "inventory_guess_from_name": {
+    "bag_cotton": {
+     "kind": "acc",
+     "sub": "bag"
+    }
+   },
+   "verts": 24,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Hand.R"
+   ],
+   "materials": [
+    {
+     "name": "bag_cotton",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "note": "cloth shoulder bag used by the Carry_Bag_* clips",
+   "usage_note": "fix5: show the bag only with the Carry_Bag_* clips (it is weighted to Hand.R); in Carry_Shoulder_* the right hand is at the shoulder and the bag would pass through the head and hijab."
+  },
+  {
+   "object": "Acc_Bindi",
+   "kind": "accessory",
+   "slot": "forehead",
+   "religion": "hindu",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "kumkum_red": {
+     "kind": "acc",
+     "sub": "glasses"
+    }
+   },
+   "verts": 40,
+   "shape_keys": 15,
+   "drivers": 15,
+   "bones": [
+    "Head",
+    "Neck"
+   ],
+   "materials": [
+    {
+     "name": "kumkum_red",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": false,
+   "note": "bindi (decal mesh, fitted to this face)",
+   "fit_fix6": "fix6: follows the brow/forehead shapes: one key per body face key that moves the skin under it (same name, driven from the body key), skin weights from the forehead (Head/Neck).",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)"
+  },
+  {
+   "object": "Acc_Bracelets_Gold",
+   "kind": "jewellery",
+   "slot": "wrists",
+   "religion": "",
+   "default": true,
+   "visible_in_master": true,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Gold_22k": {
+     "kind": "acc",
+     "sub": "wrist"
+    }
+   },
+   "verts": 4320,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Forearm.L",
+    "Forearm.R",
+    "Hand.L",
+    "Hand.R"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Gold_22k",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "conflicts_with": "Acc_Kara_Bracelet",
+   "fit_fix6": "fix6: each bangle takes the mean bone weights of the wrist skin under it (Forearm + Hand mix, rigid per bangle), so the wrist skin no longer closes over it when the hand bends.",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)"
+  },
+  {
+   "object": "Acc_Cross_Pendant_Chain",
+   "kind": "jewellery",
+   "slot": "neck",
+   "religion": "christian",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Silver": {
+     "kind": "acc",
+     "sub": "neck"
+    }
+   },
+   "verts": 3228,
+   "shape_keys": 5,
+   "drivers": 5,
+   "bones": [
+    "Head",
+    "Neck",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_02",
+    "Spine_03",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Silver",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Silver",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "conflicts_with": "Acc_Necklace_Rani,Acc_Mangalsutra_Necklace",
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream",
+   "fit_fix6": "fix6: re-draped: the chain ran out over the shoulder joints (up to 176 mm from the neck) where every arm raise crushed it; it now lies on the trapezius around the neck base (max 119 mm), the front drop and the cross unchanged. Bound to the skin under it (bone weights and body-key deltas taken from the nearest skin point), lifted where the arms press (collision lift inside the Arm_* keys).",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)",
+   "fit_fix6r": "fix6 repair: re-laid as one smooth hanging loop (closed inextensible string draped over the body with gravity and the pendant weight, left/right symmetric): no hooks or kinks at the trapezius, no flat box bottom, links evenly spaced (pitch 2.33 mm), pendant hanging straight down at the sternum. Lateral reach 102 mm from the neck (off the shoulder joints), front bottom 117 mm below the neck base (fix6 120), length 740 mm (fix6 817), max bend 10.2 deg per 3.1 mm. Bound to the skin under it (bone weights + same-name body-key deltas sampled along the centreline and smoothed, each link rigid; AVERAGE drivers reading the body key)."
+  },
+  {
+   "object": "Acc_Earrings_Jhumka",
+   "kind": "jewellery",
+   "slot": "ears",
+   "religion": "",
+   "default": true,
+   "visible_in_master": true,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Gold_22k": {
+     "kind": "acc",
+     "sub": "ear"
+    },
+    "Jewel_Ruby": {
+     "kind": "acc",
+     "sub": "ear"
+    },
+    "Jewel_Pearl": {
+     "kind": "acc",
+     "sub": "ear"
+    }
+   },
+   "verts": 1308,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head",
+    "Neck"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Gold_22k",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Ruby",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Pearl",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream",
+   "fit_fix6": "fix6: each earring takes the bone weights of its earlobe (rigid per side, follows the lobe instead of the Head bone only); geometry unchanged.",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)"
+  },
+  {
+   "object": "Acc_Hijab_Black",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "muslim",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "hijab_black": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 12546,
+   "shape_keys": 5,
+   "drivers": 5,
+   "bones": [
+    "Head",
+    "Neck",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_02",
+    "Spine_03",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "hijab_black",
+     "alpha": "OPAQUE",
+     "normal_map": "hijab_normal",
+     "note": "matte fabric (roughness 0.88, sheen); tileable weave normal map on UVMap (0.05 m tile), Non-Color, packed; colour from base_color only"
+    }
+   ],
+   "hides": "Hair_Bun,Hair_Open,Hair_Ponytail,Acc_Earrings_Jhumka,Acc_Mangalsutra_Necklace,Acc_Necklace_Rani,Acc_Cross_Pendant_Chain,Acc_Maang_Tikka,Acc_Sindoor",
+   "colour_default": "black",
+   "colour_group": "Acc_Hijab",
+   "colour_variants": [
+    {
+     "name": "black",
+     "base_color": [
+      0.03,
+      0.03,
+      0.035,
+      1.0
+     ]
+    },
+    {
+     "name": "cream",
+     "base_color": [
+      0.82,
+      0.76,
+      0.66,
+      1.0
+     ]
+    },
+    {
+     "name": "white",
+     "base_color": [
+      0.85,
+      0.85,
+      0.83,
+      1.0
+     ]
+    },
+    {
+     "name": "navy",
+     "base_color": [
+      0.025,
+      0.035,
+      0.11,
+      1.0
+     ]
+    },
+    {
+     "name": "maroon",
+     "base_color": [
+      0.22,
+      0.02,
+      0.035,
+      1.0
+     ]
+    },
+    {
+     "name": "bottle_green",
+     "base_color": [
+      0.02,
+      0.12,
+      0.06,
+      1.0
+     ]
+    },
+    {
+     "name": "dusty_rose",
+     "base_color": [
+      0.55,
+      0.3,
+      0.32,
+      1.0
+     ]
+    },
+    {
+     "name": "grey",
+     "base_color": [
+      0.3,
+      0.3,
+      0.31,
+      1.0
+     ]
+    },
+    {
+     "name": "beige",
+     "base_color": [
+      0.62,
+      0.5,
+      0.36,
+      1.0
+     ]
+    },
+    {
+     "name": "sky_blue",
+     "base_color": [
+      0.35,
+      0.55,
+      0.78,
+      1.0
+     ]
+    }
+   ],
+   "fit": "fix4 draped fabric hijab: head part keeps its volume over the ears and back of the head; below the jaw the fabric rests on the shoulders, upper chest and upper back (inner surface 3-5 mm off the skin), soft folds under the chin and at the sides, no neck visible under the hem; face opening forehead to under the chin; Solidify 1.8 mm + Armature, hem weighted to the shoulders / upper chest; shape keys Breath, Arm_Raise_L/R, Arm_Up_L/R driven from the body keys of the same name; 0 body overlaps at rest, 41 face keys, Walk/Run/Sit/Reach_High/Squat",
+   "hides_note": "fix5: the hijab covers the hair, the ears (jhumka), the neck and upper chest (mangalsutra, rani necklace, cross chain) and the hair parting (sindoor, and the maang tikka that hangs from it): these are hidden while either hijab (any base_color variant) is worn, so they never show or intersect. Bindi, bracelets / kara and the bag stay visible (0 overlaps with the hijab at rest, in 41 face keys and in the clips)."
+  },
+  {
+   "object": "Acc_Hijab_Cream",
+   "kind": "headwear",
+   "slot": "head",
+   "religion": "muslim",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory / hat)",
+   "inventory_guess_from_name": {
+    "hijab_cream": {
+     "kind": "acc",
+     "sub": "hat"
+    }
+   },
+   "verts": 12546,
+   "shape_keys": 5,
+   "drivers": 5,
+   "bones": [
+    "Head",
+    "Neck",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_02",
+    "Spine_03",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "hijab_cream",
+     "alpha": "OPAQUE",
+     "normal_map": "hijab_normal",
+     "note": "matte fabric (roughness 0.88, sheen); tileable weave normal map on UVMap (0.05 m tile), Non-Color, packed; colour from base_color only"
+    }
+   ],
+   "hides": "Hair_Bun,Hair_Open,Hair_Ponytail,Acc_Earrings_Jhumka,Acc_Mangalsutra_Necklace,Acc_Necklace_Rani,Acc_Cross_Pendant_Chain,Acc_Maang_Tikka,Acc_Sindoor",
+   "colour_default": "cream",
+   "colour_group": "Acc_Hijab",
+   "colour_variants": [
+    {
+     "name": "black",
+     "base_color": [
+      0.03,
+      0.03,
+      0.035,
+      1.0
+     ]
+    },
+    {
+     "name": "cream",
+     "base_color": [
+      0.82,
+      0.76,
+      0.66,
+      1.0
+     ]
+    },
+    {
+     "name": "white",
+     "base_color": [
+      0.85,
+      0.85,
+      0.83,
+      1.0
+     ]
+    },
+    {
+     "name": "navy",
+     "base_color": [
+      0.025,
+      0.035,
+      0.11,
+      1.0
+     ]
+    },
+    {
+     "name": "maroon",
+     "base_color": [
+      0.22,
+      0.02,
+      0.035,
+      1.0
+     ]
+    },
+    {
+     "name": "bottle_green",
+     "base_color": [
+      0.02,
+      0.12,
+      0.06,
+      1.0
+     ]
+    },
+    {
+     "name": "dusty_rose",
+     "base_color": [
+      0.55,
+      0.3,
+      0.32,
+      1.0
+     ]
+    },
+    {
+     "name": "grey",
+     "base_color": [
+      0.3,
+      0.3,
+      0.31,
+      1.0
+     ]
+    },
+    {
+     "name": "beige",
+     "base_color": [
+      0.62,
+      0.5,
+      0.36,
+      1.0
+     ]
+    },
+    {
+     "name": "sky_blue",
+     "base_color": [
+      0.35,
+      0.55,
+      0.78,
+      1.0
+     ]
+    }
+   ],
+   "fit": "fix4 draped fabric hijab: head part keeps its volume over the ears and back of the head; below the jaw the fabric rests on the shoulders, upper chest and upper back (inner surface 3-5 mm off the skin), soft folds under the chin and at the sides, no neck visible under the hem; face opening forehead to under the chin; Solidify 1.8 mm + Armature, hem weighted to the shoulders / upper chest; shape keys Breath, Arm_Raise_L/R, Arm_Up_L/R driven from the body keys of the same name; 0 body overlaps at rest, 41 face keys, Walk/Run/Sit/Reach_High/Squat",
+   "hides_note": "fix5: the hijab covers the hair, the ears (jhumka), the neck and upper chest (mangalsutra, rani necklace, cross chain) and the hair parting (sindoor, and the maang tikka that hangs from it): these are hidden while either hijab (any base_color variant) is worn, so they never show or intersect. Bindi, bracelets / kara and the bag stay visible (0 overlaps with the hijab at rest, in 41 face keys and in the clips)."
+  },
+  {
+   "object": "Acc_Kara_Bracelet",
+   "kind": "jewellery",
+   "slot": "wrist_r",
+   "religion": "sikh",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Steel": {
+     "kind": "acc",
+     "sub": "wrist"
+    }
+   },
+   "verts": 320,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Forearm.R",
+    "Hand.R"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Steel",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "conflicts_with": "Acc_Bracelets_Gold",
+   "note": "Sikh kara: steel bracelet, right wrist",
+   "fit_fix6": "fix6: takes the mean bone weights of the wrist skin under it (Forearm.R + Hand.R mix, rigid), so the wrist skin no longer closes over it when the hand bends.",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)"
+  },
+  {
+   "object": "Acc_Maang_Tikka",
+   "kind": "jewellery",
+   "slot": "forehead",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Gold_22k": {
+     "kind": "acc",
+     "sub": "other"
+    },
+    "Jewel_Ruby": {
+     "kind": "acc",
+     "sub": "other"
+    },
+    "Jewel_Pearl": {
+     "kind": "acc",
+     "sub": "other"
+    }
+   },
+   "verts": 394,
+   "shape_keys": 15,
+   "drivers": 15,
+   "bones": [
+    "Head",
+    "Neck"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Gold_22k",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Ruby",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Pearl",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "occasion": "festive/bridal",
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream",
+   "fit_fix6": "fix6: keys and weights rebuilt from the skin under it (follows every brow/forehead shape, same names as the body keys).",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)"
+  },
+  {
+   "object": "Acc_Mangalsutra_Necklace",
+   "kind": "jewellery",
+   "slot": "neck",
+   "religion": "hindu",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Black_Beads": {
+     "kind": "acc",
+     "sub": "neck"
+    },
+    "Jewel_Gold": {
+     "kind": "acc",
+     "sub": "neck"
+    }
+   },
+   "verts": 5004,
+   "shape_keys": 5,
+   "drivers": 5,
+   "bones": [
+    "Head",
+    "Neck",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_02",
+    "Spine_03",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Black_Beads",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Gold",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "conflicts_with": "Acc_Necklace_Rani,Acc_Cross_Pendant_Chain",
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream",
+   "fit_fix6": "fix6: re-draped like the cross chain (shoulder-joint run 177 mm -> trapezius 118 mm), bound to the skin under it, collision lift inside the Arm_* keys.",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)",
+   "fit_fix6r": "fix6 repair: re-laid as one smooth hanging loop (closed inextensible string draped over the body with gravity and the pendant weight, left/right symmetric): no hooks or kinks at the trapezius, no flat box bottom, links evenly spaced (pitch 2.79 mm), pendant hanging straight down at the sternum. Lateral reach 103 mm from the neck (off the shoulder joints), front bottom 91 mm below the neck base (fix6 95), length 694 mm (fix6 762), max bend 9.6 deg per 2.9 mm. Bound to the skin under it (bone weights + same-name body-key deltas sampled along the centreline and smoothed, each link rigid; AVERAGE drivers reading the body key)."
+  },
+  {
+   "object": "Acc_Necklace_Rani",
+   "kind": "jewellery",
+   "slot": "neck",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "Jewel_Gold_22k": {
+     "kind": "acc",
+     "sub": "neck"
+    },
+    "Jewel_Ruby": {
+     "kind": "acc",
+     "sub": "neck"
+    },
+    "Jewel_Pearl": {
+     "kind": "acc",
+     "sub": "neck"
+    }
+   },
+   "verts": 5622,
+   "shape_keys": 5,
+   "drivers": 5,
+   "bones": [
+    "Head",
+    "Neck",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_02",
+    "Spine_03",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "Jewel_Gold_22k",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Ruby",
+     "alpha": "OPAQUE"
+    },
+    {
+     "name": "Jewel_Pearl",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": true,
+   "conflicts_with": "Acc_Mangalsutra_Necklace,Acc_Cross_Pendant_Chain",
+   "occasion": "festive",
+   "note": "rani haar (long festive necklace); named without \"haar\" so the game does not file it as hair",
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream",
+   "fit_fix6": "fix6: bound to the skin under it (bone weights + body-key deltas from the nearest skin point); shape unchanged.",
+   "keys_driven_by": "body key of the same name (AVERAGE driver)"
+  },
+  {
+   "object": "Acc_Sindoor",
+   "kind": "accessory",
+   "slot": "hair_parting",
+   "religion": "hindu",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Things (inventory: Accessory)",
+   "inventory_guess_from_name": {
+    "sindoor_red": {
+     "kind": null,
+     "sub": null
+    }
+   },
+   "verts": 24,
+   "shape_keys": 2,
+   "drivers": 0,
+   "bones": [
+    "Head"
+   ],
+   "materials": [
+    {
+     "name": "sindoor_red",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "shared_accessory": false,
+   "note": "sindoor in the hair parting (married Hindu woman)",
+   "inventory_note": "the game's name guess for sindoor_red: None/None; file it as acc (use this manifest, not the name)",
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream",
+   "fit_keys": {
+    "Hair_Bun": "none (Basis = fit on Hair_Bun)",
+    "Hair_Open": "Fit_Hair_Open",
+    "Hair_Ponytail": "Fit_Hair_Ponytail"
+   },
+   "fit_note": "fix5: set the key named Fit_<hair> to 1 while that hair is worn (all 0 with Hair_Bun or no hair); these two keys are hairstyle fits, not body keys, so they are never driven. With Open / Ponytail the strip lies on the hair at the front hairline and sinks just under the top strands further back (in the parting, not floating)."
+  },
+  {
+   "object": "Hair_Bun",
+   "kind": "hair",
+   "slot": "hair",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Hair Studio (inventory: Hair)",
+   "inventory_guess_from_name": {
+    "hair": {
+     "kind": "hair",
+     "sub": null
+    }
+   },
+   "verts": 4515,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Chest",
+    "Foot.L",
+    "Foot.R",
+    "Forearm.L",
+    "Forearm.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "Hips",
+    "Index1.L",
+    "Index1.R",
+    "Index2.L",
+    "Index2.R",
+    "Index3.L",
+    "Index3.R",
+    "Middle1.L",
+    "Middle1.R",
+    "Middle2.L",
+    "Middle2.R",
+    "Middle3.L",
+    "Middle3.R",
+    "Neck",
+    "Pinky1.L",
+    "Pinky1.R",
+    "Pinky2.L",
+    "Pinky2.R",
+    "Pinky3.L",
+    "Pinky3.R",
+    "Ring1.L",
+    "Ring1.R",
+    "Ring2.L",
+    "Ring2.R",
+    "Ring3.L",
+    "Ring3.R",
+    "Shin.L",
+    "Shin.R",
+    "Shoulder.L",
+    "Shoulder.R",
+    "Spine_01",
+    "Spine_02",
+    "Spine_03",
+    "Thigh.L",
+    "Thigh.R",
+    "Thumb1.L",
+    "Thumb1.R",
+    "Thumb2.L",
+    "Thumb2.R",
+    "Thumb3.L",
+    "Thumb3.R",
+    "Toes.L",
+    "Toes.R",
+    "UpperArm.L",
+    "UpperArm.R"
+   ],
+   "materials": [
+    {
+     "name": "hair",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream"
+  },
+  {
+   "object": "Hair_Open",
+   "kind": "hair",
+   "slot": "hair",
+   "religion": "",
+   "default": true,
+   "visible_in_master": true,
+   "studio": "Hair Studio (inventory: Hair)",
+   "inventory_guess_from_name": {
+    "hair_strands_open": {
+     "kind": "hair",
+     "sub": null
+    }
+   },
+   "verts": 73318,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head",
+    "Neck",
+    "Spine_03"
+   ],
+   "materials": [
+    {
+     "name": "hair_strands_open",
+     "alpha": "MASK 0.5"
+    }
+   ],
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream"
+  },
+  {
+   "object": "Hair_Ponytail",
+   "kind": "hair",
+   "slot": "hair",
+   "religion": "",
+   "default": false,
+   "visible_in_master": false,
+   "studio": "Hair Studio (inventory: Hair)",
+   "inventory_guess_from_name": {
+    "hair_strands": {
+     "kind": "hair",
+     "sub": null
+    },
+    "hair_tie": {
+     "kind": "hairacc",
+     "sub": null
+    }
+   },
+   "verts": 26848,
+   "shape_keys": 0,
+   "drivers": 0,
+   "bones": [
+    "Head",
+    "Neck",
+    "Spine_03"
+   ],
+   "materials": [
+    {
+     "name": "hair_strands",
+     "alpha": "MASK 0.5"
+    },
+    {
+     "name": "hair_tie",
+     "alpha": "OPAQUE"
+    }
+   ],
+   "hidden_by": "Acc_Hijab_Black,Acc_Hijab_Cream"
+  }
+ ],
+ "credits": [
+  {
+   "asset": "sikh_turban.glb",
+   "title": "Sikh Turban",
+   "author": "harshkumar4756",
+   "source": "Sketchfab, https://sketchfab.com/3d-models/sikh-turban-30cddcf08c2e4f0fbdc19eb3ced5ed75",
+   "licence": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+   "used": "not used in this file",
+   "credit_line": "\"Sikh Turban\" by harshkumar4756 (Sketchfab), CC BY 4.0, used as a reference for the residents' dastar."
+  },
+  {
+   "asset": "everything else (bodies, rig, clips, hair, beards, headwear, jewellery, textures)",
+   "source": "made in this project from the game's own Naina / Zara / Carol bodies and the project's male templates",
+   "licence": "the user's own assets"
+  }
+ ],
+ "written_fix6r2": "fix6 repair 2 (Namaste real namaste; m_mid tilak skin-bound)",
+ "phone_lods_fix6r2": {
+  "files": [
+   "res/lod/f_young_near_body.blend",
+   "res/lod/f_young_near_parts.blend",
+   "res/lod/f_young_far_body.blend",
+   "res/lod/f_young_far_parts.blend"
+  ],
+  "note": "Round 7 phone LODs rebuilt from these masters with lod3h.py: Namaste palm-zone vertices kept (PALMLOCK, +1 body tri per locked vert) so the palms meet; same body mesh in body and parts files.",
+  "namaste_palm_surface_gap_mm": {
+   "near": 0.49,
+   "far": 0.9
+  },
+  "namaste_crossing_pairs": 0,
+  "body_tris": {
+   "near": 10216,
+   "far": 2986
+  }
+ }
+}

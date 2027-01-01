@@ -1,0 +1,28 @@
+Six adult residents in the game repo (2027-01-01)
+=================================================
+Files (details, sizes and md5 in README_Residents.txt):
+  phone/<id>/<id>_phone_{near,far}_body.glb and <id>_phone_{near,far}_<Piece>.glb   (raw: the build step,
+      tools/compress-assets.mjs, compresses them into dist/ like the other raw models)
+  clips/men_clips.glb (m_young, m_mid, m_elder), clips/f_young_clips.glb, f_mid_clips.glb, f_elder_clips.glb
+  manifests/<id>.pieces.json (pieces, default look, looks, rules), <id>.colours.json
+  The full/ GLBs of the export are NOT here (over GitHub's 100 MB limit; the game does not need them).
+
+Done in the code: the clip-file loader change (README_Residents.txt section 6):
+  js/05-character.js loadParts(bodyUrl, partUrls, tags, clipUrl) loads a shared clip file next to the body and
+  pieces and tags its clips with userData.lvsClipScene; js/08c-nativeanim.js plays each clip from the rest pose of
+  the skeleton in its own file (restOf, clip.rest). Nothing else calls loadParts with a clip file yet, so the game
+  behaves as before.
+  Checked in headless Chromium: m_mid and f_young, near and far, body + default look + clip file load with no
+  errors (m_mid 35 clips, f_young 31, each with its own rest pose).
+  Example:
+    LVS.Character.loadParts("assets/people/residents/phone/m_mid/m_mid_phone_near_body.glb",
+      ["Acc_Kara_Bracelet", "Acc_Turban_Navy", "Beard_Punjabi_Full"].map(function (p) {
+        return "assets/people/residents/phone/m_mid/m_mid_phone_near_" + p + ".glb"; }),
+      null, "assets/people/residents/clips/men_clips.glb")
+
+Still to wire up (game session):
+  - Cast/population defs for the six (which body, which pieces: default_look / looks / rules in the manifests,
+    e.g. the dastar requires Beard_Punjabi_Full and hides the hair), and which clip file each one uses.
+  - The near/far switch for them (as js/06c-cast.js does for the N6 phone files), and the wardrobe: the residents
+    have no clothes of their own, so they must be dressed before they are shown.
+  - Open items from the export: README_Residents.txt section 7.

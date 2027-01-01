@@ -44,6 +44,10 @@ dist/
 !game/assets/people/women/*.glb
 !game/assets/people/men/*.glb
 
+# the six adult residents: phone bodies and pieces, and their clip-only files (README_Residents.txt)
+!game/assets/people/residents/phone/*/*.glb
+!game/assets/people/residents/clips/*.glb
+
 # 📱 Android app: signing keys never go into the repository. The key is made again on
 # each build from one GitHub secret (android/signing/README.md)
 *.jks

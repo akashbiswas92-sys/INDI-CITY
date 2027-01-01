@@ -341,7 +341,8 @@ LVS.Character = (function () {
       (c.tracks || []).forEach(function (tr) {
         var mt = /^(.*)\.morphTargetInfluences(?:\[(.+)\])?$/.exec(tr.name || "");
         if (!mt) return;
-        var o = scene.getObjectByName(mt[1]) || scene.getObjectByProperty("uuid", mt[1]), vals = tr.values, nt = tr.times ? tr.times.length : 0;
+        var sc = (c.userData && c.userData.lvsClipScene) || scene;
+        var o = sc.getObjectByName(mt[1]) || sc.getObjectByProperty("uuid", mt[1]), vals = tr.values, nt = tr.times ? tr.times.length : 0;
         if (!nt || !vals) return;
         if (mt[2] !== undefined) { out[mt[2]] = 1; return; }
         var nameOf = o ? keyNames(o) : [], n = Math.round(vals.length / nt);
@@ -557,13 +558,15 @@ LVS.Character = (function () {
   /* A body and its parts in other files (hair ...), all skinned to the same
      bones by name: the parts move onto the body's skeleton, so the rig
      builder takes their weights with the body's. */
-  function loadParts(bodyUrl, partUrls, tags) {
+  function loadParts(bodyUrl, partUrls, tags, clipUrl) {
     return LVS.ensureGLTFLoader().then(function () {
       var get = function (u) {
         return new Promise(function (res, rej) { new THREE.GLTFLoader().load(u, res, undefined, rej); });
       };
-      return Promise.all([get(bodyUrl)].concat((partUrls || []).map(get)));
+      return Promise.all([get(bodyUrl)].concat((partUrls || []).map(get)).concat(clipUrl ? [get(clipUrl)] : []));
     }).then(function (all) {
+      var clipG = clipUrl ? all.pop() : null, clips = (all[0].animations || []).slice();
+      if (clipG) (clipG.animations || []).forEach(function (cl) { cl.userData = cl.userData || {}; cl.userData.lvsClipScene = clipG.scene || clipG.scenes[0]; clips.push(cl); });   // 🎞 a shared clip file
       var body = all[0], scene = body.scene || body.scenes[0], sk = null, host = null;
       all.forEach(function (f) { gameMatNames(f.scene || f.scenes[0]); });
       scene.traverse(function (o) { if (!sk && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.length > 10) { sk = o.skeleton; host = o; } });
@@ -586,7 +589,7 @@ LVS.Character = (function () {
           });
         });
       }
-      var g = normalizeModel(scene, body.animations);
+      var g = normalizeModel(scene, clips);
       g.userData.srcUrl = bodyUrl;      // ℹ the body's own file
       return g;
     });

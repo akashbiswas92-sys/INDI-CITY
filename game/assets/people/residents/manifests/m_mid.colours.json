@@ -1,0 +1,1040 @@
+{
+ "character": "m_mid",
+ "note": "Colour variants of the headwear (the residents have no garments; the game wardrobe dresses them). object = pick that variant object; base_color = linear RGBA for the material named.",
+ "pieces": [
+  {
+   "piece": "Acc_Parsi_Topi_Cap",
+   "kind": "headwear",
+   "material": "cap_black_velvet",
+   "colour_default": "black",
+   "colour_group": null,
+   "variants": [
+    {
+     "name": "black",
+     "base_color": [
+      0.012,
+      0.012,
+      0.014,
+      1.0
+     ]
+    },
+    {
+     "name": "maroon",
+     "base_color": [
+      0.16,
+      0.012,
+      0.02,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Taqiyah_Cap",
+   "kind": "headwear",
+   "material": "cap_white_knit",
+   "colour_default": "white",
+   "colour_group": null,
+   "variants": [
+    {
+     "name": "white",
+     "base_color": [
+      0.92,
+      0.91,
+      0.88,
+      1.0
+     ]
+    },
+    {
+     "name": "cream",
+     "base_color": [
+      0.85,
+      0.79,
+      0.66,
+      1.0
+     ]
+    },
+    {
+     "name": "light_grey",
+     "base_color": [
+      0.55,
+      0.55,
+      0.56,
+      1.0
+     ]
+    },
+    {
+     "name": "black",
+     "base_color": [
+      0.02,
+      0.02,
+      0.022,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Black",
+   "kind": "headwear",
+   "material": "Acc_Turban_Black",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Bottle_Green",
+   "kind": "headwear",
+   "material": "Acc_Turban_Bottle_Green",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Kesri_Orange",
+   "kind": "headwear",
+   "material": "Acc_Turban_Kesri_Orange",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Light_Pink",
+   "kind": "headwear",
+   "material": "Acc_Turban_Light_Pink",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Maroon",
+   "kind": "headwear",
+   "material": "Acc_Turban_Maroon",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Mustard",
+   "kind": "headwear",
+   "material": "Acc_Turban_Mustard",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Navy",
+   "kind": "headwear",
+   "material": "Acc_Turban_Navy",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Olive",
+   "kind": "headwear",
+   "material": "Acc_Turban_Olive",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Rani_Pink",
+   "kind": "headwear",
+   "material": "Acc_Turban_Rani_Pink",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Royal_Blue",
+   "kind": "headwear",
+   "material": "Acc_Turban_Royal_Blue",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Saffron",
+   "kind": "headwear",
+   "material": "Acc_Turban_Saffron",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_Sky_Blue",
+   "kind": "headwear",
+   "material": "Acc_Turban_Sky_Blue",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  },
+  {
+   "piece": "Acc_Turban_White",
+   "kind": "headwear",
+   "material": "Acc_Turban_White",
+   "colour_default": "navy",
+   "colour_group": "Acc_Turban",
+   "variants": [
+    {
+     "name": "black",
+     "object": "Acc_Turban_Black",
+     "image": "Acc_Turban_Black_col"
+    },
+    {
+     "name": "bottle_green",
+     "object": "Acc_Turban_Bottle_Green",
+     "image": "Acc_Turban_Bottle_Green_col"
+    },
+    {
+     "name": "kesri_orange",
+     "object": "Acc_Turban_Kesri_Orange",
+     "image": "Acc_Turban_Kesri_Orange_col"
+    },
+    {
+     "name": "light_pink",
+     "object": "Acc_Turban_Light_Pink",
+     "image": "Acc_Turban_Light_Pink_col"
+    },
+    {
+     "name": "maroon",
+     "object": "Acc_Turban_Maroon",
+     "image": "Acc_Turban_Maroon_col"
+    },
+    {
+     "name": "mustard",
+     "object": "Acc_Turban_Mustard",
+     "image": "Acc_Turban_Mustard_col"
+    },
+    {
+     "name": "navy",
+     "object": "Acc_Turban_Navy",
+     "image": "Acc_Turban_Navy_col"
+    },
+    {
+     "name": "olive",
+     "object": "Acc_Turban_Olive",
+     "image": "Acc_Turban_Olive_col"
+    },
+    {
+     "name": "rani_pink",
+     "object": "Acc_Turban_Rani_Pink",
+     "image": "Acc_Turban_Rani_Pink_col"
+    },
+    {
+     "name": "royal_blue",
+     "object": "Acc_Turban_Royal_Blue",
+     "image": "Acc_Turban_Royal_Blue_col"
+    },
+    {
+     "name": "saffron",
+     "object": "Acc_Turban_Saffron",
+     "image": "Acc_Turban_Saffron_col"
+    },
+    {
+     "name": "sky_blue",
+     "object": "Acc_Turban_Sky_Blue",
+     "image": "Acc_Turban_Sky_Blue_col"
+    },
+    {
+     "name": "white",
+     "object": "Acc_Turban_White",
+     "image": "Acc_Turban_White_col"
+    }
+   ]
+  }
+ ]
+}
