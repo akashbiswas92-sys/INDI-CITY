@@ -3,6 +3,9 @@ N6 EXPORTS - SIX NEW CAST CHARACTERS (README)
 Exported 2026-12-25, after you confirmed ("All good export").
 Re-exported 2026-12-30 with Fat / Thin / Muscle build shape keys, after you confirmed
 ("Yes export once it passes"). What changed: section 0.
+Teal, Leather and Kurta re-exported again 2026-12-31 with the clothes-fit fix of their Fat / Thin /
+Muscle keys, after you confirmed ("Yes"). What changed: section 0a.
+Saree re-exported 2026-12-31 with its clothes-fit fix, after you approved it. What changed: section 0b.
 These are adult city residents for the game, built from your own Meshy models.
 Folder: /home/user/N6_exports/
 
@@ -50,9 +53,10 @@ Verification (a separate verifier; all 12 files PASS):
   were on 2026-12-25.
 - The game's own loader (05-character.js loadFile, normalizeModel, 08c capture) keeps Fat, Thin
   and Muscle on every part they move.
-Not checked: mixes of Muscle with Fat or with Thin.
+Not checked then: mixes of Muscle with Fat or with Thin (the 2026-12-31 game check covers
+Fat+Muscle and Thin+Muscle for clothes see-through on Teal, Leather and Kurta).
 Compressed web copies (meshopt + WebP, same recipe as the copies in game/assets/people/n6) were
-made from these game GLBs. They are NOT in the game repo yet (no push has been approved). They are
+made from these game GLBs (Teal, Leather, Kurta and Saree: newer copies in out_fit, sections 0a and 0b). They are in the game repo since 2027-01-01 (game/assets/people/n6, see N6_WEB_NOTES.txt). They are
 in /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_keys/ with N6_WEB_NOTES.txt:
   N6_Teal_game.glb            43,790,412  fc805dfd684646bd5236be51a4f58f3c
   N6_Saree_game.glb           46,660,188  466c941d06dd1b849338dda99fd68ee2
@@ -64,14 +68,96 @@ in /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_keys/ with N6_WEB_NOTES.tx
   2026-12-25 (it was 40.93 MB then). The others are 28.3 to 43.8 MB.
 
 
+0a. UPDATE 2026-12-31: CLOTHES FIT FIX FOR TEAL, LEATHER, KURTA (RE-EXPORT)
+----------------------------------------------------------------------------
+Replaced: N6_Teal_full.glb, N6_Teal_game.glb, N6_Leather_full/game.glb (one hard-linked
+file) and N6_Kurta_full/game.glb (one hard-linked file). New sizes and md5: section 1.
+Anarkali and Pagri and all colour-variant zips are unchanged. Saree followed later the same
+day (section 0b).
+Why: at some builds the body skin showed through the clothes (Teal Thin: the tunic front
+pulled in more than the chest; Leather Muscle and Fat+Muscle at the armpit/side; Kurta small
+pokes at Fat 1 when walking and running).
+What changed (only this):
+- The Fat, Thin and Muscle morph targets of these clothing meshes:
+    Teal     Top_Teal_Tunic and Jeans_Blue (Fat, Thin, Muscle)
+    Leather  Henley_Grey and Jacket_Leather_Black (Fat, Thin, Muscle)
+    Kurta    Kurta_White (Fat, Thin, Muscle) and Dhoti_White (Fat only)
+  The cloth now follows the body further at those builds (up to 13.6 mm more on the Teal
+  tunic Thin key, which undoes an inward pull; 10.6 mm Leather, 10.3 mm Kurta).
+- Nothing else: body keys, every other key, rest weights, base shapes, vertex counts,
+  skin weights, bones, clips, materials and images are the same as in the 2026-12-30 files.
+  With all build keys at 0 the characters are exactly as before.
+Checks (all passed before each file was replaced):
+- Compared with the 2026-12-30 file: the glTF JSON is identical except the min/max bounds of
+  the changed morph targets, and every byte of the binary data outside those morph targets is
+  identical. Every other morph target and mesh differs by exactly 0.
+- Body "model" primitives (Skin, SkinGenital, SkinGroin / SkinAnus, face, mouth) are byte
+  identical (same SHA-256): the genitals and anus did not change at all.
+- The changed keys equal the Blender shape keys (largest difference 0.000001 mm).
+- Same pipeline and patches as 2026-12-30 (rest weights, base colour, MASK alpha).
+- Game check (the game's own torso see-through metric, all 10 build states including
+  Fat+Muscle and Thin+Muscle mixes x 8 clips, against keys 0 of the same frame): 0 of 80
+  cells fail for each of Teal, Leather and Kurta, on these game GLBs and on their web copies;
+  the same as on the fixed .blend files. Some margins are thin (a few tenths of a mm).
+  Before the fix: Teal 16, Leather 70, Kurta 46 of 80 failed.
+New compressed web copies (same recipe, all checks pass), in the game repo since 2027-01-01; built
+in /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_fit/:
+  N6_Teal_game.glb            43,814,032  28d2f9b36d8f5d1cf0f1bb5052dfc9f7
+  N6_Leather_game.glb         34,517,196  8ecae740193534f0b18fc3bc1c74f867
+  N6_Kurta_game.glb           28,343,212  8c6473745580c4d4e84e2a0fd4f03da8
+The web copies of Anarkali and Pagri in out_keys (section 0) are still current; Saree: section 0b.
+
+
+0b. UPDATE 2026-12-31: CLOTHES FIT FIX FOR SAREE (RE-EXPORT)
+------------------------------------------------------------
+Replaced: N6_Saree_full.glb (from W.blend) and N6_Saree_game.glb (from G.blend); they are two
+separate files. New sizes and md5: section 1. N6_Saree_colour_variants.zip is unchanged.
+Why: at some builds the body showed through the saree (45 of 80 cells of the game check failed
+on the 2026-12-30 web copy).
+What changed (only this):
+- Saree_Crimson_Silk: its Fat / Thin / Muscle keys (by up to 7.5 mm: the saree fit round of
+  2026-12-30 plus small Fat and Muscle nudges in this fix), the skin weights of 64 vertices
+  along the pallu edge, and the base shape of 158 vertices (moved at most 9.9 mm). Its other 23
+  keys keep their offsets (within 0.00001 mm); only their normals follow the new shape. In the
+  GLB that is 92 vertices with new weights and 248 moved vertices, counting the exporter's seam
+  copies. Same vertex counts (full 96,212; game 70,976 + 25,236), same triangles and UVs. The
+  exporter put 31 seam-copy vertices in a different order, so the index list differs in 47
+  places; every triangle corner has exactly the same UV as before.
+- The Fat / Thin / Muscle keys of Acc_Gold_Jewellery (all three), Acc_Back_Chain and
+  Acc_Choker_Pendant (Fat and Muscle), by up to 5.9 mm. These were made in the saree fit round
+  of 2026-12-30 together with the saree keys and had not been exported before.
+- Nothing else: body keys, every other mesh and key, rest weights, bones, clips, materials and
+  images are the same as in the 2026-12-30 files.
+Checks (all passed before each file was replaced):
+- Compared with the 2026-12-30 file: the glTF JSON is identical except the min/max bounds of
+  the changed data, 22 sparse morph targets whose non-zero count changed, and so the byte
+  offsets and lengths of their buffer views (each file is 12,972 bytes larger). Every other
+  buffer view is byte-identical (35,500 full, 35,502 game), and so is the content of all
+  34,304 other accessors and every image.
+- Body "model" primitives (Skin, SkinGenital, SkinGroin, face_parts, mouth_dark) are byte
+  identical (same SHA-256): the genitals and groin did not change at all.
+- The GLB matches the .blend files: every saree shape key and the changed jewellery keys
+  within 0.000001 mm, the saree base positions exactly, the skin weights within 0.0000002 of
+  Blender's (after the exporter's limit of 4 bones per vertex).
+- Same pipeline and patches as 2026-12-30 (rest weights, base colour, MASK alpha).
+- Game check (the same torso see-through metric as in 0a, 10 build states x 8 clips): 0 of 80
+  cells fail on the full GLB, the game GLB and the new web copy (before: 45 of 80). These are
+  the same numbers as on the fixed .blend files.
+- The .blend files were not changed by the export (same md5 before and after).
+New compressed web copy (same recipe, all its checks pass), in the game repo since 2027-01-01; built
+in /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_fit/:
+  N6_Saree_game.glb           46,695,516  b6c4646194f6d6114be512fe25781bfe
+  (46.70 MB, still above the 45 MB limit used for the 2026-12-25 web copies.)
+
+
 1. FILES
 --------
   file                                      bytes  md5
-  N6_Teal_full.glb                    123,696,828  f0b55331c147a368f032b3f0238dc454
-  N6_Teal_game.glb                    122,784,940  8489a0a9f33073b98f0e886fdd3fc366
+  N6_Teal_full.glb                    123,696,832  18a5a344089e25b476f4a11c9935b184
+  N6_Teal_game.glb                    122,784,940  176ff4b0c514ee24ea5e5532bb3c321f
   N6_Teal_colour_variants.zip          24,019,110  986fc79929df1825a9a8757360a63c13
-  N6_Saree_full.glb                   130,212,472  03e92f896ee66577c572dbd1497aefd5
-  N6_Saree_game.glb                   135,361,076  caf2e5ef911dd842f3cc41683a8c871f
+  N6_Saree_full.glb                   130,225,444  364d9b1e2ed5f4edde33d863462e1509
+  N6_Saree_game.glb                   135,374,048  317146820dfa0e003601b18f49577fb4
   N6_Saree_colour_variants.zip         59,844,896  48bddc301e2bcc02ad02f73f324c62b1
   N6_Anarkali_full.glb                110,840,596  464b8272b6989009948e7a47f1872fc0
   N6_Anarkali_game.glb                112,774,068  fedbc9e23f1dce5a71d881e54f688321
@@ -79,18 +165,18 @@ in /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_keys/ with N6_WEB_NOTES.tx
   N6_Pagri_full.glb                   103,225,420  526e66533ce6626b64859bb0f0a0243f
   N6_Pagri_game.glb                   115,732,316  535955770dc5f6fd9dce2c3e64d039d3
   N6_Pagri_colour_variants.zip        139,921,104  f7d944357c8982b6b757ecb47ccd7e91
-  N6_Kurta_full.glb                    88,940,132  0bcf2c33d54bed6e6d701c90d2b301ed  (hard link)
-  N6_Kurta_game.glb                    88,940,132  0bcf2c33d54bed6e6d701c90d2b301ed  (hard link: same file as the full GLB)
+  N6_Kurta_full.glb                    88,940,128  3de70f1acda638218adc39c8718d7d6a  (hard link)
+  N6_Kurta_game.glb                    88,940,128  3de70f1acda638218adc39c8718d7d6a  (hard link: same file as the full GLB)
   N6_Kurta_colour_variants.zip         12,989,150  e207a973da2617e77e30cdf0059eccde
-  N6_Leather_full.glb                 109,545,652  84faae922b5962316680652d401d1f76  (hard link)
-  N6_Leather_game.glb                 109,545,652  84faae922b5962316680652d401d1f76  (hard link: same file as the full GLB)
+  N6_Leather_full.glb                 109,545,656  e16c02028ed9dac49ef0f5bcf5814bfe  (hard link)
+  N6_Leather_game.glb                 109,545,656  e16c02028ed9dac49ef0f5bcf5814bfe  (hard link: same file as the full GLB)
   N6_Leather_colour_variants.zip       25,798,440  6d2929613ff52cd659a2310c0e68d924
   N6_citizens_preset.json                 152,931  99e612e1a6d5241980fa968d93f31723
-  N6_game_handover.txt                     31,193  e7b2402a9517bd4d042976cb42208d19
+  N6_game_handover.txt                     34,857  4091d2bedd37dc4109d9ad94b2482b3a
   N6_README.txt                             (this file)
 
-Total: 1,644,795,178 bytes (1.64 GB) as listed.
-On disk: 1,446,309,394 bytes (1.45 GB). The Kurta and Leather game GLBs are hard
+Total: 1,644,824,790 bytes (1.64 GB) as listed.
+On disk: 1,446,339,006 bytes (1.45 GB). The Kurta and Leather game GLBs are hard
 links to their full GLBs (byte-identical), so each takes space only once.
 Every GLB and zip was read back and checked by a separate verifier (glTF structure,
 skin, morph targets, clips, images, zip contents and md5, re-import and dressed renders).
@@ -319,4 +405,5 @@ The md5 and byte sizes in the file list above are the patched ones.
    with hashed (dithered) alpha, which glTF cannot store; as BLEND they rendered patchy
    and badly sorted in a lit engine. MASK matches the Blender look (checked by re-import).
 The 2026-12-30 re-export applied the same three patches again (Fat, Thin and Muscle rest at 0).
-The sizes and md5 in section 1 are those of the final, patched 2026-12-30 files.
+The sizes and md5 in section 1 are those of the final, patched 2026-12-30 files
+(Teal, Leather and Kurta: the 2026-12-31 files, patched the same way).

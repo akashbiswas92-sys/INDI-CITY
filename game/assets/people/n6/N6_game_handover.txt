@@ -455,5 +455,65 @@ function n6SetBuild(rig, b, m) {          // rig: the person's root Object3D; b 
 Notes:
 - If the game drives these keys, turn off the 🎲 fat/muscle vertex shaping of js/09c-look.js for these
   six bases, or the build is applied twice.
-- The web copies (meshopt + WebP) carry the same keys; see N6_WEB_NOTES.txt next to them. They are not in
-  the game repo yet.
+- The web copies (meshopt + WebP) carry the same keys; see N6_WEB_NOTES.txt next to them. They are in
+  the game repo (since 2027-01-01).
+
+
+F. CLOTHES FIT FIX: Teal, Leather, Kurta (RE-EXPORT 2026-12-31)
+---------------------------------------------------------------
+The user confirmed this export ("Yes"). Replaced in /home/user/N6_exports: N6_Teal_full.glb,
+N6_Teal_game.glb, N6_Leather_full/game.glb and N6_Kurta_full/game.glb (sizes and md5 in N6_README.txt,
+sections 0a and 1). Saree followed later the same day (section G); Anarkali and Pagri are unchanged.
+- Only the Fat / Thin / Muscle morph targets of these clothing meshes changed: w_teal Top_Teal_Tunic and
+  Jeans_Blue; m_leather Henley_Grey and Jacket_Leather_Black; m_kurta Kurta_White (all three) and
+  Dhoti_White (Fat). Same names, same order, same vertex counts; every other byte of the files is the same
+  as on 2026-12-30 (apart from the min/max bounds of those targets). Body keys, genitals and anus unchanged.
+- Nothing changes for the game code: drive the keys exactly as in section E. The fix only works if the
+  same Fat / Thin / Muscle values are set on the body AND every piece.
+- Your torso see-through check (GAME_METHOD: radial distance, 15 mm grid, 4 samples, vs keys 0 of the same
+  frame), reproduced outside the browser for all 10 build states (Fat 0.5/1, Thin 0.5/1, Muscle 0.5/1,
+  Fat1+Mus1, Fat0.5+Mus0.5, Thin1+Mus1, Thin0.5+Mus0.5) x 8 clips, pass = points <= keys-0 + 2 and depth
+  <= max(keys-0 depth, 1.5 mm) + 0.5 mm: 0 of 80 cells fail for Teal, Leather and Kurta (before: 16, 70,
+  46). Some cells pass with only a few tenths of a mm to spare (Teal Squat Thin+Muscle, Leather Walk and
+  Reach Fat1+Mus1, Kurta Sit Fat1+Mus1); expect sampling noise in the browser.
+- New web copies for these three (same recipe, its checks pass, the see-through check also passes on them):
+  /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_fit/ (N6_Teal_game.glb 43,814,032 bytes
+  md5 28d2f9b36d8f5d1cf0f1bb5052dfc9f7; N6_Leather_game.glb 34,517,196 8ecae740193534f0b18fc3bc1c74f867;
+  N6_Kurta_game.glb 28,343,212 8c6473745580c4d4e84e2a0fd4f03da8). In the game repo since 2027-01-01.
+  Anarkali and Pagri web copies stay those in web_n6/out_keys (Saree: section G).
+
+
+G. CLOTHES FIT FIX: Saree (RE-EXPORT 2026-12-31)
+------------------------------------------------
+The user approved this export. Replaced in /home/user/N6_exports: N6_Saree_full.glb (130,225,444 bytes,
+md5 364d9b1e2ed5f4edde33d863462e1509) and N6_Saree_game.glb (135,374,048 bytes, md5
+317146820dfa0e003601b18f49577fb4); two separate files (details in N6_README.txt, sections 0b and 1).
+- What changed: Saree_Crimson_Silk (skin weights of 64 pallu-edge vertices, base shape of 158 vertices moved
+  at most 9.9 mm, its Fat / Thin / Muscle keys; its other keys keep their offsets) and the Fat / Thin / Muscle
+  keys of Acc_Gold_Jewellery, Acc_Back_Chain and Acc_Choker_Pendant (from the saree fit round, not exported
+  before). Same mesh names, target names and order, vertex counts, UVs and triangles (31 seam-copy vertices
+  are in a different order). Everything else is the same as on 2026-12-30; body keys, genitals and groin
+  unchanged (same SHA-256).
+- Nothing changes for the game code: drive the keys exactly as in section E, with the same Fat / Thin /
+  Muscle values on the body AND every piece. The saree's skin weights changed, so use the new file as a whole.
+- The same torso see-through check as in section F: 0 of 80 cells fail on both GLBs and on the web copy
+  (before: 45 of 80 on the 2026-12-30 web copy).
+- New web copy (same recipe, its checks pass): /tmp/claude-0/s/342478707918/scratchpad/web_n6/out_fit/
+  N6_Saree_game.glb 46,695,516 bytes md5 b6c4646194f6d6114be512fe25781bfe. In the game repo since 2027-01-01.
+
+
+H. IN THE GAME REPO (2027-01-01) AND PHONE FILES
+------------------------------------------------
+- game/assets/people/n6/N6_<Name>_game.glb: the web copies listed in N6_WEB_NOTES.txt (Teal, Leather, Kurta and
+  Saree from the 2026-12-31 fit fix; Anarkali and Pagri from 2026-12-30).
+- game/assets/people/n6/phone/N6_<Name>_near.glb and N6_<Name>_far.glb for all six (web form; sizes and md5 in
+  N6_WEB_NOTES.txt). js/06c-cast.js gives each N6 def phone: and far: URLs; with Memory saver on the near file is
+  loaded, and a cast character wears its far file after more than 3 s beyond 22 m (back to near under 16 m;
+  never the played one, a resident in it, one in a scene or one the city's people wear). Also in that change:
+  05-character.js keeps the phone files' own normals and lvsNorm placement (scene extras lvsNormals / lvsNorm),
+  05b-wardrobe.js isPiece (the body pieces of the cut body), 06d-population.js shares geometry with the cast rig,
+  three-global.js drops the file cache with Memory saver on.
+- Test switches/hooks: localStorage "lvs-n6phone" = "off" turns the phone files off; LVS.Cast.phoneOn(),
+  phoneFar(id), setLevel(id, "near"|"far", hold), phoneStats(), phoneTick(dt). Drop them if not wanted.
+- Not done: a crowd of far-only kinds (the city's people wear the near body, so in ordinary play the far file only
+  takes over after 📱 trim / letGoCast lets them go).
