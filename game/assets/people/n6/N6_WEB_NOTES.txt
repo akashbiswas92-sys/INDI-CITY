@@ -1,54 +1,63 @@
-N6 web copies (for game/assets/people/n6) - 2026-12-30 build, with Fat / Thin / Muscle keys
+N6 web copies (game/assets/people/n6) - 2026-12-31 build (clothes fit fix), in the game repo 2027-01-01
 
-These six GLBs are web-compressed copies of the N6_*_game.glb files described in N6_README.txt
-(re-exported 2026-12-30 with the Fat / Thin / Muscle build shape keys; how to drive them:
-N6_game_handover.txt section E). The md5 values in N6_README.txt are for the uncompressed
-originals; the web copies are listed below. NOT yet copied into the game repo or pushed.
+These six GLBs are web-compressed copies of the N6_*_game.glb files described in N6_README.txt.
+Teal, Leather, Kurta (2026-12-31): only the Fat / Thin / Muscle keys of the clothing pieces changed since the
+2026-12-30 copies. Saree (2026-12-31, later the same day): the Saree_Crimson_Silk piece (positions, normals, all
+its shape keys, skin weights) and the Fat / Thin / Muscle keys of Acc_Gold_Jewellery, Acc_Back_Chain and
+Acc_Choker_Pendant changed. Anarkali and Pagri: the 2026-12-30 copies (unchanged).
+How to drive Fat / Thin / Muscle: N6_game_handover.txt section E (fit fixes: sections F and G).
 
-Same recipe as the 2026-12-25 web copies (webtool/build2.mjs, patched gltf-transform 4.5.1,
-meshoptimizer 1.3.0, sharp; env MESHOPT_INDEX_MODE=INDICES MESHOPT_ANIM_T=none
-MESHOPT_NORMAL_FILTER=none MESHOPT_MORPH_EXP_MODE=Clamped MESHOPT_MORPH_NRM_EXP=10).
-Encoding: EXT_meshopt_compression + EXT_texture_webp (both required). No KHR_mesh_quantization, no Draco, no KTX2.
-Bit-identical to the originals: base POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0, morph positions
-(Fat, Thin and Muscle included), index arrays, inverse bind matrices, node transforms, names, targetNames,
-default weights, materials and alpha modes.
-Lossy only: morph normals (meshopt exponential filter, max error 0.002), animation tracks (rotation < 0.006 deg,
-translation < 0.002 mm, weights < 1e-5), and textures (WebP q88, same pixel sizes, alpha exact, colour under
-transparent texels kept).
-Checks run (the recipe's own): v2check.mjs, all 19 identity checks pass on all six; and the game's own
-LVS.Character.loadFile -> normalizeModel -> NativeAnim.capture -> 08f path in headless Chromium: baked geometry,
-bones and shape-key plan identical to the originals for all six, with Fat, Thin and Muscle kept
-(for example Teal "122 in the file, 122 kept"; 3 more than on 2026-12-25).
-
-Size: each copy is 12-14% larger than on 2026-12-25 (3 more morph targets per mesh, lossless morph positions):
-  N6_Anarkali_game.glb     38.87 MB ->  43.61 MB
-  N6_Kurta_game.glb        25.25 MB ->  28.34 MB
-  N6_Leather_game.glb      30.36 MB ->  34.51 MB
-  N6_Pagri_game.glb        30.85 MB ->  35.25 MB
-  N6_Saree_game.glb        40.93 MB ->  46.66 MB
-  N6_Teal_game.glb         38.97 MB ->  43.79 MB
-Saree is 46.66 MB (44.50 MiB): above the 45 MB limit used on 2026-12-25 (decimal MB).
+Recipe (all six): webtool/build2.mjs, patched gltf-transform 4.5.1, meshoptimizer, sharp;
+env MESHOPT_INDEX_MODE=INDICES MESHOPT_ANIM_T=none MESHOPT_NORMAL_FILTER=none MESHOPT_MORPH_EXP_MODE=Clamped
+MESHOPT_MORPH_NRM_EXP=10. Encoding: EXT_meshopt_compression + EXT_texture_webp (both required).
+No KHR_mesh_quantization, no Draco, no KTX2. (tools/compress-assets.mjs copies these as they are.)
+Bit-identical to the originals: base POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0, morph positions,
+index arrays, inverse bind matrices, node transforms, names, targetNames, default weights, materials, alpha modes.
+Lossy only: morph normals (max error 0.002), animation tracks (rotation < 0.006 deg, translation < 0.002 mm,
+weights < 1e-5), and textures (WebP q88, same pixel sizes, alpha exact).
+Validation: v2check.mjs ok on all six. Torso see-through check (Fat/Thin/Muscle x 8 clips): 0 of 80 cells fail
+on the Teal, Leather, Kurta and Saree copies.
 
 Known in the originals too (not caused by compression):
 - 08f never switches on for Saree: the first part with a switch key has a single key that is never driven above 0.
 - Dress_Anarkali_Crimson (Anarkali) has 33 vertices with zero normals.
+- Saree is 46.70 MB, above the 45 MB limit used on 2026-12-25 (decimal MB).
 
 Credit: the residents' dastar used "Sikh Turban" by harshkumar4756 (Sketchfab), licensed under CC BY 4.0, as a reference.
 
 Web copies:
-File                    bytes        md5
-N6_Anarkali_game.glb    43612004     74493fe3747021e1471988545a3e4056
-N6_Kurta_game.glb       28336844     36d8c196cba2498478ba9ac65998f57b
-N6_Leather_game.glb     34511428     1273ae6c85ec7e15abf42f612a64cb71
-N6_Pagri_game.glb       35251780     972697595e7668c9a90e1a3193e7f631
-N6_Saree_game.glb       46660188     466c941d06dd1b849338dda99fd68ee2
-N6_Teal_game.glb        43790412     fc805dfd684646bd5236be51a4f58f3c
+File                    bytes        md5                               build
+N6_Teal_game.glb        43814032     28d2f9b36d8f5d1cf0f1bb5052dfc9f7  2026-12-31 fit
+N6_Saree_game.glb       46695516     b6c4646194f6d6114be512fe25781bfe  2026-12-31 fit
+N6_Anarkali_game.glb    43612004     74493fe3747021e1471988545a3e4056  2026-12-30 keys
+N6_Pagri_game.glb       35251780     972697595e7668c9a90e1a3193e7f631  2026-12-30 keys
+N6_Kurta_game.glb       28343212     8c6473745580c4d4e84e2a0fd4f03da8  2026-12-31 fit
+N6_Leather_game.glb     34517196     8ecae740193534f0b18fc3bc1c74f867  2026-12-31 fit
 
-Made from (N6_exports, 2026-12-30):
+Made from (N6_exports):
 File                    bytes        md5
-N6_Anarkali_game.glb    112774068    fedbc9e23f1dce5a71d881e54f688321
-N6_Kurta_game.glb       88940132     0bcf2c33d54bed6e6d701c90d2b301ed
-N6_Leather_game.glb     109545652    84faae922b5962316680652d401d1f76
-N6_Pagri_game.glb       115732316    535955770dc5f6fd9dce2c3e64d039d3
-N6_Saree_game.glb       135361076    caf2e5ef911dd842f3cc41683a8c871f
-N6_Teal_game.glb        122784940    8489a0a9f33073b98f0e886fdd3fc366
+N6_Teal_game.glb        122784940    176ff4b0c514ee24ea5e5532bb3c321f  (2026-12-31)
+N6_Saree_game.glb       135374048    317146820dfa0e003601b18f49577fb4  (2026-12-31)
+N6_Anarkali_game.glb    112774068    fedbc9e23f1dce5a71d881e54f688321  (2026-12-30)
+N6_Pagri_game.glb       115732316    535955770dc5f6fd9dce2c3e64d039d3  (2026-12-30)
+N6_Kurta_game.glb       88940128     3de70f1acda638218adc39c8718d7d6a  (2026-12-31)
+N6_Leather_game.glb     109545656    e16c02028ed9dac49ef0f5bcf5814bfe  (2026-12-31)
+
+Phone files (phone/, used only with Memory saver on; js/06c-cast.js def.phone / def.far):
+near = every part, key, bone and clip, smaller pictures, body cut by shape-key reach; far = the far LOD
+(replaces makeLod for these six from 22 m, back to near under 16 m). Web form (meshopt + WebP), built from the
+N6_exports game GLBs above (Saree from the 2026-12-31 fit export, with the far sole-order fix); every check of
+the phone build passes for all six ("ALL CHECKS PASS").
+File                      bytes       md5
+N6_Teal_near.glb          35075060    ac65e77167b180b5109411a465f707ba
+N6_Teal_far.glb           26676380    e4f10f37e1b1967c59c0988001b7abc8
+N6_Saree_near.glb         36212144    8fa24527cdda3b96a68a5983491f77e8
+N6_Saree_far.glb          25531508    a9805a4691e7e1a6a0dc2f9414b21e0c
+N6_Anarkali_near.glb      36359512    dc283036ad8b2891dcfbf2318faeb585
+N6_Anarkali_far.glb       27112396    cc0cd232104f8aedf59609146833e5d6
+N6_Pagri_near.glb         26808904    b8e9592b17058c295f7e927d68b0bf3e
+N6_Pagri_far.glb          17222192    27f80c9753cbc2746aec94cc418c35be
+N6_Kurta_near.glb         21755764    265ffc6bc63e0022373c6b6ed31603fa
+N6_Kurta_far.glb          14295472    66cdd62f208643b77141f69062488a33
+N6_Leather_near.glb       26515908    ae93cafa4a3407b7f2ae0b7ac2d4ef4d
+N6_Leather_far.glb        16537560    96ef9358a8100188cf94ff467b2a0154
