@@ -44,17 +44,15 @@ LVS.Population = (function () {
   var castWait = {};
   // a loaded 3D character's body for the people: loaded once it is in 👥 Cast (one of the game's own, loaded
   // when asked, is brought in for them: js/06c-cast.js bring), then everyone free changes into it
-  function castThere(c) { var C = LVS.Cast; return !!(C && ((C.srcOf && C.srcOf(c)) || (C.canBring && C.canBring(c)))); }
-  function wantCast(f) {
-    if (nearK(f) || castWait[f] || !ready) return;
-    var K = KINDS[f]; if (!K || !K.cast) return;
-    if (!castThere(K.cast)) {          // 📱 (G8) it wears its far file: they can too (G8 below)
-      if (!kinds[f] && !farWait[f] && farOk(f) && LVS.Cast.farReady(K.cast)) loadKind(f).then(function () { residents.forEach(refit); }, function () {});
-      return;
-    }
+  // (📱 G8: or it wears its far file, and the people read its files themselves)
+  function castThere(c) { var C = LVS.Cast; return !!(C && ((C.srcOf && C.srcOf(c)) || (C.canBring && C.canBring(c)) || (C.phoneFar && C.phoneFar(c)))); }
+  // (near: 📱 G8, one of them is close: its near file, whatever the character wears)
+  function wantCast(f, near) {
+    if (nearK(f) || castWait[f] || (!near && kinds[f]) || !ready) return;
+    var K = KINDS[f]; if (!K || !K.cast || !castThere(K.cast)) return;
     castWait[f] = true;
     setTimeout(function () {
-      loadKind(f).then(function () { residents.forEach(refit); })
+      loadKind(f, near).then(function () { residents.forEach(refit); })
         .catch(function (e) { if (window.console) console.warn("Population: " + f + " failed:", e && e.message ? e.message : e); })
         .then(function () { delete castWait[f]; });
     }, 30);
@@ -136,23 +134,44 @@ LVS.Population = (function () {
     if (LVS.Look && LVS.Look.gcCrowd && !(LVS.Citizens && LVS.Citizens.isOpen && LVS.Citizens.isOpen())) try { LVS.Look.gcCrowd(); } catch (e) {}   // (their faces of their own too)
     return true;
   }
-  /* ---------------- 📱 (G8) a 3D character's far file for the people far away ----------------
+  /* ---------------- 📱 (G8) a 3D character's near and far files for the people ----------------
      With 📱 Memory saver on, the people in the body of one of the six grown-ups (js/06c-cast.js def.far) wear its
-     far file beyond 22 m (after 3 s there) and its near one again within 16 m, as the character itself does.
-     The far body is made once it lets the near one go: none of them wants the near one and the character is
-     far too (when it wears its far file already, they share it, and can change into it before any near one).
-     The near body goes once nobody wears or wants it, so the character can go far in turn (js/06c-cast.js
-     canFar); when one of them comes close the character comes near first, then their near body. Both are
-     kept only while some are close and some far. The same person either way: build, colours, clothes. */
-  var farK = {}, farWait = {}, lvT = 0, FAR_AT = 22, NEAR_AT = 16;
+     far file while none of them is close, as the character itself does beyond 22 m.
+     - One of them within 36 m (PRE_AT), or on the way in (within 50 m, at 16 m in under 20 s): the near file is
+       read, ahead of any other phone file (nearest first), and all of them wear it, the character too (js/06c-cast.js
+       canFar), as without phone files: a mix of both files never costs more than that. Whoever is within 16 m in
+       the far file meanwhile isn't drawn (paint). None of them close or on the way for a few seconds: the far file
+       for all of them (a few at a time), and the near one goes.
+     - Each file is in memory once: the people and the character share it (the same model, pictures and meshes:
+       levelSrc, shareInto; js/06c-cast.js swapTo, nearSrc, farSrc), whichever of them read it first.
+     - A file nobody wears goes at once: its model, rig, dressed copies and the shapes made for them (js/09c-look.js
+       dropCrowdGeos); what the character still wears stays.
+     The same person either way: build, colours, clothes. */
+  var farK = {}, farWait = {}, nearGone = {}, nearAsk = {}, hotF = {}, lvT = 0, FAR_AT = 22, NEAR_AT = 16, PRE_AT = 36, COMING_AT = 50, COMING_S = 20;
   function nearK(f) { var K = kinds[f]; return K && !K.far ? K : null; }
+  // the file one of them is to wear now (embody, levels)
+  function farFor(R, f) { return !!(farK[f] && (!nearK(f) || (R.lvFar && !hotF[f]))); }
   function farOk(f) { var K = KINDS[f], C = LVS.Cast; return !!(K && K.cast && C && C.phoneFar && C.phoneFar(K.cast)); }
   function lvDist(R) { var c = st.focus || st.player; return Math.hypot(R.x - c.x, R.z - c.z); }
+  // how far off the nearest of them who wants its near file is (js/06c-cast.js: nearest first)
+  function askNear(castId) { return Math.min.apply(null, castForms(castId).map(function (f) { return nearAsk[f] === undefined ? 99 : nearAsk[f]; })); }
   function wearers(f) { return everyone().filter(function (R) { return R.form === f && R.root && R.rig; }); }
-  // one of them wants its near body (js/06c-cast.js: then it doesn't go far)
-  function castNear(castId) { var F = castForms(castId).filter(farOk); return F.length > 0 && everyone().some(function (R) { return R.root && R.lvFar === false && F.indexOf(R.form) >= 0; }); }
-  // its far file, for js/06c-cast.js swapTo: the one they wear
-  function farSrc(castId) { var f = castForms(castId).filter(function (k) { return farK[k]; })[0]; return f ? copySrc(farK[f].src, castId) : null; }
+  // its file at a level for js/06c-cast.js swapTo, when the people have it or are reading it: a copy (shares all of it), else null
+  function levelSrc(castId, level) {
+    var F = castForms(castId), one = function (f) {
+      if (level === "far") return farK[f] || farWait[f] ? Promise.resolve(farWait[f]).then(function () { if (!farK[f]) throw new Error("no far file"); return copySrc(farK[f].src, castId); }) : null;
+      var p = nearK(f) ? Promise.resolve(nearK(f)) : bySrc[srcOf(f)] && castWait[f] ? bySrc[srcOf(f)] : null;
+      return p && p.then(function (K) { return copySrc(K.src, castId); });
+    };
+    for (var i = 0; i < F.length; i++) { var p = one(F[i]); if (p) return p; }
+    return null;
+  }
+  // the character's rig (js/06c-cast.js swapTo) draws with the people's meshes where they came out the same: one copy
+  function shareInto(castId, rig, level) {
+    var F = castForms(castId), n = 0;
+    F.forEach(function (f) { var K = level === "far" ? farK[f] : nearK(f); if (K && !n) n = shareGeo(rig, K.rig); });
+    return n;
+  }
   function loadFar(f) {
     var c = KINDS[f].cast;
     return (farWait[f] = LVS.Cast.farSrc(c).then(function (src0) {
@@ -161,25 +180,26 @@ LVS.Population = (function () {
       var n = shareCastGeo(d.rig, c);
       d.rig.root.scale.setScalar(KINDS[f].h / 1.75);
       d.rig._lvsFar = true;                             // (and every copy of it: cloneRig)
-      if (away[f] || !farOk(f)) { LVS.Character.disposeObject(d.rig.root); LVS.Character.disposeObject(src); return; }   // (let go meanwhile)
-      farK[f] = { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d, cast: c, far: true, shared: n };
+      if (away[f] || !farOk(f) || farK[f]) { LVS.Character.disposeObject(d.rig.root); LVS.Character.disposeObject(src); return; }   // (let go meanwhile)
+      farK[f] = { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, cast: c, far: true, shared: n };
       if (!kinds[f]) kinds[f] = farK[f];                 // (the far one alone: they change into it, and the near one comes when one of them is close)
     }).catch(function (e) { if (window.console) console.warn("Population: " + f + " far file:", e && e.message ? e.message : e); })
       .then(function () { delete farWait[f]; }));
   }
-  // one level of a body let go (nobody wears it): its rig, model and dressed copies, and the shapes made for them
+  // one level of a body let go (nobody wears it): its rig, model and dressed copies, the shapes made for them, and what points at them
   function dropLevel(f, far) {
     var K = far ? farK[f] : nearK(f), pre = srcOf(f) + ":" + KINDS[f].kind + ":", roots = [K.rig.root, K.src], geos = [];
-    if (Object.keys(kinds).some(function (k) { return k !== f && kinds[k] === K; })) return;       // (another body made from the same files wears it)
+    if (Object.keys(kinds).some(function (k) { return k !== f && (kinds[k] === K || farK[k] === K); })) return;       // (another body made from the same files wears it)
     Object.keys(templates).forEach(function (k) { if (k.indexOf(pre) === 0 && /:far$/.test(k) === far) { roots.push(templates[k].root); delete templates[k]; } });
-    if (far) delete farK[f]; else { kinds[f] = farK[f]; delete bySrc[srcOf(f)]; }
+    if (far) { delete farK[f]; if (kinds[f] === K) delete kinds[f]; } else { kinds[f] = farK[f]; delete bySrc[srcOf(f)]; }
     roots.forEach(function (o) { o.traverse(function (m) { if (m.isMesh && m.geometry) geos.push(m.geometry.uuid); }); });
     if (LVS.Look && LVS.Look.dropCrowdGeos) try { LVS.Look.dropCrowdGeos(geos); } catch (e) {}
     roots.forEach(function (o) { LVS.Character.disposeObject(o); });
+    K.rig = K.src = K.joints = K.restPose = null;                          // (anything still pointing at it keeps nothing big)
   }
   // the same person in the other file, where they are (their look, build and colours: embody)
-  function swapLevel(R) {
-    if (R.loc) { if (!inSight(R)) R.loc.rebody(R, true); return; }         // (the people of the real places: drawn again by js/06de-localsdraw.js)
+  function swapLevel(R, now) {
+    if (R.loc) { if (now || !inSight(R)) R.loc.rebody(R, true); return; }  // (the people of the real places: drawn again by js/06de-localsdraw.js; now: close by, near)
     var q = queue.indexOf(R), S = []; if (q >= 0) queue.splice(q, 1);
     if (R.root.parent) R.root.parent.remove(R.root);
     R.root.traverse(function (o) { if (o.isSkinnedMesh && o.skeleton && S.indexOf(o.skeleton) < 0) S.push(o.skeleton); });
@@ -188,28 +208,49 @@ LVS.Population = (function () {
     R.root = null; R.rig = null; R.meshes = null;
     embody(R);
   }
-  // every 0.5 s: who wears which file
+  // every 0.5 s: which file each body is wanted in, who changes
   function levels() {
-    var by = {}, swaps = 0;
-    Object.keys(farK).forEach(function (f) { by[f] = { n: 0, near: 0, far: 0, want: 0 }; });
+    var by = {}, swaps = 0, t = performance.now(), W = [];
+    var B0 = function () { return { n: 0, near: 0, far: 0, want: 0, pre: 0, d: 99 }; };
+    Object.keys(farK).forEach(function (f) { by[f] = B0(); });
     everyone().forEach(function (R) {
       var f = R.form; if (!f || !R.root || !R.rig || R.played || !farOk(f)) return;
-      var d = lvDist(R), far = !!R.rig._lvsFar, B = by[f] || (by[f] = { n: 0, near: 0, far: 0, want: 0 });
-      if (R.lvFar === undefined) R.lvFar = far;
+      var d = lvDist(R), B = by[f] || (by[f] = B0());
+      var v = R.lvDt && t > R.lvDt ? (R.lvD - d) / ((t - R.lvDt) / 1000) : 0; R.lvD = d; R.lvDt = t;          // (coming closer at v m/s;
+      if (v > 12) v = 0;                                                                                          //  faster: put there, not coming)
+      if (d < PRE_AT || (d < COMING_AT && v > 0.3 && (d - NEAR_AT) / v < COMING_S)) R.lvPre = t;
+      if (R.lvFar === undefined) R.lvFar = !!R.rig._lvsFar;
       if (!R.lvFar) { R.lvT = d > FAR_AT ? (R.lvT || 0) + 0.5 : 0; if (R.lvT >= 3) { R.lvT = 0; R.lvFar = true; } }
       else if (d < NEAR_AT) { R.lvFar = false; R.lvT = 0; }
-      if (R.lvFar !== far && swaps < 3 && (R.lvFar ? farK[f] : nearK(f)) && freeToRefit(R) && !R.talk && !R.ctl && !R.gest) { swaps++; swapLevel(R); far = !!(R.rig && R.rig._lvsFar); }   // (a few a time: no stutter)
-      B.n++; if (far) B.far++; else B.near++;
-      if (!R.lvFar) B.want++;
+      B.n++; if (!R.lvFar) B.want++;
+      if (R.lvPre && t - R.lvPre < 5000) { B.pre++; B.d = Math.min(B.d, d); }
+      W.push([R, d]);
+    });
+    // one of them close or on the way: everyone in that body wears the near file (the character too: js/06c-cast.js canFar), as
+    // without phone files, so a mix of both never costs more than that; nobody: the far one
+    var hot = function (f) { return hotF[f]; };
+    Object.keys(by).forEach(function (f) {
+      nearAsk[f] = by[f].d; hotF[f] = by[f].want + by[f].pre > 0;
+      if (hot(f) && !nearK(f)) wantCast(f, true);                          // (read now, ahead of the others: js/06c-cast.js oneLoad)
+    });
+    W.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (w) {
+      var R = w[0], d = w[1], f = R.form, B = by[f], far = !!R.rig._lvsFar, toFar = farFor(R, f);
+      // (going near close by: at once, whatever they are doing but a fight; else a few a time, when free, so nothing stutters)
+      if (toFar !== far && freeToRefit(R) && !R.ctl && (d < NEAR_AT && !toFar || swaps < 3 && !R.talk && !R.gest)) {
+        if (d >= NEAR_AT || toFar) swaps++;
+        swapLevel(R, d < NEAR_AT && !toFar); far = !!(R.rig && R.rig._lvsFar);
+        if (!far && R.lvAsk) { R.lvWaited = (R.lvWaited || []).concat([Math.round(t - R.lvAsk)]).slice(-6); R.lvAsk = 0; }
+      }
+      if (far && !R.lvFar) { if (!R.lvAsk) R.lvAsk = t; } else R.lvAsk = 0;           // (how long one close by waits for the near file: lvStats)
+      if (far) B.far++; else B.near++;
     });
     var open = LVS.Citizens && LVS.Citizens.isOpen && LVS.Citizens.isOpen();
     Object.keys(by).forEach(function (f) {
       var B = by[f];
-      if (B.want && !nearK(f)) wantCast(f);                                  // (the character comes near first: js/06c-cast.js canFar)
-      else if (B.n && !B.want && !farK[f] && !farWait[f] && nearK(f) && LVS.Cast.farReady(KINDS[f].cast)) loadFar(f);
-      if (open || !farK[f] || !nearK(f) || castWait[f]) return;
-      if (!B.near && !B.want) dropLevel(f, false);
-      else if (!B.far && B.n === B.want && wearers(f).length === B.n) dropLevel(f, true);
+      if (!hot(f) && B.near && !farK[f] && !farWait[f] && nearK(f)) loadFar(f);
+      if (open || !farK[f] || !nearK(f) || castWait[f]) { nearGone[f] = 0; return; }
+      if (!hot(f) && !B.near) { if ((nearGone[f] = (nearGone[f] || 0) + 0.5) >= 4) { nearGone[f] = 0; dropLevel(f, false); } }
+      else { nearGone[f] = 0; if (hot(f) && !B.far && wearers(f).length === B.n) dropLevel(f, true); }
     });
   }
   /* once the bodies of js/06a-bodies.js have loaded (one at a time, after the
@@ -373,11 +414,11 @@ LVS.Population = (function () {
   // bodies made from the same files are loaded once and shared (Carol and Naina, Alpha and the default man …)
   var bySrc = {};
   function srcOf(k) { return KINDS[k].file + "|" + (KINDS[k].parts || []).join("|"); }
-  function loadKind(k) {
+  function loadKind(k, near) {
     if (nearK(k)) return Promise.resolve(kinds[k]);
     var C = LVS.Cast, c = KINDS[k].cast;
-    if (c && C && C.srcOf && !C.srcOf(c) && farOk(k) && C.farReady(c))          // 📱 (G8) it wears its far file: so do they, for now
-      return kinds[k] ? Promise.resolve(kinds[k]) : (farWait[k] || loadFar(k)).then(function () { if (!kinds[k]) throw new Error("3D character " + c + " isn't loaded"); return kinds[k]; });
+    if (!near && c && C && C.srcOf && !C.srcOf(c) && farOk(k))          // 📱 (G8) it wears its far file: so do they, first (the near one when one of them is close)
+      return kinds[k] ? Promise.resolve(kinds[k]) : (farWait[k] || loadFar(k)).then(function () { return kinds[k] || loadKind(k, true); });
     var key = srcOf(k);
     if (KINDS[k].cast && !nearK(k)) { var cb = LVS.Bodies.castForm(KINDS[k].cast, KINDS[k].kind); if (cb) { KINDS[k].h = cb.h; KINDS[k].ownClothes = !cb.bare; } }   // (its height and clothes as 👥 Cast has them now)
     if (!bySrc[key] && KINDS[k].cast) bySrc[key] = castSrc(KINDS[k].cast).then(function (src) {
@@ -400,6 +441,7 @@ LVS.Population = (function () {
     p.catch(function () { delete bySrc[key]; });
     return p.then(function (K) {
       if (!LVS.Bodies.checkChild(k, K.src)) throw new Error(k + ": not a child's body");   // 🛡 js/06a-bodies.js
+      if (bySrc[key] !== p || away[k]) throw new Error(k + " was let go meanwhile");       // (📱 G8: or its near file, nobody close any more)
       kinds[k] = K;
       return K;
     });
@@ -416,8 +458,13 @@ LVS.Population = (function () {
   /* 📉 (G7) the people's rig of a 3D character keeps the cast rig's own geometry where it came out the same (points,
      weights, triangles and the very same shape keys): one copy of them, and one picture of the keys on the card */
   function shareCastGeo(rig, castId) {
-    var C = LVS.Cast, r = C && C.recs && C.recs[castId], cr = r && r.ped && r.ped.cust && r.ped.cust.rig, n = 0;
+    var C = LVS.Cast, r = C && C.recs && C.recs[castId], cr = r && r.ped && r.ped.cust && r.ped.cust.rig;
     if (!cr && C && C.active && C.active() === castId) cr = st.player.rig;
+    return shareGeo(rig, cr);
+  }
+  // (📱 G8: and the character's rig the people's, js/06c-cast.js swapTo) rig's meshes → cr's geometry where it is the same
+  function shareGeo(rig, cr) {
+    var n = 0;
     if (!cr || !cr.skinnedMeshes || !rig.skinnedMeshes || cr.skinnedMeshes.length !== rig.skinnedMeshes.length) return 0;
     var same = function (a, b) { if (!a || !b || a.array.length !== b.array.length) return !a && !b; var x = a.array, y = b.array; for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
     rig.skinnedMeshes.forEach(function (m, i) {
@@ -432,7 +479,8 @@ LVS.Population = (function () {
   }
   function castSrc(castId) {
     var C = LVS.Cast, src0 = C && C.srcOf ? C.srcOf(castId) : null;
-    if (!src0 && C && C.canBring && C.canBring(castId)) return C.bring(castId).then(function () { if (!C.srcOf(castId)) throw new Error("3D character " + castId + " isn't loaded"); return castSrc(castId); });   // 👪 one of the game's own, first (js/06c-cast.js)
+    if (!src0 && C && C.canBring && C.canBring(castId)) return C.bring(castId).then(function () { if (!C.srcOf(castId) && !(C.phoneFar && C.phoneFar(castId))) throw new Error("3D character " + castId + " isn't loaded"); return castSrc(castId); });   // 👪 one of the game's own, first (js/06c-cast.js)
+    if (!src0 && C && C.nearSrc && C.phoneFar && C.phoneFar(castId)) return C.nearSrc(castId, askNear(castId)).then(function (s) { return copySrc(s, castId); });   // 📱 (G8) it wears its far file: its near one for them
     if (!src0) return Promise.reject(new Error("3D character " + castId + " isn't loaded"));
     return Promise.resolve(copySrc(src0, castId));
   }
@@ -681,7 +729,7 @@ LVS.Population = (function () {
     if (LVS.Citizens) LVS.Citizens.prep(R, formOf(R));  // 👪 their height from their group's 🎲 ranges (js/06y-citizens.js)
     var f = formOf(R);
     if (farK[f] && R.lvFar === undefined) R.lvFar = lvDist(R) > FAR_AT;        // 📱 (G8) near or far file by where they are
-    var rig = bodyRig(f, R.outfit, R.seed, R.skin, R.grey, !!(farK[f] && (R.lvFar || !nearK(f))));
+    var rig = bodyRig(f, R.outfit, R.seed, R.skin, R.grey, farFor(R, f));
     var s = KINDS[formOf(R)].h / 1.75 * R.height;
     rig.root.scale.set(s * R.build, s, s * R.build);
     rig.root.position.set(R.x, R.y, R.z);
@@ -1713,6 +1761,7 @@ LVS.Population = (function () {
     R.here = vis;                      // on the street or in your room, in the picture or not (js/03j-collide.js)
     if (vis) { sph.center.set(R.x, R.y + 0.9, R.z); vis = frustum.intersectsSphere(sph); }
     var bare = !!((R.bathing || R.undressed) && !R.body && R.bare), draw = bare ? R.bare : R.rig;
+    if (vis && R.rig && R.rig._lvsFar && d2 < NEAR_AT * NEAR_AT && !R.ctl && freeToRefit(R)) vis = false;     // 📱 (G8) never a far body close up: not drawn until the near one is on
     R.root.visible = vis && !bare;
     if (R.bare) R.bare.root.visible = vis && bare;
     if (R.water) { R.water.visible = vis; if (vis) animateWater(R, st.elapsed + i * 0.37); }
@@ -2078,9 +2127,9 @@ LVS.Population = (function () {
     approachPath: approachPath, clock: clock, addPerson: addPerson, removePerson: removePerson, addFamily: addFamily, movePerson: movePerson, rebody: rebody, freeHomes: freeHomes, visitSpot: visitSpot, gameNow: gameNow, _begin: begin, _release: release, _wanted: wanted, _streetPath: streetPath, _kinds: kinds, _templates: templates, OUTFITS: OUT,
     castHeld: castHeld, castSeen: castSeen, letGoCast: letGoCast,     // 📉 (js/06c-cast.js)
     // 📱 (G8) its far file for the people far away (js/06c-cast.js), and who wears which (tests)
-    castNear: castNear, farSrc: farSrc, lvTick: levels, lvStats: function () {
+    levelSrc: levelSrc, shareInto: shareInto, lvTick: levels, lvStats: function () {
       var out = {}; Object.keys(KINDS).filter(function (f) { return KINDS[f].cast && (kinds[f] || farK[f]); }).forEach(function (f) {
         var W = wearers(f); out[f] = { near: !!nearK(f), far: !!farK[f], shared: [nearK(f) ? nearK(f).shared : null, farK[f] ? farK[f].shared : null], farWait: !!farWait[f], castWait: !!castWait[f],
-          wear: W.map(function (R) { return { id: R.id, d: +lvDist(R).toFixed(1), far: !!R.rig._lvsFar, want: R.lvFar === undefined ? null : R.lvFar ? "far" : "near", loc: !!R.loc, vis: !!R.root.visible }; }) }; });
+          wear: W.map(function (R) { return { id: R.id, d: +lvDist(R).toFixed(1), far: !!R.rig._lvsFar, want: R.lvFar === undefined ? null : R.lvFar ? "far" : "near", loc: !!R.loc, vis: !!R.root.visible, waited: R.lvWaited || null, asking: R.lvAsk ? Math.round(performance.now() - R.lvAsk) : 0 }; }) }; });
       return out; } };
 })();
