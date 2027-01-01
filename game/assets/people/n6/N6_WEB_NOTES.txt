@@ -50,14 +50,17 @@ N6_exports game GLBs above (Saree from the 2026-12-31 fit export, with the far s
 the phone build passes for all six ("ALL CHECKS PASS").
 File                      bytes       md5
 N6_Teal_near.glb          35075060    ac65e77167b180b5109411a465f707ba
-N6_Teal_far.glb           26676380    e4f10f37e1b1967c59c0988001b7abc8
+N6_Teal_far.glb           7827968     b239860187a0c89541f597d414605f57  (small profile)
 N6_Saree_near.glb         36212144    8fa24527cdda3b96a68a5983491f77e8
-N6_Saree_far.glb          25531508    a9805a4691e7e1a6a0dc2f9414b21e0c
+N6_Saree_far.glb          7145736     55ac5f26848c652dcc05c7bb21d4c32c  (small profile)
 N6_Anarkali_near.glb      36359512    dc283036ad8b2891dcfbf2318faeb585
-N6_Anarkali_far.glb       27112396    cc0cd232104f8aedf59609146833e5d6
+N6_Anarkali_far.glb       7564108     9a573382e58e63d02af99d2d8da8cab9  (small profile)
 N6_Pagri_near.glb         26808904    b8e9592b17058c295f7e927d68b0bf3e
-N6_Pagri_far.glb          17222192    27f80c9753cbc2746aec94cc418c35be
+N6_Pagri_far.glb          7022260     004d5b8e2e76cf7e483273de4309e185  (small profile)
 N6_Kurta_near.glb         21755764    265ffc6bc63e0022373c6b6ed31603fa
-N6_Kurta_far.glb          14295472    66cdd62f208643b77141f69062488a33
+N6_Kurta_far.glb          5345740     bfef09ad98646c2cc1571c7b0b718d2f  (small profile)
 N6_Leather_near.glb       26515908    ae93cafa4a3407b7f2ae0b7ac2d4ef4d
-N6_Leather_far.glb        16537560    96ef9358a8100188cf94ff467b2a0154
+N6_Leather_far.glb        6463304     6708f260d99ab1f76f8b52a40a770e5a  (small profile)
+Far files rebuilt 2027-01-01 with far.py --profile small: 10 keys (Fat, Thin, Muscle, 6 face keys,
+Outfit_Fit), all clips, face/eyes/tongue/hair and Pagri's beard at full detail, anatomy geometry identical;
+anatomy-only keys are not in the far files. Far total 127.4 MB -> 41.4 MB. Every small-profile check passes.
