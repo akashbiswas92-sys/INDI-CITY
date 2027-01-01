@@ -47,17 +47,17 @@ LVS.Cast = (function () {
     // sex: who they are (the soft parts, how people speak of them); keepOn: their parts that always
     // stay on (the head under the pagri and the topi isn't made to be seen); shares: their parts that
     // only some of the residents wear (% of people, by the part's name; everything else: everyone)
-    { id: "wteal", name: "Teal", file: "assets/people/n6/N6_Teal_game.glb", height: 1.62, at: [12.0, 30], dir: 1, onDemand: true, bare: false, sex: "f",
+    { id: "wteal", name: "Teal", file: "assets/people/n6/N6_Teal_game.glb", phone: "assets/people/n6/phone/N6_Teal_near.glb", far: "assets/people/n6/phone/N6_Teal_far.glb", height: 1.62, at: [12.0, 30], dir: 1, onDemand: true, bare: false, sex: "f",
       note: "teal tunic & jeans", mb: 39, shares: { Bracelet_Gold_R: 80, Earring_Stud_L: 85 } },
-    { id: "wsaree", name: "Saree", file: "assets/people/n6/N6_Saree_game.glb", height: 1.52, at: [-12.2, 44], dir: -1, onDemand: true, bare: false, sex: "f",
+    { id: "wsaree", name: "Saree", file: "assets/people/n6/N6_Saree_game.glb", phone: "assets/people/n6/phone/N6_Saree_near.glb", far: "assets/people/n6/phone/N6_Saree_far.glb", height: 1.52, at: [-12.2, 44], dir: -1, onDemand: true, bare: false, sex: "f",
       note: "crimson silk saree", mb: 41, shares: { Acc_Choker_Pendant: 75, Acc_Back_Chain: 80, Acc_Earrings_Jhumka: 90, Acc_Maang_Tikka: 55, Acc_Bindi: 80, Acc_Bracelet_Gold: 85 } },
-    { id: "wanarkali", name: "Anarkali", file: "assets/people/n6/N6_Anarkali_game.glb", height: 1.56, at: [12.0, 42], dir: 1, onDemand: true, bare: false, sex: "f",
+    { id: "wanarkali", name: "Anarkali", file: "assets/people/n6/N6_Anarkali_game.glb", phone: "assets/people/n6/phone/N6_Anarkali_near.glb", far: "assets/people/n6/phone/N6_Anarkali_far.glb", height: 1.56, at: [12.0, 42], dir: 1, onDemand: true, bare: false, sex: "f",
       note: "anarkali & churidar", mb: 39 },
-    { id: "mpagri", name: "Pagri", file: "assets/people/n6/N6_Pagri_game.glb", height: 1.60, at: [-12.2, 54], dir: -1, onDemand: true, bare: false, sex: "m",
+    { id: "mpagri", name: "Pagri", file: "assets/people/n6/N6_Pagri_game.glb", phone: "assets/people/n6/phone/N6_Pagri_near.glb", far: "assets/people/n6/phone/N6_Pagri_far.glb", height: 1.60, at: [-12.2, 54], dir: -1, onDemand: true, bare: false, sex: "m",
       note: "pagri, kurta & dhoti", mb: 31, keepOn: ["Acc_Pagri_Beige"], shares: { Beard_Full: 85 } },
-    { id: "mkurta", name: "Kurta", file: "assets/people/n6/N6_Kurta_game.glb", height: 1.60, at: [12.0, 54], dir: 1, onDemand: true, bare: false, sex: "m",
+    { id: "mkurta", name: "Kurta", file: "assets/people/n6/N6_Kurta_game.glb", phone: "assets/people/n6/phone/N6_Kurta_near.glb", far: "assets/people/n6/phone/N6_Kurta_far.glb", height: 1.60, at: [12.0, 54], dir: 1, onDemand: true, bare: false, sex: "m",
       note: "an elder: white kurta, dhoti & Gandhi topi", mb: 25, keepOn: ["Acc_Gandhi_Topi_Cap"], shares: { Moustache_White: 85 } },
-    { id: "mleather", name: "Leather", file: "assets/people/n6/N6_Leather_game.glb", height: 1.60, at: [-12.2, 64], dir: -1, onDemand: true, bare: false, sex: "m",
+    { id: "mleather", name: "Leather", file: "assets/people/n6/N6_Leather_game.glb", phone: "assets/people/n6/phone/N6_Leather_near.glb", far: "assets/people/n6/phone/N6_Leather_far.glb", height: 1.60, at: [-12.2, 64], dir: -1, onDemand: true, bare: false, sex: "m",
       note: "leather jacket, henley & jeans", mb: 30, shares: { Beard_Moustache: 85, Beard_Stubble: 70, Beard_SoulPatch: 55, Watch_Steel: 70 } }
   ];
   // their hair styles all come with them; 💇 Hair Studio picks the one worn (a bun at first)
@@ -360,37 +360,96 @@ LVS.Cast = (function () {
   }
   function srcOf(id) {
     var r = recs[id]; if (!r) return null;
+    if (r.level === "far" || r.swapping === "far") return null;          // 📱 (wearing or going to its far file: the city's people wait for the near one)
     if (id === active && !st.player.resident) return st.player.customSrc;
     if (r.ped && r.ped.cust) return r.ped.cust.customSrc;
     if (r.inResident && r.inResident.body) return r.inResident.body.customSrc;
     return null;
   }
 
+  /* ---------------- 📱 phone files (the six grown-ups, assets/people/n6/phone) ----------------
+     With 📱 Memory saver on, a character with def.phone loads that file (the same character: every part,
+     key, bone and clip, smaller pictures and its body cut by shape-key reach) and, with def.far, wears its far
+     file from 22 m away instead of the simplified copy (js/06-pedestrians.js makeLod): the near one is let go then,
+     and comes back from 16 m (never the played one, a resident, one in a scene or one the city's people
+     wear). Within 10 m a far one is not drawn until its near file is back. One of these files loads at a time. */
+  var PHONE = { q: Promise.resolve(), loads: 0, swaps: 0, log: [] }, FAR_AT = 22, NEAR_AT = 16, NEVER_FAR = 10, phoneT = 0;
+  function phoneOn() { var off = false; try { off = localStorage.getItem("lvs-n6phone") === "off"; } catch (e) {} return !off && !!(LVS.MemSaver && LVS.MemSaver.on && LVS.MemSaver.on()); }
+  function fileOf(def, level) { return phoneOn() && def.phone ? (level === "far" && def.far ? def.far : def.phone) : def.file; }
+  function oneLoad(fn) { var p = PHONE.q.then(fn); PHONE.q = p.catch(function () {}); return p; }
+  function phoneFar(id) { var r = recs[id]; return !!(r && r.def && r.def.far && phoneOn() && r.level); }   // (js/06-pedestrians.js: no makeLod for it)
+  function buildRec(def, src) {
+    if (def.bare !== false && !def.added) src.userData.baseBody = true;
+    if (def.added && def.bare) src.userData.baseBody = true;
+    src.userData.charId = def.id;
+    if (def.fileName) { src.userData.fileName = def.fileName; src.userData.fileBytes = def.fileBytes || (def.buf && def.buf.byteLength) || 0; }   // ℹ your own file
+    if (def.outfit) src.userData.defaultOutfit = def.outfit;
+    src.userData.heroScale = def.height / 1.75;
+    var na = src.userData.nativeAnim;
+    if (na) na.clipMap = clipMapOf(def.id) || def.clipMap || null;
+    // the character's saved Rig Studio settings, or its own skeleton, or a fresh auto-rig
+    var d = LVS.Main.buildSavedRig(src), rig = d.rig;
+    rig._castDef = def;              // 🥻 whose body it is while it is dressed, before it joins the cast (js/00c-children.js sareeGrownUp)
+    LVS.Main.prepCustomRig(rig, d.joints, src);
+    rig._charId = def.id;
+    if (def.nails && LVS.Wardrobe.paintNails) LVS.Wardrobe.paintNails(rig);     // red polish on her toe and finger nails
+    return { customSrc: src, rig: rig, root: rig.root, joints: d.joints, extraBones: d.extraBones, coreImpact: d.coreImpact,
+      coreEdits: d.coreEdits, restPose: d.restPose, flipped: d.flipped };
+  }
+  // 📱 the same walker in the other file: what it wears (parts taken off, its look) goes along
+  function swapTo(rec, level) {
+    var def = rec.def; rec.swapping = level; PHONE.swaps++;
+    var t0 = performance.now();
+    return oneLoad(function () { return LVS.Character.loadFromUrl(base() + fileOf(def, level)); }).then(function (src) {
+      var q = rec.ped;
+      if (recs[def.id] !== rec || !q || q.off || !q.cust || !canFar(rec.id) && level === "far") { LVS.Character.disposeObject(src); return false; }
+      var snap = buildRec(def, src), old = q.cust, a = old.rig.skinnedMeshes || [], b = snap.rig.skinnedMeshes || [];
+      if (a.length === b.length) b.forEach(function (m, i) { if ((m.userData.meshName || "") === (a[i].userData.meshName || "")) m.visible = a[i].visible; });
+      if (old.rig._lkLook) snap.rig._lkLook = old.rig._lkLook;
+      var x = q.x, z = q.z, yaw = q.mesh ? q.mesh.rotation.y : 0, vis = q.mesh ? q.mesh.visible : true;
+      if (q.mesh && q.mesh.parent) q.mesh.parent.remove(q.mesh);
+      var dT = q.dressT; makePed(rec, snap, x, z, yaw); q.dressT = dT;
+      q.mesh.visible = vis; q.lodFar = q.shd = q.farHid = undefined;
+      rec.level = level;
+      LVS.Character.disposeObject(old.root);
+      if (old.customSrc && old.customSrc !== st.player.customSrc) LVS.Character.disposeObject(old.customSrc);
+      dropDrawnLists();
+      PHONE.log.push({ id: def.id, level: level, ms: Math.round(performance.now() - t0), t: Math.round(playT) });
+      return true;
+    }).catch(function (e) { if (window.console) console.warn("📱 " + def.name + " " + level + " file:", e && e.message); return false; })
+      .then(function (r) { rec.swapping = null; return r; });
+  }
+  function canFar(id) { var r = recs[id]; return !!(r && r.ped && !r.ped.off && !needed(id) && !heldByPeople(id) && !r.ped.scene); }
+  // every 0.5 s: who wears which file
+  function phoneLevels(dt) {
+    if ((phoneT -= dt) > 0) return;
+    phoneT = 0.5; PHONE.ticks = (PHONE.ticks || 0) + 1;
+    if (!phoneOn()) return;
+    var fx = st.focus ? st.focus.x : st.player.x, fz = st.focus ? st.focus.z : st.player.z;
+    Object.keys(recs).forEach(function (id) {
+      var r = recs[id], q = r.ped; if (!r.def || !r.def.far || !r.level || !q || q.off || !q.mesh) return;
+      var d = Math.hypot(q.x - fx, q.z - fz);
+      if (r.level === "far" && d < NEVER_FAR && q.mesh.visible) { q.mesh.visible = false; r.hidFar = true; }       // (never a far one close up)
+      if (r.level === "near" && r.hidFar) { q.mesh.visible = true; r.hidFar = false; }
+      if (r.swapping || r.holdLevel) return;
+      if (r.level === "near") { r.farT = d > FAR_AT && canFar(id) ? (r.farT || 0) + 0.5 : 0; if (r.farT >= 3) { r.farT = 0; swapTo(r, "far"); } }
+      else if (r.level === "far" && (d < NEAR_AT || !canFar(id))) swapTo(r, "near");
+    });
+  }
+  function setLevel(id, level, hold) { var r = recs[id]; if (!r || !r.level) return Promise.resolve(false); r.holdLevel = !!hold; return r.level === level ? Promise.resolve(true) : swapTo(r, level); }   // (tests)
+
   /* ---------------- loading characters ---------------- */
   function load(def) {
+    var phone = !def.src && !def.buf && !def.women && !def.parts && fileOf(def, "near") !== def.file;
     var got = def.src ? Promise.resolve(def.src) : def.buf ? loadBuf(def)
       : def.women ? LVS.Character.loadParts(base() + def.file, STYLES.map(function (k) { return base() + def.file.replace(/\.glb$/, "_hair_" + k + ".glb"); }), STYLES)
         .then(function (src) { wearStyle(src, def.id); return src; })
       : def.parts ? LVS.Character.loadParts(base() + def.file, def.parts.map(function (u) { return base() + u; }))
+      : phone ? oneLoad(function () { PHONE.loads++; return LVS.Character.loadFromUrl(base() + fileOf(def, "near")); })
       : LVS.Character.loadFromUrl(base() + def.file);
     return got.then(function (src) {
-      if (def.bare !== false && !def.added) src.userData.baseBody = true;
-      if (def.added && def.bare) src.userData.baseBody = true;
-      src.userData.charId = def.id;
-      if (def.fileName) { src.userData.fileName = def.fileName; src.userData.fileBytes = def.fileBytes || (def.buf && def.buf.byteLength) || 0; }   // ℹ your own file
-      if (def.outfit) src.userData.defaultOutfit = def.outfit;
-      src.userData.heroScale = def.height / 1.75;
-      var na = src.userData.nativeAnim;
-      if (na) na.clipMap = clipMapOf(def.id) || def.clipMap || null;
-      // the character's saved Rig Studio settings, or its own skeleton, or a fresh auto-rig
-      var d = LVS.Main.buildSavedRig(src), rig = d.rig;
-      rig._castDef = def;              // 🥻 whose body it is while it is dressed, before it joins the cast (js/00c-children.js sareeGrownUp)
-      LVS.Main.prepCustomRig(rig, d.joints, src);
-      rig._charId = def.id;
-      if (def.nails && LVS.Wardrobe.paintNails) LVS.Wardrobe.paintNails(rig);     // red polish on her toe and finger nails
-      var snap = { customSrc: src, rig: rig, root: rig.root, joints: d.joints, extraBones: d.extraBones, coreImpact: d.coreImpact,
-        coreEdits: d.coreEdits, restPose: d.restPose, flipped: d.flipped };
-      var rec = recs[def.id] = { id: def.id, name: def.name, def: def, added: !!def.added };
+      var snap = buildRec(def, src), rig = snap.rig;
+      var rec = recs[def.id] = { id: def.id, name: def.name, def: def, added: !!def.added, level: phone ? "near" : null };
       if (order.indexOf(def.id) < 0) order.push(def.id);
       st.scene.add(rig.root);
       if (parked[def.id]) { rec.ped = parked[def.id]; delete parked[def.id]; }      // 📉 back after being let go (below): where they were
@@ -1055,6 +1114,7 @@ LVS.Cast = (function () {
     playT += Math.min(dt || 0, 0.25);
     followWorld();
     trim(dt || 0);
+    phoneLevels(dt || 0);
     dressLeftBodies(dt);
     if (st.watch) {
       var R = st.watch, p = st.player;
@@ -1535,5 +1595,9 @@ LVS.Cast = (function () {
     canBring: canBring, bring: bring,
     loadDef: function (id) { var d = DEFS.filter(function (x) { return x.id === id; })[0]; return d && !recs[id] && status[id] !== "loading" ? tryLoad(d, true) : null; },
     // 📉 the big ones loaded when asked (📱 Memory saver): which are in memory, how many may be, let one go
-    bigOnes: bigOnes, keepMax: keepMax, letGo: letGo };
+    bigOnes: bigOnes, keepMax: keepMax, letGo: letGo,
+    // 📱 phone files: is a far file used for it (no makeLod), the counts, set a level by hand (tests)
+    phoneFar: phoneFar, phoneOn: phoneOn, setLevel: setLevel, phoneTick: phoneLevels, phoneStats: function () { return { on: phoneOn(), loads: PHONE.loads, swaps: PHONE.swaps, log: PHONE.log.slice(-20),
+      who: Object.keys(recs).filter(function (id) { return recs[id].level; }).map(function (id) { var r = recs[id], q = r.ped, fx = st.focus ? st.focus.x : st.player.x, fz = st.focus ? st.focus.z : st.player.z;
+        return { id: id, level: r.level, d: q ? +Math.hypot(q.x - fx, q.z - fz).toFixed(1) : null, farT: r.farT, swapping: r.swapping, hold: !!r.holdLevel, canFar: canFar(id), needed: needed(id), held: heldByPeople(id), scene: !!(q && q.scene), off: !!(q && q.off), focus: !!st.focus, far: !!(r.def && r.def.far), q: !!q, mesh: !!(q && q.mesh) }; }), ticks: PHONE.ticks || 0 }; } };
 })();

@@ -601,11 +601,18 @@ LVS.Character = (function () {
 
     installAliases();
     var morphPlan = planMorphs(loadedScene, clips);
+    // 📱 a phone file (assets/people/n6/phone, scene extras): its normals are the ones the game works out for the full
+    // file (G1), and it is placed as the full file is (lvsNorm: the far file's skeleton lands where the near one's does)
+    var PU = loadedScene.userData || {}, fileN = PU.lvsNormals === "file", LN = PU.lvsNorm && isFinite(PU.lvsNorm.scale) ? PU.lvsNorm : null;
     loadedScene.traverse(function (child) {
       if (!child.isMesh || !child.geometry || !child.geometry.attributes.position) return;
       // Always clone before baking the world matrix: the previous code mutated the
       // first user of a shared geometry in place, double-transforming later users.
-      var g = deinterleave(child.geometry.clone());
+      // 📉 cloned without its shape keys (G13): keepMorphs copies only the kept ones, straight from the loaded arrays
+      var mp0 = child.geometry.morphAttributes, g;
+      child.geometry.morphAttributes = {};
+      try { g = deinterleave(child.geometry.clone()); } finally { child.geometry.morphAttributes = mp0; }
+      g.morphAttributes = Object.assign({}, mp0);
       g.applyMatrix4(child.matrixWorld);
       keepMorphs(g, child, morphPlan);
       ["skinIndex", "skinWeight", "tangent", "uv2", "uv1"].forEach(function (attr) {
@@ -651,6 +658,7 @@ LVS.Character = (function () {
       }
     });
     if (n2 > 50) { cx = sx2 / n2; cz = sz2 / n2; }
+    if (LN) { cx = LN.cx; cz = LN.cz; minY = LN.minY; scale = LN.scale; }     // 📱 placed as the full file
 
     var rawGroup = new THREE.Group();
     baked.forEach(function (item) {
@@ -667,12 +675,12 @@ LVS.Character = (function () {
       morphXform(g, null, scale);
       g.computeBoundingBox();
       g.computeBoundingSphere();
-      g.computeVertexNormals();
-      weldNormals(g);
+      if (!(fileN && g.attributes.normal)) { g.computeVertexNormals(); weldNormals(g); }   // (📱 G1: the file's, made the same way)
       var bm = new THREE.Mesh(g, item.mat); bm.userData.meshName = item.name;   // (👁 a shape key's area names its meshes; .name stays empty: the hair studio keys on it)
       rawGroup.add(bm);
     });
     rawGroup.userData.height = 1.75;
+    if (PU.lvsPhone) rawGroup.userData.lvsPhone = PU.lvsPhone;      // 📱 "near" / "far"
     // a model with its own skeleton (Mixamo, Meshy ...): keep its bones,
     // skin weights and clips to build and drive the rig
     if (LVS.NativeAnim) {

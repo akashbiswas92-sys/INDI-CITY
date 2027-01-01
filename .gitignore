@@ -24,6 +24,8 @@ node_modules/
 
 # the six N6 residents (web copies) ship with the Citizens Studio
 !game/assets/people/n6/*.glb
+# their phone files (near + far, web form; js/06c-cast.js def.phone / def.far)
+!game/assets/people/n6/phone/*.glb
 
 # scanned world props are part of the game too
 !game/assets/world/*.glb

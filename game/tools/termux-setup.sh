@@ -10,6 +10,8 @@
 # Safe to run again: it skips what is already there (and resumes a broken download).
 set -u
 SITE="${INDI_SITE:-https://akashbiswas92-sys.github.io/INDI-CITY}"
+# the whole game as one zip: a GitHub release download (too big to sit on the website next to the game itself)
+ZIP="${INDI_ZIP:-https://github.com/akashbiswas92-sys/INDI-CITY/releases/download/offline/indi-city-offline.zip}"
 HF="${INDI_HF:-https://huggingface.co}"
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 MODELS="$HOME/models"; GAME="$HOME/indi-city"
@@ -28,12 +30,12 @@ write_launcher() {
 cat > "$PREFIX/bin/indi-city.new" <<EOF
 #!$PREFIX/bin/bash
 # INDI CITY on this phone: \`indi-city\` starts the AI and the game; \`indi-city update\` gets the newest game.
-SITE="$SITE"; GAME="\$HOME/indi-city"; MODEL="\$HOME/models/chat.gguf"
+SITE="$SITE"; ZIP="$ZIP"; GAME="\$HOME/indi-city"; MODEL="\$HOME/models/chat.gguf"
 update() {
   echo "Downloading the game..."
-  curl -#fL -o "\$HOME/indi-city-offline.zip" "\$SITE/indi-city-offline.zip" || { echo "Download failed."; return 1; }
+  curl -#fL -o "\$HOME/indi-city-offline.zip" "\$ZIP" || { echo "Download failed."; return 1; }
   unzip -o -q "\$HOME/indi-city-offline.zip" -d "\$GAME" && rm -f "\$HOME/indi-city-offline.zip" || return 1
-  [ -f "\$GAME/termux-setup.sh" ] && INDI_LAUNCHER_ONLY=1 INDI_SITE="\$SITE" bash "\$GAME/termux-setup.sh"   # this command, as the new game wants it
+  [ -f "\$GAME/termux-setup.sh" ] && INDI_LAUNCHER_ONLY=1 INDI_SITE="\$SITE" INDI_ZIP="\$ZIP" bash "\$GAME/termux-setup.sh"   # this command, as the new game wants it
   echo "Game ready in \$GAME"
 }
 case "\${1:-start}" in

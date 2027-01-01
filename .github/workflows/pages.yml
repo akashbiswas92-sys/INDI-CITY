@@ -26,6 +26,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: write     # the offline zip's release download
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,8 +64,12 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           (cd dist && zip -qr ../indi-city-offline.zip .)
-          mv indi-city-offline.zip dist/
-          ls -la dist/indi-city-offline.zip
+          ls -la indi-city-offline.zip
+          # a release download, not a file of the website: the site and a zip of itself together passed the 1 GB Pages limit
+          gh release view offline >/dev/null 2>&1 || gh release create offline --title "Offline game (Termux)" --notes "The built game as one zip, updated by every deploy (LOCAL-AI.md)." --target "$GITHUB_SHA"
+          gh release upload offline indi-city-offline.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

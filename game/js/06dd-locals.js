@@ -714,12 +714,15 @@ LVS.Locals = (function () {
   function show(R) { R.hidden = false; R.held = 0; if (V.shown.indexOf(R) < 0) V.shown.push(R); }
   function hide(R) { R.hidden = true; R.held = 0; R.v = R.vx = R.vz = 0; }
   // come into being only out of view, through a door, or with the room itself
+  // (takes a little one who is in the street and to be seen, and has no body: nobody may take that child for lost)
+  function minds(R, g) { var G = R.group; return !!(g && g.t === "out" && G && G.lead === R && G.all && G.all.some(function (M) { var q = M !== R && small(M) && !M.hidden && M.group && M.group.all === G.all && M.trip2; return q && q.legs[q.i] && q.legs[q.i].t === "out"; })); }
   function mayAppear(R, g, c) {
+    var mind = R.hidden && minds(R, g);
     if (g && g.t === "out" && small(R) && R.group && R.group.lead !== R && R.group.lead.trip2 && R.group.lead.hidden && watched() !== R) return false;      // (whoever takes them has no body yet: a little one isn't seen walking by itself)
-    var near1 = V.shown.some(function (o) { return o !== R && hyp(o.x - R.x, o.z - R.z) < GAP && Math.abs(o.floorY - R.floorY) < 1 && !(o.spotTok && o.spotTok === R.spotTok && (o.lie || o.seatH || R.lie || R.seatH)); }); if (near1 && watched() !== R && look(R)) return false;      // (unseen they come all the same: apart() makes room)
+    var near1 = V.shown.some(function (o) { return o !== R && !(mind && o.group && o.group.all === R.group.all) && hyp(o.x - R.x, o.z - R.z) < GAP && Math.abs(o.floorY - R.floorY) < 1 && !(o.spotTok && o.spotTok === R.spotTok && (o.lie || o.seatH || R.lie || R.seatH)); }); if (near1 && watched() !== R && look(R)) return false;      // (unseen they come all the same: apart() makes room)
     if (near1 && !g && !R.rec && !R.post && R.T && R.T.out) { var q = roomy(R, R.T.x, R.T.z, 8); if (!q.full) { R.T.x = q.x; R.T.z = q.z; set(R, q.x, q.z); } }
     if (st.elapsed - V.t0 < 3) return !(LVS.LocalsDraw.coming(R) && st.elapsed - V.t0 < 2.2); if (!g && watched() === R && !LVS.LocalsDraw.coming(R)) return true; if (LVS.LocalsDraw.coming(R) && (R.held = (R.held || 0) + V.dt) < 1.5) return false; if (c && st.elapsed - c.t < 1.5 || g && g.c && st.elapsed - g.c.t < 1.5) return true;
-    if (!look(R)) return true; return !!(g && g.t === "out" && typeof g.a !== "string" && g.d < 0.8 && !open(g.a) && LVS.LocalsDraw.has(R));
+    if (mind || !look(R)) return true; return !!(g && g.t === "out" && typeof g.a !== "string" && g.d < 0.8 && !open(g.a) && LVS.LocalsDraw.has(R));
   }
 
   /* ================= together ================= */
