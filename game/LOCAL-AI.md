@@ -147,11 +147,12 @@ curl -L -o chat.gguf "PASTE-THE-DOWNLOAD-LINK-HERE"
 
 The most reliable way is to let `llama-server` serve the game too: the game
 and the AI then share one address (`http://127.0.0.1:8080`), so Chrome has
-nothing to block. Every deploy publishes the built game as one zip. In Termux:
+nothing to block. Every deploy publishes the built game as one zip (a GitHub
+release download, as it is too big to sit on the website too). In Termux:
 
 ```sh
 pkg install -y unzip
-cd ~ && curl -LO https://akashbiswas92-sys.github.io/INDI-CITY/indi-city-offline.zip
+cd ~ && curl -LO https://github.com/akashbiswas92-sys/INDI-CITY/releases/download/offline/indi-city-offline.zip
 unzip -o indi-city-offline.zip -d ~/indi-city
 ```
 
