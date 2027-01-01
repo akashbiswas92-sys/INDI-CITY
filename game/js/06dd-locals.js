@@ -786,11 +786,12 @@ LVS.Locals = (function () {
       for (i = 0; i < folks.length; i++) if ((R = folks[i]).root && R.root.parent && !R.played) { LVS.LocalsDraw.drop(R); R.lod = "away"; R.hidden = true; }      // (a body you were in and left there: at once, however many people the places have)
       if (p.resident && p.resident.loc) mirror(p.resident, p); spent = spent * 0.95 + (performance.now() - t0) * 0.05; return;
     }
-    L = V.L.people; V.dt = dt; if (!V.L.net && st.elapsed - (V.L.netT || 0) > 20) ways(V.L); frameV(); if (jump) L.forEach(function (R) { if (!busy(R)) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } }); if (jump) V.t0 = st.elapsed; dig();
+    L = V.L.people; V.dt = dt; if (!V.L.net && st.elapsed - (V.L.netT || 0) > 20) ways(V.L); frameV(); if (jump) L.forEach(function (R) { if (!busy(R)) { R.party = null; R.stayTo = 0; begin(R, wanted(R, h), true); } else R.anew = !R.played && !R.hosp; }); if (jump) V.t0 = st.elapsed; dig();
     for (i = 0; i < L.length; i++) if (L[i].played) mirror(L[i], p); V.shown = L.filter(function (R) { return !R.hidden && !R.played; });
     for (i = 0; i < L.length; i++) {
       R = L[i]; if (R.played) { R.wasPlayed = true; R.hosp = 0; continue; } if (R.wasPlayed) { R.wasPlayed = false; R.floorY = R.y || R.floorY; R.lookT = 0; R.hidden = false; resume(R); }
       if (R.hosp) { if (now < R.hosp && R.hosp - now < 1440) { R.sees = false; continue; } discharge(R); }
+      if (R.anew && !busy(R)) { R.anew = false; R.party = null; R.stayTo = 0; begin(R, wanted(R, h), !R.sees); }      // (in the middle of a word or a wave as the clock was set: then now, else they stay on by the old hour)
       if (R.talk || R.ctl || watched() === R) R.touchT = st.elapsed;
       if ((V.frame + i) % 4 === 0 || R.lod === "body" && (V.frame + i) % 2 === 0) { R.sees = !R.hidden && look(R); if (R.sees) { R.seenT = st.elapsed; if (!R.seenAt) R.seenAt = { x: 0, y: 0, z: 0 }; R.seenAt.x = R.x; R.seenAt.y = R.floorY; R.seenAt.z = R.z; } }
       if ((V.frame + i * 5) % (Pop.clock.speed > 5 ? 8 : 20) === 0) think(R, h, now);
