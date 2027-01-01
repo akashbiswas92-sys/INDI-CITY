@@ -34,7 +34,9 @@ class LVSGLTFLoader extends GLTFLoader {
       shared.set(abs, e);
     }
     clearTimeout(e.timer);
-    e.timer = setTimeout(() => shared.delete(abs), KEEP_MS);
+    // 📱 Memory saver on: not kept once it is read (G9; a big character's file is 25-45 MB)
+    const keep = window.LVS && LVS.MemSaver && LVS.MemSaver.on && LVS.MemSaver.on() ? 0 : KEEP_MS;
+    e.timer = setTimeout(() => shared.delete(abs), keep);
     const dir = this.resourcePath || abs.slice(0, abs.lastIndexOf("/") + 1);
     const fail = (err) => { if (onError) onError(err); else console.error(err); };
     this.manager.itemStart(abs);

@@ -64,7 +64,7 @@ LVS.Talk = (function () {
     rig.root.updateMatrixWorld(true);
     rig.root.traverse(function (o) {
       if (!o.isSkinnedMesh || !o.material) return;
-      if (o.material.name === "Skin") body = o;
+      if (o.material.name === "Skin" && !(LVS.Wardrobe && LVS.Wardrobe.isPiece && LVS.Wardrobe.isPiece(o))) body = o;
       if (o.material.name === "Eyes") eyes = o;
     });
     if (!body || !eyes || !head) { faces[kind] = null; return null; }

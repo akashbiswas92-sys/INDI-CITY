@@ -692,7 +692,7 @@ LVS.Pedestrians = (function () {
       var show = dd < farPeople * (p.cast ? (LVS.MemSaver ? LVS.MemSaver.castReach(p.mesh) : 1.6) : 1);   // (📱 a very heavy one nearer)
       if (!show && p.mesh.visible) { p.mesh.visible = false; p.farHid = true; }
       else if (show && p.farHid) { p.mesh.visible = true; p.farHid = false; }
-      if (show && (p.human || p.cast) && (p.lodT = (p.lodT || 0) - dt) <= 0) { p.lodT = 0.5; lodSwap(p, dd > 22); }
+      if (show && (p.human || p.cast) && (p.lodT = (p.lodT || 0) - dt) <= 0) { p.lodT = 0.5; lodSwap(p, dd > 22 && !(p.cast && LVS.Cast.phoneFar && LVS.Cast.phoneFar(p.cast))); }   // (📱 a far file instead: js/06c-cast.js)
       var shd = dd < 30;
       if (shd !== p.shd) { p.shd = shd; p.mesh.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) o.castShadow = shd; }); }
       if (p.human) {
