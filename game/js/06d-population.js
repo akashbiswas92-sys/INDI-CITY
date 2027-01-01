@@ -300,6 +300,7 @@ LVS.Population = (function () {
     if (!bySrc[key] && KINDS[k].cast) bySrc[key] = castSrc(KINDS[k].cast).then(function (src) {
       var d = LVS.Main.buildSavedRig(src);
       LVS.Main.fixLegWeights(d.rig, d.joints);
+      shareCastGeo(d.rig, KINDS[k].cast);
       d.rig.root.scale.setScalar(KINDS[k].h / 1.75);
       return { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d, cast: KINDS[k].cast };
     });
@@ -328,6 +329,23 @@ LVS.Population = (function () {
     var C = LVS.Cast, id = KINDS[k] && KINDS[k].cast;
     if (!id || kinds[k] || !C || !C.loadDef || C.srcOf(id) || (C.canBring && C.canBring(id))) return Promise.resolve();
     return Promise.resolve(C.loadDef(id)).then(function () {});
+  }
+  /* 📉 (G7) the people's rig of a 3D character keeps the cast rig's own geometry where it came out the same (points,
+     weights, triangles and the very same shape keys): one copy of them, and one picture of the keys on the card */
+  function shareCastGeo(rig, castId) {
+    var C = LVS.Cast, r = C && C.recs && C.recs[castId], cr = r && r.ped && r.ped.cust && r.ped.cust.rig, n = 0;
+    if (!cr && C && C.active && C.active() === castId) cr = st.player.rig;
+    if (!cr || !cr.skinnedMeshes || !rig.skinnedMeshes || cr.skinnedMeshes.length !== rig.skinnedMeshes.length) return 0;
+    var same = function (a, b) { if (!a || !b || a.array.length !== b.array.length) return !a && !b; var x = a.array, y = b.array; for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
+    rig.skinnedMeshes.forEach(function (m, i) {
+      var c = cr.skinnedMeshes[i], g = m.geometry, h = c && c.geometry;
+      if (!h || g === h || (m.userData.meshName || "") !== (c.userData.meshName || "")) return;
+      if (!["position", "normal", "uv", "skinIndex", "skinWeight"].every(function (k2) { return same(g.attributes[k2], h.attributes[k2]); }) || !same(g.index, h.index)) return;
+      var pm = g.morphAttributes.position || [], hm = h.morphAttributes.position || [];
+      if (pm.length !== hm.length || pm.some(function (a, k2) { return a.array !== hm[k2].array; })) return;
+      m.geometry = h; g.dispose(); n++;
+    });
+    return n;
   }
   function castSrc(castId) {
     var C = LVS.Cast, src0 = C && C.srcOf ? C.srcOf(castId) : null;
@@ -373,7 +391,7 @@ LVS.Population = (function () {
     root.traverse(function (o) {
       if (!o.isSkinnedMesh) return;
       if (o.userData.isCloth) r._cloth.push(o);
-      else if (!body || (o.material && o.material.name === "Skin")) body = o;
+      else if (!body || (o.material && o.material.name === "Skin" && !(LVS.Wardrobe.isPiece && LVS.Wardrobe.isPiece(o)))) body = o;   // (📱 never a piece of it)
     });
     if (body) {
       if (ownGeometry === "light") body.geometry = lightGeo(body.geometry);

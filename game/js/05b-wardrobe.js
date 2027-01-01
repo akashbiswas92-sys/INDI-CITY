@@ -215,9 +215,13 @@ LVS.Wardrobe = (function () {
     });
     return out;
   }
+  /* 📱 a piece of a body split by shape-key reach (a phone file, assets/people/n6/phone: its material is a copy of
+     "Skin" with userData.lvsPiece): never the body itself, always part of it (dressSource below) */
+  function isPiece(o) { var m = o && o.material; m = Array.isArray(m) ? m[0] : m; return !!(m && m.userData && m.userData.lvsPiece); }
   function bodyOf(rig) {
     var body = null, bs = -1, skin = null;
     skinMeshes(rig).forEach(function (o) {
+      if (isPiece(o)) return;
       if (!skin && o.material && o.material.name === "Skin") { var R = regionsOf(o); if (!R || R.leg >= minReg(R)) skin = o; }
       var s = bodyScore(o);
       if (s > bs || (s === bs && body && o.geometry.attributes.position.count > body.geometry.attributes.position.count)) { bs = s; body = o; }
@@ -232,9 +236,14 @@ LVS.Wardrobe = (function () {
      body (a separate face, anatomy pieces, …) are its satellites: hidden where the skin they lie on
      is hidden, so nothing pokes through. Hair, eyes, teeth, lashes and the like are never hidden. */
   function dressSource(rig, body) {
-    var R0 = regionsOf(body), m0 = R0 ? minReg(R0) : 0, need = R0 ? { trunk: R0.trunk < m0, arm: R0.arm < m0, leg: R0.leg < m0 } : {};
+    var R0 = regionsOf(body);
+    // 📱 a body in pieces: what it covers is what all its pieces cover (else a satellite such as the groin would join the body)
+    if (R0) skinMeshes(rig).forEach(function (o) { if (o === body || o.skeleton !== body.skeleton || !isPiece(o)) return; var R = regionsOf(o); if (!R) return;
+      if (R0 === regionsOf(body)) R0 = Object.assign({}, R0); ["n", "trunk", "head", "arm", "leg"].forEach(function (k) { R0[k] += R[k]; }); });
+    var m0 = R0 ? minReg(R0) : 0, need = R0 ? { trunk: R0.trunk < m0, arm: R0.arm < m0, leg: R0.leg < m0 } : {};
     var parts = [body], sats = [];
     skinMeshes(rig).forEach(function (o) {
+      if (o !== body && o.skeleton === body.skeleton && isPiece(o)) { parts.push(o); return; }     // 📱 the body's own pieces: one body
       if (o === body || o.skeleton !== body.skeleton || NOT_BODY.test(mnameOf(o))) return;
       var R = regionsOf(o); if (!R) return;
       // hair under a plain name: on the head bone, or cut-out strands (alpha mask) — never hidden
@@ -1384,5 +1393,5 @@ LVS.Wardrobe = (function () {
 
   var INT = { shellPiece: shellPiece, topField: topField, addCloth: addCloth };    // for js/05i-saree.js
 
-  return { OUTFITS: OUTFITS, dress: dress, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
+  return { OUTFITS: OUTFITS, dress: dress, paintNails: paintNails, setLook: setLook, tintGarment: tintGarment, patchBodyMaterial: patchBodyMaterial, removeCloth: removeCloth, bodyOf: bodyOf, isPiece: isPiece, dressSource: dressSource, regionsOf: regionsOf, shapePiece: shapePiece, hasXf: hasXf, mapBody: mapBody };
 })();
