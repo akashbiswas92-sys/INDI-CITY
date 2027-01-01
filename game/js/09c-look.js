@@ -1428,6 +1428,21 @@ LVS.Look = (function () {
     });
     return n;
   }
+  /* 📱 (js/06d-population.js G8) the shapes made for meshes nobody wears any more (a near or far file let go) */
+  function dropCrowdGeos(uuids) {
+    var n = 0;
+    Object.keys(VARIANTS).forEach(function (k) {
+      var VR = VARIANTS[k];
+      if (VR.ctx && VR.ctx.rig && !VR.ctx.rig.root.parent) VR.ctx.rig = null;         // (the rig it was measured on: not kept alive)
+      uuids.forEach(function (u) {
+        var g = VR.geos[u]; if (!g) return;
+        delete VR.geos[u];
+        Object.keys(VR.prints).forEach(function (p) { if (g.attributes && VR.prints[p].pos === g.attributes.position) delete VR.prints[p]; });
+        if (g.userData && g.userData.lookOwn) { g.dispose(); n++; }        // (the mesh as made goes with it: what it shares with it may go from the card too)
+      });
+    });
+    return n;
+  }
   // back to the body as made (the people's looks turned off)
   function crowdPlain(rig) {
     JOBS = JOBS.filter(function (j) { return j.rig !== rig; });
@@ -1799,7 +1814,7 @@ LVS.Look = (function () {
     init: init, update: update, toggle: toggle, isOpen: function () { return open; },
     crowd: crowd, joints: mapJoints, applyTo: applyTo,
     // 👪 js/06y-citizens.js: everyone's look again (their group's 🎲 changed), unused shapes freed, normal heights for a child's age
-    crowdChanged: function () { gen++; }, gcCrowd: gcCrowd, crowdJobs: function () { return JOBS.length; }, variantCount: function () { return Object.keys(VARIANTS).length; },
+    crowdChanged: function () { gen++; }, gcCrowd: gcCrowd, dropCrowdGeos: dropCrowdGeos, crowdJobs: function () { return JOBS.length; }, variantCount: function () { return Object.keys(VARIANTS).length; },
     kidHeight: function (age) { return KIDS.kidHeight(age); } /* 🛡 js/00c-children.js */, TONES: TONES, HAIRS: HAIRS, EYES: EYES, SL: SL,
     saved: saved, save: setSaved, KEY: KEY,
     _test: {

@@ -46,8 +46,12 @@ LVS.Population = (function () {
   // when asked, is brought in for them: js/06c-cast.js bring), then everyone free changes into it
   function castThere(c) { var C = LVS.Cast; return !!(C && ((C.srcOf && C.srcOf(c)) || (C.canBring && C.canBring(c)))); }
   function wantCast(f) {
-    if (kinds[f] || castWait[f] || !ready) return;
-    var K = KINDS[f]; if (!K || !K.cast || !castThere(K.cast)) return;
+    if (nearK(f) || castWait[f] || !ready) return;
+    var K = KINDS[f]; if (!K || !K.cast) return;
+    if (!castThere(K.cast)) {          // 📱 (G8) it wears its far file: they can too (G8 below)
+      if (!kinds[f] && !farWait[f] && farOk(f) && LVS.Cast.farReady(K.cast)) loadKind(f).then(function () { residents.forEach(refit); }, function () {});
+      return;
+    }
     castWait[f] = true;
     setTimeout(function () {
       loadKind(f).then(function () { residents.forEach(refit); })
@@ -106,13 +110,13 @@ LVS.Population = (function () {
      graphics card. They change into it again once 👥 Cast has room for it (wantCast, refit). */
   var away = {};
   function castForms(castId) { return Object.keys(KINDS).filter(function (f) { return KINDS[f].cast === castId; }); }
-  function castHeld(castId) { return castForms(castId).some(function (f) { return !!kinds[f]; }); }       // (made: not just asked for)
+  function castHeld(castId) { return castForms(castId).some(function (f) { return !!nearK(f); }); }       // (made: not just asked for; 📱 its far file alone doesn't hold it)
   function castSeen(castId) { var F = castForms(castId); return F.length > 0 && everyone().some(function (R) { return F.indexOf(R.form) >= 0 && inSight(R); }); }
   // → true once all of it has gone (else it is asked again: js/06c-cast.js trim)
   function letGoCast(castId) {
-    var F = castForms(castId).filter(function (f) { return kinds[f] || castWait[f] || bySrc[srcOf(f)]; });
+    var F = castForms(castId).filter(function (f) { return kinds[f] || castWait[f] || bySrc[srcOf(f)] || farWait[f]; });
     if (!F.length) return true;
-    if (F.some(function (f) { return !kinds[f]; })) return false;            // (still on its way)
+    if (F.some(function (f) { return !kinds[f] || (castWait[f] && !nearK(f)) || farWait[f]; })) return false;            // (still on its way)
     F.forEach(function (f) { away[f] = true; });
     var wearing = function (R) { return F.indexOf(R.form) >= 0; };
     everyone().forEach(function (R) {
@@ -126,11 +130,87 @@ LVS.Population = (function () {
     if (everyone().some(wearing)) return false;
     var roots = [], key = srcOf(F[0]);
     Object.keys(templates).forEach(function (k) { if (k.indexOf(key + ":") === 0) { roots.push(templates[k].root); delete templates[k]; } });
-    F.forEach(function (f) { var K = kinds[f]; if (K && roots.indexOf(K.src) < 0) roots.push(K.rig.root, K.src); delete kinds[f]; delete castWait[f]; delete away[f]; });
+    F.forEach(function (f) { [kinds[f], farK[f]].forEach(function (K) { if (K && roots.indexOf(K.src) < 0) roots.push(K.rig.root, K.src); }); delete kinds[f]; delete farK[f]; delete castWait[f]; delete away[f]; });
     delete bySrc[key];
     roots.forEach(function (o) { LVS.Character.disposeObject(o); });
     if (LVS.Look && LVS.Look.gcCrowd && !(LVS.Citizens && LVS.Citizens.isOpen && LVS.Citizens.isOpen())) try { LVS.Look.gcCrowd(); } catch (e) {}   // (their faces of their own too)
     return true;
+  }
+  /* ---------------- 📱 (G8) a 3D character's far file for the people far away ----------------
+     With 📱 Memory saver on, the people in the body of one of the six grown-ups (js/06c-cast.js def.far) wear its
+     far file beyond 22 m (after 3 s there) and its near one again within 16 m, as the character itself does.
+     The far body is made once it lets the near one go: none of them wants the near one and the character is
+     far too (when it wears its far file already, they share it, and can change into it before any near one).
+     The near body goes once nobody wears or wants it, so the character can go far in turn (js/06c-cast.js
+     canFar); when one of them comes close the character comes near first, then their near body. Both are
+     kept only while some are close and some far. The same person either way: build, colours, clothes. */
+  var farK = {}, farWait = {}, lvT = 0, FAR_AT = 22, NEAR_AT = 16;
+  function nearK(f) { var K = kinds[f]; return K && !K.far ? K : null; }
+  function farOk(f) { var K = KINDS[f], C = LVS.Cast; return !!(K && K.cast && C && C.phoneFar && C.phoneFar(K.cast)); }
+  function lvDist(R) { var c = st.focus || st.player; return Math.hypot(R.x - c.x, R.z - c.z); }
+  function wearers(f) { return everyone().filter(function (R) { return R.form === f && R.root && R.rig; }); }
+  // one of them wants its near body (js/06c-cast.js: then it doesn't go far)
+  function castNear(castId) { var F = castForms(castId).filter(farOk); return F.length > 0 && everyone().some(function (R) { return R.root && R.lvFar === false && F.indexOf(R.form) >= 0; }); }
+  // its far file, for js/06c-cast.js swapTo: the one they wear
+  function farSrc(castId) { var f = castForms(castId).filter(function (k) { return farK[k]; })[0]; return f ? copySrc(farK[f].src, castId) : null; }
+  function loadFar(f) {
+    var c = KINDS[f].cast;
+    return (farWait[f] = LVS.Cast.farSrc(c).then(function (src0) {
+      var src = copySrc(src0, c), d = LVS.Main.buildSavedRig(src);
+      LVS.Main.fixLegWeights(d.rig, d.joints);
+      var n = shareCastGeo(d.rig, c);
+      d.rig.root.scale.setScalar(KINDS[f].h / 1.75);
+      d.rig._lvsFar = true;                             // (and every copy of it: cloneRig)
+      if (away[f] || !farOk(f)) { LVS.Character.disposeObject(d.rig.root); LVS.Character.disposeObject(src); return; }   // (let go meanwhile)
+      farK[f] = { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d, cast: c, far: true, shared: n };
+      if (!kinds[f]) kinds[f] = farK[f];                 // (the far one alone: they change into it, and the near one comes when one of them is close)
+    }).catch(function (e) { if (window.console) console.warn("Population: " + f + " far file:", e && e.message ? e.message : e); })
+      .then(function () { delete farWait[f]; }));
+  }
+  // one level of a body let go (nobody wears it): its rig, model and dressed copies, and the shapes made for them
+  function dropLevel(f, far) {
+    var K = far ? farK[f] : nearK(f), pre = srcOf(f) + ":" + KINDS[f].kind + ":", roots = [K.rig.root, K.src], geos = [];
+    if (Object.keys(kinds).some(function (k) { return k !== f && kinds[k] === K; })) return;       // (another body made from the same files wears it)
+    Object.keys(templates).forEach(function (k) { if (k.indexOf(pre) === 0 && /:far$/.test(k) === far) { roots.push(templates[k].root); delete templates[k]; } });
+    if (far) delete farK[f]; else { kinds[f] = farK[f]; delete bySrc[srcOf(f)]; }
+    roots.forEach(function (o) { o.traverse(function (m) { if (m.isMesh && m.geometry) geos.push(m.geometry.uuid); }); });
+    if (LVS.Look && LVS.Look.dropCrowdGeos) try { LVS.Look.dropCrowdGeos(geos); } catch (e) {}
+    roots.forEach(function (o) { LVS.Character.disposeObject(o); });
+  }
+  // the same person in the other file, where they are (their look, build and colours: embody)
+  function swapLevel(R) {
+    if (R.loc) { if (!inSight(R)) R.loc.rebody(R, true); return; }         // (the people of the real places: drawn again by js/06de-localsdraw.js)
+    var q = queue.indexOf(R), S = []; if (q >= 0) queue.splice(q, 1);
+    if (R.root.parent) R.root.parent.remove(R.root);
+    R.root.traverse(function (o) { if (o.isSkinnedMesh && o.skeleton && S.indexOf(o.skeleton) < 0) S.push(o.skeleton); });
+    S.forEach(function (k) { k.dispose(); });                               // (its own bones' picture on the card)
+    if (R.faceParts) { R.faceParts.g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); R.faceParts = null; }   // (made again on the new one: js/06e-talk.js)
+    R.root = null; R.rig = null; R.meshes = null;
+    embody(R);
+  }
+  // every 0.5 s: who wears which file
+  function levels() {
+    var by = {}, swaps = 0;
+    Object.keys(farK).forEach(function (f) { by[f] = { n: 0, near: 0, far: 0, want: 0 }; });
+    everyone().forEach(function (R) {
+      var f = R.form; if (!f || !R.root || !R.rig || R.played || !farOk(f)) return;
+      var d = lvDist(R), far = !!R.rig._lvsFar, B = by[f] || (by[f] = { n: 0, near: 0, far: 0, want: 0 });
+      if (R.lvFar === undefined) R.lvFar = far;
+      if (!R.lvFar) { R.lvT = d > FAR_AT ? (R.lvT || 0) + 0.5 : 0; if (R.lvT >= 3) { R.lvT = 0; R.lvFar = true; } }
+      else if (d < NEAR_AT) { R.lvFar = false; R.lvT = 0; }
+      if (R.lvFar !== far && swaps < 3 && (R.lvFar ? farK[f] : nearK(f)) && freeToRefit(R) && !R.talk && !R.ctl && !R.gest) { swaps++; swapLevel(R); far = !!(R.rig && R.rig._lvsFar); }   // (a few a time: no stutter)
+      B.n++; if (far) B.far++; else B.near++;
+      if (!R.lvFar) B.want++;
+    });
+    var open = LVS.Citizens && LVS.Citizens.isOpen && LVS.Citizens.isOpen();
+    Object.keys(by).forEach(function (f) {
+      var B = by[f];
+      if (B.want && !nearK(f)) wantCast(f);                                  // (the character comes near first: js/06c-cast.js canFar)
+      else if (B.n && !B.want && !farK[f] && !farWait[f] && nearK(f) && LVS.Cast.farReady(KINDS[f].cast)) loadFar(f);
+      if (open || !farK[f] || !nearK(f) || castWait[f]) return;
+      if (!B.near && !B.want) dropLevel(f, false);
+      else if (!B.far && B.n === B.want && wearers(f).length === B.n) dropLevel(f, true);
+    });
   }
   /* once the bodies of js/06a-bodies.js have loaded (one at a time, after the
      defaults), everyone who should wear one and is free changes into it */
@@ -294,15 +374,18 @@ LVS.Population = (function () {
   var bySrc = {};
   function srcOf(k) { return KINDS[k].file + "|" + (KINDS[k].parts || []).join("|"); }
   function loadKind(k) {
-    if (kinds[k]) return Promise.resolve(kinds[k]);
+    if (nearK(k)) return Promise.resolve(kinds[k]);
+    var C = LVS.Cast, c = KINDS[k].cast;
+    if (c && C && C.srcOf && !C.srcOf(c) && farOk(k) && C.farReady(c))          // 📱 (G8) it wears its far file: so do they, for now
+      return kinds[k] ? Promise.resolve(kinds[k]) : (farWait[k] || loadFar(k)).then(function () { if (!kinds[k]) throw new Error("3D character " + c + " isn't loaded"); return kinds[k]; });
     var key = srcOf(k);
-    if (KINDS[k].cast && !kinds[k]) { var cb = LVS.Bodies.castForm(KINDS[k].cast, KINDS[k].kind); if (cb) { KINDS[k].h = cb.h; KINDS[k].ownClothes = !cb.bare; } }   // (its height and clothes as 👥 Cast has them now)
+    if (KINDS[k].cast && !nearK(k)) { var cb = LVS.Bodies.castForm(KINDS[k].cast, KINDS[k].kind); if (cb) { KINDS[k].h = cb.h; KINDS[k].ownClothes = !cb.bare; } }   // (its height and clothes as 👥 Cast has them now)
     if (!bySrc[key] && KINDS[k].cast) bySrc[key] = castSrc(KINDS[k].cast).then(function (src) {
       var d = LVS.Main.buildSavedRig(src);
       LVS.Main.fixLegWeights(d.rig, d.joints);
-      shareCastGeo(d.rig, KINDS[k].cast);
+      var n = shareCastGeo(d.rig, KINDS[k].cast);
       d.rig.root.scale.setScalar(KINDS[k].h / 1.75);
-      return { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d, cast: KINDS[k].cast };
+      return { src: src, rig: d.rig, joints: d.joints, restPose: d.restPose || {}, d: d, cast: KINDS[k].cast, shared: n };
     });
     if (!bySrc[key]) bySrc[key] = (KINDS[k].parts
       ? LVS.Character.loadParts(base() + BASE + KINDS[k].file, KINDS[k].parts.map(function (u) { return base() + BASE + u; }))
@@ -338,7 +421,7 @@ LVS.Population = (function () {
     if (!cr || !cr.skinnedMeshes || !rig.skinnedMeshes || cr.skinnedMeshes.length !== rig.skinnedMeshes.length) return 0;
     var same = function (a, b) { if (!a || !b || a.array.length !== b.array.length) return !a && !b; var x = a.array, y = b.array; for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
     rig.skinnedMeshes.forEach(function (m, i) {
-      var c = cr.skinnedMeshes[i], g = m.geometry, h = c && c.geometry;
+      var c = cr.skinnedMeshes[i], g = m.geometry, h = c && ((c.userData.lookOrig && c.userData.lookOrig.geo) || c.geometry);   // (📱 its mesh as made, under a look put on it)
       if (!h || g === h || (m.userData.meshName || "") !== (c.userData.meshName || "")) return;
       if (!["position", "normal", "uv", "skinIndex", "skinWeight"].every(function (k2) { return same(g.attributes[k2], h.attributes[k2]); }) || !same(g.index, h.index)) return;
       var pm = g.morphAttributes.position || [], hm = h.morphAttributes.position || [];
@@ -351,12 +434,15 @@ LVS.Population = (function () {
     var C = LVS.Cast, src0 = C && C.srcOf ? C.srcOf(castId) : null;
     if (!src0 && C && C.canBring && C.canBring(castId)) return C.bring(castId).then(function () { if (!C.srcOf(castId)) throw new Error("3D character " + castId + " isn't loaded"); return castSrc(castId); });   // 👪 one of the game's own, first (js/06c-cast.js)
     if (!src0) return Promise.reject(new Error("3D character " + castId + " isn't loaded"));
+    return Promise.resolve(copySrc(src0, castId));
+  }
+  function copySrc(src0, castId) {
     var ud = src0.userData; src0.userData = {};
     var src = src0.clone(true);
     src0.userData = ud;
     src.userData = Object.assign({}, ud, { charId: castId });
     src.traverse(function (o) { if (o.isMesh && o.userData.lookOrig) o.geometry = o.userData.lookOrig.geo; });   // (the model as made, not a look put on it)
-    return Promise.resolve(src);
+    return src;
   }
   /* a copy of a rig: own skeleton (one for all its meshes), shared meshes.
      ownGeometry: the body gets a geometry of its own (an outfit's template: it hides the skin under
@@ -403,11 +489,12 @@ LVS.Population = (function () {
     return r;
   }
 
-  function tkey(k, oi) { return srcOf(k) + ":" + KINDS[k].kind + ":" + (KINDS[k].ownClothes ? 0 : oi); }      // bodies that share files share their dressed copies too
-  function template(k, oi) {
-    var key = tkey(k, oi);
+  // bodies that share files share their dressed copies too (📱 far: from its far file, G8 below)
+  function tkey(k, oi, far) { return srcOf(k) + ":" + KINDS[k].kind + ":" + (KINDS[k].ownClothes ? 0 : oi) + (far || (kinds[k] && kinds[k].far) ? ":far" : ""); }
+  function template(k, oi, far) {
+    var key = tkey(k, oi, far);
     if (templates[key]) return templates[key];
-    var K = kinds[k];
+    var K = far || kinds[k].far ? farK[k] : kinds[k];
     if (KINDS[k].ownClothes) { templates[key] = cloneRig(K.rig, false); templates[key].ankOffL = null; return templates[key]; }   // 👪 dressed as it came
     var t = cloneRig(K.rig, KINDS[k].ownBody ? "light" : true);
     LVS.Wardrobe.dress(t, K.joints, OUT[k][oi]);
@@ -566,8 +653,8 @@ LVS.Population = (function () {
   }
 
   /* one person's visible body: a copy of the template in their own colours */
-  function bodyRig(kind, oi, seed, skin, grey) {
-    var t = template(kind, oi), rig = cloneRig(t, false), r = seeded(seed * 31 + 7);
+  function bodyRig(kind, oi, seed, skin, grey, far) {
+    var t = template(kind, oi, far), rig = cloneRig(t, false), r = seeded(seed * 31 + 7);
     var outfit = OUT[kind][oi], chosen = {};
     var covered = outfit.pieces.some(function (pc) { return pc.kind === "bottom" || pc.kind === "skirt" || pc.kind === "sash" || pc.kind === "saree"; });
     rig.root.traverse(function (o) {
@@ -592,7 +679,9 @@ LVS.Population = (function () {
   function embody(R) {
     if (LVS.Ages) LVS.Ages.prep(R);                     // middle-aged and elders: build and pace (js/06q-ages.js)
     if (LVS.Citizens) LVS.Citizens.prep(R, formOf(R));  // 👪 their height from their group's 🎲 ranges (js/06y-citizens.js)
-    var rig = bodyRig(formOf(R), R.outfit, R.seed, R.skin, R.grey);
+    var f = formOf(R);
+    if (farK[f] && R.lvFar === undefined) R.lvFar = lvDist(R) > FAR_AT;        // 📱 (G8) near or far file by where they are
+    var rig = bodyRig(f, R.outfit, R.seed, R.skin, R.grey, !!(farK[f] && (R.lvFar || !nearK(f))));
     var s = KINDS[formOf(R)].h / 1.75 * R.height;
     rig.root.scale.set(s * R.build, s, s * R.build);
     rig.root.position.set(R.x, R.y, R.z);
@@ -1698,6 +1787,7 @@ LVS.Population = (function () {
     projM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projM);
     for (var q = 0; q < 2 && queue.length; q++) { try { embody(queue.shift()); } catch (e) { if (window.console) console.warn("Population:", e.message); } }
+    if ((lvT += dt) > 0.5) { lvT = 0; try { levels(); } catch (e) { if (window.console) console.warn("Population: levels", e.message); } }    // 📱 (G8)
     thinkT += dt;
     var think = false;
     if (thinkT > 0.25) { thinkT = 0; think = true; }
@@ -1986,5 +2076,11 @@ LVS.Population = (function () {
     refit: refit,           // into the body for their age now, if free (js/06a-bodies.js)
     bodyName: function (R) { var f = R && (R.form || R.kind); var b = f && LVS.Bodies.get(f); return b ? b.name : f ? "default " + f : ""; },
     approachPath: approachPath, clock: clock, addPerson: addPerson, removePerson: removePerson, addFamily: addFamily, movePerson: movePerson, rebody: rebody, freeHomes: freeHomes, visitSpot: visitSpot, gameNow: gameNow, _begin: begin, _release: release, _wanted: wanted, _streetPath: streetPath, _kinds: kinds, _templates: templates, OUTFITS: OUT,
-    castHeld: castHeld, castSeen: castSeen, letGoCast: letGoCast };     // 📉 (js/06c-cast.js)
+    castHeld: castHeld, castSeen: castSeen, letGoCast: letGoCast,     // 📉 (js/06c-cast.js)
+    // 📱 (G8) its far file for the people far away (js/06c-cast.js), and who wears which (tests)
+    castNear: castNear, farSrc: farSrc, lvTick: levels, lvStats: function () {
+      var out = {}; Object.keys(KINDS).filter(function (f) { return KINDS[f].cast && (kinds[f] || farK[f]); }).forEach(function (f) {
+        var W = wearers(f); out[f] = { near: !!nearK(f), far: !!farK[f], shared: [nearK(f) ? nearK(f).shared : null, farK[f] ? farK[f].shared : null], farWait: !!farWait[f], castWait: !!castWait[f],
+          wear: W.map(function (R) { return { id: R.id, d: +lvDist(R).toFixed(1), far: !!R.rig._lvsFar, want: R.lvFar === undefined ? null : R.lvFar ? "far" : "near", loc: !!R.loc, vis: !!R.root.visible }; }) }; });
+      return out; } };
 })();
