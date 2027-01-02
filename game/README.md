@@ -1660,6 +1660,18 @@ couple.
   the skin in under the clothes); the game keeps a file's resting keys on
   when nothing else sets them (`keyRest`, `js/05-character.js`; never the
   fix-up keys of `js/08e-correctives.js`).
+- **🧍 Bare body** (`js/06cb-n6bare.js`, the 🧍 button on each of the six in
+  👥 Cast; off at first, saved per character in `lvs-cast-bare-<id>`): on,
+  the character takes off its own clothes, shoes and jewellery (their parts
+  by exact name; the body, eyes, teeth, tongue, nails, eyelids, lips, brows,
+  hair, beard and Pagri's pagri and Kurta's topi stay) and the wardrobe
+  dresses it like Naina and the Male (👗 Outfit; the men get the Male's
+  outfits). **Own clothes** is one of its outfits: its own parts back as they
+  came. Bare, `Outfit_Fit` is 0; in its own clothes, at its rest. Only the
+  character itself (played, roaming, a resident in it, 📱 near and far
+  files alike): the city's people in its body keep its own clothes and
+  colours. 🛡 A child never lives in a bare body of these six, and it isn't
+  made bare while a child lives in it (`tests/n6bare.test.cjs`).
 - **🎨 Their clothes in other colours** (`js/06df-n6colours.js`): the city's
   people in one of these six bodies wear their garments in colours of their
   own (the pictures in `assets/people/n6/colours`, only the ≤ 1024 px set, at

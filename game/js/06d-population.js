@@ -495,6 +495,7 @@ LVS.Population = (function () {
     var src = src0.clone(true);
     src0.userData = ud;
     src.userData = Object.assign({}, ud, { charId: castId });
+    if (LVS.N6Bare) LVS.N6Bare.unmark(src.userData);      // 🧍 (the character bare: its people keep its own clothes, js/06cb-n6bare.js)
     src.traverse(function (o) { if (o.isMesh && o.userData.lookOrig) o.geometry = o.userData.lookOrig.geo; });   // (the model as made, not a look put on it)
     return src;
   }
@@ -805,7 +806,8 @@ LVS.Population = (function () {
     var src = K.src.clone(true);                    // shares the geometry
     K.src.userData = ud;
     var s = KINDS[formOf(R)].h / 1.75 * R.height;
-    src.userData = Object.assign({}, ud, { charId: id, baseBody: true, defaultOutfit: OUT[R.kind][R.outfit].name,
+    var ud2 = Object.assign({}, ud); if (LVS.N6Bare) LVS.N6Bare.unmark(ud2);     // (🧍 nothing of a character's bare setting: js/06cb-n6bare.js)
+    src.userData = Object.assign(ud2, { charId: id, baseBody: true, defaultOutfit: OUT[R.kind][R.outfit].name,
       heroScale: s, heroBuild: R.build, residentId: R.id, bodyKind: formOf(R) });
     src.userData.onPrep = function (rig) {
       rig.root.traverse(function (o) {

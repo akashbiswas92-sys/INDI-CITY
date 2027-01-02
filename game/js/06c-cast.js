@@ -410,9 +410,11 @@ LVS.Cast = (function () {
   }
   function buildRec(def, src) {
     prepSrc(def, src);
+    if (LVS.N6Bare) LVS.N6Bare.mark(src, def);      // 🧍 the six: bare, the wardrobe dresses them (js/06cb-n6bare.js; only the character: not in prepSrc)
     // the character's saved Rig Studio settings, or its own skeleton, or a fresh auto-rig
     var d = LVS.Main.buildSavedRig(src), rig = d.rig;
     rig._castDef = def;              // 🥻 whose body it is while it is dressed, before it joins the cast (js/00c-children.js sareeGrownUp)
+    if (src.userData.n6Bare) rig._n6Bare = src.userData.n6Bare;     // 🧍 (its own parts off under the wardrobe's clothes: js/05b-wardrobe.js)
     LVS.Main.prepCustomRig(rig, d.joints, src);
     rig._charId = def.id;
     if (def.nails && LVS.Wardrobe.paintNails) LVS.Wardrobe.paintNails(rig);     // red polish on her toe and finger nails
@@ -430,6 +432,7 @@ LVS.Cast = (function () {
       var snap = buildRec(def, src), old = q.cust, a = old.rig.skinnedMeshes || [], b = snap.rig.skinnedMeshes || [];
       var nShared = P && P.shareInto ? P.shareInto(def.id, snap.rig, level) : 0;
       if (a.length === b.length) b.forEach(function (m, i) { if ((m.userData.meshName || "") === (a[i].userData.meshName || "")) m.visible = a[i].visible; });
+      if (snap.rig._n6Bare && LVS.N6Bare) LVS.N6Bare.sync(snap.rig);     // 🧍 bare in either file: the same parts off, Outfit_Fit 0 (js/06cb-n6bare.js)
       if (old.rig._lkLook) snap.rig._lkLook = old.rig._lkLook;
       var x = q.x, z = q.z, yaw = q.mesh ? q.mesh.rotation.y : 0, vis = q.mesh ? q.mesh.visible : true;
       if (q.mesh && q.mesh.parent) q.mesh.parent.remove(q.mesh);
@@ -900,12 +903,47 @@ LVS.Cast = (function () {
     p.humanRig = null; R.playClips = null;
     LVS.Main.playerChanged();
   }
+  /* 🧍 the six grown-ups, bare (js/06cb-n6bare.js): 🛡 a child never lives in such a body (js/00c-children.js
+     childPerson, the careful check), and it isn't made bare while a child lives in it */
+  function kidBare(R, id) { return !!(R && LVS.N6Bare && LVS.N6Bare.on(id) && LVS.Children.childPerson(R)); }
+  // its bodies now: the one roaming, the one you play, the one a resident lives in
+  function snapsOf(id) {
+    var r = recs[id], out = []; if (!r) return out;
+    var add = function (s) { if (s && s.rig && s.customSrc && out.indexOf(s) < 0) out.push(s); };
+    if (r.ped && r.ped.cust) add(r.ped.cust);
+    if (id === active && !st.player.resident && st.player.rig && st.player.customSrc) add(snapshot(st.player));
+    if (r.inResident && r.inResident.body) add(r.inResident.body);
+    return out;
+  }
+  function setBare(id, v) {
+    var N = LVS.N6Bare, r = recs[id], def = r ? r.def : DEFS.filter(function (d) { return d.id === id; })[0];
+    if (!N || !def || !N.known(id)) return false;
+    if (v && r && r.inResident && LVS.Children.childPerson(r.inResident)) { toast("🛡 A child lives in " + def.name + "'s body: it stays dressed", 2600); return false; }
+    if (!N.save(id, !!v)) return false;
+    snapsOf(id).forEach(function (s) {
+      N.mark(s.customSrc, def);
+      if (v) {
+        s.rig._n6Bare = id;
+        var o = LVS.Main.currentOutfit(s.customSrc);
+        try { if (o) LVS.Wardrobe.dress(s.rig, s.joints, o); else LVS.Wardrobe.removeCloth(s.rig); } catch (e) { if (window.console) console.warn("🧍 " + def.name + ":", e.message); }
+      } else {
+        N.clear(s.rig);
+        var o2 = LVS.Main.currentOutfit(s.customSrc);       // (as before: its own clothes, or the outfit put on over them)
+        try { if (o2) LVS.Wardrobe.dress(s.rig, s.joints, o2); else LVS.Wardrobe.removeCloth(s.rig); } catch (e) { if (window.console) console.warn("🧍 " + def.name + ":", e.message); }
+      }
+    });
+    if (LVS.Main.playerChanged && id === active && !st.player.resident) LVS.Main.playerChanged();
+    renderPanel();
+    toast(v ? "🧍 " + def.name + ": bare body, the wardrobe dresses them" : "🧍 " + def.name + ": in their own clothes again", 2200);
+    return true;
+  }
   /* Swap from the picker: any 3D character. The one you play: you go on
      as the resident, in that body. One living in another resident: it
      moves over. */
   function swapFromPicker(R, id) {
     var p = st.player, rec = recs[id]; if (!R || !rec) return false;
     if (rec.inResident === R) return true;
+    if (kidBare(R, id)) { toast("🛡 A child doesn't live in " + rec.name + "'s bare body", 2400); return false; }
     if (id === active && !p.resident) {
       return after(playResident(R, true), function (ok) { return ok ? swap(R, id) : false; });
     }
@@ -915,6 +953,7 @@ LVS.Cast = (function () {
   function swap(R, id, restoring) {
     var rec = recs[id], P = LVS.Population;
     if (!R || !rec || !P) return false;
+    if (kidBare(R, id)) { if (!restoring) toast("🛡 A child doesn't live in " + rec.name + "'s bare body", 2400); return false; }
     if (!rec.ped || rec.ped.off || !rec.ped.cust) { toast(rec.name + " isn't free right now"); return false; }
     if (R.loc && !R.root) { if (!restoring) toast(R.first + " isn't here in person yet: 👁 Watch or 🎮 Play them first", 2600); return false; }
     if (R.bodyOf) unswap(R, true);
@@ -1370,6 +1409,12 @@ LVS.Cast = (function () {
   /* ---------------- the panel ---------------- */
   var BTN = "padding:5px 10px;border-radius:13px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#fff;font:600 12px system-ui;cursor:pointer;";
   var openRes = null, swapPick = false, fileInp = null, asOpen = null, asAll = false;
+  // 🧍 the six: bare body on / off (js/06cb-n6bare.js)
+  function bareBtn(id) {
+    var N = LVS.N6Bare; if (!N || !N.known(id)) return "";
+    var on = N.on(id);
+    return '<button type="button" data-c="bare" data-id="' + id + '" aria-pressed="' + on + '" title="Bare body: the wardrobe dresses them (' + (on ? "on" : "off") + ')" style="' + BTN + 'margin-right:4px' + (on ? ';border-color:#5ce1ff;background:rgba(56,224,255,.22)' : '') + '">🧍' + (on ? "✓" : "") + '</button>';
+  }
   function asAllView() {
     return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">🎞 Everyone\'s animations</b>' +
       '<button type="button" data-c="as-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">✕</button></div>' +
@@ -1437,6 +1482,7 @@ LVS.Cast = (function () {
     if (c === "mv-go") { moveIn(); return; }
     if (c === "inv" && LVS.Inventory) { var isrc = srcOf(b.dataset.id); if (isrc) LVS.Inventory.open(LVS.Inventory.charId(isrc, null)); return; }
     if (c === "anims") { animFor = b.dataset.id; animMap = null; animPad = null; renderPanel(); return; }
+    if (c === "bare" && LVS.N6Bare) { setBare(b.dataset.id, !LVS.N6Bare.on(b.dataset.id)); return; }
     if (c === "retry") { var dd = DEFS.filter(function (x) { return x.id === b.dataset.id; })[0]; if (dd) tryLoad(dd, true); return; }
     if (c === "rm") { if (confirm("Remove " + recs[b.dataset.id].name + " from the city?")) removeCharacter(b.dataset.id); return; }
     var shut = function (ok) { if (ok) panel.style.display = "none"; };
@@ -1499,6 +1545,7 @@ LVS.Cast = (function () {
         '<span style="min-width:0"><b>' + esc(r.name) + '</b> <span style="opacity:.6;font-size:11px">' + where + (na && na.clips.length ? " · 🎞 " + na.clips.length : "") + '</span></span><span style="white-space:nowrap">' +
         '<button type="button" data-c="anims" data-id="' + id + '" title="Animations" style="' + BTN + 'margin-right:4px">🎞' + (LVS.AnimSet && LVS.AnimSet.count("cast:" + id) ? "•" : "") + '</button>' +
         (LVS.Inventory ? '<button type="button" data-c="inv" data-id="' + id + '" title="🎒 Inventory: clothes, shoes, hair, accessories" style="' + BTN + 'margin-right:4px">🎒</button>' : '') +
+        bareBtn(id) +
         (r.added && !me ? '<button type="button" data-c="rm" data-id="' + id + '" title="Remove" style="' + BTN + 'margin-right:4px">🗑</button>' : '') +
         (!me && !r.inResident && LVS.Society && POP() ? '<button type="button" data-c="movein" data-id="' + id + '" title="Move into the city: a home, a family, a job" style="' + BTN + 'margin-right:4px">🏠</button>' : '') +
         (me ? '<span style="color:#5ce1ff;font-weight:700">Playing</span>'
@@ -1512,7 +1559,7 @@ LVS.Cast = (function () {
         h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">' +
           '<span style="min-width:0"><b>' + def.name + '</b> <span style="opacity:.6;font-size:11px">' + (def.note ? esc(def.note) + " · own clothes · full rig · face keys · " + def.mb + " MB"
             : "full rig · 75 moves · face keys · hair: bald, bun, ponytail, open (💇 Hair Studio)") + '</span></span>' +
-          '<button type="button" data-c="retry" data-id="' + def.id + '" style="' + BTN + '">Load</button></div>';
+          '<span style="white-space:nowrap">' + bareBtn(def.id) + '<button type="button" data-c="retry" data-id="' + def.id + '" style="' + BTN + '">Load</button></span></div>';
         return;
       }
       h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">' +
@@ -1633,7 +1680,7 @@ LVS.Cast = (function () {
     // 📉 the big ones loaded when asked (📱 Memory saver): which are in memory, how many may be, let one go
     bigOnes: bigOnes, keepMax: keepMax, letGo: letGo,
     // 📱 phone files: is a far file used for it (no makeLod), its files for the city's people (G8), the counts, set a level by hand (tests)
-    phoneFar: phoneFar, phoneOn: phoneOn, nearSrc: function (id, d) { return levelFile(id, "near", d); }, farSrc: function (id) { return levelFile(id, "far"); }, setLevel: setLevel, phoneTick: phoneLevels, phoneStats: function () { return { on: phoneOn(), loads: PHONE.loads, swaps: PHONE.swaps, queued: PHONE.jobs.length, reading: PHONE.run, log: PHONE.log.slice(-20),
+    setBare: setBare, phoneFar: phoneFar, phoneOn: phoneOn, nearSrc: function (id, d) { return levelFile(id, "near", d); }, farSrc: function (id) { return levelFile(id, "far"); }, setLevel: setLevel, phoneTick: phoneLevels, phoneStats: function () { return { on: phoneOn(), loads: PHONE.loads, swaps: PHONE.swaps, queued: PHONE.jobs.length, reading: PHONE.run, log: PHONE.log.slice(-20),
       who: Object.keys(recs).filter(function (id) { return recs[id].level; }).map(function (id) { var r = recs[id], q = r.ped, fx = st.focus ? st.focus.x : st.player.x, fz = st.focus ? st.focus.z : st.player.z;
         return { id: id, level: r.level, d: q ? +Math.hypot(q.x - fx, q.z - fz).toFixed(1) : null, farT: r.farT, swapping: r.swapping, hold: !!r.holdLevel, canFar: canFar(id), needed: needed(id), held: heldByPeople(id), scene: !!(q && q.scene), off: !!(q && q.off), focus: !!st.focus, far: !!(r.def && r.def.far), q: !!q, mesh: !!(q && q.mesh) }; }), ticks: PHONE.ticks || 0,
       crowd: LVS.Population && LVS.Population.lvStats ? LVS.Population.lvStats() : null }; } };

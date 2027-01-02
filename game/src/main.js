@@ -85,6 +85,7 @@ import "../js/05c-outfitphoto.js";
 import "../js/06-pedestrians.js";
 import "../js/06b-minds.js";
 import "../js/06c-cast.js";
+import "../js/06cb-n6bare.js";       // 🧍 …the six grown-ups, bare: the wardrobe dresses them
 import "../js/06a-bodies.js";
 import "../js/06d-population.js";
 import "../js/06da-where.js";        // 📍 which room or building somebody is in, at home and in the real places

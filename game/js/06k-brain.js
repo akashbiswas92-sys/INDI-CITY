@@ -512,6 +512,7 @@ LVS.Brain = (function () {
   function underwear(pc) { return pc.style === "bra" || pc.style === "brief" || (pc.kind === "glb" && (pc.fit === "bra" || pc.fit === "brief")); }
   function outfitWords(o) {
     if (!o) return "";
+    if (o.ownClothes) return "their own clothes" + (o.note ? ": " + o.note : "");    // 🧍 one of the six in what they came in (js/06cb-n6bare.js)
     var all = o.pieces || [], worn = all.filter(function (pc) { return pc.kind !== "shoes" && !(pc.kind === "glb" && pc.part === "shoes"); });
     if (all.length && !worn.length) return "only " + all.map(pieceWords).filter(Boolean).join(", ") + " (otherwise naked)";
     var ps = all.map(pieceWords).filter(Boolean).slice(0, 4);

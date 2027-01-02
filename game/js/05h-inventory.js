@@ -1329,6 +1329,7 @@ LVS.Inventory = (function () {
     var cover = {}, add = [];
     worn.forEach(function (e) {
       if (isOwn(e.it, c) && !meshByKey(rig, e.it.own.key)) return;
+      if (isOwn(e.it, c) && LVS.N6Bare && LVS.N6Bare.keepsOff(rig, meshByKey(rig, e.it.own.key), outfit)) return;   // 🧍 (off under this outfit: covers nothing)
       if (K(e.it.kind).cloth || e.it.kind === "shoes") slotsOf(e.it).forEach(function (s) { cover[s] = 1; });
       if (!isOwn(e.it, c) && wayOf(e.it) === "glb") add.push({ kind: "glb", src: "inv:" + e.it.id, part: e.it.kind === "shoes" ? "shoes" : "garment", name: e.it.name, _item: "inv:" + e.it.id });
     });
@@ -1375,6 +1376,8 @@ LVS.Inventory = (function () {
       var on = !!wornIds[it.id] || it.kind === "body";
       // 🛡 a child's own clothes come off only with their base outfit on in their place
       if (!on && kid && (K(it.kind).cloth) && !hasBase(c)) { needBase(c); on = !hasBase(c); }
+      if (on && LVS.N6Bare && LVS.N6Bare.keepsOff(rig, m)) on = false;     // 🧍 one of the six bare, in the wardrobe's clothes: theirs stay off (js/06cb-n6bare.js)
+      if (!on && LVS.N6Bare && LVS.N6Bare.keepsOn(rig, m)) on = true;      // 🧍 (the pagri and the topi stay on)
       m.visible = on; m.userData.invItem = it.id; m.userData.invHide = !on;     // (invHide: the 💇 Hair Studio leaves it hidden)
     });
     r.hide.forEach(function (key) { var m = meshByKey(rig, key); if (m) { m.visible = false; m.userData.invHide = true; seen[key] = 1; touched[key] = 1; } });

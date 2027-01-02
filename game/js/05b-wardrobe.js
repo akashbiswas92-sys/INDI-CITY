@@ -1171,7 +1171,10 @@ LVS.Wardrobe = (function () {
       ah.array.fill(0); ah.needsUpdate = true;
     });
     if (rig._dressProxy && rig._dressProxy.mesh.geometry.attributes.aHide) rig._dressProxy.mesh.geometry.attributes.aHide.array.fill(0);
+    bareSync(rig);
   }
+  // 🧍 one of the six grown-ups with their own clothes off (js/06cb-n6bare.js): their parts as the outfit says
+  function bareSync(rig) { if (rig && rig._n6Bare && LVS.N6Bare) LVS.N6Bare.sync(rig); }
 
   function addCloth(rig, body, geo, mat) {
     geo.userData.lvsShared = Object.keys(geo.attributes).filter(function (k) { return geo.attributes[k] === body.geometry.attributes[k]; });
@@ -1541,6 +1544,7 @@ LVS.Wardrobe = (function () {
     if (LVS.Look && LVS.Look.joints) j = LVS.Look.joints(rig, j);   // 🪞 a body reshaped in the Look Studio: its joints where they are now (js/09c-look.js)
     removeCloth(rig);
     rig._outfit = outfit;
+    if (outfit.ownClothes) { bareSync(rig); return; }     // 🧍 "Own clothes": nothing made, their own parts back (js/06cb-n6bare.js)
     // the surface to dress: the body, or its parts merged when it is split into several meshes
     var D = dressSource(rig, body0), body = D.src;
     var geo = body.geometry;
@@ -1582,6 +1586,7 @@ LVS.Wardrobe = (function () {
     geo.attributes.aHide.needsUpdate = true;
     spreadHide(D);
     coverAnatomy(rig, outfit);
+    bareSync(rig);
     if (LVS.FashionStudio) LVS.FashionStudio.onDress(rig);   // her saved nails and makeup (js/05e-fashionstudio.js)
   }
 

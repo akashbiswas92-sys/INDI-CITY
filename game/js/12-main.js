@@ -348,9 +348,11 @@ LVS.Main = (function () {
      from photos are open to everyone. */
   function outfitsFor(src) {
     src = playerSrc(src);
-    var id = src && src.userData.charId;
+    var id = src && (src.userData.wardrobeOf || src.userData.charId);      // (🧍 the six bare: the men the Male's wardrobe, js/06cb-n6bare.js)
     var own = LVS.Wardrobe.OUTFITS.filter(function (o) { return o.who && o.who === id; });
-    return own.length ? own : LVS.Wardrobe.OUTFITS.filter(function (o) { return !o.who; });
+    var L = own.length ? own : LVS.Wardrobe.OUTFITS.filter(function (o) { return !o.who; });
+    var mine = src && src.userData.n6Bare && LVS.N6Bare ? LVS.N6Bare.ownOutfit(src.userData.n6Bare) : null;   // 🧍 and their "Own clothes"
+    return mine ? L.concat([mine]) : L;
   }
 
   /* The bundled hero is a bare base body: she starts dressed, and "None"
@@ -492,6 +494,7 @@ LVS.Main = (function () {
     h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:15px;">👗 Wardrobe</b>' +
       '<button type="button" data-w="close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">✕</button></div>';
     LVS.Wardrobe.OUTFITS.forEach(function (o, i) { if (outfitsFor().indexOf(o) >= 0) h += chip(swatch(o) + " " + esc(o.name), "o" + i, cur === o); });
+    outfitsFor().forEach(function (o) { if (o.ownClothes) h += chip("🧍 " + esc(o.name), "own", cur === o); });     // 🧍 the six bare: their own (js/06cb-n6bare.js)
     h += chip(isBaseBody() ? "None" : "Original", "none", !cur);
     var cs = customOutfits();
     if (cs.length) {
@@ -508,6 +511,7 @@ LVS.Main = (function () {
     var w = b.dataset.w;
     if (w === "close") { wardrobeEl.style.display = "none"; return; }
     if (w === "none") { wearOutfit(null); return; }
+    if (w === "own") { wearOutfit(outfitsFor().filter(function (o) { return o.ownClothes; })[0] || null); return; }
     if (w[0] === "o") { wearOutfit(LVS.Wardrobe.OUTFITS[+w.slice(1)]); return; }
     if (w[0] === "c") { wearOutfit(customOutfits()[+w.slice(1)]); return; }
     if (w[0] === "d") { var l = customOutfits(); l.splice(+w.slice(1), 1); saveCustomOutfits(l); renderWardrobe(); return; }
