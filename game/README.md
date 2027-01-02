@@ -1660,6 +1660,15 @@ couple.
   the skin in under the clothes); the game keeps a file's resting keys on
   when nothing else sets them (`keyRest`, `js/05-character.js`; never the
   fix-up keys of `js/08e-correctives.js`).
+- **🎨 Their clothes in other colours** (`js/06df-n6colours.js`): the city's
+  people in one of these six bodies wear their garments in colours of their
+  own (the pictures in `assets/people/n6/colours`, only the ≤ 1024 px set, at
+  every distance; which colours go together: `garment_colours` in
+  `N6_citizens_preset.json`). Seeded by who they are, so a person keeps their
+  colours on every visit and in the 📱 near and far files. The character
+  itself, the player and children are never changed; each picture is read
+  once, shared, and leaves the graphics card once nobody wears it
+  (`tests/n6colours.test.cjs`).
 
 The four default bodies in `assets/people/base` (man, woman, boy, girl):
 - **Source:** the bodies are built from MakeHuman's CC0 base mesh, like

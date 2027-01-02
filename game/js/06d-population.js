@@ -767,6 +767,7 @@ LVS.Population = (function () {
     if (LVS.Look && LVS.Look.crowd) LVS.Look.crowd(R, rig, formOf(R));   // 🪞 a face and build of their own from a few shared shapes, undertone, lines with age (js/09c-look.js)
     if (LVS.Citizens) LVS.Citizens.dress(R, rig, formOf(R));             // 👪 their own hairstyle and starting things on or off
     if (R.loc && LVS.LocalsLook) LVS.LocalsLook.wear(R, rig);            // 💇 the residents of the real places: hair, buttons, prints (js/06dg-localslook.js)
+    if (LVS.N6Colours && KINDS[f].cast) LVS.N6Colours.wear(R, rig, KINDS[f].cast);   // 🎨 the six's clothes in colours of their own (js/06df-n6colours.js)
     LVS.Animator.update(rig, "idle", 0, kinds[formOf(R)].restPose, null);
     if (LVS.Editor && LVS.Editor.reapply) LVS.Editor.reapply("res" + R.id);
   }

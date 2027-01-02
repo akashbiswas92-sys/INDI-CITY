@@ -94,6 +94,7 @@ import "../js/06de-localsdraw.js";   // 🧍 …how they are seen: bodies, and t
 import "../js/06dg-localslook.js";  // 💇 …their hair, shirt buttons and prints, seen from near
 import "../js/06df-localsmeals.js";  // 🍛 …what they eat from: thalis on the table, in the lap, on a mat
 import "../js/06dd-locals.js";       // 👪 …and their life (the contract between these modules is at its top)
+import "../js/06df-n6colours.js";     // 🎨 …the six grown-ups' clothes in colours of their own, on the people in their bodies
 import "../js/06r-hinglish.js";
 import "../js/06e-talk.js";
 import "../js/06f-fight.js";
