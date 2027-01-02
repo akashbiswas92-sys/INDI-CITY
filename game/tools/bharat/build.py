@@ -33,6 +33,11 @@ AREAS = {
  "varanasi": dict(c=(25.3085,83.0095), tile="N25_00_E083", scale=0.62, floors=(2,5), lane=1.25, land=10.4, relief=0.6, ghat=1, walk=1.2),
  "amritsar": dict(c=(31.6200,74.8765), tile="N31_00_E074", scale=0.85, floors=(2,5), lane=1.5, land=2.3, relief=0.1, ghat=0, walk=2.4),
 }
+# where the residents (js/06db-localsdata.js) learn, work and buy and the map has nothing: a use and a plain name for a building
+# (by its door, cm), and stalls [kind, x, z, yaw] in cm and hundredths. Always last, so that no other thing's number changes
+OURS = {"amritsar": dict(uses={(14674,-3499): ("museum","Sikh History Museum")}),      # (the halls round the pool: the map puts a cash machine in them)
+    "varanasi": dict(uses={(-2727,22616): ("school","Primary School"), (3928,18875): ("weave","SILK LOOMS"), (-4507,25420): ("food","कचौड़ी जलेबी"), (1444,24576): ("chem","Medical Store")},
+    things=[["cart:flowers",5830,22640,105,0],["cart:chai",4940,24150,105,0],["cart:veg",-300,24280,157,0],["cart:fruit",820,25380,223,0]])}
 STEP, RISE = 1.4, 0.4        # the ghats: tread and riser (big stone steps)
 def polys(g):
     if g.is_empty: return []
@@ -56,6 +61,8 @@ def dem(cfg, n):
 # ---- the way in and up: every building gets a door you can reach, stairs to every storey and the roof, a lift if tall
 from scipy import ndimage
 import shapely
+from floors import cut                             # no earth over the floors (floors.py)
+from names import invent                         # no real shop names (names.py)
 def rect(x, z, a, w, l, v0=0.0):
     c, s = math.cos(a), math.sin(a); f = lambda u,v: (x-s*u+c*v, z+c*u+s*v)
     return Polygon([f(-w/2,v0), f(w/2,v0), f(w/2,l), f(-w/2,l)])
@@ -176,10 +183,11 @@ FACTS = {
  "New India Assurance": (("Cooperage",), 0, "office"), "Campion School": (("Cooperage",), 5, "school"), "Holy Name High School": (("Convent",), 0, "school"), "Eucharistic Congress Building": (("Convent",), 0, "office"),
  "Metro House": (CAUSEWAY, 4, ""), "Holland House": (CAUSEWAY, 0, ""), "Cafe Leopold": (CAUSEWAY, 0, "cafe"), "Wesley Church ( C.N.I )": (CAUSEWAY, 0, ""), "Cusrow Baug": (CAUSEWAY, 0, ""), "Donald House": (CAUSEWAY, 0, "food"), "Rahim Mansion - I": (CAUSEWAY, 0, ""), "Rahim Mansion - II": (CAUSEWAY, 0, "food"), "Kulsum Terrace": (CAUSEWAY, 0, ""), "Cafe Churchill": (CAUSEWAY, 0, "cafe"),
  "Fosbery House 1921": (MERRY, 4, ""), "Churchill Chambers": (MERRY, 4, ""), "Hotel Diplomat": (MERRY, 4, "hotel"), "Sargent House": (("Allana",), 4, ""), "Hotel Ascot": (("Garden",), 4, "hotel"), "Sea Palace Hotel": (STRAND, 4, "hotel"), "Evelyn House": (STRAND, 0, ""), "Electric House": (("BEST",), 0, "office"),
+ "government schoool manak chowk": ((), 0, "school"),      # (Jaipur: the map puts a jeweller's in it, its own name says what it is)
  "Hotel Kishan Aga Beg's": ((), 0, "hotel"), "Hotel Oliver": ((), 0, "hotel"), "Hotel Prosser's": ((), 0, "hotel"), "Northcote Nursing Home": ((), 0, "health"), "Colaba Police Colony": ((), 0, "flats"), "Merry Weather Pumping Station": ((), 1, "") }
 # (and where the name of the street is not enough: the spot on the outline)
 SPOT = {"Regal Cinema": (-4,-254), "Majestic Aamdaar Niwas": (-63,-220), "Indian Mercantile Mansion": (-72,-285.5), "Department of Atomic Energy": (172,-136), "Holy Name High School": (-182,-65)}
-fact = lambda name, b: FACTS.get((b.get("names") or {}).get("primary") or "") if name == "mumbai" else None
+fact = lambda name, b: FACTS.get((b.get("names") or {}).get("primary") or "") if name in ("mumbai", "jaipur") else None
 ONLY = sys.argv[3:]
 for name, cfg in AREAS.items():
     if ONLY and name not in ONLY: continue
@@ -466,10 +474,15 @@ for name, cfg in AREAS.items():
         if all(math.hypot(q[1]/100-p_.x, q[2]/100-p_.y) > 120 for q in things if q[0] == "pool"): cnt["pool"] = cnt.get("pool",0)+place_("pool", p_.x, p_.y, 17.4, 14, 12)
     print(name, "street", cnt)
     roads = [[ring(list(l.coords)+[l.coords[-1]]), int(w*10), c, nm or 0] for l,w,c,nm in segs if l.intersects(sq) and c not in ("footway","path","steps")]
+    for q in blds:
+        if (q[5][0],q[5][1]) in OURS.get(name,{}).get("uses",{}): q[9],q[10] = OURS[name]["uses"][(q[5][0],q[5][1])]
+    things += OURS.get(name,{}).get("things",[])
+    invent(blds, things)
     b64 = lambda a: base64.b64encode(np.asarray(a).round().astype("<i2").tobytes()).decode()
     o = dict(v=1, name=name, half=H, center=[la,lo], ghat=cfg["ghat"], step=[STEP,RISE], hN=N, h=b64(land_h*100), dN=M, d=b64(np.clip(sd,-300,300)*100),
         layers=lay, kerb=kerb, ghats=ghats, shore=shore, water=cells(water.intersection(big)), b=blds, trees=[[round(v*10) for v in t] for t in trees],
         lamps=[[round(l[0]*10),round(l[1]*10),round(l[2]*100)] for l in lamps], roads=roads, things=things)
+    print(name, "houses with the ground cut out", cut(o))
     s = json.dumps(o, separators=(",",":"), ensure_ascii=False); open(f"{OUT}/{name}.json","w").write(s)
     import gzip
     print(name, len(s)//1024,"KB, gz",len(gzip.compress(s.encode()))//1024, "| buildings",len(blds),"estimated heights",sum(b[4] for b in blds),"trees",len(trees),"lamps",len(lamps),"roads",len(roads),"dem ±",round(float(g.min()),1),round(float(g.max()),1))

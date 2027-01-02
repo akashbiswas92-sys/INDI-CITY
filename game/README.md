@@ -349,6 +349,7 @@ js/04j-dents.js       bodywork bends where it was hit, paint scraped, glass crac
 js/03zj-garage.js     two roadside garages and the mechanics' work (LVS.Garage)
 js/06zb-blood.js      spatter and pools when a grown-up is hit hard (LVS.Blood)
 js/06zc-emergency.js  the 108 ambulance: crew, stretcher, casualty, the ward (LVS.Emergency)
+js/06zd-emsplace.js   its roads, ways on foot and crew in the real places (LVS.EmsPlace)
 js/05-character.js    default hero + .glb/.gltf/.obj importer & normalizer
 js/05b-wardrobe.js    modern outfits: garment shells, hems, fabric shaders
 js/05c-outfitphoto.js outfit generator from a photo (MediaPipe pose + mask)
@@ -1230,9 +1231,16 @@ Make a move do things. 🎛 Studios → 🤝 Action Studio, or right inside 🎬
   from the casualty door of City Hospital with lamp and siren, bring the stretcher on foot, lift the patient on, and
   take them to a bed on the big ward. Nearly two minutes later they get up and go on with their day. It takes one
   patient at a time; others wait their turn. Someone too far from any road, or on an island, gets up by themselves.
+  In the real places (Colaba, Jaipur, Varanasi, Amritsar; `js/06zd-emsplace.js`) it comes along the place's own roads
+  from where you cannot see it: cars pull over for the siren, or squeeze aside if it is wedged in, the crew wheels the stretcher over the footpaths, up to
+  170 m, and it drives off out of sight. A resident is then "at the hospital" for three hours (the list and their family
+  say so) and comes home. Where no road is near enough (the lanes and ghats of Varanasi) a resident or passer-by comes
+  over and helps them up. Your car can knock down grown-up passers-by of the street too. Leave the place midway, and
+  everybody is well again.
 - **Children** are never knocked down, never bleed and never need the ambulance (`js/00c-children.js`: `carHurts`,
   `mayBleed`).
-- Tests: `tests/dents.test.cjs`. Scans and iron sheets: `tools/fetch-garage.mjs`.
+- Tests: `tests/dents.test.cjs`, `tests/roads.test.cjs` (`- colaba`: the whole trip there; `- places`: the other three).
+  Scans and iron sheets: `tools/fetch-garage.mjs`.
 
 ## 🧱 Collisions (`js/03j-collide.js`)
 
@@ -1464,6 +1472,8 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   decide what you stand on and bump into. You can go up the Gateway, Hawa Mahal and the Samrat Yantra.
 - **Weather:** by month and city (rounded averages): clear, cloud, haze, fog, rain, storm, dust. Wet
   roads grip less; the sun follows the latitude and month; gravity is 9.81 (Arcade and Moon too).
+- **Names on signs** are invented (`tools/bharat/names.py`; check: `node tests/names.test.cjs`): no real shop, bank, hotel or private person.
+  `tools/bharat/floors.py` cuts the bare ground out under houses whose floor it would show through. `build.py` runs both.
 - **Another place:** `python tools/bharat/fetch.py GEO`, `python tools/bharat/build.py GEO assets/bharat`,
   then an entry in `PLACES`.
 - **Houses of worship** (`js/03y-temples.js` outside, `js/03z-sacred.js` inside): temples with their own deity
@@ -1490,15 +1500,33 @@ Colaba and the Gateway (Mumbai), the walled city (Jaipur), the ghats (Varanasi),
   `node tests/flats.test.cjs mumbai` (`FULL=1` for every home).
 - **🛋 Fittings** (`js/03wb-fittings.js`): beds, sofas, wardrobes, kitchens, toilets, basins and doors, shared by flats, hotels, wards and
   the bayfront's homes. **🛏 Rooms** (`js/03zi-rooms.js`): hotel floors become guest rooms with bathrooms, hospital floors wards.
+- **🧵 Shop goods** (`js/03wd-shopgoods.js`): what a shop sells, by its use and name (sarees, phulkari, block print, bangles, juttis, sweets,
+  medicines, books, lamps, tea, coffee, kulcha): shelves, counters, dressed forms, tables and what hangs on the walls, each one modelled once
+  and shared. Every piece keeps the size of the plain one it stands for, so ways and places stay as they were. Windows of all these buildings
+  use the flats' glass (`LVS.FlatDraw.panes`). The home district keeps its own shops.
+- **🏫 Classrooms** (`js/03zk-classes.js`): schools and colleges have classes on every storey: blackboard, teacher's table, rows of benches,
+  charts, and children in class from 10 to 14:30 (figures of the street crowd; the seats of residents are left to them). Check:
+  `node tests/rooms.test.mjs` (hotels, hospitals and schools). `SPLIT` and `ROOMY` there: walls that make rooms of a wide ground floor.
+- **🍛 Meals** (`js/06df-localsmeals.js`, the mats' places in `06dc-localsnav.js`): residents eat at the table, on a mat on the floor or with
+  the plate in the lap, and the plate empties. Check: `node tests/locals.test.cjs eat class` on a served build.
 - **🏨 The grand hotel by the Gateway** (`js/03zg-taj.js`, `03zg-tajkit.js`, `03zg-tajrooms.js`): walk in at the main entrance facing the sea and up to
   the top guest floor: lobby, grand staircase, atrium, dining room, rooms and bathrooms. Check: `node tests/taj.test.cjs`.
-- **👪 Residents** (`js/06db-localsdata.js`, `06dc-localsnav.js`, `06dd-locals.js`, `06de-localsdraw.js`): 16 families, 52 people, live in four
-  blocks of Colaba, with flats, beds, work, school, meals and evenings by the sea. 👥 Cast lists them: Watch (indoors too), Play, Walk to;
-  away from Colaba the train takes you there first. They are kept apart from the people of the bayfront: ask `Population.near()`, `folk()` or
-  `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first. To change who lives where, edit `06db`
-  and run `node tools/bharat/people.mjs mumbai <port>` on a served build: it makes their footpaths anew and checks them. People, houses and house
-  names are invented. Another place needs an entry in `06db` and a ways file. Check: `npm run locals`, `localspeople`, `localsin`, and
-  `localshome` (the bayfront's people live exactly as before).
+- **👪 Residents** (`js/06db-localsdata.js`, `06dc-localsnav.js`, `06dd-locals.js`, `06de-localsdraw.js`): people who live in the real places, with
+  flats, beds, work, school, meals and evenings out. Four blocks of Colaba: 16 families, 52 people. Jaipur's walled city: 16 families, 50 people, in
+  five houses, most by the bazaar and the school, one by the observatory. The lanes behind the ghats of Varanasi: 14 families, 51 people, with a
+  silk weaving shop, stalls and boats. The lanes north of the garden in Amritsar: 15 families, 49 people. 👥 Cast lists them: Watch (indoors
+  too), Play, Walk to; away from their place the train takes you to them first. They are kept apart from the people of the bayfront: ask
+  `Population.near()`, `folk()` or `everyone()`, never `residents()`, and read the contract at the top of `06dd-locals.js` first.
+  - How they look is in `js/06dg-localslook.js`: hair in layers, children's clothes, uniforms, the vests under them, blankets, and the camera, broom or basket
+    of whoever works out of doors. In a holy precinct everybody of the crowd is barefoot, with covered head and without a bag (`03zd`, `03zf`).
+  - To change who lives where, edit `06db` (its header explains every field: `about`, `front`, `walk`, `speak` are a place's own words, `reach` how
+    far the footpaths go, `holy` the outline of a shrine's precinct where nobody has work, a spot or a way, `use`/`sign` fit out an empty shop,
+    `wait` is where grown-ups stand at a school in a narrow lane) and run `node tools/bharat/people.mjs <place> <port>` on a served build: it
+    makes their footpaths (`assets/bharat/<place>.ways.json`) anew and checks them. Another place needs an entry in `06db` and such a file.
+    People, houses and house names are invented.
+  - Check: `npm run locals`, `localspeople`, `localsin`, `node tests/localsnav.test.cjs` and `localsdata.test.cjs`; `PLACE=jaipur`, `varanasi` or
+    `amritsar` before `locals`, `localsnav` and `localsdata` takes that place. `localshome`: the bayfront's people live exactly as before.
+    `takeover`: you become somebody the ambulance's people are carrying.
 - **🏖 Sand** (`js/03zf-sand.js`): how the beaches look and behave: feet sink, walking is slower, footprints and tyre tracks stay until a
   wave or time takes them, wheels lose grip, balls stop. Check: `node tests/sand.test.cjs`.
 - **🌊 Mumbai Bayfront** (`js/03yd-bayfront.js`, `03ye-homes.js`, `03yf-seatraffic.js`): the home seafront's fronts, homes of 1 RK to 4 BHK

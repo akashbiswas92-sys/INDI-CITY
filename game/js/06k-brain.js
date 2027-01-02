@@ -385,7 +385,7 @@ LVS.Brain = (function () {
   function store(R) { try { return JSON.parse(localStorage.getItem("lvs-brain-" + R.id) || "null"); } catch (e) { return null; } }
   function keep(R) { if (R.brain) try { localStorage.setItem("lvs-brain-" + R.id, JSON.stringify(R.brain)); } catch (e) {} }
   function attach(R) { if (!R.brain) { var b = store(R); if (b) R.brain = b; } return R.brain; }
-  function hood(R) { return R.loc ? R.loc.title + ", an old quarter of Mumbai by the sea" : "a Mumbai bayfront neighbourhood"; }
+  function hood(R) { return R.loc ? R.loc.title + ", " + R.loc.about : "a Mumbai bayfront neighbourhood"; }
   function facts(R) {
     var fam = R.family.members.filter(function (m) { return m !== R; }).map(function (m) { return m.first + " (" + relation(R, m) + ")"; });
     return R.name + ", " + ageWord(R) + ", " + jobWord(R) + ". Lives at " + (R.family.home.label || "home") + " in " + hood(R) +
@@ -397,7 +397,7 @@ LVS.Brain = (function () {
     var sys = "You write characters for a warm, grounded life-simulation game set in an Indian (Mumbai) neighbourhood. Characters are ordinary, believable people. " + tone(R);
     var prompt = "Create the personality of this resident: " + facts(R) + "\n" +
       "Answer as JSON with exactly these keys: " +
-      '{"personality": "2 sentences", "traits": ["3-5 single words"], "speech": "how they talk, 1 sentence (Indian English, which Hindi/Marathi words they use)", ' +
+      '{"personality": "2 sentences", "traits": ["3-5 single words"], "speech": "how they talk, 1 sentence (Indian English, which ' + (R.loc ? R.loc.speak : "Hindi/Marathi") + ' words they use)", ' +
       '"likes": ["3 things"], "dislikes": ["2 things"], "dream": "1 sentence", "bravery": number 0-1, "chatty": number 0-1, ' +
       '"early": number of hours they get up earlier (-) or later (+) than usual, between -1 and 1, ' +
       '"voice": one of ' + JSON.stringify(voices) + ', "voiceStyle": "a few words on tone, pace and accent for a voice actor"' +
@@ -934,7 +934,7 @@ LVS.Brain = (function () {
     return (gazCache || "") + (LVS.Settlements && LVS.Settlements.describe ? LVS.Settlements.describe() : "") + (LVS.WorldStudio && LVS.WorldStudio.describe ? LVS.WorldStudio.describe() : "");
   }
   function gazetteer(R) {
-    if (R && R.loc) return " The wider world you know well: " + hood(R) + ", with its seafront, its market and its little lanes; the local train takes you to the rest of the city. Right now you are " + placeOf(R) + ".";
+    if (R && R.loc) return " The wider world you know well: " + hood(R) + ", with " + R.loc.front + ", its market and its little lanes; " + (LVS.Bharat.PLACES[R.loc.key].city === "Mumbai" ? "the local train takes you to the rest of the city" : "the train takes you to Mumbai and other cities") + ". Right now you are " + placeOf(R) + ".";
     var I = LVS.Islands; if (!I || !I.places) return "";
     if (!gazCache) {
       var far = I.places().map(function (p) {

@@ -8,7 +8,11 @@
    drive to casualty; then through the door and along the corridor to a bed on
    the ward. After a while there they get up and go on with their day.
    Children are never hurt (js/00c-children.js), so none is ever in here.
-     hurt(who)            a resident or a passer-by (st.peds) needs help
+   In the real places (Colaba and the others) it comes along their own roads, js/06zd-emsplace.js: from out of sight to the
+   nearest point of a road, on foot from there, and out of sight again. A resident of the place is then at the hospital for
+   some hours (js/06dd-locals.js, R.hosp) and comes home; where no road is near enough, somebody helps them up. Whoever
+   leaves the place finds everybody well again.
+     hurt(who)            a resident or a passer-by (st.peds; A.down of js/03zd-citylife.js) needs help
      nav(ax,az,bx,bz,r)   a way on foot round walls and parked vehicles
      walk(R, path, v, dt) walks a held resident along it; true: there
    ========================================================================= */
@@ -17,7 +21,9 @@ window.LVS = window.LVS || {};
 
 LVS.Emergency = (function () {
   var st = null, C = null, cases = [], run = null, S = null, built = false, tray = null, doors = null, near = null, T = 0, siren = null, WARD = [];
-  var BAY = { x: -59, z: 10.5, yaw: -Math.PI / 2 }, DOOR = { x: -58, z: 17.5 }, REST = 110;
+  var BAY = { x: -59, z: 10.5, yaw: -Math.PI / 2 }, DOOR = { x: -58, z: 17.5 }, REST = 110, at = null, AWAY = 180, NONE = [];
+  function EP() { return LVS.EmsPlace; }
+  function here() { return LVS.Bharat && LVS.Bharat.current && LVS.Bharat.current() || null; }      // the real place you are in, or null
   function P() { return LVS.Population && LVS.Population.ready && LVS.Population.ready() ? LVS.Population : null; }
   function toast(t) { if (window.showToast) window.showToast(t, 3200); }
   function hyp(a, b) { return Math.sqrt(a * a + b * b); }
@@ -31,15 +37,15 @@ LVS.Emergency = (function () {
 
   /* ================= walking: round walls, not through them ================= */
   function blocked(x, z, r) {
-    if (LVS.Physics.resolveCircle(x, z, r).hit) return true; if (near) for (var i = 0; i < near.length; i++) if (LVS.Vehicles.boxHit(near[i], x, z, r)) return true;
+    if (at && EP().wall(x, z, r)) return true; if (LVS.Physics.resolveCircle(x, z, r).hit) return true; if (near) for (var i = 0; i < near.length; i++) if (LVS.Vehicles.boxHit(near[i], x, z, r)) return true;
     return !!(LVS.Islands && LVS.Islands.stand && !LVS.Islands.stand(x, z));
   }
   function clear(a, b, r) { var d = hyp(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.35); for (var i = 1; i < n; i++) if (blocked(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n, r)) return false; return true; }
-  function nav(ax, az, bx, bz, r) {
+  function nav(ax, az, bx, bz, r, far) {      // far: a coarser look over more ground
     r = r || 0.28; near = st ? st.cars.filter(function (c) { return !c.passing && Math.abs(c.speed || 0) < 0.5 && !c.isPlayer && c.mesh && Math.min(hyp(c.mesh.position.x - ax, c.mesh.position.z - az), hyp(c.mesh.position.x - bx, c.mesh.position.z - bz)) < 45; }) : null; if (st && st.player.inVehicle) near.push(st.player.inVehicle);
     var A = { x: ax, z: az }, B = { x: bx, z: bz }, out = null; if (clear(A, B, r)) out = [B];
     else {
-      var U = 0.6, pad = 16, x0 = Math.min(ax, bx) - pad, z0 = Math.min(az, bz) - pad, nx = Math.ceil((Math.abs(ax - bx) + 2 * pad) / U), nz = Math.ceil((Math.abs(az - bz) + 2 * pad) / U); if (nx * nz > 60000) { near = null; return null; }
+      var U = far ? 1 : 0.6, pad = far ? 40 : 16, x0 = Math.min(ax, bx) - pad, z0 = Math.min(az, bz) - pad, nx = Math.ceil((Math.abs(ax - bx) + 2 * pad) / U), nz = Math.ceil((Math.abs(az - bz) + 2 * pad) / U); if (nx * nz > (far ? 130000 : 60000)) { near = null; return null; }
       var G = new Float32Array(nx * nz).fill(1e9), W = new Int8Array(nx * nz), F = new Int32Array(nx * nz).fill(-1), H = [], id = function (x, z) { return clamp(Math.round((x - x0) / U), 0, nx - 1) * nz + clamp(Math.round((z - z0) / U), 0, nz - 1); }, s = id(ax, az), g = id(bx, bz), gx = Math.floor(g / nz), gz = g % nz, end = -1, best = s, bh = 1e9;
       function up(k, f) { var i = H.length; H.push([f, k]); while (i) { var q = (i - 1) >> 1; if (H[q][0] <= H[i][0]) break; var t = H[q]; H[q] = H[i]; H[i] = t; i = q; } }
       function down() { var t = H[0], e = H.pop(), i = 0; if (H.length) { H[0] = e; for (;;) { var l = i * 2 + 1, m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (l + 1 < H.length && H[l + 1][0] < H[m][0]) m = l + 1; if (m === i) break; var w = H[m]; H[m] = H[i]; H[i] = w; i = m; } } return t[1]; }
@@ -62,28 +68,36 @@ LVS.Emergency = (function () {
     if (d <= Math.max(0.06, s)) { R.x = t.x; R.z = t.z; path.shift(); if (!path.length) { R.ctlMove = false; return true; } return false; }
     R.x += dx / d * s; R.z += dz / d * s; R.face = Math.atan2(dx, dz); R.ctlMove = true; R.ctlSpeed = v; return false;
   }
-  function hold(R) { if (!R || R.ctl && R.ctl.ems) return; if (P()._release) P()._release(R); R.talk = false; R.convo = null; R.path = []; R.state = "ctl"; R.pose = null; R.seatH = 0; R.lie = 0; R.vx = R.vz = 0; R.ride = null; R.ctl = { mode: "ems", ems: true, hp: 60, max: 60, t: 0 }; R.ctlLie = 0; R.ctlMove = false; R.ctlClip = null; R.ctlT = 0; R.ctlSpeed = 0; }
-  function free(R) { if (!R) return; R.ctl = null; R.ride = null; R.ctlLie = 0; R.ctlMove = false; R.ctlClip = null; R.rideY = 0; R.state = "stay"; R.seatH = 0; R.pose = null; try { P()._begin(R, P()._wanted(R, P().clock.min / 60), false); } catch (e) {} }
+  function hold(R) { if (!R || R.ctl && R.ctl.ems) return; if (P()._release && !R.preview) P()._release(R); R.talk = false; R.convo = null; R.path = []; R.state = "ctl"; R.pose = null; R.seatH = 0; R.lie = 0; R.vx = R.vz = 0; R.ride = null; R.ctl = { mode: "ems", ems: true, hp: 60, max: 60, t: 0 }; R.ctlLie = 0; R.ctlMove = false; R.ctlClip = null; R.ctlT = 0; R.ctlSpeed = 0; }
+  function free(R) { if (!R) return; if (R.preview) { R.ctl = null; R.ride = null; return; } R.ctl = null; R.ride = null; R.ctlLie = 0; R.ctlMove = false; R.ctlClip = null; R.rideY = 0; R.state = "stay"; R.seatH = 0; R.pose = null; try { P()._begin(R, P()._wanted(R, P().clock.min / 60), false); } catch (e) {} }
 
   /* ================= the injured ================= */
   function isPed(w) { return !!w.mesh && !w.first; }
   function nameOf(w) { return w.first ? w.name : "a passer-by"; }
   function hurt(w) {
-    if (!w || !LVS.Children.carHurts(w) || !LVS.Children.mayBeHit(w) || w.loc || cases.length > 5 || cases.some(function (c) { return c.w === w; })) return false;
-    var k = { w: w, ped: isPed(w), stage: "down", t: 0, x: w.x, z: w.z, home: { x: w.x, z: w.z } }; k.stop = stopFor(w.x, w.z); cases.push(k); if (k.stop) toast("🚑 " + nameOf(w).replace(/^a /, "A ") + " is badly hurt. 108 has been called."); return true;
+    if (!w || !LVS.Children.carHurts(w) || !LVS.Children.mayBeHit(w) || (w.loc ? here() !== w.plKey || w.hosp : w.crowd ? !here() : !!here()) || cases.length > 5 || cases.some(function (c) { return c.w === w; })) return false;
+    var k = { w: w, ped: isPed(w), stage: "down", t: 0, x: w.x, z: w.z, home: { x: w.x, z: w.z } }; k.at = here(); k.stop = k.at ? null : stopFor(w.x, w.z); if (k.at && !w.crowd) { k.x = w.x; k.z = w.z; } cases.push(k); if (k.stop || k.at) toast("🚑 " + nameOf(w).replace(/^a /, "A ") + " is badly hurt. 108 has been called."); return true;
   }
   // lying at body centre x, z with the head towards yaw h, y the height of what they lie on (null: the ground)
   function lay(k, x, z, h, y) {
     var w = k.w, f = h + Math.PI, fx = Math.sin(f), fz = Math.cos(f), L = 0.86, G = LVS.Physics.groundY, g = Math.max(G(x, z), G(x + fx * L, z + fz * L), G(x - fx * L, z - fz * L)), Y = (y === null ? g : y) + 0.12; k.x = x; k.z = z; k.head = h; k.y = y;
+    if (w.crowd) { w.x = x + fx * L; w.z = z + fz * L; w.yaw = f; w.y = Y; w.lie = 1; w.hide = !!k.hide; return; }
     if (k.ped) { var m = w.mesh; w.x = x + fx * L; w.z = z + fz * L; m.visible = !k.hide; m.rotation.order = "YXZ"; m.rotation.set(-Math.PI / 2, f, 0); m.position.set(w.x, Y, w.z); return; }
     w.x = x + fx * L; w.z = z + fz * L; w.yaw = f; w.face = f; w.ctlLie = 1; w.ctlMove = false; w.rideY = Y; if (!w.ride) w.ride = { ems: true, where: "on a stretcher" }; if (k.hide && w.root) w.root.visible = false;
   }
   function claim(k) {      // from here on they are moved by us
-    var w = k.w; k.held = true; if (k.ped) { if (!w.ko) return false; w.off = true; w.ko.held = true; k.head = w.mesh.rotation.y + Math.PI; k.x = w.x + Math.sin(k.head) * 0.86; k.z = w.z + Math.cos(k.head) * 0.86; return true; }
+    var w = k.w; k.held = true; if (w.crowd) { w.held = true; k.head = w.yaw + Math.PI; k.x = w.x + Math.sin(k.head) * 0.86; k.z = w.z + Math.cos(k.head) * 0.86; return true; } if (w.loc) LVS.Locals.alone(w); if (k.ped) { if (!w.ko) return false; w.off = true; w.ko.held = true; k.head = w.mesh.rotation.y + Math.PI; k.x = w.x + Math.sin(k.head) * 0.86; k.z = w.z + Math.cos(k.head) * 0.86; return true; }
     var clip = w.ctlClip, F = LVS.Fight._fighters(), i = F.indexOf(w); if (i >= 0) F.splice(i, 1); k.head = w.yaw + Math.PI; k.x = w.x + Math.sin(k.head) * 0.86; k.z = w.z + Math.cos(k.head) * 0.86; w.ctl = { mode: "ems", ems: true, hp: 1, max: 60 }; w.ctlClip = LVS.Fight.CLIP.down; w.ctlT = 0.4; w.state = "ctl"; return !!(clip || 1);
   }
+  // you become whoever lies there: nothing of the stretcher or of the fall stays with them (their day goes on once you leave them)
+  function yours(k) {
+    var w = k.w, F = LVS.Fight._fighters(), i = F.indexOf(w); if (i >= 0) F.splice(i, 1); if (k.bed) k.bed.who = null; w.ctl = null; w.ride = null; w.ctlLie = 0; w.ctlMove = false; w.ctlClip = null; w.rideY = 0; w.lie = 0; w.seatH = 0; w.pose = null; w.hidden = false; k.hide = false; if (w.root) w.root.visible = true;
+    if (k.held && w.loc) { var q = LVS.Physics.resolveCircle(k.home.x, k.home.z, 0.35), p = st.player; w.x = q.x; w.z = q.z; if (p && p.resident === w) { p.x = q.x; p.z = q.z; p.y = LVS.Physics.groundY(q.x, q.z); p.vx = p.vz = 0; } }
+  }
   function better(k) {      // up and about again
-    var w = k.w; cases.splice(cases.indexOf(k), 1); if (k.bed) k.bed.who = null; var out = k.bed ? { x: DOOR.x + 6, z: DOOR.z - 9.5 } : { x: k.home.x, z: k.home.z };
+    var w = k.w; cases.splice(cases.indexOf(k), 1); if (k.H) { free(k.H); k.H = null; } if (w.crowd) { w.x = k.home.x; w.z = k.home.z; w.hide = false; w.held = false; w.up = true; return; }
+    if (w.loc) { w.x = k.home.x; w.z = k.home.z; w.hidden = false; w.rideY = 0; w.ctlLie = 0; var F = LVS.Fight._fighters(), i = F.indexOf(w); if (i >= 0) F.splice(i, 1); free(w); return; }
+     if (k.bed) k.bed.who = null; var out = k.bed ? { x: DOOR.x + 6, z: DOOR.z - 9.5 } : { x: k.home.x, z: k.home.z };
     if (k.ped) { var q = LVS.Physics.resolveCircle(k.home.x, k.home.z, 0.4); w.x = q.x; w.z = q.z; w.mesh.rotation.set(0, w.mesh.rotation.y, 0); w.ko = null; w.off = false; w.fightHp = undefined; w.mesh.visible = true; return; }
     if (k.bed) { w.x = k.bed.side.x; w.z = k.bed.side.z; } w.y = 0; w.ctlLie = 0; void out; free(w); if (LVS.Brain && LVS.Brain.note) try { LVS.Brain.note("fight", w.name + " is back on their feet after being treated at City Hospital", w.x, w.z, { r: 12 }); } catch (e) {}
   }
@@ -233,7 +247,23 @@ LVS.Emergency = (function () {
   /* ================= one call, from start to end ================= */
   function go(name) { run.p = name; run.t = 0; run.f = null; run.out = false; }      // out: the crew has got out, once a stage (not by the clock: a slow phone's first frame is longer than that)
   function begin(k) {
-    var W = crew(); if (!W.length) return false; var w = there(k.stop); if (!w) return false; run = { k: k, crew: W, way: w, p: "call", t: 0 }; k.stage = "coming"; W.forEach(function (R, i) { if (hyp(R.x - BAY.x, R.z - BAY.z) > 14 || R.ride) { hold(R); R.x = DOOR.x + (i ? 0.45 : -0.45); R.z = DOOR.z + 1.4 + i; } else hold(R); }); return true;
+    if (k.at) return beginAway(k); var W = crew(); if (!W.length) return false; var w = there(k.stop); if (!w) return false; run = { k: k, crew: W, way: w, p: "call", t: 0 }; k.stage = "coming"; W.forEach(function (R, i) { if (hyp(R.x - BAY.x, R.z - BAY.z) > 14 || R.ride) { hold(R); R.x = DOOR.x + (i ? 0.45 : -0.45); R.z = DOOR.z + 1.4 + i; } else hold(R); }); return true;
+  }
+  // in a real place: first the way (looked for a little each frame, and four times over: cars may stand in the way just now), then the crew's bodies, then it sets out
+  function beginAway(k) {
+    if (!EP().ready() || T < k.next) return false; if (!k.way) { if (!k.Q) k.Q = EP().plan(k); var w = EP().think(k.Q); if (w === "wait") return false; if (!w) { k.no = (k.no || "") + k.Q.no + "|"; if (k.Q.L.length && (k.tries = (k.tries || 0) + 1) < 4) { k.Q = null; k.next = T + 3; return false; } k.none = true; return false; } k.way = w; k.wayT = T; }
+    var W = EP().crew(); if (!W) { if (T - k.wayT > 20) k.none = true; return false; } if (T - k.wayT > 6) { k.way = k.Q = null; return false; }      // (you have moved meanwhile: it might set out in your sight)
+    run = { k: k, crew: W, way: k.way, p: "call", t: 0, at: k.at }; k.stage = "coming"; EP().start(C, k.way); W.forEach(function (R, i) { hold(R); aboard(R, i); }); return true;
+  }
+  /* no ambulance can get there (or it has been a long time coming): one of those about comes over and helps them up */
+  function help(k, dt) {
+    var w = k.w, H = k.H; if (!k.asked) {
+      k.asked = true; k.ht = k.hc = 0; H = LVS.Locals ? LVS.Locals.near().filter(function (R) { return R !== w && LVS.Children.carHurts(R) && R.role === "adult" && !R.rec && !R.talk && !R.ctl && !R.gest && !R.group && !R.ride && hyp(R.x - w.x, R.z - w.z) < 40; }).sort(function (a, b) { return hyp(a.x - w.x, a.z - w.z) - hyp(b.x - w.x, b.z - w.z); })[0] : null;
+      if (H) { var h = w.yaw + Math.PI, x = w.x + Math.sin(h) * 0.9, z = w.z + Math.cos(h) * 0.9, d = hyp(H.x - x, H.z - z) || 1; k.path = nav(H.x, H.z, x + (H.x - x) / d * 0.7, z + (H.z - z) / d * 0.7, 0.26); if (k.path) { hold(H); LVS.Locals.touch(H); k.H = H; k.cx = x; k.cz = z; } else H = null; }
+    }
+    if (!H && !k.A && k.ht < 25 && (k.hc -= dt) <= 0) { k.hc = 1; var c = w.yaw + Math.PI; k.A = LVS.CityLife.aid(w.x + Math.sin(c) * 0.9, w.z + Math.cos(c) * 0.9); }      // (none of the residents: a passer-by, as soon as one is near)
+    k.ht += dt; if (!H && (k.A ? !k.A.done && k.ht < 60 : k.ht < 25)) return; if (H && H.played) k.H = H = null; if (H && k.ht < 40) { if (!walk(H, k.path, 2, dt)) return; H.face = Math.atan2(k.cx - H.x, k.cz - H.z); H.ctlClip = CARE; H.ctlT = k.ht; if ((k.hc += dt) < 4) return; }
+    toast("🤝 " + (H ? H.first + " helps " + nameOf(w) + " to their feet." : nameOf(w).replace(/^a /, "The ") + (k.A ? " is helped to their feet." : " gets up again."))); if (H) { k.H = null; free(H); } cases.splice(cases.indexOf(k), 1); if (w.crowd) w.up = true; else if (w.ctl) w.ctl.downT = 0.5;
   }
   // the stretcher along a path, its two bearers at the ends of it
   function wheel(path, v, dt, load) {
@@ -242,13 +272,13 @@ LVS.Emergency = (function () {
     if (load) lay(load, S.x, S.z, S.yaw, S.y + 0.07); return !path.length;
   }
   var STEP = {
-    call: function (r, dt) { var ok = true; if (r.t < 2.5) return; r.crew.forEach(function (R, i) { var u = C.mesh.userData, s = i ? u.seats[0] : u.driverSeat; if (!r.f) r.f = []; if (!r.f[i]) { var w = loc(s.x + (i ? 0.85 : -0.85), s.z + 0.1); r.f[i] = nav(R.x, R.z, w.x, w.z, 0.22) || [w]; } if (R.ride) return; if (walk(R, r.f[i], 2.6, dt) || r.t > 14) aboard(R, i); else ok = false; }); if (ok) { C.way = { L: r.way.L, i: 0, start: { x: C.mesh.position.x, z: C.mesh.position.z }, sea: !!r.k.stop.sea }; C.sirenOn = true; go("out"); } },
-    out: function () { if (drive(run.dt)) { var k = run.k; C.way = null; hang(); go("open"); k.stage = "here"; } },
+    call: function (r, dt) { var ok = true; if (r.at) { if (r.t > 1) { C.sirenOn = true; go("out"); } return; } if (r.t < 2.5) return; r.crew.forEach(function (R, i) { var u = C.mesh.userData, s = i ? u.seats[0] : u.driverSeat; if (!r.f) r.f = []; if (!r.f[i]) { var w = loc(s.x + (i ? 0.85 : -0.85), s.z + 0.1); r.f[i] = nav(R.x, R.z, w.x, w.z, 0.22) || [w]; } if (R.ride) return; if (walk(R, r.f[i], 2.6, dt) || r.t > 14) aboard(R, i); else ok = false; }); if (ok) { C.way = { L: r.way.L, i: 0, start: { x: C.mesh.position.x, z: C.mesh.position.z }, sea: !!r.k.stop.sea }; C.sirenOn = true; go("out"); } },
+    out: function () { if (run.at) { var d = EP().drive(C, run.dt), v = run.k, m = C.mesh.position; if (!d) return; if (d === "gone") return abort(); if (d === "stuck" && hyp(m.x - v.x, m.z - v.z) > 90) { v.none = true; v.stage = "down"; run.k = null; return away(); } hang(); go("open"); v.stage = "here"; return; } if (drive(run.dt)) { var k = run.k; C.way = null; hang(); go("open"); k.stage = "here"; } },
     open: function (r, dt) {
       var o = clamp((r.t - 1.2) / 1, 0, 1), k = r.k, b; if (!r.out) { r.out = true; r.crew.forEach(getOut); return; } swing(o); if (!r.f) r.f = r.crew.map(function (R, i) { var w = loc(i ? 0.75 : -0.75, -4.6); return nav(R.x, R.z, w.x, w.z, 0.22) || [w]; }); r.crew.forEach(function (R, i) { walk(R, r.f[i], 2, dt); });
-      if (r.t > 2.6) { var e = clamp((r.t - 2.6) / 1.6, 0, 1), z = -1.6 - e * 2.5; b = loc(-0.2 * (1 - e), z); setTray(b.x, b.z, C.yaw + Math.PI, 0.6 + (e > 0.75 ? 0.15 * (e - 0.75) * 4 : 0) + (z > -3.4 ? 0 : 0), undefined); if (e >= 1) { if (!k.held && !claim(k)) return abort(); var q = side(k); r.path = nav(S.x, S.z, q.x, q.z, 0.42) || nav(S.x, S.z, q.x, q.z, 0.3) || [q]; go("reach"); } }
+      if (r.t > 2.6) { var e = clamp((r.t - 2.6) / 1.6, 0, 1), z = -1.6 - e * 2.5; b = loc(-0.2 * (1 - e), z); setTray(b.x, b.z, C.yaw + Math.PI, 0.6 + (e > 0.75 ? 0.15 * (e - 0.75) * 4 : 0) + (z > -3.4 ? 0 : 0), undefined); if (e >= 1) { if (!k.held && !claim(k)) return abort(); var q = side(k); r.path = ways(q); go("reach"); } }
     },
-    reach: function (r, dt) { if (wheel(r.path, 1.75, dt) || r.t > 60) { r.y0 = S.yaw; go("care"); } },
+    reach: function (r, dt) { if (wheel(r.path, 1.75, dt) || r.t > (r.far || 60)) { r.y0 = S.yaw; go("care"); } },
     care: function (r, dt) {
       var k = r.k, t = r.t, e = turn(S.yaw, r.y1 === undefined ? (r.y1 = near2(k.head, S.yaw)) : r.y1); S.yaw += clamp(e, -dt * 1.5, dt * 1.5); setTray(S.x, S.z, S.yaw, 0.75 - 0.5 * clamp((t - 0.6) / 1.2, 0, 1)); if (r.y1 === undefined) return;
       if (!r.f) { var hx = Math.sin(k.head), hz = Math.cos(k.head), ox = k.x - S.x, oz = k.z - S.z, l = hyp(ox, oz) || 1; r.f = r.crew.map(function (R, i) { var w = { x: k.x + ox / l * 0.55 + hx * (i ? 0.42 : -0.5), z: k.z + oz / l * 0.55 + hz * (i ? 0.42 : -0.5) }; return nav(R.x, R.z, w.x, w.z, 0.2) || [w]; }); }
@@ -256,15 +286,18 @@ LVS.Emergency = (function () {
     },
     lift: function (r, dt) {
       var k = r.k, e = clamp(r.t / 1.8, 0, 1), s = e * e * (3 - 2 * e), g = LVS.Physics.groundY(k.x, k.z); void dt; lay(k, r.a.x + (S.x - r.a.x) * s, r.a.z + (S.z - r.a.z) * s, r.a.h + turn(r.a.h, S.yaw) * s, g + (S.y + 0.07 - g) * s + Math.sin(e * Math.PI) * 0.22); S.g.userData.belts.forEach(function (b) { b.visible = e >= 1; });
-      if (e >= 1) { setTray(S.x, S.z, S.yaw, 0.25 + 0.5 * clamp((r.t - 1.8) / 0.9, 0, 1)); lay(k, S.x, S.z, S.yaw, S.y + 0.07); if (r.t > 2.8) { k.stage = "carried"; if (r.bed) return; var b = loc(0, -4.1); r.path = nav(S.x, S.z, b.x, b.z, 0.42) || nav(S.x, S.z, b.x, b.z, 0.3) || [b]; go("return"); } }
+      if (e >= 1) { setTray(S.x, S.z, S.yaw, 0.25 + 0.5 * clamp((r.t - 1.8) / 0.9, 0, 1)); lay(k, S.x, S.z, S.yaw, S.y + 0.07); if (r.t > 2.8) { k.stage = "carried"; if (r.bed) return; r.path = ways(loc(0, -4.1)); go("return"); } }
     },
-    "return": function (r, dt) { if (wheel(r.path, 1.6, dt, r.k) || r.t > 60) { r.y0 = S.yaw; go("load"); } },
+    "return": function (r, dt) { if (wheel(r.path, 1.6, dt, r.k) || r.t > (r.far || 60)) { r.y0 = S.yaw; go("load"); } },
     load: function (r, dt) {       // round so the head goes in first, then in it slides
       var e = turn(S.yaw, C.yaw), k = r.k, b; S.yaw += clamp(e, -dt * 1.6, dt * 1.6); if (Math.abs(e) > 0.05 && r.t < 4) { b = loc(0, -4.1); setTray(S.x + (b.x - S.x) * dt * 2, S.z + (b.z - S.z) * dt * 2, S.yaw, 0.75); r.in = r.t; wheel([], 0, dt, k); return; }
       var q = clamp((r.t - r.in) / 1.9, 0, 1); b = loc(-0.2 * q, -4.1 + 2.7 * q); setTray(b.x, b.z, C.yaw, 0.75 + 0.08 * Math.min(1, q * 3)); S.g.userData.leg.scale.y = clamp(1 - q * 1.6, 0.12, 1); lay(k, S.x, S.z, S.yaw, S.y + 0.07); r.crew.forEach(function (R, i) { if (!r.f) r.f = []; if (!r.f[i]) { var w = loc(i ? 0.72 : -0.72, -3.55); r.f[i] = [w]; } if (walk(R, r.f[i], 1.4, dt)) { R.face = C.yaw; R.ctlClip = STAND; } });
       if (q >= 1) { swing(1 - clamp((r.t - r.in - 2.2) / 0.9, 0, 1)); if (r.t - r.in > 3.2) { k.hide = true; S.g.visible = false; go("board"); } }
     },
-    board: function (r, dt) { var ok = true; carry(r.k); r.crew.forEach(function (R, i) { if (R.ride) return; var u = C.mesh.userData, s = i ? u.seats[0] : u.driverSeat; if (!r.f) r.f = []; if (!r.f[i]) { var w = loc(s.x + (i ? 0.85 : -0.85), s.z + 0.1); r.f[i] = nav(R.x, R.z, w.x, w.z, 0.22) || [w]; } if (walk(R, r.f[i], 2.4, dt) || r.t > 10) aboard(R, i); else ok = false; }); if (ok) { r.way.from = r.k.stop.z; C.way = { L: back(r.way), i: 0, start: { x: C.mesh.position.x, z: C.mesh.position.z }, sea: r.way.s !== undefined }; go("home"); } },
+    board: function (r, dt) { var ok = true; carry(r.k); r.crew.forEach(function (R, i) { if (R.ride) return; var u = C.mesh.userData, s = i ? u.seats[0] : u.driverSeat; if (!r.f) r.f = []; if (!r.f[i]) { var w = loc(s.x + (i ? 0.85 : -0.85), s.z + 0.1); r.f[i] = nav(R.x, R.z, w.x, w.z, 0.22) || [w]; } if (walk(R, r.f[i], 2.4, dt) || r.t > 10) aboard(R, i); else ok = false; }); if (ok && r.at) return away(); if (ok) { r.way.from = r.k.stop.z; C.way = { L: back(r.way), i: 0, start: { x: C.mesh.position.x, z: C.mesh.position.z }, sea: r.way.s !== undefined }; go("home"); } },
+    off: function (r) {       // out of a real place, with them or (if there was no getting there) without
+      var k = r.k, w = k && k.w; if (k) carry(k); if (!r.lost && !EP().drive(C, r.dt)) return; if (k) { cases.splice(cases.indexOf(k), 1); if (w.crowd) LVS.CityLife.taken(w); else LVS.Locals.admit(w, AWAY); toast("🏥 " + nameOf(w).replace(/^a /, "The ") + " has been taken to hospital."); } end();
+    },
     home: function (r) { carry(r.k); if (drive(r.dt)) { C.way = null; C.sirenOn = false; hang(); go("unload"); } },
     unload: function (r, dt) {
       var k = r.k; if (!r.out) { r.out = true; r.crew.forEach(getOut); carry(k); return; } if (!r.f) r.f = r.crew.map(function (R, i) { var w = loc(i ? 0.75 : -0.75, -4.6); return nav(R.x, R.z, w.x, w.z, 0.22) || [w]; }); r.crew.forEach(function (R, i) { walk(R, r.f[i], 2, dt); }); swing(clamp((r.t - 1.2) / 1, 0, 1)); if (r.t < 2.4) { carry(k); return; }
@@ -279,13 +312,18 @@ LVS.Emergency = (function () {
     tidy: function (r, dt) { if (wheel(r.path, 1.9, dt) || r.t > 40) { go("stow"); } },
     stow: function (r, dt) { var e = turn(S.yaw, C.yaw), q = clamp((r.t - 1.6) / 1.6, 0, 1), b = loc(-0.2 * q, -4.1 + 2.7 * q); void dt; setTray(b.x, b.z, S.yaw + e * Math.min(1, r.t / 1.5), 0.75 + 0.08 * q); S.g.userData.leg.scale.y = clamp(1 - q * 1.6, 0.12, 1); r.crew.forEach(function (R) { R.ctlMove = false; R.ctlClip = STAND; }); if (q >= 1) { swing(1 - clamp((r.t - 3.3) / 0.8, 0, 1)); if (r.t > 4.2) { S.g.visible = false; end(); } } }
   };
+  // the stretcher's way to b. In a real place it may be a long one: time for all of it
+  function ways(b) { var p = run.at && EP().foot(S.x, S.z, b.x, b.z) || nav(S.x, S.z, b.x, b.z, 0.42) || nav(S.x, S.z, b.x, b.z, 0.3) || [b]; if (run.at) { var n = 0, x = S.x, z = S.z; p.forEach(function (q) { n += hyp(q.x - x, q.z - z); x = q.x; z = q.z; }); run.far = 30 + n / 1.1; } return p; }
   function near2(h, y) { return Math.abs(turn(y, h)) < Math.PI / 2 ? h : h + Math.PI; }
   function side(k) {      // beside them, on whichever side there is room and nearest the ambulance
-    var hx = Math.sin(k.head), hz = Math.cos(k.head), A = [1, -1].map(function (s) { var q = { x: k.x + hz * s * 0.85, z: k.z - hx * s * 0.85 }; q.d = hyp(q.x - S.x, q.z - S.z) + (LVS.Physics.resolveCircle(q.x, q.z, 0.42).hit ? 50 : 0); return q; }); return A[0].d < A[1].d ? A[0] : A[1];
+    var hx = Math.sin(k.head), hz = Math.cos(k.head), A = [1, -1].map(function (s) { var q = { x: k.x + hz * s * 0.85, z: k.z - hx * s * 0.85 }; q.d = hyp(q.x - S.x, q.z - S.z) + (LVS.Physics.resolveCircle(q.x, q.z, 0.42).hit ? 50 : 0); if (k.at && cases.some(function (o) { return o !== k && !o.hide && hyp(o.x - q.x, o.z - q.z) < 1; })) q.d += 20; return q; }); return A[0].d < A[1].d ? A[0] : A[1];
   }
   function carry(k) { var b = loc(-0.2, -1.4); k.hide = true; lay(k, b.x, b.z, C.yaw, C.mesh.position.y + 1.25); }
-  function end() { run.crew.forEach(free); C.traffic.driver = null; C.sirenOn = false; run = null; }
-  function abort() { var r = run; swing(0); if (S) S.g.visible = false; r.crew.forEach(function (R) { free(R); }); if (cases.indexOf(r.k) >= 0) better(r.k); C.way = null; C.sirenOn = false; C.speed = 0; var m = C.mesh.position; m.x = BAY.x; m.z = BAY.z; C.yaw = BAY.yaw; place(); C.traffic.driver = null; run = null; }
+  function away() { if (!EP().off(C)) run.lost = true; go("off"); }
+  function parkHome() { var m = C.mesh.position; C.way = null; C.sirenOn = false; C.speed = 0; m.x = BAY.x; m.z = BAY.z; C.yaw = BAY.yaw; C.mesh.rotation.x = 0; place(); m.y = LVS.Physics.groundY(m.x, m.z); C.traffic.driver = null; EP().leave(); EP().dismiss(); }
+  function end() { if (run.at) { run = null; if (S) { S.g.visible = false; belts(); } parkHome(); return; } run.crew.forEach(free); C.traffic.driver = null; C.sirenOn = false; run = null; }
+  function belts() { S.g.userData.belts.forEach(function (b) { b.visible = false; }); }
+  function abort() { var r = run; if (r.at) { run = null; swing(0); if (S) { S.g.visible = false; belts(); } parkHome(); if (r.k && cases.indexOf(r.k) >= 0) better(r.k); return; } swing(0); if (S) S.g.visible = false; r.crew.forEach(function (R) { free(R); }); if (cases.indexOf(r.k) >= 0) better(r.k); C.way = null; C.sirenOn = false; C.speed = 0; var m = C.mesh.position; m.x = BAY.x; m.z = BAY.z; C.yaw = BAY.yaw; place(); C.traffic.driver = null; run = null; }
 
   /* ================= every frame ================= */
   function sound(dt) {
@@ -294,19 +332,27 @@ LVS.Emergency = (function () {
   }
   function update(dt, state) {
     st = state; if (!P() || st.appMode !== "game" || dt <= 0) return; if (!built && !build()) return; dt = Math.min(dt, 0.05); T += dt;
-    if (LVS.Bharat && LVS.Bharat.current && LVS.Bharat.current()) { if (run) abort(); cases.slice().forEach(better); sound(0); return; }
+    if (here() !== at) { leave(); at = here(); }
     cases.slice().forEach(function (k) {
-      var w = k.w; k.t += dt; if (w.played || !k.ped && P().residents().indexOf(w) < 0) { if (run && run.k === k) { cases.splice(cases.indexOf(k), 1); abort(); } else cases.splice(cases.indexOf(k), 1); return; }
+      var w = k.w; k.t += dt; if (w.played || !k.ped && !w.loc && !w.crowd && P().residents().indexOf(w) < 0) { if (w.played) yours(k); if (k.H) { free(k.H); k.H = null; } if (run && run.k === k) { cases.splice(cases.indexOf(k), 1); abort(); } else cases.splice(cases.indexOf(k), 1); return; }
       if (k.stage === "treated") { lay(k, k.bed.at.x, k.bed.at.z, k.bed.head, k.y1); if (!k.ped) w.ctlClip = LVS.Fight.CLIP.down; if (k.t > REST) better(k); return; }
       if (k.ped) { if (!w.ko) { if (!k.held) cases.splice(cases.indexOf(k), 1); return; } w.ko.dur = w.ko.t + 5; if (w.mesh) w.mesh.visible = !k.hide; }
-      else if (!k.held) { if (!w.ctl) LVS.Fight.floor(w); if (w.ctl) { w.ctl.mode = "down"; w.ctl.hp = 0; w.ctl.downT = 5; } }
+      else if (!k.held && !w.crowd) { if (!w.ctl) LVS.Fight.floor(w); if (w.ctl) { w.ctl.mode = "down"; w.ctl.hp = 0; w.ctl.downT = 5; } }
+      if (k.at) { if (k.stage === "down") { if (!run && !k.none && k.t > 1.5) begin(k); if (k.stage === "down" && (k.none && k.t > 7 || k.t > 170)) help(k, dt); } return; }
       if (k.stage === "down" && !run) { if (!k.stop) { if (k.t > 28) { if (k.ped) w.ko.dur = w.ko.t; else if (w.ctl) w.ctl.downT = 0.5; cases.splice(cases.indexOf(k), 1); } } else if (k.t > 1.5 && !begin(k) && k.t > 45) { k.held = k.held || claim(k); better(k); } }
     });
-    if (run) { run.dt = dt; var r = run; if (["out", "home", "board", "call"].indexOf(r.p) >= 0) r.crew.forEach(function (R, i) { if (R.ride) aboard(R, i); }); C.traffic.driver = r.crew[0].ride ? r.crew[0] : null; if (r.crew.some(function (R) { return R.played; })) return abort(); STEP[r.p](r, dt); if (run) run.t += dt; }
-    else if (hyp(C.mesh.position.x - BAY.x, C.mesh.position.z - BAY.z) > 3 && !looked(C.mesh.position.x, C.mesh.position.z)) { C.mesh.position.x = BAY.x; C.mesh.position.z = BAY.z; C.yaw = BAY.yaw; place(); }
+    if (run) { run.dt = dt; var r = run; if (["out", "off", "home", "board", "call"].indexOf(r.p) >= 0) r.crew.forEach(function (R, i) { if (R.ride) aboard(R, i); }); C.traffic.driver = r.crew[0].ride ? r.crew[0] : null; if (r.crew.some(function (R) { return R.played; })) return abort(); STEP[r.p](r, dt); if (run) run.t += dt; }
+    else if (!at && hyp(C.mesh.position.x - BAY.x, C.mesh.position.z - BAY.z) > 3 && !looked(C.mesh.position.x, C.mesh.position.z)) { C.mesh.position.x = BAY.x; C.mesh.position.z = BAY.z; C.yaw = BAY.yaw; place(); }
     if (tray) tray.userData.sign.emissiveIntensity = LVS.Climate && LVS.Climate.night() > 0.35 ? 0.9 : 0.05; sound(dt);
   }
   // the bearers' arms: after everyone has been posed (js/06d-population.js), hands on the stretcher's ends
-  function late() { cases.forEach(function (k) { if (k.hide && !k.ped && k.w.root) k.w.root.visible = false; }); if (!run || !LVS.Fight.poseArms) return; if (["reach", "return", "ward", "tidy"].indexOf(run.p) < 0) return; run.crew.forEach(function (R, i) { if (R.root && R.root.visible && R.ctl && R.rig) LVS.Fight.poseArms(R.rig, { L: [i ? "push" : "pull", 1], R: [i ? "push" : "pull", 1] }); }); }
-  return { update: update, late: late, hurt: hurt, nav: nav, walk: walk, free: free, posts: posts, behind: behind, cases: function () { return cases; }, run: function () { return run; }, car: function () { return C; }, ward: function () { return WARD; }, there: there, back: back, stopFor: stopFor, _doors: function (a) { hang(); swing(a); }, BAY: BAY };
+  function late() { cases.forEach(function (k) { if (k.hide && !k.ped && k.w.root) k.w.root.visible = false; }); if (at) EP().paint(run && run.dt || 0.016); if (!run || !LVS.Fight.poseArms) return; if (["reach", "return", "ward", "tidy"].indexOf(run.p) < 0) return; run.crew.forEach(function (R, i) { if (R.root && R.root.visible && R.ctl && R.rig) LVS.Fight.poseArms(R.rig, { L: [i ? "push" : "pull", 1], R: [i ? "push" : "pull", 1] }); }); }
+  // you leave the place (or home) you are in: nobody stays behind hurt
+  function leave() { if (run) abort(); cases.slice().forEach(better); if (at && C) parkHome(); if (C) sound(0); }
+  // those of a call who are out of doors in a real place, for the crowd and the traffic there (js/03zd-citylife.js)
+  function folk() {
+    if (!at || !cases.length && !run) return NONE; var L = [], d; cases.forEach(function (k) { if (k.hide) return; var y = k.w.yaw + Math.PI; for (d = 0.2; d < 1.7; d += 0.65) L.push({ x: k.w.x + Math.sin(y) * d, z: k.w.z + Math.cos(y) * d, crossing: true }); });
+    if (run) run.crew.forEach(function (R) { if (!R.ride) L.push({ x: R.x, z: R.z, crossing: true }); }); if (run && S && S.g.visible && !C.speed) for (d = -0.75; d < 1; d += 0.75) L.push({ x: S.x + Math.sin(S.yaw) * d, z: S.z + Math.cos(S.yaw) * d, crossing: true }); return L;
+  }
+  return { leave: leave, folk: folk, extra: function () { return at ? EP().bodies() : 0; }, update: update, late: late, hurt: hurt, nav: nav, walk: walk, free: free, posts: posts, behind: behind, cases: function () { return cases; }, run: function () { return run; }, car: function () { return C; }, ward: function () { return WARD; }, there: there, back: back, stopFor: stopFor, _doors: function (a) { hang(); swing(a); }, BAY: BAY };
 })();

@@ -405,8 +405,8 @@ LVS.Talk = (function () {
   var NEXT_TXT = { sleep: "go to bed", nap: "have a little rest", bath: "have my bath", wash: "wash up", cook: "start cooking", eat: "eat",
     tv: "watch some TV", study: "do my homework", idle: "relax at home", school: "go to school", park: "go to the park", play: "go and play in the park",
     errand: "go shopping", visit: "visit friends", work: "go to work" };
-  var NEXT_LOC = { park: "take a walk by the sea", play: "go out and play", errand: "go to the market" };
-  function nextTxt(R, a) { return R.loc && NEXT_LOC[a] || NEXT_TXT[a]; }
+  var NEXT_LOC = { play: "go out and play", errand: "go to the market" };
+  function nextTxt(R, a) { return R.loc && (a === "park" ? "take a walk " + R.loc.walk : NEXT_LOC[a]) || NEXT_TXT[a]; }
   function nextAct(R) {
     var h = hour(), a = P._wanted(R, h);
     for (var s = 1; s < 200; s++) {
@@ -687,12 +687,12 @@ LVS.Talk = (function () {
       if (k === "shopkeeper") return rnd(["Business is a little slow today, but what to do.", "Very busy! Everyone needs something today."]);
       if (k === "doctor") return rnd(["A long day, so many patients. Drink plenty of water, okay?", "Busy, but good. Everyone is recovering well."]);
       if (k === "teacher") return rnd(["The children are very naughty today!", "Good! The class did well in the test."]);
-      if (R.loc && k !== "police") return rnd(["Busy, but good. There's always something to do.", "A long day! But the sea air helps.", "All fine. Nearly time for chai."]);
+      if (R.loc && k !== "police") return rnd(["Busy, but good. There's always something to do.", "A long day! But the air " + R.loc.walk + " helps.", "All fine. Nearly time for chai."]);
       return rnd(["All quiet today. Stay out of trouble, okay?", "On duty. Everything is under control."]);
     }
     if (A === "cook") return "Busy! The dal won't cook itself.";
     if (h > 21 || h < 6.5) return "A bit sleepy, it's late!";
-    if (A === "park") return R.role === "elder" ? "Fit and fine! A walk every day keeps the doctor away." : R.loc ? "Very good. It's so nice by the sea." : "Very good. It's so nice in the park.";
+    if (A === "park") return R.role === "elder" ? "Fit and fine! A walk every day keeps the doctor away." : R.loc ? "Very good. It's so nice " + R.loc.walk + "." : "Very good. It's so nice in the park.";
     if (A === "errand") return "Fine, fine. Just picking up a few things.";
     if (A === "nap") return "I was just going to rest a little.";
     return rnd(["I'm well, thank you. And you?", "All good, by God's grace.", "Fine! Just relaxing at home."]);
@@ -708,7 +708,7 @@ LVS.Talk = (function () {
     else if (A === "study") s = "Homework. " + rnd(["Maths.", "English spellings.", "Science, about plants."]);
     else if (A === "school") s = "I'm in class!";
     else if (A === "play") s = "Playing tag with my friends!";
-    else if (A === "park") s = R.loc ? "Taking a walk by the sea." : "Taking a walk in the park.";
+    else if (A === "park") s = R.loc ? "Taking a walk " + R.loc.walk + "." : "Taking a walk in the park.";
     else if (A === "errand") s = R.then && R.then.shop ? "Shopping at the " + (R.then.shop.label || "shop").toLowerCase() + "." : R.loc ? "Picking up a few things from the market." : "Going to the shops.";
     else if (A === "visit") s = R.then && R.then.friend ? "Visiting the " + R.then.friend.surname + " family." : "Visiting friends.";
     else if (A === "nap") s = "Resting a little after lunch.";
@@ -767,7 +767,7 @@ LVS.Talk = (function () {
   function sells(R) {
     return { grocery: "Rice, dal, atta, oil, spices, soap... everything for the house!", cafe: "Chai, filter coffee, samosa, vada pav. Everything fresh!",
       bakery: "Pav, bread, cakes, nankhatai and khari biscuits.", pharmacy: "Medicines, bandages, and good advice for free.",
-      clothes: "Kurtas, sarees, shirts, and school uniforms too.", stall: "I'm " + R.job.what + ". Best you'll get by the sea!" }[ware(R)] || "A bit of everything!";
+      clothes: "Kurtas, sarees, shirts, and school uniforms too.", stall: "I'm " + R.job.what + ". Best you'll get " + (R.loc ? R.loc.walk : "here") + "!" }[ware(R)] || "A bit of everything!";
   }
   function menu() {
     var R = convo.R, o = [];
@@ -1050,5 +1050,5 @@ LVS.Talk = (function () {
   // a speech bubble only (the line is spoken elsewhere, e.g. by an AI voice)
   function show(R, text, dur) { bubble(R, text, dur || Math.max(2, text.length * 0.065 + 1)); R.mouthUntil = now() + Math.max(1.4, text.length * 0.062 + 0.5); }
   return { init: init, update: update, face: face, shout: shout, hearVol: hearVol, show: show, heard: heard, call: call, open: open, close: close, cycleVoices: cycleVoices, voiceLabel: voiceLabel,
-    _measure: measure, _convo: function () { return convo; }, _lines: function () { return lines; }, _groups: function () { return groups; } };
+    _measure: measure, _family: familyTalk, _convo: function () { return convo; }, _lines: function () { return lines; }, _groups: function () { return groups; } };
 })();

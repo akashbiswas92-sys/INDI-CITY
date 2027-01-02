@@ -548,6 +548,9 @@ LVS.Look = (function () {
     return o;
   }
 
+  // one of the city's people measured before the shape keys are on it: three.js goes over every key point by point,
+  // a fifth of a second for a dense body, in the middle of play. The keys move no point by more than the 15 cm added
+  function bounds(g) { g.computeBoundingBox(); g.computeBoundingSphere(); g.boundingSphere.radius += 0.15; }
   /* one mesh's new geometry: positions, normals and shape keys */
   var NBAKED = 0, TBAKE = 0;
   function bakeGeo(ctx, m, src) {
@@ -649,7 +652,7 @@ LVS.Look = (function () {
     ng.index = g.index;
     Object.keys(g.attributes).forEach(function (k) { if (k !== "position" && k !== "normal") ng.setAttribute(k, g.attributes[k]); });
     ng.setAttribute("position", new THREE.BufferAttribute(out, 3));
-    if (nout) ng.setAttribute("normal", new THREE.BufferAttribute(nout, 3));
+    if (nout) ng.setAttribute("normal", new THREE.BufferAttribute(nout, 3)); if (ctx.noMorph) bounds(ng);
     if (mpo) ng.morphAttributes.position = mpo;
     if (mno) ng.morphAttributes.normal = mno;
     Object.keys(g.morphAttributes || {}).forEach(function (k) { if ((k !== "position" || !mpo) && (k !== "normal" || !mno)) ng.morphAttributes[k] = g.morphAttributes[k]; });
@@ -657,7 +660,7 @@ LVS.Look = (function () {
     g.groups.forEach(function (gr) { ng.addGroup(gr.start, gr.count, gr.materialIndex); });
     ng.drawRange = { start: g.drawRange.start, count: g.drawRange.count };
     ng.userData = Object.assign({}, g.userData, { lookOwn: true, lookSrc: g.uuid, lookMorph: !!mpo });
-    ng.computeBoundingBox(); ng.computeBoundingSphere();
+    if (!ctx.noMorph) { ng.computeBoundingBox(); ng.computeBoundingSphere(); }
     NBAKED++; TBAKE += performance.now() - t0;
     return ng;
   }
@@ -1353,13 +1356,13 @@ LVS.Look = (function () {
     ng.index = src.index;
     Object.keys(src.attributes).forEach(function (k) { if (k !== "position" && k !== "normal") ng.setAttribute(k, src.attributes[k]); });
     ng.setAttribute("position", pos); if (nor) ng.setAttribute("normal", nor);
+    if (src.boundingSphere) ng.boundingSphere = src.boundingSphere.clone(); else bounds(ng);
     Object.keys(src.morphAttributes || {}).forEach(function (k) { ng.morphAttributes[k] = src.morphAttributes[k]; });
     if (mpo) ng.morphAttributes.position = mpo; if (mno) ng.morphAttributes.normal = mno;
     ng.morphTargetsRelative = src.morphTargetsRelative;
     src.groups.forEach(function (gr) { ng.addGroup(gr.start, gr.count, gr.materialIndex); });
     ng.drawRange = { start: src.drawRange.start, count: src.drawRange.count };
     ng.userData = Object.assign({}, src.userData, { lookOwn: true, lookSrc: src.uuid });
-    ng.boundingSphere = src.boundingSphere ? src.boundingSphere.clone() : null; if (!ng.boundingSphere) ng.computeBoundingSphere();
     return ng;
   }
   // one step of the people's shapes: a mesh or two at a time, so walking about never stutters
@@ -1482,7 +1485,7 @@ LVS.Look = (function () {
   function formOfR(R) { var P = LVS.Population; return (P && P.formOf && P.formOf(R)) || R.form || R.kind; }
   function update(dt) {
     var s = S(); if (!s || !s.scene) return;
-    try { crowdStep(open ? 3 : 5); } catch (e) { warn("crowd", e); JOBS.shift(); }
+    if (open || s.heavyT !== s.elapsed) try { crowdStep(open ? 3 : 5); } catch (e) { warn("crowd", e); JOBS.shift(); }
     if (open) studioTick();
     if (seenGen !== gen) { seenGen = gen; tick = 1; }      // (something saved: at once)
     tick += dt || 0; if (tick < 0.3) { driveBuild(); return; }

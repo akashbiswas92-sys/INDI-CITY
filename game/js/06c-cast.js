@@ -810,7 +810,7 @@ LVS.Cast = (function () {
     P.release(R);
     R.undressed = false;                                  // (their own body stays as it is; a shared one is dressed)
     R.played = true; R.state = "stay"; R.path = []; R.talk = null; R.goalAct = null; R.goalDone = false;
-    if (at) { p.x = R.x = at.x; p.z = R.z = at.z; p.y = R.y = R.floorY = at.y; p.lv = 0; p.yaw = at.yaw === undefined ? R.yaw : at.yaw; R.hidden = false; st.camYaw = p.yaw + Math.PI; }
+    if (at) { p.swim = null; p.x = R.x = at.x; p.z = R.z = at.z; p.y = R.y = R.floorY = at.y; p.lv = 0; p.yaw = at.yaw === undefined ? R.yaw : at.yaw; R.hidden = false; st.camYaw = p.yaw + Math.PI; }
     else { p.x = R.x; p.z = R.z; p.y = LVS.Physics.groundY(p.x, p.z); p.yaw = R.yaw; }
     p.vy = 0; p.onGround = true;
     if (R.body) {
@@ -1028,11 +1028,12 @@ LVS.Cast = (function () {
   /* ---------------- living a resident's day: goals ---------------- */
   var GOAL = { sleep: "Go to bed", nap: "Have a nap", bath: "Have a bath", wash: "Wash up", cook: "Cook for the family", eat: "Eat with the family",
     tv: "Relax at home", study: "Do your homework", idle: "Be at home", school: "Go to school", park: "Take a walk in the park", play: "Play in the park" };
-  // the same for someone of a real place: their own words for their work, the seafront for the park
-  var GOAL_LOC = { park: "Take a walk on the seafront", play: "Go out and play", errand: "Go to the market", visit: "Visit friends" };
+  // the same for someone of a real place: their own words for their work, the place's own for the walk
+  var GOAL_LOC = { play: "Go out and play", errand: "Go to the market", visit: "Visit friends" };
   function goalLoc(R, a) {
     if (a === "work") return "Go to work: " + (R.job.place.label || R.job.what);
     if (a === "school") { var sc = LVS.Locals.placesFor(R).filter(function (q) { return q.kind === "school"; })[0]; return "Go to " + (sc ? sc.label : "school"); }
+    if (a === "park") return "Take a walk " + R.loc.walk;
     return GOAL_LOC[a] || GOAL[a] || "Be at home";
   }
   function goalText(R) {
@@ -1169,7 +1170,7 @@ LVS.Cast = (function () {
               '<button type="button" data-w="stop" style="' + BTN + '">✕</button>';
             txt = watchEl.querySelector("[data-txt]");
           }
-          var line = '👁 <b>' + esc(R.name) + '</b> · <span style="opacity:.8">' + esc(R.doing) + (v.wait ? ' · ' + (R.inside && R.inside.label ? esc(R.inside.label) + ' · ' : '') + 'going in…' : '') + '</span>';
+          var line = '👁 <b>' + esc(R.name) + '</b> · <span style="opacity:.8">' + esc(R.doing) + (v.wait && !R.hosp ? ' · ' + (R.inside && R.inside.label ? esc(R.inside.label) + ' · ' : '') + 'going in…' : '') + '</span>';
           if (txt.innerHTML !== line) txt.innerHTML = line;
         }
       }

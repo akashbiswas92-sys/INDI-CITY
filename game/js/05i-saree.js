@@ -1219,7 +1219,7 @@ LVS.Saree = (function () {
   // the blouse on her: its cut piece, its look, its dori
   function blouse(rig, body, j, mp, o, pc, hideArr, W, made, S) {
     var A = analyse(body, j, mp), G = blouseMeasures(o, j, mp, A);
-    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", _item: pc._item, fitAdd: tuckOf(o, body, mp, A, G, puffOf(o, mp, G)) };
+    var bl = { kind: "top", style: "plain", sleeve: G.sl, hem: 0.88, fit: 0.006, color: o.color3, color2: o.trimC, fabric: "satin", even: true, drape: pc.loose ? 0.003 : 0, _item: pc._item, fitAdd: tuckOf(o, body, mp, A, G, puffOf(o, mp, G)) };
     var mb = W.shellPiece(rig, body, j, mp, bl, blouseField(o, j, mp, G), hideArr ? { arr: hideArr } : null);
     if (!mb) return;
     // per point: on an arm, and how far along it
@@ -1234,12 +1234,15 @@ LVS.Saree = (function () {
 
   /* -------------------------------------------------------------- dress */
   // W: js/05b-wardrobe.js's own tools (shellPiece, topField, addCloth)
-  function dress(rig, body, j, mp, pc, hideArr, W) {
+  function dress(rig, body, j, mp, pc, hideArr, W) { var g = dressing(rig, body, j, mp, pc, hideArr, W), q; do q = g.next(); while (!q.done); return q.value; }
+  // the same a part at a time, for whoever is dressed in the middle of play (js/06d-population.js templateSoon)
+  function* dressing(rig, body, j, mp, pc, hideArr, W) {
     var A = analyse(body, j, mp), child = isChild(rig, body, j, mp), o = options(pc, child), S = A.S;
     rig._sareeChild = child;
     var made = [];
     // 1. the blouse
     blouse(rig, body, j, mp, o, pc, hideArr, W, made, S);
+    yield;
     // 2. the wrap and its pleats
     var legU = legUniforms(A), sheer = o.fabric === "chiffon";
     var WR = buildWrap(body, j, mp, A, o);
@@ -1253,11 +1256,13 @@ LVS.Saree = (function () {
         if ((rh === 2 && yh > A.ankY + 0.075 * S && yh < A.waistY) || (rh === 0 && yh < A.waistY - 0.025 * S)) hideArr[h] = 1;
       }
     }
+    yield;
     // 3. the pallu: down her back from her left shoulder, and across her front up to it
     var RB = buildRibbon(body, j, mp, A, o, WR);
     var mr = W.addCloth(rig, body, RB.geo, sareeMaterial(pieceUniforms(o, A, legU, "ribbon"), true, sheer));
     mr.userData.sareeRole = "ribbon"; made.push(mr);
-    var BD = buildBand(body, j, mp, A, o, RB);
+    yield;
+    var BD = buildBand(body, j, mp, A, o, RB); if (W.lift && pc.loose) W.lift(body.geometry, j, mp, BD.geo, 0.003, A.waistY - 0.02);      // (over the blouse, not in it)
     var mbd = W.addCloth(rig, body, BD.geo, sareeMaterial(pieceUniforms(o, A, legU, "band"), false, sheer));
     mbd.userData.sareeRole = "band"; made.push(mbd);
     // fabric: how it moves (the Fashion Studio's sliders tune it; its switch turns it off)
@@ -1685,7 +1690,7 @@ LVS.Saree = (function () {
     if (tries < 600) setTimeout(function () { hookLater(tries + 1); }, 1000);
   })(0);
 
-  return { dress: dress, tint: tint, options: options, isSaree: isSaree, isChild: isChild, LISTS: LISTS, DEF: DEF,
+  return { dress: dress, dressing: dressing, tint: tint, options: options, isSaree: isSaree, isChild: isChild, LISTS: LISTS, DEF: DEF,
     STYLES: STYLES, STYLE_KEYS: STYLE_KEYS, tintBlouse: tintBlouse,
     posed: posed, instances: instances, step: step, force: force, _analyse: analyse, _opts: options };
 })();

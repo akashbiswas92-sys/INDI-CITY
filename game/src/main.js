@@ -43,6 +43,7 @@ import "../js/03ya-fronts.js";     // 🏚 the outsides of a real place's buildi
 import "../js/03yc-monuments.js"; // 🏛 the Gateway's carving, the Taj's turrets and domes
 import "../js/03yb-surface.js";    // 📷 photographed wood, stone, cloth, metal… on everything sculpted
 import "../js/03wb-fittings.js";    // 🛋 what stands in a home: beds, sofas, wardrobes, kitchens, bathrooms, doors
+import "../js/03wd-shopgoods.js";  // 🧵 what the shops of the real places sell: folded sarees, phulkari, bangles, juttis, sweets, lamps
 import "../js/03yd-bayfront.js";   // 🌊 the seafront: weathered fronts, road, parapet, tetrapods, palms, lamps, signs, skyline
 import "../js/03yf-seatraffic.js"; // 🚕 the seafront road kept busy: taxis and cars going up and down it
 import "../js/03ye-homes.js";      // 🚪 1 RK to 4 BHK homes on every storey of the blocks
@@ -50,6 +51,7 @@ import "../js/03yc-streets.js";    // 🛣 their ground, roads, trees, street fu
 import "../js/03z-sacred.js";       // 🛕⛪🕌 idols and what stands inside temples, churches, mosques, gurudwaras
 import "../js/03zb-daily.js";      // 🏪 shops, banks, schools, carts, toilets, buses: everyday places that work
 import "../js/03zi-rooms.js";      // 🛏 hotel floors divided into guest rooms with bathrooms, hospital floors into wards
+import "../js/03zk-classes.js";    // 🏫 classrooms: benches in rows, blackboard, charts, children in class
 import "../js/03ze-streetcars.js";  // 🚕 taxis, cars, buses, two-wheelers of the real streets, drawn many at a time
 import "../js/03zf-streetpeople.js"; // 🚶 the people of the real streets, drawn many at a time
 import "../js/03zd-citylife.js";    // 🚦 traffic, parked rows and people on the real streets
@@ -89,6 +91,8 @@ import "../js/06da-where.js";        // 📍 which room or building somebody is 
 import "../js/06db-localsdata.js";   // 👪 who lives in the real places
 import "../js/06dc-localsnav.js";    // 🧭 their ways: footpaths, stairs, rooms
 import "../js/06de-localsdraw.js";   // 🧍 …how they are seen: bodies, and those far off in the crowd
+import "../js/06dg-localslook.js";  // 💇 …their hair, shirt buttons and prints, seen from near
+import "../js/06df-localsmeals.js";  // 🍛 …what they eat from: thalis on the table, in the lap, on a mat
 import "../js/06dd-locals.js";       // 👪 …and their life (the contract between these modules is at its top)
 import "../js/06r-hinglish.js";
 import "../js/06e-talk.js";
@@ -112,6 +116,7 @@ import "../js/06x-scenes.js";          // 👥 actions for many people at once (
 import "../js/06z-skills.js";          // 🎯 skills residents learn by trying (throw, catch …), remembered by the whole city
 import "../js/06za-skillkit.js";       // 🦵 kicking, jumping, lifting & carrying: learned when a day needs it; skill packs (also inside models)
 import "../js/06zb-blood.js";          // 🩸 a hard knock draws blood (grown-ups only)
+import "../js/06zd-emsplace.js";       // 🚑 …its roads, footways and crew in the real places
 import "../js/06zc-emergency.js";      // 🚑 the 108 ambulance: crew, stretcher, casualty, ward
 import "../js/05e-fashionstudio.js";
 import "../js/05h-inventory.js";     // 🎒 each character's inventory: their clothes, shoes, hair, accessories (wear on / off)

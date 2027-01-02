@@ -73,6 +73,7 @@ LVS.Collide = (function () {
       if (d2 >= rr * rr || (!a.mover && !b.mover) || !LVS.Where.level(a.who, b.who)) continue;      // (a real place: not through a ceiling)
       if (a.who !== "player" && b.who !== "player" && LVS.ActionStudio && LVS.ActionStudio.linked && LVS.ActionStudio.linked(a.who, b.who)) continue;
       if ((a.who === "player" || b.who === "player") && LVS.ActionStudio && LVS.ActionStudio.holding && LVS.ActionStudio.holding(a.who === "player" ? b.who : a.who)) continue;
+      if (a.who.loc && b.who.loc && (a.who.push > 0 || b.who.push > 0)) { rr = LVS.Locals.gapOf(a.who, b.who); if (d2 >= rr * rr) continue; }      // (two of a real place squeezing past each other in a doorway: pushed apart, they stood there for good)
       var d = Math.sqrt(d2) || 1e-3, ov = rr - d, nx = d2 > 1e-8 ? dx / d : 1, nz = d2 > 1e-8 ? dz / d : 0;
       var k = sP.strength, wa, wb;
       if (a.mover && b.mover) { wa = 0.5; wb = 0.5; }
@@ -90,7 +91,7 @@ LVS.Collide = (function () {
       var cp = c.mesh.position, cr = (c.radius || 1.5), sp = Math.abs(c.speed || 0);
       if (Math.abs(cp.x - st.player.x) > R0 + 6 || Math.abs(cp.z - st.player.z) > R0 + 6) return;
       L.forEach(function (o) {
-        var nx, nz, rr, d; if (!LVS.Where.level(o.who, cp)) return;
+        var nx, nz, rr, d; if (!LVS.Where.level(o.who, cp) || sp < 0.3 && o.who.loc && o.who.push > 0) return;      // (a resident of a real place squeezing past one that stands: js/06dd-locals.js skirt)
         if (VB) {
           var bh = VB(c, o.x, o.z, o.r); if (!bh) return;
           nx = bh.nx; nz = bh.nz; d = 0; rr = bh.pen;
