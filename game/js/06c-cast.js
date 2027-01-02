@@ -371,14 +371,33 @@ LVS.Cast = (function () {
      With 📱 Memory saver on, a character with def.phone loads that file (the same character: every part,
      key, bone and clip, smaller pictures and its body cut by shape-key reach) and, with def.far, wears its far
      file from 22 m away instead of the simplified copy (js/06-pedestrians.js makeLod): the near one is let go then,
-     and comes back from 16 m (never the played one, a resident, one in a scene or one the city's people
-     wear). Within 10 m a far one is not drawn until its near file is back. One of these files loads at a time. */
-  var PHONE = { q: Promise.resolve(), loads: 0, swaps: 0, log: [] }, FAR_AT = 22, NEAR_AT = 16, NEVER_FAR = 10, phoneT = 0;
+     and comes back from 16 m (never the played one, a resident, one in a scene or one the city's people wear
+     near). Within 10 m a far one is not drawn until its near file is back. One of these files loads at a time;
+     a near one (someone is close) goes ahead of them, nearest first, and may be read beside the one being read.
+     📱 (G8) The city's people in its body wear its files too (js/06d-population.js levels), each file once in
+     memory: whichever of them reads it first, the other takes a copy that shares all of it (swapTo, nearSrc, farSrc). */
+  var PHONE = { jobs: [], run: 0, first: 0, n: 0, loads: 0, swaps: 0, log: [] }, FAR_AT = 22, NEAR_AT = 16, NEVER_FAR = 10, phoneT = 0;
   function phoneOn() { var off = false; try { off = localStorage.getItem("lvs-n6phone") === "off"; } catch (e) {} return !off && !!(LVS.MemSaver && LVS.MemSaver.on && LVS.MemSaver.on()); }
   function fileOf(def, level) { return phoneOn() && def.phone ? (level === "far" && def.far ? def.far : def.phone) : def.file; }
-  function oneLoad(fn) { var p = PHONE.q.then(fn); PHONE.q = p.catch(function () {}); return p; }
+  // one file read at a time, in turn; near (a number: how far off the one who wants it is): ahead of the others, nearest
+  // first, and read beside another one (never two near ones at once)
+  function oneLoad(fn, near) {
+    return new Promise(function (res, rej) {
+      PHONE.jobs.push({ fn: fn, res: res, rej: rej, p: typeof near === "number" ? near : Infinity, n: PHONE.n++ });
+      PHONE.jobs.sort(function (a, b) { return a.p - b.p || a.n - b.n; });
+      nextLoad();
+    });
+  }
+  function nextLoad() {
+    for (var i = 0; i < PHONE.jobs.length; i++) { var first = PHONE.jobs[i].p < Infinity; if (first ? !PHONE.first : !PHONE.run) break; }
+    if (i >= PHONE.jobs.length) return;
+    var j = PHONE.jobs.splice(i, 1)[0];
+    PHONE.run++; if (first) PHONE.first++;
+    Promise.resolve().then(j.fn).then(j.res, j.rej).then(function () { PHONE.run--; if (first) PHONE.first--; nextLoad(); nextLoad(); });
+  }
   function phoneFar(id) { var r = recs[id]; return !!(r && r.def && r.def.far && phoneOn() && r.level); }   // (js/06-pedestrians.js: no makeLod for it)
-  function buildRec(def, src) {
+  // what the game keeps on a character's model (a phone file read for the city's people too: nearSrc, farSrc)
+  function prepSrc(def, src) {
     if (def.bare !== false && !def.added) src.userData.baseBody = true;
     if (def.added && def.bare) src.userData.baseBody = true;
     src.userData.charId = def.id;
@@ -387,6 +406,10 @@ LVS.Cast = (function () {
     src.userData.heroScale = def.height / 1.75;
     var na = src.userData.nativeAnim;
     if (na) na.clipMap = clipMapOf(def.id) || def.clipMap || null;
+    return src;
+  }
+  function buildRec(def, src) {
+    prepSrc(def, src);
     // the character's saved Rig Studio settings, or its own skeleton, or a fresh auto-rig
     var d = LVS.Main.buildSavedRig(src), rig = d.rig;
     rig._castDef = def;              // 🥻 whose body it is while it is dressed, before it joins the cast (js/00c-children.js sareeGrownUp)
@@ -397,13 +420,15 @@ LVS.Cast = (function () {
       coreEdits: d.coreEdits, restPose: d.restPose, flipped: d.flipped };
   }
   // 📱 the same walker in the other file: what it wears (parts taken off, its look) goes along
-  function swapTo(rec, level) {
+  function swapTo(rec, level, d) {
     var def = rec.def; rec.swapping = level; PHONE.swaps++;
     var t0 = performance.now();
-    return oneLoad(function () { return LVS.Character.loadFromUrl(base() + fileOf(def, level)); }).then(function (src) {
+    var P = LVS.Population, shared = P && P.levelSrc ? P.levelSrc(def.id, level) : null;      // (📱 G8: the file the city's people have, shared)
+    return (rec.swapP = (shared || oneLoad(function () { PHONE.loads++; return LVS.Character.loadFromUrl(base() + fileOf(def, level)); }, level === "near" ? d || 0 : null)).then(function (src) {
       var q = rec.ped;
-      if (recs[def.id] !== rec || !q || q.off || !q.cust || !canFar(rec.id) && level === "far") { LVS.Character.disposeObject(src); return false; }
+      if (recs[def.id] !== rec || !q || q.off || !q.cust || !canFar(rec.id) && level === "far") { if (!shared) LVS.Character.disposeObject(src); return false; }
       var snap = buildRec(def, src), old = q.cust, a = old.rig.skinnedMeshes || [], b = snap.rig.skinnedMeshes || [];
+      var nShared = P && P.shareInto ? P.shareInto(def.id, snap.rig, level) : 0;
       if (a.length === b.length) b.forEach(function (m, i) { if ((m.userData.meshName || "") === (a[i].userData.meshName || "")) m.visible = a[i].visible; });
       if (old.rig._lkLook) snap.rig._lkLook = old.rig._lkLook;
       var x = q.x, z = q.z, yaw = q.mesh ? q.mesh.rotation.y : 0, vis = q.mesh ? q.mesh.visible : true;
@@ -414,18 +439,29 @@ LVS.Cast = (function () {
       LVS.Character.disposeObject(old.root);
       if (old.customSrc && old.customSrc !== st.player.customSrc) LVS.Character.disposeObject(old.customSrc);
       dropDrawnLists();
-      PHONE.log.push({ id: def.id, level: level, ms: Math.round(performance.now() - t0), t: Math.round(playT) });
+      PHONE.log.push({ id: def.id, level: level, ms: Math.round(performance.now() - t0), t: Math.round(playT), shared: !!shared, meshes: nShared });
       return true;
     }).catch(function (e) { if (window.console) console.warn("📱 " + def.name + " " + level + " file:", e && e.message); return false; })
-      .then(function (r) { rec.swapping = null; return r; });
+      .then(function (r) { rec.swapping = null; rec.swapP = null; return r; }));
   }
+  // (📱 G8: while the city's people in its body wear its near file, it does too: one copy of it, shared)
   function canFar(id) { var r = recs[id]; return !!(r && r.ped && !r.ped.off && !needed(id) && !heldByPeople(id) && !r.ped.scene); }
+  function phoneFocus() { return st.focus || st.player; }
+  // 📱 (G8) its file at a level for the city's people (js/06d-population.js): the one it wears (they take a copy that shares
+  // all of it), the one it is changing into once it has it, else read for them (one phone file at a time: the near one first)
+  // (d: how far off the nearest of them who wants it is)
+  function levelFile(id, level, d) {
+    var r = recs[id]; if (!r || !r.def || !r.def.far || !r.level) return Promise.reject(new Error("no " + level + " file for " + id));
+    if (r.swapping === level && r.swapP) return r.swapP.then(function () { return levelFile(id, level, d); });
+    if (r.level === level && r.ped && r.ped.cust) return Promise.resolve(r.ped.cust.customSrc);
+    return oneLoad(function () { PHONE.loads++; return LVS.Character.loadFromUrl(base() + fileOf(r.def, level)).then(function (src) { return prepSrc(r.def, src); }); }, level === "near" ? d || 0 : null);
+  }
   // every 0.5 s: who wears which file
   function phoneLevels(dt) {
     if ((phoneT -= dt) > 0) return;
     phoneT = 0.5; PHONE.ticks = (PHONE.ticks || 0) + 1;
     if (!phoneOn()) return;
-    var fx = st.focus ? st.focus.x : st.player.x, fz = st.focus ? st.focus.z : st.player.z;
+    var fx = phoneFocus().x, fz = phoneFocus().z;
     Object.keys(recs).forEach(function (id) {
       var r = recs[id], q = r.ped; if (!r.def || !r.def.far || !r.level || !q || q.off || !q.mesh) return;
       var d = Math.hypot(q.x - fx, q.z - fz);
@@ -433,7 +469,7 @@ LVS.Cast = (function () {
       if (r.level === "near" && r.hidFar) { q.mesh.visible = true; r.hidFar = false; }
       if (r.swapping || r.holdLevel) return;
       if (r.level === "near") { r.farT = d > FAR_AT && canFar(id) ? (r.farT || 0) + 0.5 : 0; if (r.farT >= 3) { r.farT = 0; swapTo(r, "far"); } }
-      else if (r.level === "far" && (d < NEAR_AT || !canFar(id))) swapTo(r, "near");
+      else if (r.level === "far" && (d < NEAR_AT || !canFar(id))) swapTo(r, "near", d);
     });
   }
   function setLevel(id, level, hold) { var r = recs[id]; if (!r || !r.level) return Promise.resolve(false); r.holdLevel = !!hold; return r.level === level ? Promise.resolve(true) : swapTo(r, level); }   // (tests)
@@ -1596,8 +1632,9 @@ LVS.Cast = (function () {
     loadDef: function (id) { var d = DEFS.filter(function (x) { return x.id === id; })[0]; return d && !recs[id] && status[id] !== "loading" ? tryLoad(d, true) : null; },
     // 📉 the big ones loaded when asked (📱 Memory saver): which are in memory, how many may be, let one go
     bigOnes: bigOnes, keepMax: keepMax, letGo: letGo,
-    // 📱 phone files: is a far file used for it (no makeLod), the counts, set a level by hand (tests)
-    phoneFar: phoneFar, phoneOn: phoneOn, setLevel: setLevel, phoneTick: phoneLevels, phoneStats: function () { return { on: phoneOn(), loads: PHONE.loads, swaps: PHONE.swaps, log: PHONE.log.slice(-20),
+    // 📱 phone files: is a far file used for it (no makeLod), its files for the city's people (G8), the counts, set a level by hand (tests)
+    phoneFar: phoneFar, phoneOn: phoneOn, nearSrc: function (id, d) { return levelFile(id, "near", d); }, farSrc: function (id) { return levelFile(id, "far"); }, setLevel: setLevel, phoneTick: phoneLevels, phoneStats: function () { return { on: phoneOn(), loads: PHONE.loads, swaps: PHONE.swaps, queued: PHONE.jobs.length, reading: PHONE.run, log: PHONE.log.slice(-20),
       who: Object.keys(recs).filter(function (id) { return recs[id].level; }).map(function (id) { var r = recs[id], q = r.ped, fx = st.focus ? st.focus.x : st.player.x, fz = st.focus ? st.focus.z : st.player.z;
-        return { id: id, level: r.level, d: q ? +Math.hypot(q.x - fx, q.z - fz).toFixed(1) : null, farT: r.farT, swapping: r.swapping, hold: !!r.holdLevel, canFar: canFar(id), needed: needed(id), held: heldByPeople(id), scene: !!(q && q.scene), off: !!(q && q.off), focus: !!st.focus, far: !!(r.def && r.def.far), q: !!q, mesh: !!(q && q.mesh) }; }), ticks: PHONE.ticks || 0 }; } };
+        return { id: id, level: r.level, d: q ? +Math.hypot(q.x - fx, q.z - fz).toFixed(1) : null, farT: r.farT, swapping: r.swapping, hold: !!r.holdLevel, canFar: canFar(id), needed: needed(id), held: heldByPeople(id), scene: !!(q && q.scene), off: !!(q && q.off), focus: !!st.focus, far: !!(r.def && r.def.far), q: !!q, mesh: !!(q && q.mesh) }; }), ticks: PHONE.ticks || 0,
+      crowd: LVS.Population && LVS.Population.lvStats ? LVS.Population.lvStats() : null }; } };
 })();
