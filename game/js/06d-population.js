@@ -159,9 +159,10 @@ LVS.Population = (function () {
   // its file at a level for js/06c-cast.js swapTo, when the people have it or are reading it: a copy (shares all of it), else null
   function levelSrc(castId, level) {
     var F = castForms(castId), one = function (f) {
-      if (level === "far") return farK[f] || farWait[f] ? Promise.resolve(farWait[f]).then(function () { if (!farK[f]) throw new Error("no far file"); return copySrc(farK[f].src, castId); }) : null;
-      var p = nearK(f) ? Promise.resolve(nearK(f)) : bySrc[srcOf(f)] && castWait[f] ? bySrc[srcOf(f)] : null;
-      return p && p.then(function (K) { return copySrc(K.src, castId); });
+      // (only a file they already have: one they are still reading may itself be waiting on this very swap, js/06c-cast.js levelFile)
+      if (level === "far") return farK[f] && farK[f].src ? Promise.resolve(copySrc(farK[f].src, castId)) : null;
+      var K = nearK(f);
+      return K && K.src ? Promise.resolve(copySrc(K.src, castId)) : null;
     };
     for (var i = 0; i < F.length; i++) { var p = one(F[i]); if (p) return p; }
     return null;
